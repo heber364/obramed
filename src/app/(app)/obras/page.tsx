@@ -1,39 +1,27 @@
-import { sair } from '@/auth/acoes';
+import { redirect } from 'next/navigation';
 import { exigirSessao } from '@/auth/exigir-sessao';
 import { dados } from '@/infra/dados';
 import { hojeEmSaoPaulo } from '@/lib/datas';
-import { Formulario } from '../../formulario';
-import { criarObra } from './acoes';
+import { FormularioDeObra } from './formulario-obra';
 
-export default async function PaginaObras() {
+// /obras: com obra ativa, vai direto para ela; sem obra ativa, abre "Nova obra".
+export default async function PaginaObras({
+  searchParams,
+}: {
+  searchParams: Promise<{ arquivada?: string }>;
+}) {
   const sessao = await exigirSessao();
   // A página só conhece a interface. Quem garante que vêm só obras da empresa
   // ativa é o adaptador de dados (no Postgres, com RLS e filtro).
-  const obras = await dados().naEmpresa(sessao, (repos) => repos.obras.listar());
+  const [ativa] = await dados().naEmpresa(sessao, (repos) => repos.obras.listarAtivas());
+  if (ativa) redirect(`/obras/${ativa.id}`);
 
+  const { arquivada } = await searchParams;
   return (
-    <main>
-      <h1>Obras</h1>
-      {obras.length === 0 ? (
-        <p>Nenhuma obra ainda.</p>
-      ) : (
-        <ul>
-          {obras.map((obra) => (
-            <li key={obra.id}>{obra.nome}</li>
-          ))}
-        </ul>
-      )}
-      <Formulario acao={criarObra} textoDoBotao="Adicionar obra">
-        <label>
-          Nova obra
-          <input name="nome" required maxLength={200} />
-        </label>
-        {/* Tela provisória: a tela de criar obra do design entra no próximo PR. */}
-        <input type="hidden" name="inicio" value={hojeEmSaoPaulo()} />
-      </Formulario>
-      <form action={sair}>
-        <button type="submit">Sair</button>
-      </form>
-    </main>
+    <FormularioDeObra
+      modo="criar"
+      avisoArquivada={arquivada === '1'}
+      valoresIniciais={{ nome: '', inicio: hojeEmSaoPaulo(), endereco: '', valorPrevisto: '' }}
+    />
   );
 }

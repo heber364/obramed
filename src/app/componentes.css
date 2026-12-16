@@ -366,3 +366,257 @@ body:has(.barra-inferior) {
     transform: none;
   }
 }
+
+/* ---------- Componentes da feature 1 (especificação na issue #11) ---------- */
+
+/* Cabeçalho com título e um botão de ícone ao lado. */
+.cabecalho-tela--com-acao {
+  display: flex;
+  gap: var(--espaco-2);
+  align-items: flex-start;
+}
+
+.cabecalho-tela__texto {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Nome longo: no máximo 2 linhas, depois reticências. */
+.cabecalho-tela__titulo-curto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Link "Sair" do cabeçalho: texto sobre tinta, com alvo de 48 px. */
+.cabecalho-tela__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-de-toque);
+  padding-inline: var(--espaco-2);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+/* Botão só com ícone. aria-label é obrigatório. */
+.botao-icone {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--alvo-de-toque);
+  height: var(--alvo-de-toque);
+  min-height: var(--alvo-de-toque);
+  padding: 0;
+  border: var(--borda-grossa) solid currentColor;
+  border-radius: var(--raio-medio);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
+.cabecalho-tela .botao-icone {
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.botao-icone:active {
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
+  border-color: var(--cor-primaria);
+  transform: none;
+}
+
+/* Barra de ações fixa no rodapé, onde o polegar alcança. */
+.barra-acoes {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--espaco-3);
+  margin: var(--espaco-4) calc(var(--espaco-4) * -1) calc(var(--espaco-4) * -1);
+  padding: var(--espaco-3) var(--espaco-4) calc(var(--espaco-3) + env(safe-area-inset-bottom));
+  background: var(--cor-fundo);
+  border-top: var(--borda-grossa) solid var(--cor-borda-forte);
+}
+
+.barra-acoes .botao--secundario {
+  min-height: var(--alvo-principal);
+}
+
+/* Separador antes dos campos opcionais. */
+.separador {
+  display: grid;
+  gap: var(--espaco-2);
+  padding-top: var(--espaco-2);
+  border-top: var(--borda-grossa) solid var(--cor-divisoria);
+}
+
+.pilha {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+fieldset.pilha {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Cabeçalho de card: rótulo à esquerda, etiqueta ou contagem à direita. */
+.card__topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.card__legenda {
+  margin: 0;
+  font-size: var(--fonte-tamanho-pequeno);
+  color: var(--cor-texto-suave);
+}
+
+.card--destaque .card__legenda {
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.card--destaque .etiqueta {
+  color: var(--cor-destaque-sobre-tinta);
+}
+
+.card__numero {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.card__cifrao {
+  font-size: var(--fonte-tamanho-grande);
+  margin-right: var(--espaco-1);
+}
+
+.card__numero--longo {
+  font-size: var(--fonte-tamanho-titulo);
+}
+
+/* Esqueleto do carregando: blocos parados no formato dos cards, sem brilho. */
+.esqueleto {
+  display: block;
+  background: var(--cor-superficie-desativada);
+  border-radius: var(--raio-pequeno);
+}
+
+.esqueleto--rotulo {
+  height: var(--fonte-tamanho-pequeno);
+  width: 40%;
+}
+
+.esqueleto--numero {
+  height: calc(var(--espaco-8) + var(--espaco-2));
+  width: 60%;
+}
+
+.card--esqueleto {
+  border-color: var(--cor-divisoria);
+  box-shadow: none;
+}
+
+.cabecalho-tela .esqueleto {
+  background: var(--cor-texto-suave);
+}
+
+/* Lista de dados (Nome, Endereço, Início...). */
+.dados {
+  display: grid;
+  gap: var(--espaco-3);
+  margin: 0;
+}
+
+.dados dt {
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+  color: var(--cor-texto-suave);
+}
+
+.dados dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Área de ação que não se desfaz facilmente, como arquivar. */
+.zona-perigo {
+  display: grid;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-6);
+  padding: var(--espaco-4);
+  border: var(--borda-grossa) dashed var(--cor-erro);
+  border-radius: var(--raio-medio);
+}
+
+.zona-perigo h2,
+.zona-perigo p {
+  margin: 0;
+}
+
+/* Diálogo de confirmação, preso embaixo da tela. */
+.dialogo {
+  inset: auto var(--espaco-4) var(--espaco-4);
+  width: auto;
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-top: var(--espaco-2) solid var(--cor-erro);
+  border-radius: var(--raio-medio);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+}
+
+.dialogo::backdrop {
+  background: color-mix(in srgb, var(--cor-tinta) 72%, transparent);
+}
+
+.dialogo h2,
+.dialogo p {
+  margin: 0;
+}
+
+.aviso p {
+  margin: 0;
+}
+
+/* Botão com cara de link no cabeçalho (ex.: "Sair"). */
+button.cabecalho-tela__link {
+  min-height: var(--alvo-de-toque);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--fonte-base);
+  font-size: var(--fonte-tamanho-base);
+  font-weight: var(--fonte-peso-forte);
+  text-transform: none;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+button.cabecalho-tela__link:active {
+  background: transparent;
+  transform: none;
+}
+
+/* Texto só para leitor de tela (ex.: o h1 das telas de erro). */
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

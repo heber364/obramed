@@ -1,5 +1,5 @@
 // Textos e números da tela inicial da obra (especificação na issue #11).
-// Funções puras: a feature 2 vai passar os totais de verdade; até lá, zero.
+// Funções puras: os totais vêm dos lançamentos (issue #12).
 
 import { diaDaObra, formatarData } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';

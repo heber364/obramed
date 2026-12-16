@@ -3,53 +3,93 @@
  * raios e tamanhos. O resto do CSS usa só var(--...), e um teste
  * (tests/unit/tokens.test.ts) falha se aparecer cor solta fora daqui.
  *
- * Os valores abaixo são PROVISÓRIOS e neutros. Quando o design entregar a
- * paleta, as fontes e os componentes, trocamos os valores aqui e as telas
- * mudam juntas. Os NOMES são o contrato: renomear um token é mudança de
- * código, trocar o valor não é.
+ * Identidade visual: direção A, "Sinalização" (escolhida pelo Héber em
+ * 16/12/2026). O app fala a língua da placa de obra: amarelo de segurança só
+ * no que se toca, tinta preta no resto e bordas grossas que mostram onde
+ * tocar. Guia de uso em docs/design.md.
+ *
+ * Os NOMES são o contrato: renomear um token é mudança de código, trocar o
+ * valor não é.
  *
  * Se mudar --cor-primaria ou --cor-fundo, atualize também src/app/tema.ts
  * (a barra do navegador e o ícone instalado não leem CSS).
+ *
+ * Contraste (WCAG 2.1 AA), conferido em tests/unit/tokens.test.ts:
+ *   tinta sobre amarelo 11,2:1 · texto sobre fundo 16,2:1
+ *   texto suave sobre fundo 8,2:1 · sucesso 4,8:1 · alerta 5,2:1 · erro 5,4:1
+ *   borda de campo sobre fundo 5,0:1 (mínimo 3:1 para contorno de controle)
  */
 :root {
-  /* Cores */
-  --cor-primaria: #334155;
-  --cor-texto-sobre-primaria: #ffffff;
-  --cor-texto: #1f2328;
-  --cor-texto-suave: #59636e;
-  --cor-fundo: #f6f7f8;
+  /* Cores: marca */
+  --cor-primaria: #ffc20e; /* amarelo de segurança: só fundo, nunca texto */
+  --cor-texto-sobre-primaria: #161616;
+  --cor-primaria-pressionada: #e6ab00;
+  --cor-destaque-suave: #fff1c2; /* fundo de chip, item marcado, aviso leve */
+  --cor-tinta: #161616; /* cabeçalho escuro, barra inferior, bordas fortes */
+  --cor-texto-sobre-tinta: #f4f2ed;
+  --cor-destaque-sobre-tinta: #ffc20e; /* item ativo na barra inferior */
+
+  /* Cores: neutros */
+  --cor-texto: #161616;
+  --cor-texto-suave: #4a4843;
+  --cor-fundo: #f4f2ed;
   --cor-superficie: #ffffff;
-  --cor-borda: #c9ced4;
-  --cor-erro: #b3261e;
-  --cor-foco: #2563eb;
+  --cor-superficie-desativada: #e9e6df;
+  --cor-borda: #6b6862; /* contorno de campo: 5,0:1 no fundo */
+  --cor-borda-forte: #161616; /* botão, card, campo em foco */
+  --cor-divisoria: #d6d3cc; /* linha entre itens de lista; decorativa */
+  --cor-foco: #161616;
+
+  /* Cores: estado (sempre com ícone ou texto junto, nunca só a cor) */
+  --cor-sucesso: #1e7a3c;
+  --cor-alerta: #a8480a;
+  --cor-erro: #c4161c;
 
   /* Tipografia */
-  /* --fonte-carregada vem do next/font em layout.tsx (a fonte é baixada no
-     build e servida pelo próprio app, sem chamar o Google no celular). */
+  /* As fontes vêm do next/font em layout.tsx (baixadas no build e servidas
+     pelo próprio app, sem chamar o Google no celular).
+     --fonte-carregada = Barlow; --fonte-titulo-carregada = Barlow Semi Condensed. */
   --fonte-base: var(--fonte-carregada), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --fonte-tamanho-base: 1rem;
-  --fonte-tamanho-titulo: 1.5rem;
+  --fonte-titulo: var(--fonte-titulo-carregada), var(--fonte-carregada), 'Arial Narrow', Arial, sans-serif;
+  --fonte-tamanho-pequeno: 0.875rem; /* 14 px: rótulo, data, legenda */
+  --fonte-tamanho-base: 1.0625rem; /* 17 px: texto e campos */
+  --fonte-tamanho-grande: 1.25rem; /* 20 px: botão principal, valor em campo */
+  --fonte-tamanho-titulo: 1.875rem; /* 30 px: título de tela */
+  --fonte-tamanho-numero: 2.75rem; /* 44 px: saldo, % da obra */
   --fonte-peso-normal: 400;
   --fonte-peso-forte: 600;
-  --altura-linha: 1.5;
+  --fonte-peso-titulo: 800;
+  --altura-linha: 1.45;
+  --altura-linha-titulo: 1;
 
   /* Espaçamento (escala de 4 px) */
   --espaco-1: 0.25rem;
   --espaco-2: 0.5rem;
   --espaco-3: 0.75rem;
   --espaco-4: 1rem;
+  --espaco-5: 1.25rem;
   --espaco-6: 1.5rem;
+  --espaco-8: 2rem;
 
-  /* Raio dos cantos */
-  --raio-pequeno: 4px;
-  --raio-medio: 8px;
+  /* Raio dos cantos: quase quadrado, como placa */
+  --raio-pequeno: 2px;
+  --raio-medio: 4px;
 
-  /* Sombras */
-  --sombra-pequena: 0 1px 2px #0000001a;
-  --sombra-media: 0 2px 8px #00000024;
+  /* Bordas */
+  --borda-fina: 1px;
+  --borda-grossa: 2px;
+  --borda-erro: 3px;
+  --contorno-foco: 3px;
+
+  /* Sombras: dura, sem desfoque; some quando o botão é pressionado */
+  --sombra-pequena: 0 2px 0 var(--cor-tinta);
+  --sombra-media: 0 3px 0 var(--cor-tinta);
 
   /* Tamanhos */
   --largura-conteudo: 32rem;
   --alvo-de-toque: 48px; /* mínimo confortável para o dedo */
-  --borda-fina: 1px;
+  --alvo-principal: 56px; /* botão principal da tela */
+  --altura-barra-inferior: 56px;
+  --icone: 24px;
+  --icone-traco: 2.5; /* espessura do traço dos ícones */
 }

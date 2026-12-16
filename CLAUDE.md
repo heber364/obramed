@@ -67,6 +67,8 @@ docs/              arquitetura, segurança, deploy, backup e restauração
   só `tokens.css` (e as duas cores espelhadas em `tema.ts`).
 - Fontes só via `next/font`, para serem servidas pelo próprio app.
 - Campo e botão têm no mínimo 48 px de altura (`--alvo-de-toque`).
+- Identidade visual, componentes e estados: [docs/design.md](docs/design.md).
+  Classes prontas em `src/app/componentes.css`.
 
 ## Deploy
 

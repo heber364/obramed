@@ -128,31 +128,134 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
   // O filtro por empresa_id aqui é a segunda camada. A primeira é o RLS, que
   // barra mesmo que este WHERE seja esquecido. As duas juntas deixam o
   // adaptador correto até num banco sem RLS.
+  function selecionarObras() {
+    return trx
+      .selectFrom('obras')
+      .leftJoin('usuarios', 'usuarios.id', 'obras.criada_por')
+      .select([
+        'obras.id',
+        'obras.empresa_id',
+        'obras.nome',
+        'obras.endereco',
+        sql<string | null>`to_char(obras.inicio, 'YYYY-MM-DD')`.as('inicio'),
+        'obras.valor_previsto_centavos',
+        'obras.criada_por',
+        'usuarios.nome as criada_por_nome',
+        'obras.criado_em',
+        'obras.arquivada_em',
+      ])
+      .where('obras.empresa_id', '=', empresaId);
+  }
+
+  async function buscar(id: string): Promise<Obra | undefined> {
+    if (!UUID.test(id)) return undefined;
+    const linha = await selecionarObras().where('obras.id', '=', id).executeTakeFirst();
+    return linha && paraObra(linha);
+  }
+
   return {
     obras: {
       async listar(): Promise<Obra[]> {
-        const linhas = await trx
-          .selectFrom('obras')
-          .select(['id', 'empresa_id', 'nome', 'criado_em'])
-          .where('empresa_id', '=', empresaId)
-          .orderBy('criado_em', 'desc')
+        const linhas = await selecionarObras().orderBy('obras.criado_em', 'desc').execute();
+        return linhas.map(paraObra);
+      },
+      async listarAtivas(): Promise<Obra[]> {
+        const linhas = await selecionarObras()
+          .where('obras.arquivada_em', 'is', null)
+          .orderBy('obras.criado_em', 'desc')
           .execute();
         return linhas.map(paraObra);
       },
-      async criar({ nome }): Promise<Obra> {
-        const linha = await trx
-          .insertInto('obras')
-          .values({ nome, empresa_id: empresaId })
-          .returning(['id', 'empresa_id', 'nome', 'criado_em'])
+      async contarAtivas(): Promise<number> {
+        const r = await trx
+          .selectFrom('obras')
+          .select((eb) => eb.fn.countAll<string>().as('total'))
+          .where('empresa_id', '=', empresaId)
+          .where('arquivada_em', 'is', null)
           .executeTakeFirstOrThrow();
-        return paraObra(linha);
+        return Number(r.total);
+      },
+      buscar,
+      async criar(d): Promise<Obra> {
+        const { id } = await trx
+          .insertInto('obras')
+          .values({
+            empresa_id: empresaId,
+            nome: d.nome,
+            endereco: d.endereco ?? null,
+            inicio: d.inicio ?? null,
+            valor_previsto_centavos: d.valorPrevistoCentavos ?? null,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        const obra = await buscar(id);
+        if (!obra) throw new Error('obra criada não encontrada');
+        return obra;
+      },
+      async alterar(id, d): Promise<Obra | undefined> {
+        if (!UUID.test(id)) return undefined;
+        const mudancas = {
+          ...(d.nome !== undefined && { nome: d.nome }),
+          ...(d.endereco !== undefined && { endereco: d.endereco }),
+          ...(d.inicio !== undefined && { inicio: d.inicio }),
+          ...(d.valorPrevistoCentavos !== undefined && { valor_previsto_centavos: d.valorPrevistoCentavos }),
+        };
+        if (Object.keys(mudancas).length > 0) {
+          const r = await trx
+            .updateTable('obras')
+            .set(mudancas)
+            .where('id', '=', id)
+            .where('empresa_id', '=', empresaId)
+            .executeTakeFirst();
+          if (r.numUpdatedRows === 0n) return undefined;
+        }
+        return buscar(id);
+      },
+      async arquivar(id): Promise<boolean> {
+        if (!UUID.test(id)) return false;
+        const r = await trx
+          .updateTable('obras')
+          .set({ arquivada_em: sql<Date>`now()` })
+          .where('id', '=', id)
+          .where('empresa_id', '=', empresaId)
+          .where('arquivada_em', 'is', null)
+          .executeTakeFirst();
+        return r.numUpdatedRows > 0n;
       },
     },
   };
 }
 
-function paraObra(l: { id: string; empresa_id: string; nome: string; criado_em: Date }): Obra {
-  return { id: l.id, empresaId: l.empresa_id, nome: l.nome, criadoEm: new Date(l.criado_em) };
+// Ids vêm de URL e formulário: um texto que não é uuid faria o Postgres
+// lançar erro de sintaxe. Tratamos como "não existe".
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface LinhaObra {
+  id: string;
+  empresa_id: string;
+  nome: string;
+  endereco: string | null;
+  inicio: string | null;
+  valor_previsto_centavos: string | null;
+  criada_por: string | null;
+  criada_por_nome: string | null;
+  criado_em: Date;
+  arquivada_em: Date | null;
+}
+
+function paraObra(l: LinhaObra): Obra {
+  return {
+    id: l.id,
+    empresaId: l.empresa_id,
+    nome: l.nome,
+    endereco: l.endereco,
+    inicio: l.inicio,
+    valorPrevistoCentavos: l.valor_previsto_centavos === null ? null : Number(l.valor_previsto_centavos),
+    criadaPor: l.criada_por,
+    criadaPorNome: l.criada_por_nome,
+    criadoEm: new Date(l.criado_em),
+    arquivadaEm: l.arquivada_em === null ? null : new Date(l.arquivada_em),
+  };
 }
 
 // Usado nos testes para conferir que o contexto não vaza entre transações.

@@ -1,4 +1,4 @@
-import type { ContextoEmpresa, Obra, Sessao, Usuario } from './entidades';
+import type { AlteracaoDeObra, ContextoEmpresa, NovaObra, Obra, Sessao, Usuario } from './entidades';
 
 /**
  * Portas de acesso a dados. As features dependem SÓ destas interfaces. Quem
@@ -32,8 +32,18 @@ export interface TentativasLoginRepositorio {
 }
 
 export interface ObrasRepositorio {
+  /** Todas as obras da empresa, arquivadas inclusive, da mais nova para a mais antiga. */
   listar(): Promise<Obra[]>;
-  criar(dados: { nome: string }): Promise<Obra>;
+  /** Só as obras não arquivadas, da mais nova para a mais antiga. */
+  listarAtivas(): Promise<Obra[]>;
+  contarAtivas(): Promise<number>;
+  /** Obra de outra empresa volta como undefined, igual a uma que não existe. */
+  buscar(id: string): Promise<Obra | undefined>;
+  criar(dados: NovaObra): Promise<Obra>;
+  /** Devolve undefined se a obra não existe ou é de outra empresa. */
+  alterar(id: string, dados: AlteracaoDeObra): Promise<Obra | undefined>;
+  /** true se arquivou agora; false se não existe, é de outra empresa ou já estava arquivada. */
+  arquivar(id: string): Promise<boolean>;
 }
 
 /** Repositórios que só existem dentro de uma empresa. */

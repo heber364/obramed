@@ -63,19 +63,64 @@ export function criarDadosEmMemoria(): Dados {
         .map((m) => m.empresaId);
     },
     async naEmpresa(ctx, fn) {
-      const { empresaId } = ctx;
+      const { empresaId, usuarioId } = ctx;
+      const daEmpresa = (id: string) => obras.find((o) => o.id === id && o.empresaId === empresaId);
+      const nomeDe = (id: string | null) => (id ? (usuarios.get(id)?.nome ?? null) : null);
+      const copia = (o: Obra): Obra => ({ ...o, criadaPorNome: nomeDe(o.criadaPor) });
+      const maisNovaPrimeiro = (a: Obra, b: Obra) => b.criadoEm.getTime() - a.criadoEm.getTime();
       return fn({
         obras: {
           async listar() {
             return obras
               .filter((o) => o.empresaId === empresaId)
-              .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())
-              .map((o) => ({ ...o }));
+              .sort(maisNovaPrimeiro)
+              .map(copia);
           },
-          async criar({ nome }) {
-            const obra: Obra = { id: randomUUID(), empresaId, nome, criadoEm: new Date() };
+          async listarAtivas() {
+            return obras
+              .filter((o) => o.empresaId === empresaId && o.arquivadaEm === null)
+              .sort(maisNovaPrimeiro)
+              .map(copia);
+          },
+          async contarAtivas() {
+            return obras.filter((o) => o.empresaId === empresaId && o.arquivadaEm === null).length;
+          },
+          async buscar(id) {
+            const o = daEmpresa(id);
+            return o && copia(o);
+          },
+          async criar(d) {
+            const obra: Obra = {
+              id: randomUUID(),
+              empresaId,
+              nome: d.nome,
+              endereco: d.endereco ?? null,
+              inicio: d.inicio ?? null,
+              valorPrevistoCentavos: d.valorPrevistoCentavos ?? null,
+              criadaPor: usuarioId,
+              criadaPorNome: null,
+              // Relógio que só anda para frente: duas obras criadas no mesmo
+              // milissegundo ainda ficam em ordem.
+              criadoEm: new Date(Date.now() + relogio++),
+              arquivadaEm: null,
+            };
             obras.push(obra);
-            return { ...obra };
+            return copia(obra);
+          },
+          async alterar(id, d) {
+            const o = daEmpresa(id);
+            if (!o) return undefined;
+            if (d.nome !== undefined) o.nome = d.nome;
+            if (d.endereco !== undefined) o.endereco = d.endereco;
+            if (d.inicio !== undefined) o.inicio = d.inicio;
+            if (d.valorPrevistoCentavos !== undefined) o.valorPrevistoCentavos = d.valorPrevistoCentavos;
+            return copia(o);
+          },
+          async arquivar(id) {
+            const o = daEmpresa(id);
+            if (!o || o.arquivadaEm !== null) return false;
+            o.arquivadaEm = new Date();
+            return true;
           },
         },
       });

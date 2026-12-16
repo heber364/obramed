@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import { IconeAvanco, IconeDinheiro, IconeInicio } from '@/app/icones';
+import { IconeAvanco, IconeDiario, IconeDinheiro, IconeInicio } from '@/app/icones';
 
-// Barra inferior das telas da obra. O Diário entra com a feature 4.
+// Barra inferior das telas da obra.
 
-export type TelaDaObra = 'inicio' | 'dinheiro' | 'avanco';
+export type TelaDaObra = 'inicio' | 'dinheiro' | 'diario' | 'avanco';
 
 export function BarraDaObra({ obraId, atual }: { obraId: string; atual: TelaDaObra }) {
   const atualSe = (tela: TelaDaObra) => (atual === tela ? 'page' : undefined);
@@ -16,6 +16,10 @@ export function BarraDaObra({ obraId, atual }: { obraId: string; atual: TelaDaOb
       <Link href={`/obras/${obraId}/dinheiro`} aria-current={atualSe('dinheiro')}>
         <IconeDinheiro />
         Dinheiro
+      </Link>
+      <Link href={`/obras/${obraId}/diario`} aria-current={atualSe('diario')}>
+        <IconeDiario />
+        Diário
       </Link>
       <Link href={`/obras/${obraId}/avanco`} aria-current={atualSe('avanco')}>
         <IconeAvanco />

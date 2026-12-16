@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeDados, IconeMais, IconeOk } from '@/app/icones';
+import { IconeDados, IconeDiario, IconeMais, IconeOk } from '@/app/icones';
 import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
@@ -93,6 +93,10 @@ export default async function InicioDaObra({
         </section>
 
         <div className="barra-acoes barra-acoes--sobre-barra-inferior">
+          <Link className="botao botao--secundario" href={`/obras/${obra.id}/diario/hoje`}>
+            <IconeDiario />
+            Diário
+          </Link>
           <Link className="botao" href={`/obras/${obra.id}/lancar`}>
             <IconeMais />
             Lançar

@@ -1,0 +1,61 @@
+import Link from 'next/link';
+import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icones';
+import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
+import { rotuloCurtoDoDia } from '@/lib/datas';
+import { carregarDiaRegistrado } from '../carregar';
+import { IconeDoClima } from '../icone-do-clima';
+import { rodapeDoDia } from '../textos';
+
+export default async function DiaDoDiario({ params }: { params: Promise<{ id: string; data: string }> }) {
+  const { id, data } = await params;
+  const { obra, registro } = await carregarDiaRegistrado(id, data);
+
+  return (
+    <main>
+      <header className="cabecalho-tela cabecalho-tela--com-acao">
+        <Link className="botao-icone" href={`/obras/${obra.id}/diario`} aria-label="Voltar para o diário">
+          <IconeVoltar />
+        </Link>
+        <div className="cabecalho-tela__texto">
+          <h1>{rotuloCurtoDoDia(registro.data)}</h1>
+          <p className="cabecalho-tela__sub">{obra.nome}</p>
+        </div>
+      </header>
+
+      <div className="pilha">
+        <div className="dia-resumo">
+          <section className="card" aria-label="Clima">
+            <p className="card__rotulo">Clima</p>
+            <p className="dia-resumo__valor">
+              <IconeDoClima clima={registro.clima} />
+              {rotuloDoClima(registro.clima)}
+            </p>
+          </section>
+          <section className="card" aria-label="Equipe">
+            <p className="card__rotulo">Equipe</p>
+            <p className="dia-resumo__valor">
+              <IconeEquipe />
+              {textoDaEquipe(registro.equipe)}
+            </p>
+          </section>
+        </div>
+
+        <section className="pilha pilha--estreita" aria-labelledby="dia-feito">
+          <h2 id="dia-feito" className="grupo-dia__titulo">
+            O que foi feito
+          </h2>
+          <p className="texto-do-dia">{registro.servicos}</p>
+        </section>
+
+        <p className="campo__ajuda">{rodapeDoDia(registro)}</p>
+
+        <div className="barra-acoes">
+          <Link className="botao botao--secundario" href={`/obras/${obra.id}/diario/${registro.data}/editar`}>
+            <IconeEditar />
+            Editar este dia
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}

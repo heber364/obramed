@@ -1,0 +1,19 @@
+import { hojeEmSaoPaulo } from '@/lib/datas';
+import { carregarDia } from '../carregar';
+import { FormularioDoDia } from '../formulario-do-dia';
+import { diaDaLinha } from '../textos';
+
+/** Atalho da tela inicial: o dia de hoje, novo ou já preenchido para editar. */
+export default async function DiaDeHoje({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const hoje = hojeEmSaoPaulo();
+  const { obra, registro } = await carregarDia(id, hoje);
+  return (
+    <FormularioDoDia
+      obraId={obra.id}
+      obraNome={obra.nome}
+      hoje={hoje}
+      {...(registro && { edicao: diaDaLinha(registro) })}
+    />
+  );
+}

@@ -225,3 +225,59 @@ export function IconeDescer() {
     </Svg>
   );
 }
+
+export function IconeDiario() {
+  return (
+    <Svg>
+      <path d="M5 3h12l2 2v16H5zM9 8h6M9 12h6M9 16h3" />
+    </Svg>
+  );
+}
+
+export function IconeSol() {
+  return (
+    <Svg>
+      <path d="M8 8h8v8H8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+    </Svg>
+  );
+}
+
+export function IconeNublado() {
+  return (
+    <Svg>
+      <path d="M6 18h12a3 3 0 0 0 0-6h-1a5 5 0 0 0-9.6-1.5A4 4 0 0 0 6 18z" />
+    </Svg>
+  );
+}
+
+export function IconeChuva() {
+  return (
+    <Svg>
+      <path d="M6 14h12a3 3 0 0 0 0-6h-1a5 5 0 0 0-9.6-1.5A4 4 0 0 0 6 14zM9 17l-1 3M15 17l-1 3" />
+    </Svg>
+  );
+}
+
+export function IconeChuvaForte() {
+  return (
+    <Svg>
+      <path d="M6 13h12a3 3 0 0 0 0-6h-1a5 5 0 0 0-9.6-1.5A4 4 0 0 0 6 13zM8 16l-2 5M12 16l-2 5M16 16l-2 5" />
+    </Svg>
+  );
+}
+
+export function IconeEquipe() {
+  return (
+    <Svg>
+      <path d="M6 7h5v5H6zM14 8h4v4h-4zM3 20v-3l3-2h5l3 2v3M15 15h3l3 2v3" />
+    </Svg>
+  );
+}
+
+export function IconeMenos() {
+  return (
+    <Svg>
+      <path d="M5 12h14" />
+    </Svg>
+  );
+}

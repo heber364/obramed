@@ -1,0 +1,89 @@
+name: Merge automático
+
+# Quando a CI de um PR termina verde, este workflow faz o merge (squash) na main
+# e apaga a branch. A Vercel publica a main em produção a cada merge.
+#
+# PR que mexe numa parte sensível (lista em PADRAO) não entra sozinho: ganha o
+# rótulo "precisa-heber" e o merge fica com o Héber. O mesmo rótulo, posto à mão,
+# segura qualquer PR.
+#
+# Segurança: workflow_run roda o código deste arquivo como está na main, nunca o
+# código do PR, e não faz checkout. Por isso um PR não consegue mudar a regra
+# para se aprovar: um PR que mexe em .github/ é sensível e espera o Héber.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merge-automatico
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge do PR com CI verde
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      ROTULO: precisa-heber
+      # Banco e migrações, login e sessões, isolamento entre empresas, scripts
+      # de banco e backup, CI e regras dos agentes, dependências, cabeçalhos de
+      # segurança e variáveis de ambiente, e os testes que provam o isolamento.
+      PADRAO: '^(db/migracoes/|src/auth/|src/infra/|src/lib/env\.ts$|scripts/|\.github/|\.claude/|CLAUDE\.md$|package(-lock)?\.json$|next\.config\.|tests/(integracao|contrato)/)'
+    steps:
+      - name: Conferir o PR e fazer o merge
+        run: |
+          set -euo pipefail
+
+          pr=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f base=main \
+            -f head="${REPO%%/*}:$BRANCH" --jq '.[0] // empty')
+          if [ -z "$pr" ]; then
+            echo "Nenhum PR aberto para a main nesta branch."
+            exit 0
+          fi
+          numero=$(jq -r .number <<<"$pr")
+
+          if [ "$(jq -r .head.sha <<<"$pr")" != "$SHA" ]; then
+            echo "PR #$numero recebeu commit depois desta CI; a próxima decide."
+            exit 0
+          fi
+          if [ "$(jq -r .draft <<<"$pr")" = true ]; then
+            echo "PR #$numero está em rascunho."
+            exit 0
+          fi
+          if jq -e --arg r "$ROTULO" '.labels[] | select(.name == $r)' <<<"$pr" >/dev/null; then
+            echo "PR #$numero tem o rótulo $ROTULO: o merge é do Héber."
+            exit 0
+          fi
+
+          # Nomes atuais e antigos (renomeação) de cada arquivo do PR.
+          arquivos=$(gh api "repos/$REPO/pulls/$numero/files?per_page=100" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          sensiveis=$(grep -E "$PADRAO" <<<"$arquivos" || true)
+          # A API lista no máximo 3000 arquivos; um PR desse tamanho espera o Héber.
+          if [ -n "$sensiveis" ] || [ "$(wc -l <<<"$arquivos")" -ge 3000 ]; then
+            gh api "repos/$REPO/issues/$numero/labels" -f "labels[]=$ROTULO" >/dev/null
+            echo "PR #$numero mexe em parte sensível e fica para o Héber:"
+            echo "$sensiveis"
+            exit 0
+          fi
+
+          # sha garante que entra exatamente o commit que passou na CI.
+          gh api -X PUT "repos/$REPO/pulls/$numero/merge" -f merge_method=squash -f sha="$SHA"
+          gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" ||
+            echo "Não consegui apagar a branch $BRANCH; apague à mão."
+          echo "PR #$numero entrou na main."

@@ -1,0 +1,368 @@
+/* Componentes da identidade Sinalização. Só usa tokens de tokens.css.
+   Guia de uso, estados e exemplos: docs/design.md. */
+
+/* ---------- Botão ---------- */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  width: 100%;
+  min-height: var(--alvo-principal);
+  padding: var(--espaco-3) var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
+  box-shadow: var(--sombra-media);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-grande);
+  font-weight: var(--fonte-peso-titulo);
+  line-height: var(--altura-linha-titulo);
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.botao:active {
+  background: var(--cor-primaria-pressionada);
+  box-shadow: none;
+  transform: translateY(2px);
+}
+
+.botao:disabled,
+.botao[aria-disabled='true'] {
+  border-style: dashed;
+  border-color: var(--cor-borda);
+  background: var(--cor-superficie-desativada);
+  color: var(--cor-texto-suave);
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+/* Salvando: o texto do botão muda para "Salvando..." e ele não aceita outro toque. */
+.botao[aria-busy='true'] {
+  cursor: progress;
+  box-shadow: none;
+}
+
+.botao--secundario {
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  min-height: var(--alvo-de-toque);
+  font-size: var(--fonte-tamanho-base);
+}
+
+.botao--secundario:active {
+  background: var(--cor-destaque-suave);
+}
+
+/* Ação que apaga ou cancela: contorno vermelho, nunca fundo amarelo. */
+.botao--perigo {
+  background: var(--cor-superficie);
+  border-color: var(--cor-erro);
+  color: var(--cor-erro);
+  box-shadow: none;
+  min-height: var(--alvo-de-toque);
+  font-size: var(--fonte-tamanho-base);
+}
+
+/* ---------- Campo ---------- */
+.campo {
+  display: grid;
+  gap: var(--espaco-1);
+}
+
+.campo__rotulo {
+  font-weight: var(--fonte-peso-forte);
+}
+
+.campo__ajuda {
+  font-size: var(--fonte-tamanho-pequeno);
+  color: var(--cor-texto-suave);
+}
+
+.campo__entrada {
+  width: 100%;
+  min-height: var(--alvo-de-toque);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-borda);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+}
+
+.campo__entrada:focus {
+  border-color: var(--cor-borda-forte);
+}
+
+.campo__entrada:disabled {
+  border-style: dashed;
+  background: var(--cor-superficie-desativada);
+  color: var(--cor-texto-suave);
+}
+
+.campo__entrada[aria-invalid='true'] {
+  border: var(--borda-erro) solid var(--cor-erro);
+}
+
+/* Mensagem de erro do campo: sempre texto, nunca só a cor da borda. */
+.campo__erro {
+  display: flex;
+  gap: var(--espaco-1);
+  align-items: flex-start;
+  color: var(--cor-erro);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+}
+
+/* Valor em dinheiro: números alinhados para comparar de olho. */
+.campo__entrada--valor {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fonte-tamanho-grande);
+  font-weight: var(--fonte-peso-forte);
+}
+
+/* ---------- Card ---------- */
+.card {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-media);
+}
+
+/* Card que abre outra tela: inteiro é o alvo de toque. */
+a.card {
+  color: inherit;
+  text-decoration: none;
+  font-weight: inherit;
+}
+
+a.card:active {
+  background: var(--cor-destaque-suave);
+  box-shadow: none;
+  transform: translateY(2px);
+}
+
+.card--destaque {
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+  border-color: var(--cor-tinta);
+}
+
+.card__rotulo {
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-titulo);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.card--destaque .card__rotulo {
+  color: var(--cor-destaque-sobre-tinta);
+}
+
+.card__numero {
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-numero);
+  font-weight: var(--fonte-peso-titulo);
+  line-height: var(--altura-linha-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.lista {
+  display: grid;
+  gap: var(--espaco-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Linha de lançamento: entrada leva "+", saída leva "−". A cor só reforça. */
+.lancamento {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-de-toque);
+  padding-block: var(--espaco-2);
+  border-bottom: var(--borda-fina) solid var(--cor-divisoria);
+}
+
+.lancamento__valor {
+  font-weight: var(--fonte-peso-forte);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lancamento__valor--entrada {
+  color: var(--cor-sucesso);
+}
+
+.lancamento__valor--saida {
+  color: var(--cor-texto);
+}
+
+/* ---------- Aviso ---------- */
+.aviso {
+  display: flex;
+  gap: var(--espaco-3);
+  align-items: flex-start;
+  padding: var(--espaco-3) var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-left-width: var(--espaco-2);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.aviso__titulo {
+  font-weight: var(--fonte-peso-forte);
+}
+
+.aviso--sucesso {
+  border-color: var(--cor-sucesso);
+}
+
+.aviso--sucesso .icone {
+  color: var(--cor-sucesso);
+}
+
+.aviso--alerta {
+  border-color: var(--cor-alerta);
+}
+
+.aviso--alerta .icone {
+  color: var(--cor-alerta);
+}
+
+.aviso--erro {
+  border-color: var(--cor-erro);
+}
+
+.aviso--erro .icone {
+  color: var(--cor-erro);
+}
+
+/* Etiqueta curta de situação (ex.: "PAGO", "ATRASADO"). */
+.etiqueta {
+  display: inline-block;
+  padding: var(--espaco-1) var(--espaco-2);
+  border: var(--borda-grossa) solid currentColor;
+  border-radius: var(--raio-pequeno);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-titulo);
+  line-height: var(--altura-linha-titulo);
+  text-transform: uppercase;
+}
+
+.etiqueta--sucesso {
+  color: var(--cor-sucesso);
+}
+
+.etiqueta--alerta {
+  color: var(--cor-alerta);
+}
+
+.etiqueta--erro {
+  color: var(--cor-erro);
+}
+
+/* ---------- Cabeçalho da tela ---------- */
+.cabecalho-tela {
+  margin: calc(var(--espaco-4) * -1) calc(var(--espaco-4) * -1) var(--espaco-4);
+  padding: var(--espaco-4);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+  border-bottom: var(--espaco-1) solid var(--cor-primaria);
+}
+
+.cabecalho-tela h1 {
+  margin: 0;
+}
+
+.cabecalho-tela__sub {
+  margin: var(--espaco-1) 0 0;
+  color: var(--cor-destaque-sobre-tinta);
+  font-weight: var(--fonte-peso-forte);
+}
+
+/* ---------- Barra inferior ---------- */
+.barra-inferior {
+  position: fixed;
+  inset: auto 0 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--cor-tinta);
+  z-index: 10;
+}
+
+.barra-inferior a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--espaco-1);
+  min-height: var(--altura-barra-inferior);
+  padding: var(--espaco-2) var(--espaco-1);
+  color: var(--cor-texto-sobre-tinta);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+  text-decoration: none;
+}
+
+.barra-inferior a[aria-current='page'] {
+  color: var(--cor-destaque-sobre-tinta);
+  box-shadow: inset 0 var(--espaco-1) 0 var(--cor-primaria);
+}
+
+.barra-inferior a:focus-visible {
+  outline-color: var(--cor-primaria);
+  outline-offset: -4px;
+}
+
+body:has(.barra-inferior) {
+  padding-bottom: calc(var(--altura-barra-inferior) + var(--espaco-6) + env(safe-area-inset-bottom));
+}
+
+/* ---------- Ícone ---------- */
+/* Ícones de traço (lucide ou desenho próprio), nunca emoji. Herdam a cor do texto. */
+.icone {
+  flex: none;
+  width: var(--icone);
+  height: var(--icone);
+  stroke: currentColor;
+  stroke-width: var(--icone-traco);
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  fill: none;
+}
+
+/* ---------- Progresso da obra ---------- */
+.progresso {
+  height: var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie);
+  overflow: hidden;
+}
+
+.progresso__barra {
+  height: 100%;
+  background: var(--cor-primaria);
+  border-right: var(--borda-grossa) solid var(--cor-borda-forte);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botao:active,
+  a.card:active {
+    transform: none;
+  }
+}

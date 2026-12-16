@@ -1,7 +1,9 @@
 @import './tokens.css';
+@import './componentes.css';
 
 /* Mobile-first: o padrão é a tela do celular; telas maiores só ganham margem.
-   Aqui não entra valor solto: tudo vem de tokens.css. */
+   Aqui não entra valor solto: tudo vem de tokens.css. Os padrões abaixo valem
+   para os elementos puros; as classes de componente ficam em componentes.css. */
 *,
 *::before,
 *::after {
@@ -14,6 +16,7 @@
   line-height: var(--altura-linha);
   color: var(--cor-texto);
   background: var(--cor-fundo);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -23,14 +26,27 @@ body {
   margin-inline: auto;
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--fonte-titulo);
+  font-weight: var(--fonte-peso-titulo);
+  line-height: var(--altura-linha-titulo);
+  text-transform: uppercase;
+  margin-block: var(--espaco-4) var(--espaco-3);
+}
+
 h1 {
   font-size: var(--fonte-tamanho-titulo);
-  margin-block: var(--espaco-4);
+}
+
+h2 {
+  font-size: var(--fonte-tamanho-grande);
 }
 
 form {
   display: grid;
-  gap: var(--espaco-3);
+  gap: var(--espaco-4);
 }
 
 label {
@@ -40,6 +56,8 @@ label {
 }
 
 input,
+select,
+textarea,
 button {
   font: inherit;
   min-height: var(--alvo-de-toque);
@@ -47,30 +65,82 @@ button {
   border-radius: var(--raio-medio);
 }
 
-input {
-  box-shadow: var(--sombra-pequena);
-  border: var(--borda-fina) solid var(--cor-borda);
+input,
+select,
+textarea {
+  border: var(--borda-grossa) solid var(--cor-borda);
   background: var(--cor-superficie);
   color: var(--cor-texto);
   font-weight: var(--fonte-peso-normal);
 }
 
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--cor-borda-forte);
+}
+
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border: var(--borda-erro) solid var(--cor-erro);
+}
+
+/* Todo botão puro já sai como o botão principal (.botao em componentes.css). */
 button {
-  border: 0;
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
   background: var(--cor-primaria);
   color: var(--cor-texto-sobre-primaria);
-  font-weight: var(--fonte-peso-forte);
+  box-shadow: var(--sombra-media);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-grande);
+  font-weight: var(--fonte-peso-titulo);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+button:active {
+  background: var(--cor-primaria-pressionada);
+  box-shadow: none;
+  transform: translateY(2px);
+}
+
+button:disabled {
+  border-style: dashed;
+  border-color: var(--cor-borda);
+  background: var(--cor-superficie-desativada);
+  color: var(--cor-texto-suave);
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
 }
 
 :focus-visible {
-  outline: 2px solid var(--cor-foco);
+  outline: var(--contorno-foco) solid var(--cor-foco);
   outline-offset: 2px;
 }
 
 a {
-  color: var(--cor-primaria);
+  color: var(--cor-texto);
+  font-weight: var(--fonte-peso-forte);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
 .erro {
   color: var(--cor-erro);
+  font-weight: var(--fonte-peso-forte);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  button:active {
+    transform: none;
+  }
 }

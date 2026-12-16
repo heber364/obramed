@@ -21,6 +21,53 @@ function valorDoToken(nome: string): string | undefined {
   return css.match(new RegExp(`${nome}:\\s*([^;]+);`))?.[1]?.trim();
 }
 
+// Luminância relativa e contraste como o WCAG 2.1 define.
+function canal(hex: string, inicio: number): number {
+  const c = parseInt(hex.slice(inicio, inicio + 2), 16) / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function luminancia(hex: string): number {
+  return 0.2126 * canal(hex, 1) + 0.7152 * canal(hex, 3) + 0.0722 * canal(hex, 5);
+}
+
+function contraste(frente: string, fundo: string): number {
+  const [a, b] = [luminancia(frente), luminancia(fundo)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+function cor(nome: string): string {
+  const valor = valorDoToken(nome);
+  if (!valor || !/^#[0-9a-f]{6}$/i.test(valor)) throw new Error(`${nome} precisa ser hex de 6 dígitos`);
+  return valor;
+}
+
+// Pares que aparecem nas telas. Texto pede 4,5:1; borda de controle e foco, 3:1.
+const PARES_DE_TEXTO: [string, string][] = [
+  ['--cor-texto-sobre-primaria', '--cor-primaria'],
+  ['--cor-texto-sobre-primaria', '--cor-primaria-pressionada'],
+  ['--cor-texto', '--cor-fundo'],
+  ['--cor-texto', '--cor-superficie'],
+  ['--cor-texto', '--cor-destaque-suave'],
+  ['--cor-texto-suave', '--cor-fundo'],
+  ['--cor-texto-suave', '--cor-superficie'],
+  ['--cor-texto-suave', '--cor-superficie-desativada'],
+  ['--cor-texto-sobre-tinta', '--cor-tinta'],
+  ['--cor-destaque-sobre-tinta', '--cor-tinta'],
+  ['--cor-sucesso', '--cor-fundo'],
+  ['--cor-sucesso', '--cor-superficie'],
+  ['--cor-alerta', '--cor-fundo'],
+  ['--cor-alerta', '--cor-superficie'],
+  ['--cor-erro', '--cor-fundo'],
+  ['--cor-erro', '--cor-superficie'],
+];
+const PARES_DE_CONTORNO: [string, string][] = [
+  ['--cor-borda', '--cor-fundo'],
+  ['--cor-borda', '--cor-superficie'],
+  ['--cor-foco', '--cor-fundo'],
+  ['--cor-foco', '--cor-primaria'],
+];
+
 describe('tokens de design', () => {
   it('nenhuma cor solta fora de tokens.css e tema.ts', () => {
     const permitidos = new Set([TOKENS, path.join(SRC, 'app', 'tema.ts')]);
@@ -40,5 +87,13 @@ describe('tokens de design', () => {
     for (const nome of ['--cor-primaria', '--fonte-base', '--espaco-4', '--raio-medio']) {
       expect(valorDoToken(nome), nome).toBeTruthy();
     }
+  });
+
+  it.each(PARES_DE_TEXTO)('texto %s sobre %s tem contraste de pelo menos 4,5:1', (frente, fundo) => {
+    expect(contraste(cor(frente), cor(fundo))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(PARES_DE_CONTORNO)('contorno %s sobre %s tem contraste de pelo menos 3:1', (frente, fundo) => {
+    expect(contraste(cor(frente), cor(fundo))).toBeGreaterThanOrEqual(3);
   });
 });

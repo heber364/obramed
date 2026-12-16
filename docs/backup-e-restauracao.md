@@ -96,7 +96,8 @@ provedor num banco novo e copiar só as linhas afetadas.
 
 Para o Héber escolher (nenhum foi contratado):
 
-- Postgres 16 ou mais novo.
+- Postgres 18 ou mais novo, a mesma versão de produção (o `pg_dump` e o
+  `pg_restore` precisam ser da mesma versão do servidor ou mais novos).
 - PITR, com a janela informada no plano.
 - Permitir criar papéis com `BYPASSRLS` (para o login de backup) ou um papel
   equivalente.

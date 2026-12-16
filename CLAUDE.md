@@ -12,7 +12,7 @@ uma **empresa**; os dados de uma empresa nunca podem aparecer para outra.
 
 ## Stack
 
-Next.js (App Router) com TypeScript estrito, Postgres 16 com Row Level
+Next.js (App Router) com TypeScript estrito, Postgres 18 com Row Level
 Security, Kysely, zod, Vitest e PWA. Hospedagem por enquanto na Vercel (app) e
 no Neon (Postgres); o plano futuro é uma VPS. O porquê de cada escolha está em
 [docs/arquitetura.md](docs/arquitetura.md).

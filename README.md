@@ -9,13 +9,17 @@ Precisa de Node 22 e Docker.
 
 ```bash
 cp .env.example .env        # troque as senhas de exemplo
-docker compose up -d        # Postgres 16 local, com o banco obramed_teste
+docker compose up -d        # Postgres 18 local, com o banco obramed_teste
 npm install
 npm run db:migrar
 npm run dev
 ```
 
 Abra http://localhost:3000 e crie uma conta.
+
+Se você já tinha subido o banco local no Postgres 16, o volume antigo não abre
+no 18. Como ele só tem dados de teste, apague e recrie: `docker compose down -v`
+e depois `docker compose up -d` (o `-v` apaga o banco local).
 
 ## Testes
 

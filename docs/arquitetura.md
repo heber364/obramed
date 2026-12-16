@@ -8,7 +8,7 @@ decisão mudar, atualize aqui no mesmo PR.
 | Peça            | Escolha                                                              | Por quê                                                                                                                                       |
 | --------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | App             | Next.js (App Router) com TypeScript estrito                          | Front e back no mesmo projeto, Server Actions com proteção de CSRF embutida, um só deploy.                                                    |
-| Banco           | Postgres 16                                                          | Row Level Security nativo, transações, maturidade.                                                                                            |
+| Banco           | Postgres 18                                                          | Row Level Security nativo, transações, maturidade.                                                                                            |
 | Acesso ao banco | Kysely + `pg`                                                        | SQL tipado sem esconder o SQL. Dá para ver exatamente o que vai para o banco, o que ajuda a revisar segurança.                                |
 | Migrações       | Arquivos `.sql` em `db/migracoes`, aplicados por `scripts/migrar.ts` | RLS, políticas e permissões são SQL puro. Um gerador de ORM esconderia justamente a parte mais importante.                                    |
 | Login           | Sessão própria: Argon2id + token aleatório em cookie `httpOnly`      | Pouco código, sem dependência de terceiro para a parte mais sensível, e cada linha é explicável. Segue o guia da OWASP e o "Copenhagen Book". |
@@ -121,7 +121,7 @@ Há duas trocas diferentes, e só uma delas precisa das interfaces.
 **Neon para Postgres numa VPS (o plano atual).** É o mesmo motor de banco, então
 nenhum código muda:
 
-1. Na VPS, instalar Postgres 16 ou mais novo, criar o login da aplicação com
+1. Na VPS, instalar Postgres 18 ou mais novo, criar o login da aplicação com
    SQL e rodar `npm run db:migrar`.
 2. Copiar os dados com `pg_dump` do Neon e `pg_restore` na VPS
    (`scripts/backup.sh` e `scripts/restaurar.sh`).

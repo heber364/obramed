@@ -1,7 +1,7 @@
 # Deploy: Vercel + Neon
 
-Este é o passo a passo para colocar o OBRAMED no ar e testar no celular. Nada
-aqui foi criado ainda: cada conta, projeto, banco e deploy é decisão do Héber.
+Este é o passo a passo para colocar o OBRAMED no ar e testar no celular. Cada
+conta, projeto, banco e deploy é decisão do Héber.
 
 A escolha de hospedagem está em [arquitetura.md](arquitetura.md). Resumo: Vercel
 para o app e Neon para o banco agora, e uma VPS com Postgres no futuro. Como o
@@ -14,9 +14,12 @@ código depende de interfaces (`src/dominio`), sair do Neon para a VPS é trocar
   O plano grátis da Vercel (Hobby) é para uso pessoal e não comercial, segundo
   os termos dela: serve para testar, mas vender o OBRAMED pede outro plano ou a
   VPS. Nada aqui pressupõe plano pago.
-- **Região:** crie o banco no Neon em São Paulo (AWS `sa-east-1`) e use a região
-  de funções da Vercel em São Paulo (`gru1`). App e banco longe um do outro
-  deixam cada tela mais lenta.
+- **Região:** crie o banco em São Paulo (AWS `sa-east-1`) e use a região de
+  funções da Vercel em São Paulo (`gru1`). App e banco longe um do outro deixam
+  cada tela mais lenta.
+- **Versão:** o banco criado pela Vercel vem no Postgres 18, a versão padrão do
+  Neon, sem opção de escolher. A CI e o banco local (`docker-compose.yml`) usam
+  a mesma versão, para um teste verde valer para produção.
 - **Dados:** só dados de teste. Nada de dados reais de clientes até a política
   de backup de produção ser decidida (ela está adiada).
 
@@ -45,12 +48,23 @@ parâmetros e a conexão falhar, deixe só esse.
 
 ## Passo a passo
 
-### 1. Banco no Neon
+### 1. Banco no Neon, criado pela Vercel
 
-1. Crie o projeto no Neon, região São Paulo. O painel cria o banco `neondb` e o
-   login dono, `neondb_owner`.
-2. Abra o **SQL Editor** do Neon e crie o login da app **por SQL**, com uma
-   senha longa e aleatória (por exemplo, a saída de `openssl rand -base64 32`):
+A conta do Neon é gerenciada pela Vercel, então o banco nasce no painel da
+Vercel. Um projeto criado direto em neon.com não aparece para ela.
+
+1. Na Vercel, abra **Storage > Create Database > Neon** e escolha a região São
+   Paulo. O Neon cria o banco `neondb` e o login dono, `neondb_owner`.
+2. Se a Vercel ligar o banco a um projeto, ela cria sozinha as variáveis
+   `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PG*` e `POSTGRES_*`, todas com o
+   login dono do banco. Com esse login o RLS não vale e uma empresa veria as
+   obras das outras. Por isso, em **Storage >** o banco **> Projects**, abra o
+   menu **⋮** do projeto e escolha **Remove Project Connection**: o banco
+   continua, só as variáveis saem. A `DATABASE_URL` certa entra à mão no passo 3.
+3. Clique em **Open in Neon** (na página do banco, em Storage). No console do
+   Neon, abra o **SQL Editor** e crie o login da app **por SQL**, com uma senha
+   longa e aleatória, só com letras e números para não quebrar a URL (por
+   exemplo, a saída de `openssl rand -hex 24`):
 
    ```sql
    create role obramed_app_user login password 'COLE-A-SENHA-AQUI';
@@ -60,8 +74,9 @@ parâmetros e a conexão falhar, deixe só esse.
    `neon_superuser`, que tem BYPASSRLS. Um login assim ignoraria o isolamento
    entre empresas.
 
-3. Copie as duas URLs do painel (**Connect**): a direta com `neondb_owner` e a
-   do pooler, trocando o login e a senha por `obramed_app_user`.
+4. Copie as duas URLs do console do Neon (**Connect**): a direta com
+   `neondb_owner` (pooling desligado) e a do pooler (pooling ligado), trocando o
+   login e a senha por `obramed_app_user`.
 
 ### 2. Migrações
 
@@ -93,12 +108,13 @@ você como revisor obrigatório, para cada execução esperar o seu ok.
    framework (Next.js) é detectado sozinho. A versão do Node vem do
    `package.json`.
 2. Em **Settings > Functions**, escolha a região `gru1` (São Paulo).
-3. Em **Settings > Environment Variables**, para o ambiente **Production**:
+3. Em **Settings > Environment Variables**, confira que não sobrou nenhuma
+   variável da integração (passo 1.2) e crie, para o ambiente **Production**:
    - `DATABASE_URL`: a URL do pooler com `obramed_app_user`, marcada como
      _Sensitive_.
    - `DB_POOL_MAX`: `5`.
 4. Para o ambiente **Preview** (deploys de PR), não use o banco de produção.
-   Crie um branch de banco no Neon (por exemplo, `preview`), rode os passos 1.2
+   Crie um branch de banco no Neon (por exemplo, `preview`), rode os passos 1.3
    e 2 nele e use a URL dele. Enquanto não fizer isso, deixe `DATABASE_URL` vazia
    em Preview: o deploy de PR abre a tela, mas qualquer acesso ao banco falha,
    que é melhor do que um PR mexer nos dados de produção.

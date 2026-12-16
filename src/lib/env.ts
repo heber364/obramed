@@ -7,6 +7,16 @@ import { z } from 'zod';
 const esquema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().startsWith('postgres'),
+  // Vercel Blob privado das fotos (#13). Opcionais: sem nenhum dos dois, em
+  // produção o envio de fotos responde que ainda não está ligado.
+  BLOB_READ_WRITE_TOKEN: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  BLOB_STORE_ID: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
 });
 
 export const env = esquema.parse(process.env);

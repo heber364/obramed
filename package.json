@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
+    "@vercel/blob": "2.9.0",
     "kysely": "^0.29.9",
     "next": "^16.0.0",
     "pdfkit": "^0.21.0",
@@ -45,5 +46,10 @@
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "^4.6.6"
+    }
   }
 }

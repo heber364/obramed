@@ -64,6 +64,9 @@ jobs:
       - name: Migrações
         run: npm run db:migrar
 
+      - name: Conferir o login da aplicação (o mesmo passo do deploy)
+        run: npm run db:verificar
+
       - name: Testes (unidade e isolamento entre empresas)
         run: npm test
 

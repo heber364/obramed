@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { tema } from './tema';
 
 // Manifesto do PWA: permite instalar o OBRAMED na tela inicial do celular.
 // O service worker (uso offline) fica para depois do MVP, porque cache
@@ -12,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#f7f7f5',
-    theme_color: '#1f6f50',
+    background_color: tema.corFundo,
+    theme_color: tema.corPrimaria,
     lang: 'pt-BR',
     icons: [
       { src: '/icones/icone-192.png', sizes: '192x192', type: 'image/png' },

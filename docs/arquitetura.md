@@ -144,11 +144,14 @@ revisão de segurança dedicada.
 
 ## Neon e Vercel: cuidados
 
+O passo a passo está em [deploy.md](deploy.md); aqui fica o porquê.
+
 - **Login da aplicação criado por SQL**, não pelo painel do Neon:
   `create role obramed_app_user login password '...'`. Depois de migrar,
   conferir que ele não tem BYPASSRLS
   (`select rolbypassrls from pg_roles where rolname = 'obramed_app_user'`
-  precisa dar `false`). O teste de isolamento confere isso também.
+  precisa dar `false`). O `npm run db:verificar` confere isso, inclusive o que o
+  login herda de outros papéis.
 - **Conexão pelo pooler do Neon** (o endereço com `-pooler`), porque cada
   função da Vercel abre conexões. Nosso contexto de empresa usa
   `set_config(..., true)`, que vale só dentro da transação, e por isso funciona

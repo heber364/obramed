@@ -24,6 +24,7 @@ cp .env.example .env          # e preencha as senhas locais
 docker compose up -d          # Postgres local
 npm install
 npm run db:migrar             # aplica as migrações no banco do .env
+npm run db:verificar          # confere que o login da app não ignora o RLS
 npm run dev                   # http://localhost:3000
 npm run lint && npm run typecheck && npm test
 ```
@@ -43,6 +44,7 @@ npm test
 db/migracoes/      SQL das migrações (só se cria arquivo novo, nunca se edita um aplicado)
 scripts/           migrar, backup e restaurar
 src/app/           páginas e Server Actions (rotas do Next)
+src/app/tokens.css tokens de design: cores, fontes, espaços, raios, sombras
 src/auth/          login, sessão, senha, limite de tentativas
 src/dominio/       entidades e interfaces de dados (portas); nada de banco aqui
 src/infra/dados.ts escolhe o adaptador de dados (hoje, Postgres)
@@ -51,9 +53,27 @@ src/infra/memoria  adaptador em memória (testes)
 tests/contrato/    testes que todo adaptador de dados precisa passar
 tests/unit/        testes sem banco
 tests/integracao/  testes com Postgres de verdade (isolamento entre empresas)
-docs/              arquitetura, segurança, backup e restauração
+docs/              arquitetura, segurança, deploy, backup e restauração
 .claude/agents/    papéis dos agentes do time
 ```
+
+## Estilo e tokens de design
+
+- CSS puro, sem Tailwind. Toda cor, fonte, espaçamento, raio e sombra vem de
+  `var(--...)` definido em `src/app/tokens.css`. Os nomes são semânticos e em
+  português (`--cor-primaria`, `--espaco-4`). Um teste falha se aparecer cor
+  solta fora de `tokens.css` e `src/app/tema.ts`.
+- O design define os valores; o código usa os nomes. Trocar a paleta é mudar
+  só `tokens.css` (e as duas cores espelhadas em `tema.ts`).
+- Fontes só via `next/font`, para serem servidas pelo próprio app.
+- Campo e botão têm no mínimo 48 px de altura (`--alvo-de-toque`).
+
+## Deploy
+
+Passo a passo em [docs/deploy.md](docs/deploy.md). Antes de cada deploy:
+migração compatível com o código anterior, `npm run db:migrar` com o host
+direto e `npm run db:verificar` com o login da app. O login dono das tabelas
+nunca vai para a Vercel.
 
 ## Regras de segurança (inegociáveis)
 

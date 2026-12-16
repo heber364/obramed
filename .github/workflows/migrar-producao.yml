@@ -1,0 +1,44 @@
+name: Migrar banco de produção
+
+# Só roda quando alguém aperta "Run workflow" na aba Actions. Nunca roda sozinho
+# num push. O ambiente "producao" guarda os segredos e pode exigir aprovação do
+# Héber antes de cada execução (Settings > Environments > producao).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrar-producao
+  cancel-in-progress: false
+
+jobs:
+  migrar:
+    name: Migrações e conferência do login da app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: producao
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      - name: Instalar dependências
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-fund; fi
+
+      - name: Migrações (host direto do Neon, login dono das tabelas)
+        run: npm run db:migrar
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          DB_APP_LOGIN: ${{ vars.DB_APP_LOGIN }}
+
+      - name: Conferir o login da aplicação (sem BYPASSRLS, não é dono)
+        run: npm run db:verificar
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

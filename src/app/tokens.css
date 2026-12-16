@@ -1,0 +1,55 @@
+/*
+ * Tokens de design do OBRAMED: o único lugar com cores, fontes, espaçamentos,
+ * raios e tamanhos. O resto do CSS usa só var(--...), e um teste
+ * (tests/unit/tokens.test.ts) falha se aparecer cor solta fora daqui.
+ *
+ * Os valores abaixo são PROVISÓRIOS e neutros. Quando o design entregar a
+ * paleta, as fontes e os componentes, trocamos os valores aqui e as telas
+ * mudam juntas. Os NOMES são o contrato: renomear um token é mudança de
+ * código, trocar o valor não é.
+ *
+ * Se mudar --cor-primaria ou --cor-fundo, atualize também src/app/tema.ts
+ * (a barra do navegador e o ícone instalado não leem CSS).
+ */
+:root {
+  /* Cores */
+  --cor-primaria: #334155;
+  --cor-texto-sobre-primaria: #ffffff;
+  --cor-texto: #1f2328;
+  --cor-texto-suave: #59636e;
+  --cor-fundo: #f6f7f8;
+  --cor-superficie: #ffffff;
+  --cor-borda: #c9ced4;
+  --cor-erro: #b3261e;
+  --cor-foco: #2563eb;
+
+  /* Tipografia */
+  /* --fonte-carregada vem do next/font em layout.tsx (a fonte é baixada no
+     build e servida pelo próprio app, sem chamar o Google no celular). */
+  --fonte-base: var(--fonte-carregada), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --fonte-tamanho-base: 1rem;
+  --fonte-tamanho-titulo: 1.5rem;
+  --fonte-peso-normal: 400;
+  --fonte-peso-forte: 600;
+  --altura-linha: 1.5;
+
+  /* Espaçamento (escala de 4 px) */
+  --espaco-1: 0.25rem;
+  --espaco-2: 0.5rem;
+  --espaco-3: 0.75rem;
+  --espaco-4: 1rem;
+  --espaco-6: 1.5rem;
+
+  /* Raio dos cantos */
+  --raio-pequeno: 4px;
+  --raio-medio: 8px;
+
+  /* Sombras */
+  --sombra-pequena: 0 1px 2px #0000001a;
+  --sombra-media: 0 2px 8px #00000024;
+
+  /* Tamanhos */
+  --largura-conteudo: 32rem;
+  --alvo-de-toque: 48px; /* mínimo confortável para o dedo */
+  --borda-fina: 1px;
+}

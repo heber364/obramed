@@ -30,7 +30,12 @@
    log), com alerta de erro.
 7. **IP real atrás do proxy:** confirmar qual cabeçalho o provedor de hospedagem
    garante antes de confiar no limite por IP.
-8. **Proteção da branch `main`:** exigir PR, CI verde e revisão antes do merge.
+8. **Proteção da branch `main`:** o plano grátis do GitHub não protege branch
+   em repositório privado. Hoje o merge automático
+   (`.github/workflows/merge-automatico.yml`) só entra com CI verde e segura
+   as partes sensíveis com o rótulo `precisa-heber`, mas não impede um push
+   direto. Antes de cliente real: GitHub Pro ou repositório público, com
+   proteção da main exigindo PR e CI verde.
 
 ## Regras para quem escreve código
 

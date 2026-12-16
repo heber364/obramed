@@ -144,11 +144,27 @@ empresa no adaptador vira a única proteção. Detalhes em
 4. O **arquiteto** revisa todo PR, com foco em segurança, banco, isolamento
    entre empresas e risco de perda de dados. Ele aponta o problema e devolve
    para quem abriu o PR; não escreve a feature.
-5. O **Héber** aprova e faz o merge. Deploy em produção e qualquer uso de dados
-   reais são decisões só dele.
+5. O **merge é automático** quando a CI do PR fica verde (decisão do Héber em
+   16/12/2026, para acelerar o começo). O workflow
+   `.github/workflows/merge-automatico.yml` faz o squash na main e apaga a
+   branch, e a Vercel publica em produção.
+6. **Partes sensíveis esperam o Héber.** PR que mexe em migração
+   (`db/migracoes/`), login e sessões (`src/auth/`), isolamento entre empresas
+   (`src/infra/`, `tests/integracao/`, `tests/contrato/`), scripts de banco,
+   CI (`.github/`), regras dos agentes (`CLAUDE.md`, `.claude/`), dependências
+   (`package.json`, lockfile), `next.config` ou `src/lib/env.ts` ganha o
+   rótulo `precisa-heber` e só entra com o merge dele. O mesmo rótulo, posto à
+   mão, segura qualquer PR. Deploy em produção com dados reais e qualquer uso
+   de dados reais são decisões só dele.
 
-Nenhum agente faz merge, deploy em produção, muda configuração do repositório
-ou recebe chaves de produção.
+Nenhum agente faz merge à mão, deploy em produção, muda configuração do
+repositório ou recebe chaves de produção.
+
+**Limite do merge automático:** o repositório é privado no plano grátis do
+GitHub, que não tem proteção de branch nem o merge automático nativo. Por isso
+o merge é feito pelo workflow, e um push direto na main não é bloqueado:
+agentes sempre abrem PR. A revisão do arquiteto pode chegar depois do merge num
+PR não sensível; problema encontrado assim vira um PR de correção na hora.
 
 Os papéis completos estão em [.claude/agents/](.claude/agents/). O agente de
 marketing trabalha num canal próprio, fora do repositório.
@@ -159,4 +175,5 @@ marketing trabalha num canal próprio, fora do repositório.
 - CI verde.
 - Regras de segurança acima seguidas.
 - Documentação atualizada quando uma decisão mudou.
-- Revisado pelo arquiteto e aprovado pelo Héber.
+- Revisado pelo arquiteto. Com o rótulo `precisa-heber`, aprovado e mergeado
+  pelo Héber.

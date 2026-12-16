@@ -51,3 +51,119 @@ export function IconeErro() {
     </Svg>
   );
 }
+
+// ---------- Feature 2: receitas e despesas ----------
+
+export function IconeFechar() {
+  return (
+    <Svg>
+      <path d="M5 5l14 14M19 5 5 19" />
+    </Svg>
+  );
+}
+
+export function IconeAvancar() {
+  return (
+    <Svg>
+      <path d="M9 5l7 7-7 7" />
+    </Svg>
+  );
+}
+
+export function IconeInicio() {
+  return (
+    <Svg>
+      <path d="M3 11 12 4l9 7M6 9v11h12V9M10 20v-6h4v6" />
+    </Svg>
+  );
+}
+
+export function IconeDinheiro() {
+  return (
+    <Svg>
+      <path d="M3 6h18v12H3zM7 12h.5M16.5 12h.5" />
+      <path d="M12 9v6M10 10.5h3.5M10.5 13.5H14" />
+    </Svg>
+  );
+}
+
+export function IconeMais() {
+  return (
+    <Svg>
+      <path d="M12 4v16M4 12h16" />
+    </Svg>
+  );
+}
+
+export function IconeApagar() {
+  return (
+    <Svg>
+      <path d="M8 5h13v14H8l-6-7zM11 9l6 6M17 9l-6 6" />
+    </Svg>
+  );
+}
+
+export function IconeCalendario() {
+  return (
+    <Svg>
+      <path d="M3 5h18v16H3zM3 10h18M8 2v5M16 2v5" />
+    </Svg>
+  );
+}
+
+export function IconeMaterial() {
+  return (
+    <Svg>
+      <path d="M3 8h8v5H3zM13 8h8v5h-8zM8 13h8v5H8zM3 18h3M18 18h3" />
+    </Svg>
+  );
+}
+
+export function IconeMaoDeObra() {
+  return (
+    <Svg>
+      <path d="M4 16a8 8 0 0 1 16 0M2 16h20v3H2zM10 8V5h4v3" />
+    </Svg>
+  );
+}
+
+export function IconeProjeto() {
+  return (
+    <Svg>
+      <path d="M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h8" />
+    </Svg>
+  );
+}
+
+export function IconeEquipamento() {
+  return (
+    <Svg>
+      <path d="M14 4a4 4 0 0 0 5 5l-9 9-3 1 1-3 9-9" />
+      <path d="M3 21l4-4" />
+    </Svg>
+  );
+}
+
+export function IconeOutros() {
+  return (
+    <Svg>
+      <path d="M5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2z" />
+    </Svg>
+  );
+}
+
+export function IconeCaixa() {
+  return (
+    <Svg>
+      <path d="M3 9 12 4l9 5M4 9h16M6 9v8M10 9v8M14 9v8M18 9v8M3 20h18" />
+    </Svg>
+  );
+}
+
+export function IconeCarteira() {
+  return (
+    <Svg>
+      <path d="M3 6h15v3M3 6v14h18V9H3M16 14h2" />
+    </Svg>
+  );
+}

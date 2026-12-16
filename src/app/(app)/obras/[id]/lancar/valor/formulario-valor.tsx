@@ -7,7 +7,7 @@ import { IconeApagar, IconeCalendario, IconeErro, IconeFechar, IconeVoltar } fro
 import type { Categoria, TipoDeLancamento } from '@/dominio/entidades';
 import { formatarData } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
-import { lancar, type EstadoDoLancamento } from '../../dinheiro/acoes';
+import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../dinheiro/acoes';
 import { IconeDaCategoria } from '../../icone-da-categoria';
 import { aplicarTecla, ehTecla, type Tecla } from '../teclado';
 
@@ -37,21 +37,31 @@ function rotuloDaData(data: string, hoje: string): string {
   return data === hoje ? `Hoje, ${data.slice(8, 10)}/${data.slice(5, 7)}` : formatarData(data);
 }
 
+/** Lançamento que está sendo editado. Sem isto, a tela lança um novo. */
+export interface Edicao {
+  id: string;
+  valorCentavos: number;
+  data: string;
+  descricao: string | null;
+}
+
 export function FormularioDeValor({
   obraId,
   tipo,
   categoria,
   rotuloDaCategoria,
   hoje,
+  edicao,
 }: {
   obraId: string;
   tipo: TipoDeLancamento;
   categoria: Categoria;
   rotuloDaCategoria: string;
   hoje: string;
+  edicao?: Edicao;
 }) {
-  const [centavos, setCentavos] = useState(0);
-  const [data, setData] = useState(hoje);
+  const [centavos, setCentavos] = useState(edicao?.valorCentavos ?? 0);
+  const [data, setData] = useState(edicao?.data ?? hoje);
   const formRef = useRef<HTMLFormElement>(null);
   const dataRef = useRef<HTMLInputElement>(null);
 
@@ -59,7 +69,8 @@ export function FormularioDeValor({
     async (anterior: Estado, form: FormData): Promise<Estado> => {
       const tentativa = anterior.tentativa + 1;
       try {
-        return { ...(await lancar({}, form)), tentativa };
+        const acao = edicao ? alterarLancamento : lancar;
+        return { ...(await acao({}, form)), tentativa };
       } catch (erro) {
         // O redirect depois de salvar chega como exceção do Next: deixa passar.
         unstable_rethrow(erro);
@@ -69,7 +80,14 @@ export function FormularioDeValor({
     { tentativa: 0 },
   );
 
-  const voltarPara = `/obras/${obraId}/lancar${tipo === 'receita' ? '?tipo=receita' : ''}`;
+  // Na edição, "trocar" leva à escolha de categoria, que volta para esta tela;
+  // voltar e fechar levam ao detalhe, sem salvar.
+  const detalhe = edicao && `/obras/${obraId}/dinheiro/${edicao.id}`;
+  const trocarCategoria = edicao
+    ? `/obras/${obraId}/lancar?editar=${edicao.id}&tipo=${tipo}`
+    : `/obras/${obraId}/lancar${tipo === 'receita' ? '?tipo=receita' : ''}`;
+  const voltarPara = detalhe ?? trocarCategoria;
+  const fecharPara = detalhe ?? `/obras/${obraId}/dinheiro`;
   const zerado = centavos === 0;
   const sinal = tipo === 'receita' ? '+' : '−';
   const nomeDoTipo = tipo === 'receita' ? 'receita' : 'despesa';
@@ -111,13 +129,17 @@ export function FormularioDeValor({
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={voltarPara} aria-label="Voltar para a categoria">
+        <Link
+          className="botao-icone"
+          href={voltarPara}
+          aria-label={edicao ? 'Voltar sem salvar' : 'Voltar para a categoria'}
+        >
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{tipo === 'receita' ? 'Receita' : 'Despesa'}</h1>
+          <h1>{edicao ? `Editar ${nomeDoTipo}` : tipo === 'receita' ? 'Receita' : 'Despesa'}</h1>
         </div>
-        <Link className="botao-icone" href={`/obras/${obraId}/dinheiro`} aria-label="Fechar sem salvar">
+        <Link className="botao-icone" href={fecharPara} aria-label="Fechar sem salvar">
           <IconeFechar />
         </Link>
       </header>
@@ -130,7 +152,11 @@ export function FormularioDeValor({
           </div>
         )}
 
-        <input type="hidden" name="obraId" value={obraId} />
+        {edicao ? (
+          <input type="hidden" name="id" value={edicao.id} />
+        ) : (
+          <input type="hidden" name="obraId" value={obraId} />
+        )}
         <input type="hidden" name="tipo" value={tipo} />
         <input type="hidden" name="categoria" value={categoria} />
         <input type="hidden" name="valorCentavos" value={String(centavos)} />
@@ -138,7 +164,7 @@ export function FormularioDeValor({
         <p className="chip-escolhido">
           <IconeDaCategoria categoria={categoria} />
           <span>{rotuloDaCategoria}</span>
-          <Link href={voltarPara} aria-label={`Trocar a categoria ${rotuloDaCategoria}`}>
+          <Link href={trocarCategoria} aria-label={`Trocar a categoria ${rotuloDaCategoria}`}>
             trocar
           </Link>
         </p>
@@ -191,6 +217,7 @@ export function FormularioDeValor({
               name="descricao"
               className="campo__entrada"
               maxLength={120}
+              defaultValue={edicao?.descricao ?? ''}
               autoComplete="off"
               enterKeyHint="done"
             />
@@ -224,7 +251,9 @@ export function FormularioDeValor({
                 ? 'Digite o valor'
                 : estado.falha
                   ? 'Tentar de novo'
-                  : `Salvar ${nomeDoTipo}`}
+                  : edicao
+                    ? 'Salvar alteração'
+                    : `Salvar ${nomeDoTipo}`}
           </button>
         </div>
       </form>

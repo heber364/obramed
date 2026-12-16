@@ -62,3 +62,23 @@ export async function carregarDinheiro(
   if (!tela) notFound();
   return tela;
 }
+
+/**
+ * Um lançamento da obra ativa, da empresa da sessão. Id inválido, de outra
+ * empresa, excluído ou de outra obra dão a mesma tela "não está mais aqui".
+ */
+export async function carregarLancamento(
+  obraId: string,
+  lancamentoId: string,
+): Promise<{ obra: Obra; lancamento: Lancamento }> {
+  const sessao = await exigirSessao();
+  const achado = await dados().naEmpresa(sessao, async (repos) => {
+    const obra = await repos.obras.buscar(obraId);
+    if (!obra || obra.arquivadaEm) return undefined;
+    const lancamento = await repos.lancamentos.buscar(lancamentoId);
+    if (!lancamento || lancamento.obraId !== obra.id) return undefined;
+    return { obra, lancamento };
+  });
+  if (!achado) notFound();
+  return achado;
+}

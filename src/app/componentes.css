@@ -942,6 +942,21 @@ button.cabecalho-tela__link:active {
   gap: 0;
 }
 
+/* Linha da lista que abre o detalhe. */
+.lancamento--link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lancamento--link:active {
+  background: var(--cor-destaque-suave);
+}
+
+.lancamento--link:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--borda-grossa);
+}
+
 .lancamento__texto {
   min-width: 0;
 }

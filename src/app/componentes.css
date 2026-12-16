@@ -1358,3 +1358,124 @@ a.etapas__item:focus-visible {
 .vazio--avanco .vazio__titulo {
   text-transform: uppercase;
 }
+
+/* ---------- Editar etapas (feature 6, issue #16) ---------- */
+
+/* Uma linha por etapa: setas, nome, peso e lixeira. Sem arrastar. */
+.editor-etapas {
+  display: grid;
+  gap: var(--espaco-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editor-etapas__linha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'setas nome lixeira'
+    'setas peso lixeira';
+  gap: var(--espaco-2) var(--espaco-3);
+  align-items: center;
+  padding: var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+}
+
+.editor-etapas__setas {
+  grid-area: setas;
+  display: grid;
+  gap: var(--espaco-2);
+}
+
+.editor-etapas__seta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--alvo-de-toque);
+  min-height: var(--alvo-de-toque);
+  padding: 0;
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: transparent;
+  box-shadow: none;
+  color: var(--cor-texto);
+}
+
+.editor-etapas__seta:disabled {
+  border-color: var(--cor-divisoria);
+  color: var(--cor-texto-suave);
+}
+
+.editor-etapas__nome {
+  grid-area: nome;
+  display: grid;
+  gap: var(--espaco-1);
+}
+
+.editor-etapas__peso {
+  grid-area: peso;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.editor-etapas__peso .campo__entrada {
+  width: calc(var(--alvo-de-toque) * 2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-etapas__peso .campo__erro {
+  flex-basis: 100%;
+}
+
+.editor-etapas__linha > .botao-icone {
+  grid-area: lixeira;
+}
+
+/* A soma dos pesos fica no rodapé, junto do Salvar. */
+.barra-acoes--soma {
+  grid-auto-flow: row;
+}
+
+.soma-pesos {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--espaco-1) var(--espaco-3);
+  align-items: center;
+}
+
+.soma-pesos__rotulo {
+  font-weight: var(--fonte-peso-forte);
+}
+
+.soma-pesos__total {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: var(--fonte-tamanho-grande);
+  font-weight: var(--fonte-peso-forte);
+  font-variant-numeric: tabular-nums;
+}
+
+.soma-pesos--ok .soma-pesos__total {
+  color: var(--cor-sucesso);
+}
+
+.soma-pesos--erro .soma-pesos__total {
+  color: var(--cor-erro);
+}
+
+.soma-pesos__aviso {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--espaco-2);
+  align-items: flex-start;
+  color: var(--cor-alerta);
+  font-size: var(--fonte-tamanho-pequeno);
+}

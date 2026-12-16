@@ -191,3 +191,27 @@ export function IconeHistorico() {
     </Svg>
   );
 }
+
+export function IconeLixeira() {
+  return (
+    <Svg>
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+    </Svg>
+  );
+}
+
+export function IconeSubir() {
+  return (
+    <Svg>
+      <path d="M6 15l6-6 6 6" />
+    </Svg>
+  );
+}
+
+export function IconeDescer() {
+  return (
+    <Svg>
+      <path d="M6 9l6 6 6-6" />
+    </Svg>
+  );
+}

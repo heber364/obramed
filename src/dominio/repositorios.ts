@@ -2,11 +2,15 @@ import type {
   AlteracaoDeLancamento,
   AlteracaoDeObra,
   ContextoEmpresa,
+  Etapa,
+  EtapaNaLista,
   FiltroDeLancamentos,
   Lancamento,
+  MudancaDeAndamento,
   NovaObra,
   NovoLancamento,
   Obra,
+  ResultadoDoAndamento,
   Sessao,
   TotalPorCategoria,
   Usuario,
@@ -77,10 +81,38 @@ export interface LancamentosRepositorio {
   totaisPorCategoria(filtro: FiltroDeLancamentos): Promise<TotalPorCategoria[]>;
 }
 
+/** Etapas da obra e o histórico do andamento de cada uma. */
+export interface EtapasRepositorio {
+  /** Etapas ativas da obra, na ordem. Obra de outra empresa volta vazia. */
+  listar(obraId: string): Promise<Etapa[]>;
+  /** Etapa ativa; de outra empresa ou tirada volta como undefined. */
+  buscar(id: string): Promise<Etapa | undefined>;
+  /**
+   * Grava a lista inteira, na ordem dada: atualiza nome, peso e ordem das que
+   * têm id, cria as sem id com 0% e tira (arquiva) as que ficaram de fora.
+   * undefined se a obra não é da empresa ou se algum id não é etapa ativa
+   * dessa obra; nesse caso nada muda. A soma dos pesos é conferida na regra.
+   */
+  salvarLista(obraId: string, lista: EtapaNaLista[]): Promise<Etapa[] | undefined>;
+  /**
+   * Muda o percentual e grava no histórico, com quem e quando. Com
+   * `esperado`, só grava se a etapa ainda estiver nesse valor.
+   * undefined se a etapa não existe, é de outra empresa ou foi tirada.
+   */
+  atualizarAndamento(
+    id: string,
+    percentual: number,
+    esperado?: number,
+  ): Promise<ResultadoDoAndamento | undefined>;
+  /** Do mais novo para o mais antigo. Vale também para etapa tirada. */
+  historico(etapaId: string): Promise<MudancaDeAndamento[]>;
+}
+
 /** Repositórios que só existem dentro de uma empresa. */
 export interface RepositoriosDaEmpresa {
   obras: ObrasRepositorio;
   lancamentos: LancamentosRepositorio;
+  etapas: EtapasRepositorio;
 }
 
 export interface NovaConta {

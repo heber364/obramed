@@ -96,6 +96,48 @@ export interface TotalPorCategoria {
   totalCentavos: number;
 }
 
+/** Etapa da obra (#16). Peso e percentual vão de 0 a 100. */
+export interface Etapa {
+  id: string;
+  empresaId: string;
+  obraId: string;
+  nome: string;
+  /** Posição na lista, de 0 em diante. */
+  ordem: number;
+  peso: number;
+  percentualConcluido: number;
+  alteradoPor: string | null;
+  alteradoPorNome: string | null;
+  alteradoEm: Date | null;
+}
+
+/** Uma linha da lista de etapas ao salvar. Sem id, é etapa nova (começa em 0%). */
+export interface EtapaNaLista {
+  id?: string;
+  nome: string;
+  peso: number;
+}
+
+/** Uma mudança no andamento de uma etapa. O histórico não se edita. */
+export interface MudancaDeAndamento {
+  id: string;
+  etapaId: string;
+  de: number;
+  para: number;
+  criadoPor: string | null;
+  criadoPorNome: string | null;
+  criadoEm: Date;
+}
+
+export interface ResultadoDoAndamento {
+  /**
+   * salvo: mudou e entrou no histórico. sem_mudanca: já estava nesse valor.
+   * mudou_antes: alguém mudou a etapa depois que a pessoa abriu a tela; nada foi gravado.
+   */
+  situacao: 'salvo' | 'sem_mudanca' | 'mudou_antes';
+  etapa: Etapa;
+}
+
 /** Qual empresa e qual usuário estão ativos numa operação. Vem sempre da sessão. */
 export interface ContextoEmpresa {
   empresaId: string;

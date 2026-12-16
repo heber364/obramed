@@ -1,0 +1,81 @@
+import Link from 'next/link';
+import { IconeDados, IconeOk } from '@/app/icones';
+import { hojeEmSaoPaulo } from '@/lib/datas';
+import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
+import { buscarObraAtiva } from './buscar-obra';
+
+export default async function InicioDaObra({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ criada?: string }>;
+}) {
+  const { id } = await params;
+  const obra = await buscarObraAtiva(id);
+  const { criada } = await searchParams;
+
+  const subtitulo = subtituloDaObra(obra.inicio, hojeEmSaoPaulo());
+  // Os totais chegam com a feature 2 (receitas e despesas); até lá, zerados.
+  const gasto = totalGasto(0, obra.valorPrevistoCentavos);
+  const caixa = saldo(0, 0);
+
+  return (
+    <main>
+      <header className="cabecalho-tela cabecalho-tela--com-acao">
+        <div className="cabecalho-tela__texto">
+          <h1 className="cabecalho-tela__titulo-curto">{obra.nome}</h1>
+          {subtitulo && <p className="cabecalho-tela__sub">{subtitulo}</p>}
+        </div>
+        <Link className="botao-icone" href={`/obras/${obra.id}/dados`} aria-label="Dados da obra">
+          <IconeDados />
+        </Link>
+      </header>
+
+      <div className="pilha">
+        {criada === '1' && (
+          <div className="aviso aviso--sucesso" role="status">
+            <IconeOk />
+            <p>Obra criada. Agora é só lançar.</p>
+          </div>
+        )}
+
+        <section className="card" aria-label="Avanço da obra">
+          <p className="card__rotulo">Avanço da obra</p>
+          <p className="card__numero" aria-label="sem medição">
+            —
+          </p>
+          <p className="card__legenda">O avanço aparece quando as etapas forem cadastradas.</p>
+        </section>
+
+        <section className="card" aria-label="Total gasto">
+          <div className="card__topo">
+            <p className="card__rotulo">Total gasto</p>
+            {gasto.acimaDoPrevisto && <span className="etiqueta etiqueta--alerta">Acima do previsto</span>}
+          </div>
+          <p className={`card__numero${numeroLongo(gasto.numero) ? ' card__numero--longo' : ''}`}>
+            <span className="card__cifrao">R$</span>
+            {gasto.numero}
+          </p>
+          <p className="card__legenda">{gasto.legenda}</p>
+        </section>
+
+        <section className="card card--destaque" aria-label="Saldo">
+          <div className="card__topo">
+            <p className="card__rotulo">Saldo</p>
+            {caixa.negativo && <span className="etiqueta">Negativo</span>}
+          </div>
+          <p
+            className={`card__numero${numeroLongo(caixa.numero) ? ' card__numero--longo' : ''}`}
+            aria-label={caixa.rotuloAcessivel}
+          >
+            {caixa.negativo && '−'}
+            <span className="card__cifrao">R$</span>
+            {caixa.numero}
+          </p>
+          <p className="card__legenda">{caixa.legenda}</p>
+        </section>
+      </div>
+    </main>
+  );
+}

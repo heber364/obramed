@@ -48,6 +48,7 @@ const NOMES_DOS_MESES = [
   'Dezembro',
 ];
 const DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const DIAS_DA_SEMANA_POR_EXTENSO = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 /** true se o texto é um mês AAAA-MM. */
 export function ehMesValido(texto: string): boolean {
@@ -115,4 +116,36 @@ export function diaEHora(instante: Date): string {
   }).formatToParts(instante);
   const parte = (tipo: Intl.DateTimeFormatPartTypes) => partes.find((p) => p.type === tipo)?.value ?? '';
   return `${parte('day')}/${parte('month')}, ${parte('hour')}h${parte('minute')}`;
+}
+
+/** "2026-12-15" → "15/12". */
+export function diaEMes(data: string): string {
+  return `${data.slice(8, 10)}/${data.slice(5, 7)}`;
+}
+
+/** Dia do diário na linha do tempo: "Seg · 15/12". */
+export function rotuloCurtoDoDia(data: string): string {
+  const semana = DIAS_DA_SEMANA[new Date(`${data}T00:00:00Z`).getUTCDay()] ?? '';
+  return `${semana} · ${diaEMes(data)}`;
+}
+
+/** Botão de data do formulário: "Hoje · Terça, 16/12", "Ontem · Segunda, 15/12" ou "Domingo, 14/12". */
+export function rotuloLongoDoDia(data: string, hoje: string): string {
+  const semana = DIAS_DA_SEMANA_POR_EXTENSO[new Date(`${data}T00:00:00Z`).getUTCDay()] ?? '';
+  const texto = `${semana}, ${diaEMes(data)}`;
+  if (data === hoje) return `Hoje · ${texto}`;
+  const dias = (Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${data}T00:00:00Z`)) / 86_400_000;
+  return dias === 1 ? `Ontem · ${texto}` : texto;
+}
+
+/** Hora no fuso de São Paulo, como na placa: "17h40". */
+export function horaEmSaoPaulo(momento: Date): string {
+  const partes = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: FUSO,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(momento);
+  const parte = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? '00';
+  return `${parte('hour')}h${parte('minute')}`;
 }

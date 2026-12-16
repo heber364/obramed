@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { NovoLancamento, TotalPorCategoria } from '@/dominio/entidades';
+import type { NovoLancamento, NovoRegistroDoDiario, TotalPorCategoria } from '@/dominio/entidades';
 import type { Dados, NovaConta } from '@/dominio/repositorios';
 
 function novaConta(): NovaConta {
@@ -558,6 +558,171 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         expect(await d.naEmpresa(ctxA, (r) => r.etapas.buscar('1 or 1=1'))).toBeUndefined();
         expect(await d.naEmpresa(ctxA, (r) => r.etapas.atualizarAndamento('x', 10))).toBeUndefined();
         expect(await d.naEmpresa(ctxA, (r) => r.etapas.historico('x'))).toEqual([]);
+      });
+    });
+    describe('diário', () => {
+      async function obraComDuasEmpresas(d: Dados) {
+        const a = novaConta();
+        const b = novaConta();
+        await d.criarConta(a);
+        await d.criarConta(b);
+        const ctxA = { empresaId: a.empresaId, usuarioId: a.usuarioId };
+        const ctxB = { empresaId: b.empresaId, usuarioId: b.usuarioId };
+        const obra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Obra da A' }));
+        const obraDaB = await d.naEmpresa(ctxB, (r) => r.obras.criar({ nome: 'Obra da B' }));
+        return { a, ctxA, ctxB, obra, obraDaB };
+      }
+
+      const dia = (obraId: string, data = '2026-12-15'): NovoRegistroDoDiario => ({
+        obraId,
+        data,
+        clima: 'sol',
+        equipe: 6,
+        servicos: 'Concretagem da laje do 2º andar',
+      });
+
+      it('registra o dia e acha pela data, com quem registrou', async () => {
+        const d = criar();
+        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
+        const r = await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(obra.id)));
+        expect(r).toMatchObject({
+          situacao: 'salvo',
+          registro: {
+            obraId: obra.id,
+            empresaId: a.empresaId,
+            data: '2026-12-15',
+            clima: 'sol',
+            equipe: 6,
+            servicos: 'Concretagem da laje do 2º andar',
+            criadoPor: a.usuarioId,
+            criadoPorNome: 'Pessoa de teste',
+            alteradoEm: null,
+          },
+        });
+        const achado = await d.naEmpresa(ctxA, (repos) => repos.diario.buscarPorData(obra.id, '2026-12-15'));
+        expect(achado).toEqual(r?.situacao === 'salvo' ? r.registro : undefined);
+        expect(
+          await d.naEmpresa(ctxA, (repos) => repos.diario.buscarPorData(obra.id, '2026-12-14')),
+        ).toBeUndefined();
+      });
+
+      it('segundo registro no mesmo dia volta dia já registrado e não grava', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(obra.id)));
+        const segundo = await d.naEmpresa(ctxA, (repos) =>
+          repos.diario.criar({ ...dia(obra.id), clima: 'chuva', servicos: 'Outro texto' }),
+        );
+        expect(segundo).toEqual({ situacao: 'dia_ja_registrado' });
+        const lista = await d.naEmpresa(ctxA, (repos) => repos.diario.listar(obra.id));
+        expect(lista).toHaveLength(1);
+        expect(lista[0]).toMatchObject({ clima: 'sol' });
+      });
+
+      it('a mesma data pode ter registro em obras diferentes', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        const outra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Outra obra' }));
+        await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(obra.id)));
+        expect(await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(outra.id)))).toMatchObject({
+          situacao: 'salvo',
+        });
+      });
+
+      it('lista do dia mais novo para o mais antigo, de 20 em 20, e carrega mais antes de uma data', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        await d.naEmpresa(ctxA, async (repos) => {
+          for (let i = 1; i <= 25; i++)
+            await repos.diario.criar(dia(obra.id, `2026-11-${String(i).padStart(2, '0')}`));
+        });
+        const primeira = await d.naEmpresa(ctxA, (repos) => repos.diario.listar(obra.id));
+        expect(primeira).toHaveLength(20);
+        expect(primeira[0]?.data).toBe('2026-11-25');
+        expect(primeira[19]?.data).toBe('2026-11-06');
+        const resto = await d.naEmpresa(ctxA, (repos) =>
+          repos.diario.listar(obra.id, { antesDe: primeira[19]!.data }),
+        );
+        expect(resto.map((r) => r.data)).toEqual([
+          '2026-11-05',
+          '2026-11-04',
+          '2026-11-03',
+          '2026-11-02',
+          '2026-11-01',
+        ]);
+        expect(await d.naEmpresa(ctxA, (repos) => repos.diario.listar(obra.id, { limite: 3 }))).toHaveLength(
+          3,
+        );
+      });
+
+      it('altera só os campos enviados e guarda quem alterou', async () => {
+        const d = criar();
+        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
+        const r = await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(obra.id)));
+        const id = r?.situacao === 'salvo' ? r.registro.id : '';
+        const alterado = await d.naEmpresa(ctxA, (repos) => repos.diario.alterar(id, { equipe: 8 }));
+        expect(alterado).toMatchObject({
+          situacao: 'salvo',
+          registro: { equipe: 8, clima: 'sol', alteradoPor: a.usuarioId, alteradoPorNome: 'Pessoa de teste' },
+        });
+        expect(alterado?.situacao === 'salvo' && alterado.registro.alteradoEm).toBeInstanceOf(Date);
+      });
+
+      it('trocar para uma data que já tem registro volta dia já registrado e não muda nada', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(obra.id, '2026-12-14')));
+        const r = await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(obra.id, '2026-12-15')));
+        const id = r?.situacao === 'salvo' ? r.registro.id : '';
+        // Na mesma unidade de trabalho, para provar que a recusa não derruba o resto.
+        const { recusa, depois } = await d.naEmpresa(ctxA, async (repos) => ({
+          recusa: await repos.diario.alterar(id, { data: '2026-12-14', equipe: 1 }),
+          depois: await repos.diario.alterar(id, { equipe: 9 }),
+        }));
+        expect(recusa).toEqual({ situacao: 'dia_ja_registrado' });
+        expect(depois).toMatchObject({ situacao: 'salvo', registro: { data: '2026-12-15', equipe: 9 } });
+        expect(
+          await d.naEmpresa(ctxA, (repos) => repos.diario.buscarPorData(obra.id, '2026-12-14')),
+        ).toMatchObject({ equipe: 6 });
+      });
+
+      it('não registra em obra que não existe ou é de outra empresa', async () => {
+        const d = criar();
+        const { ctxA, obraDaB } = await obraComDuasEmpresas(d);
+        expect(await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(obraDaB.id)))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(randomUUID())))).toBeUndefined();
+      });
+
+      it('outra empresa não lê, não lista e não altera o registro', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra } = await obraComDuasEmpresas(d);
+        const r = await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia(obra.id)));
+        const id = r?.situacao === 'salvo' ? r.registro.id : '';
+        expect(await d.naEmpresa(ctxB, (repos) => repos.diario.listar(obra.id))).toEqual([]);
+        expect(
+          await d.naEmpresa(ctxB, (repos) => repos.diario.buscarPorData(obra.id, '2026-12-15')),
+        ).toBeUndefined();
+        expect(await d.naEmpresa(ctxB, (repos) => repos.diario.alterar(id, { equipe: 0 }))).toBeUndefined();
+        expect(
+          await d.naEmpresa(ctxA, (repos) => repos.diario.buscarPorData(obra.id, '2026-12-15')),
+        ).toMatchObject({ equipe: 6 });
+      });
+
+      it('ids e datas inválidos voltam vazios sem erro', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        expect(await d.naEmpresa(ctxA, (repos) => repos.diario.listar('1 or 1=1'))).toEqual([]);
+        expect(
+          await d.naEmpresa(ctxA, (repos) => repos.diario.listar(obra.id, { antesDe: "x' or '1'='1" })),
+        ).toEqual([]);
+        expect(
+          await d.naEmpresa(ctxA, (repos) => repos.diario.buscarPorData('x', '2026-12-15')),
+        ).toBeUndefined();
+        expect(
+          await d.naEmpresa(ctxA, (repos) => repos.diario.buscarPorData(obra.id, 'ontem')),
+        ).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia('x')))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (repos) => repos.diario.alterar('x', { equipe: 1 }))).toBeUndefined();
       });
     });
   });

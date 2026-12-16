@@ -5,11 +5,12 @@ import type {
   Lancamento,
   MudancaDeAndamento,
   Obra,
+  RegistroDoDiario,
   Sessao,
   TotalPorCategoria,
   Usuario,
 } from '@/dominio/entidades';
-import type { Dados, EtapasRepositorio } from '@/dominio/repositorios';
+import type { Dados, DiarioRepositorio, EtapasRepositorio } from '@/dominio/repositorios';
 
 /**
  * Adaptador em memória das mesmas portas. Serve para testes rápidos e como
@@ -27,6 +28,7 @@ export function criarDadosEmMemoria(): Dados {
   const lancamentos: (Lancamento & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
   const etapas: (Etapa & { arquivadaEm: Date | null; criadoEm: Date })[] = [];
   const historico: (MudancaDeAndamento & { empresaId: string })[] = [];
+  const diario: RegistroDoDiario[] = [];
   let relogio = 0;
   // Relógio que só anda para frente: duas coisas criadas no mesmo
   // milissegundo ainda ficam em ordem.
@@ -218,8 +220,74 @@ export function criarDadosEmMemoria(): Dados {
         },
       };
 
+      const copiaRegistro = (r: RegistroDoDiario): RegistroDoDiario => ({
+        ...r,
+        criadoPorNome: nomeDe(r.criadoPor),
+        alteradoPorNome: nomeDe(r.alteradoPor),
+      });
+      const registroDoDia = (obraId: string, data: string) =>
+        diario.find((r) => r.empresaId === empresaId && r.obraId === obraId && r.data === data);
+
+      const repoDoDiario: DiarioRepositorio = {
+        async listar(obraId, pagina = {}) {
+          if (pagina.antesDe !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(pagina.antesDe)) return [];
+          const limite = Math.min(Math.max(Math.trunc(pagina.limite ?? 20), 1), 100);
+          return diario
+            .filter(
+              (r) =>
+                r.empresaId === empresaId &&
+                r.obraId === obraId &&
+                (pagina.antesDe === undefined || r.data < pagina.antesDe),
+            )
+            .sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0))
+            .slice(0, limite)
+            .map(copiaRegistro);
+        },
+        async buscarPorData(obraId, data) {
+          const r = registroDoDia(obraId, data);
+          return r && copiaRegistro(r);
+        },
+        async criar(d) {
+          if (!daEmpresa(d.obraId)) return undefined;
+          if (registroDoDia(d.obraId, d.data)) return { situacao: 'dia_ja_registrado' };
+          const r: RegistroDoDiario = {
+            id: randomUUID(),
+            empresaId,
+            obraId: d.obraId,
+            data: d.data,
+            clima: d.clima,
+            equipe: d.equipe,
+            servicos: d.servicos,
+            criadoPor: usuarioId,
+            criadoPorNome: null,
+            criadoEm: agora(),
+            alteradoPor: null,
+            alteradoPorNome: null,
+            alteradoEm: null,
+          };
+          diario.push(r);
+          return { situacao: 'salvo', registro: copiaRegistro(r) };
+        },
+        async alterar(id, d) {
+          const r = diario.find((x) => x.id === id && x.empresaId === empresaId);
+          if (!r) return undefined;
+          const mudancas = Object.entries(d).filter(([, v]) => v !== undefined);
+          if (mudancas.length === 0) return { situacao: 'salvo', registro: copiaRegistro(r) };
+          if (d.data !== undefined && d.data !== r.data && registroDoDia(r.obraId, d.data))
+            return { situacao: 'dia_ja_registrado' };
+          if (d.data !== undefined) r.data = d.data;
+          if (d.clima !== undefined) r.clima = d.clima;
+          if (d.equipe !== undefined) r.equipe = d.equipe;
+          if (d.servicos !== undefined) r.servicos = d.servicos;
+          r.alteradoPor = usuarioId;
+          r.alteradoEm = agora();
+          return { situacao: 'salvo', registro: copiaRegistro(r) };
+        },
+      };
+
       return fn({
         etapas: repoDeEtapas,
+        diario: repoDoDiario,
         obras: {
           async listar() {
             return obras

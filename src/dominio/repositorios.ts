@@ -1,5 +1,6 @@
 import type {
   AlteracaoDeLancamento,
+  AlteracaoDoRegistro,
   AlteracaoDeObra,
   ContextoEmpresa,
   Etapa,
@@ -9,8 +10,12 @@ import type {
   MudancaDeAndamento,
   NovaObra,
   NovoLancamento,
+  NovoRegistroDoDiario,
   Obra,
+  PaginaDoDiario,
+  RegistroDoDiario,
   ResultadoDoAndamento,
+  ResultadoDoRegistro,
   Sessao,
   TotalPorCategoria,
   Usuario,
@@ -108,11 +113,32 @@ export interface EtapasRepositorio {
   historico(etapaId: string): Promise<MudancaDeAndamento[]>;
 }
 
+/** Diário de obra: um registro por obra por dia. */
+export interface DiarioRepositorio {
+  /** Do dia mais novo para o mais antigo. Obra de outra empresa volta vazia. */
+  listar(obraId: string, pagina?: PaginaDoDiario): Promise<RegistroDoDiario[]>;
+  /** O registro da obra nesse dia; de outra empresa volta como undefined. */
+  buscarPorData(obraId: string, data: string): Promise<RegistroDoDiario | undefined>;
+  /**
+   * undefined se a obra não existe ou é de outra empresa. Se a obra já tem
+   * registro nessa data, volta dia_ja_registrado e nada é gravado, mesmo
+   * quando duas pessoas salvam o mesmo dia ao mesmo tempo.
+   */
+  criar(dados: NovoRegistroDoDiario): Promise<ResultadoDoRegistro | undefined>;
+  /**
+   * Guarda quem alterou e quando. undefined se não existe ou é de outra
+   * empresa. Trocar para uma data que já tem registro volta
+   * dia_ja_registrado e nada muda.
+   */
+  alterar(id: string, dados: AlteracaoDoRegistro): Promise<ResultadoDoRegistro | undefined>;
+}
+
 /** Repositórios que só existem dentro de uma empresa. */
 export interface RepositoriosDaEmpresa {
   obras: ObrasRepositorio;
   lancamentos: LancamentosRepositorio;
   etapas: EtapasRepositorio;
+  diario: DiarioRepositorio;
 }
 
 export interface NovaConta {

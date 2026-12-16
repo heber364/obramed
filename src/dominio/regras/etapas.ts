@@ -1,4 +1,4 @@
-import type { Etapa, EtapaNaLista, Obra, ResultadoDoAndamento } from '../entidades';
+import type { Etapa, EtapaNaLista, MudancaDeAndamento, Obra, ResultadoDoAndamento } from '../entidades';
 import type { RepositoriosDaEmpresa } from '../repositorios';
 
 // Regras do avanço físico da obra (issue #16). O banco confere de novo cada
@@ -166,4 +166,31 @@ export function percentualDaObraCom(
   return percentualDaObra(
     etapas.map((e) => (e.id === etapaId ? { ...e, percentualConcluido: percentual } : e)),
   );
+}
+
+/**
+ * O % da obra no começo do dia: cada etapa mudada hoje volta para o valor de
+ * antes da primeira mudança do dia (o histórico guarda o "de").
+ */
+export function percentualNoInicioDoDia(
+  etapas: readonly (PesoEAndamento & { id: string })[],
+  historicos: ReadonlyMap<string, readonly MudancaDeAndamento[]>,
+  inicioDoDia: Date,
+): number | null {
+  return percentualDaObra(
+    etapas.map((e) => {
+      const hoje = (historicos.get(e.id) ?? []).filter((m) => m.criadoEm >= inicioDoDia);
+      const primeira = hoje.reduce<MudancaDeAndamento | undefined>(
+        (mais, m) => (!mais || m.criadoEm < mais.criadoEm ? m : mais),
+        undefined,
+      );
+      return primeira ? { ...e, percentualConcluido: primeira.de } : e;
+    }),
+  );
+}
+
+/** "Subiu de 62% hoje", "Desceu de 64% hoje" ou null quando não mudou. */
+export function variacaoDoDia(noInicio: number | null, agora: number | null): string | null {
+  if (noInicio === null || agora === null || noInicio === agora) return null;
+  return `${agora > noInicio ? 'Subiu' : 'Desceu'} de ${noInicio}% hoje`;
 }

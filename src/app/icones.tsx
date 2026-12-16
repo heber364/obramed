@@ -167,3 +167,27 @@ export function IconeCarteira() {
     </Svg>
   );
 }
+
+export function IconeAvanco() {
+  return (
+    <Svg>
+      <path d="M3 20h18M5 20v-5h3v5M10.5 20V10h3v10M16 20V5h3v15" />
+    </Svg>
+  );
+}
+
+export function IconeEditar() {
+  return (
+    <Svg>
+      <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
+    </Svg>
+  );
+}
+
+export function IconeHistorico() {
+  return (
+    <Svg>
+      <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2" />
+    </Svg>
+  );
+}

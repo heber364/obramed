@@ -76,6 +76,8 @@ export async function usarModeloDeCasaTerrea(
 
 export interface EstadoDoAndamento {
   erro?: string;
+  /** Falha ao gravar: a etapa continua como estava e a pessoa pode tentar de novo. */
+  falhou?: boolean;
   /**
    * Alguém mudou a etapa depois que a folha abriu. Nada foi gravado; a tela
    * mostra o valor novo e quem mudou.
@@ -92,7 +94,7 @@ export async function atualizarAndamento(
 ): Promise<EstadoDoAndamento> {
   const sessao = await exigirSessao();
   const lido = lerFormularioDeAndamento(form);
-  if (!lido) return { erro: FALHOU };
+  if (!lido) return { erro: FALHOU, falhou: true };
 
   let resultado: Awaited<ReturnType<typeof atualizarAndamentoDaEtapa>>;
   try {
@@ -101,7 +103,7 @@ export async function atualizarAndamento(
     );
   } catch {
     // A folha continua aberta com o valor escolhido. Nada de dado no log.
-    return { erro: FALHOU };
+    return { erro: FALHOU, falhou: true };
   }
   if (!resultado) return { erro: SUMIU };
   const { situacao, etapa } = resultado;

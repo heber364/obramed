@@ -94,3 +94,25 @@ export function rotuloDoDia(data: string, hoje: string): string {
   const semana = DIAS_DA_SEMANA[new Date(`${data}T00:00:00Z`).getUTCDay()] ?? '';
   return `${semana} · ${ddmm}`;
 }
+
+/**
+ * O instante em que começou o dia de hoje em São Paulo. O Brasil não tem
+ * horário de verão desde 2019, então o dia começa às 03:00 UTC.
+ */
+export function inicioDoDiaEmSaoPaulo(agora: Date = new Date()): Date {
+  return new Date(`${hojeEmSaoPaulo(agora)}T00:00:00-03:00`);
+}
+
+/** "16/12, 17h40" no fuso de São Paulo. */
+export function diaEHora(instante: Date): string {
+  const partes = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: FUSO,
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(instante);
+  const parte = (tipo: Intl.DateTimeFormatPartTypes) => partes.find((p) => p.type === tipo)?.value ?? '';
+  return `${parte('day')}/${parte('month')}, ${parte('hour')}h${parte('minute')}`;
+}

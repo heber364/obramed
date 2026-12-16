@@ -3,20 +3,68 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { exigirSessao } from '@/auth/exigir-sessao';
-import type { EstadoDoFormulario } from '@/auth/acoes';
+import { criarObraDentroDoLimite } from '@/dominio/regras/obras';
 import { dados } from '@/infra/dados';
+import { lerFormularioDeObra, type ErrosDeCampo } from './validacao';
 
-const novaObraSchema = z.object({ nome: z.string().trim().min(1, 'Informe o nome da obra').max(200) });
+// Padrão de toda ação: 1. exigirSessao()  2. validar com zod
+// 3. ler/gravar só por dados().naEmpresa(sessao, ...). A empresa vem da sessão,
+// nunca do formulário.
 
-// Exemplo do padrão que toda feature segue:
-// 1. exigirSessao()  2. validar com zod  3. ler/gravar só por dados().naEmpresa(sessao, ...).
-// A empresa vem da sessão, nunca do formulário.
-export async function criarObra(_anterior: EstadoDoFormulario, form: FormData): Promise<EstadoDoFormulario> {
+export interface EstadoDaObra {
+  /** Mensagem geral, mostrada no topo do formulário. */
+  erro?: string;
+  /** Um erro por campo, para marcar o campo em vermelho. */
+  erros?: ErrosDeCampo;
+  /** O plano já tem uma obra ativa: a tela mostra qual. */
+  limite?: { obraAtiva?: { id: string; nome: string } };
+  /** Id da obra criada ou alterada. */
+  obraId?: string;
+}
+
+const idSchema = z.uuid();
+
+function resumoDosErros(erros: ErrosDeCampo): string {
+  const n = Object.keys(erros).length;
+  return n === 1 ? 'Confira o campo em vermelho.' : `Confira os ${n} campos em vermelho.`;
+}
+
+export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
   const sessao = await exigirSessao();
-  const entrada = novaObraSchema.safeParse({ nome: form.get('nome') });
-  if (!entrada.success) return { erro: entrada.error.issues[0]?.message ?? 'Dados inválidos.' };
+  const lido = lerFormularioDeObra(form);
+  if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  await dados().naEmpresa(sessao, (repos) => repos.obras.criar({ nome: entrada.data.nome }));
+  const resultado = await dados().naEmpresa(sessao, (repos) =>
+    criarObraDentroDoLimite(repos.obras, lido.obra),
+  );
+  if (!resultado.ok) return { limite: { obraAtiva: resultado.obraAtiva } };
+
   revalidatePath('/obras');
-  return {};
+  return { obraId: resultado.obra.id };
+}
+
+export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
+  const sessao = await exigirSessao();
+  const id = idSchema.safeParse(form.get('id'));
+  if (!id.success) return { erro: 'Essa obra não está mais aqui.' };
+  const lido = lerFormularioDeObra(form);
+  if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
+
+  const obra = await dados().naEmpresa(sessao, (repos) => repos.obras.alterar(id.data, lido.obra));
+  if (!obra) return { erro: 'Essa obra não está mais aqui.' };
+
+  revalidatePath('/obras');
+  return { obraId: obra.id };
+}
+
+export async function arquivarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
+  const sessao = await exigirSessao();
+  const id = idSchema.safeParse(form.get('id'));
+  if (!id.success) return { erro: 'Essa obra não está mais aqui.' };
+
+  const arquivou = await dados().naEmpresa(sessao, (repos) => repos.obras.arquivar(id.data));
+  if (!arquivou) return { erro: 'Essa obra não está mais aqui.' };
+
+  revalidatePath('/obras');
+  return { obraId: id.data };
 }

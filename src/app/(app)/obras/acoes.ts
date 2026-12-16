@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { exigirSessao } from '@/auth/exigir-sessao';
 import { criarObraDentroDoLimite } from '@/dominio/regras/obras';
@@ -18,9 +19,10 @@ export interface EstadoDaObra {
   erros?: ErrosDeCampo;
   /** O plano já tem uma obra ativa: a tela mostra qual. */
   limite?: { obraAtiva?: { id: string; nome: string } };
-  /** Id da obra criada ou alterada. */
-  obraId?: string;
 }
+
+// Depois de gravar, cada ação redireciona: o redirect fica fora do naEmpresa,
+// para a transação já ter terminado.
 
 const idSchema = z.uuid();
 
@@ -40,7 +42,7 @@ export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promis
   if (!resultado.ok) return { limite: { obraAtiva: resultado.obraAtiva } };
 
   revalidatePath('/obras');
-  return { obraId: resultado.obra.id };
+  redirect(`/obras/${resultado.obra.id}?criada=1`);
 }
 
 export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
@@ -54,7 +56,7 @@ export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Prom
   if (!obra) return { erro: 'Essa obra não está mais aqui.' };
 
   revalidatePath('/obras');
-  return { obraId: obra.id };
+  redirect(`/obras/${obra.id}/dados?salvos=1`);
 }
 
 export async function arquivarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
@@ -66,5 +68,5 @@ export async function arquivarObra(_anterior: EstadoDaObra, form: FormData): Pro
   if (!arquivou) return { erro: 'Essa obra não está mais aqui.' };
 
   revalidatePath('/obras');
-  return { obraId: id.data };
+  redirect('/obras?arquivada=1');
 }

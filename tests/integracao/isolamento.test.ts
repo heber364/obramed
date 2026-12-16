@@ -393,6 +393,132 @@ describe('isolamento das etapas e do histórico do andamento', () => {
   });
 });
 
+describe('isolamento do diário de obra', () => {
+  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  let registroDaB = '';
+
+  function diaDeTeste(obraId: string, data = '2026-12-15') {
+    return { obra_id: obraId, data, clima: 'sol' as const, equipe: 6, servicos: 'Concretagem da laje' };
+  }
+
+  beforeAll(async () => {
+    registroDaB = (
+      await comEmpresa(
+        ctxB,
+        (trx) =>
+          trx
+            .insertInto('diario_registros')
+            .values(diaDeTeste(obraDaB))
+            .returning('id')
+            .executeTakeFirstOrThrow(),
+        db,
+      )
+    ).id;
+    await comEmpresa(
+      ctxA,
+      (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaA)).execute(),
+      db,
+    );
+  });
+
+  it('sem empresa definida, não aparece nenhum registro', async () => {
+    expect(await db.selectFrom('diario_registros').selectAll().execute()).toHaveLength(0);
+  });
+
+  it('a empresa A não vê os registros da B, mesmo sem WHERE e pelo id', async () => {
+    const vistos = await comEmpresa(
+      ctxA,
+      (trx) => trx.selectFrom('diario_registros').selectAll().execute(),
+      db,
+    );
+    expect(vistos.length).toBeGreaterThan(0);
+    expect(vistos.every((r) => r.empresa_id === empresaA)).toBe(true);
+    expect(vistos.some((r) => r.id === registroDaB)).toBe(false);
+  });
+
+  it('a empresa A não registra na obra da B, nem em nome da B', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaB, '2026-12-01')).execute(),
+        db,
+      ),
+    ).rejects.toThrow(/diario_obra_da_empresa/);
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('diario_registros')
+            .values({ ...diaDeTeste(obraDaB, '2026-12-01'), empresa_id: empresaB })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it('a empresa A não altera o registro da B, nem move o próprio para a B', async () => {
+    const alterou = await comEmpresa(
+      ctxA,
+      (trx) =>
+        trx
+          .updateTable('diario_registros')
+          .set({ equipe: 0 })
+          .where('id', '=', registroDaB)
+          .executeTakeFirst(),
+      db,
+    );
+    expect(alterou.numUpdatedRows).toBe(0n);
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) => trx.updateTable('diario_registros').set({ empresa_id: empresaB }).execute(),
+        db,
+      ),
+    ).rejects.toThrow(/row-level security|diario_obra_da_empresa/);
+  });
+
+  it('a aplicação não apaga registro do diário, nem o próprio', async () => {
+    await expect(
+      comEmpresa(
+        ctxB,
+        (trx) => trx.deleteFrom('diario_registros').where('id', '=', registroDaB).execute(),
+        db,
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('o banco recusa um segundo registro da mesma obra no mesmo dia', async () => {
+    await expect(
+      comEmpresa(ctxB, (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaB)).execute(), db),
+    ).rejects.toThrow(/diario_um_por_dia/);
+  });
+
+  it('clima, equipe e texto fora da regra são recusados pelo banco', async () => {
+    const invalidos = [
+      { clima: 'neve' as 'sol' },
+      { equipe: -1 },
+      { equipe: 1000 },
+      { servicos: '' },
+      { servicos: '   ' },
+      { servicos: 'a'.repeat(501) },
+    ];
+    for (const [i, valores] of invalidos.entries()) {
+      await expect(
+        comEmpresa(
+          ctxA,
+          (trx) =>
+            trx
+              .insertInto('diario_registros')
+              .values({ ...diaDeTeste(obraDaA, `2026-10-${String(i + 1).padStart(2, '0')}`), ...valores })
+              .execute(),
+          db,
+        ),
+      ).rejects.toThrow(/check constraint/);
+    }
+  });
+});
+
 describe('regras do banco que protegem features futuras', () => {
   it('o login da aplicação não é superusuário, não tem BYPASSRLS e não é dono de tabelas', async () => {
     const papel = await sql<{ rolsuper: boolean; rolbypassrls: boolean }>`

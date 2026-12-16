@@ -138,6 +138,49 @@ export interface ResultadoDoAndamento {
   etapa: Etapa;
 }
 
+export type Clima = 'sol' | 'nublado' | 'chuva' | 'chuva_forte';
+
+/** Um dia do diário de obra (#14). Um só por obra por dia. */
+export interface RegistroDoDiario {
+  id: string;
+  empresaId: string;
+  obraId: string;
+  /** Data civil, AAAA-MM-DD. */
+  data: string;
+  clima: Clima;
+  /** Pessoas na obra, de 0 a 999. */
+  equipe: number;
+  /** O que foi feito, até 500 letras. Texto puro: a tela mostra escapado. */
+  servicos: string;
+  criadoPor: string | null;
+  criadoPorNome: string | null;
+  criadoEm: Date;
+  alteradoPor: string | null;
+  alteradoPorNome: string | null;
+  alteradoEm: Date | null;
+}
+
+export interface NovoRegistroDoDiario {
+  obraId: string;
+  data: string;
+  clima: Clima;
+  equipe: number;
+  servicos: string;
+}
+
+export type AlteracaoDoRegistro = Partial<Omit<NovoRegistroDoDiario, 'obraId'>>;
+
+/** dia_ja_registrado: a obra já tem registro nessa data; nada foi gravado. */
+export type ResultadoDoRegistro =
+  { situacao: 'salvo'; registro: RegistroDoDiario } | { situacao: 'dia_ja_registrado' };
+
+export interface PaginaDoDiario {
+  /** Só dias anteriores a esta data (AAAA-MM-DD), para carregar mais ao rolar. */
+  antesDe?: string;
+  /** Quantos dias, de 1 a 100. Padrão 20. */
+  limite?: number;
+}
+
 /** Qual empresa e qual usuário estão ativos numa operação. Vem sempre da sessão. */
 export interface ContextoEmpresa {
   empresaId: string;

@@ -10,6 +10,7 @@ import type {
 } from '@/dominio/entidades';
 import type { Dados, EtapasRepositorio, NovaConta, RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { comEmpresa, comUsuario, type Trx } from './contexto';
+import { repositorioDoDiario } from './diario-postgres';
 import type { BancoObramed } from './tipos';
 
 // Adaptador Postgres (Kysely) das portas de src/dominio/repositorios.ts.
@@ -357,6 +358,7 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
       },
     },
     etapas: repositorioDeEtapas(trx, empresaId),
+    diario: repositorioDoDiario(trx, empresaId),
   };
 }
 

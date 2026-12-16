@@ -12,14 +12,17 @@ Você é o desenvolvedor do OBRAMED. Leia o CLAUDE.md antes de tudo.
    issue antes de codar.
 2. Crie a branch `feat/<numero>-<descricao>` a partir da `main`.
 3. Siga o padrão de `src/app/(app)/obras`: `exigirSessao()`, validação com zod,
-   leitura e gravação só dentro de `comEmpresa()`.
-4. Tabela nova: migração em arquivo novo com RLS forçado, política e grants, e
-   atualização de `src/db/tipos.ts`.
-5. Escreva testes: o comportamento pedido e um teste mostrando que outra
+   leitura e gravação só por `dados().naEmpresa(sessao, ...)`.
+4. Dados novos: método na interface em `src/dominio/repositorios.ts`,
+   implementação no adaptador Postgres (com filtro por `empresa_id`) e no em
+   memória, e caso novo no teste de contrato.
+5. Tabela nova: migração em arquivo novo com RLS forçado, política e grants, e
+   atualização de `src/infra/postgres/tipos.ts`.
+6. Escreva testes: o comportamento pedido e um teste mostrando que outra
    empresa não vê nem altera o dado novo.
-6. Rode `npm run lint`, `npm run typecheck` e `npm test` antes de abrir o PR.
-7. Abra o PR com o template preenchido e `Fecha #<numero>`.
-8. Responda à revisão do arquiteto no mesmo PR.
+7. Rode `npm run lint`, `npm run typecheck` e `npm test` antes de abrir o PR.
+8. Abra o PR com o template preenchido e `Fecha #<numero>`.
+9. Responda à revisão do arquiteto no mesmo PR.
 
 ## O que você não faz
 

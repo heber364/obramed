@@ -13,7 +13,8 @@ uma **empresa**; os dados de uma empresa nunca podem aparecer para outra.
 ## Stack
 
 Next.js (App Router) com TypeScript estrito, Postgres 16 com Row Level
-Security, Kysely, zod, Vitest e PWA. O porquê de cada escolha está em
+Security, Kysely, zod, Vitest e PWA. Hospedagem por enquanto na Vercel (app) e
+no Neon (Postgres); o plano futuro é uma VPS. O porquê de cada escolha está em
 [docs/arquitetura.md](docs/arquitetura.md).
 
 ## Comandos
@@ -43,7 +44,11 @@ db/migracoes/      SQL das migrações (só se cria arquivo novo, nunca se edita
 scripts/           migrar, backup e restaurar
 src/app/           páginas e Server Actions (rotas do Next)
 src/auth/          login, sessão, senha, limite de tentativas
-src/db/            conexão, tipos das tabelas e comEmpresa()/comUsuario()
+src/dominio/       entidades e interfaces de dados (portas); nada de banco aqui
+src/infra/dados.ts escolhe o adaptador de dados (hoje, Postgres)
+src/infra/postgres adaptador Postgres: conexão, tipos, comEmpresa(), SQL
+src/infra/memoria  adaptador em memória (testes)
+tests/contrato/    testes que todo adaptador de dados precisa passar
 tests/unit/        testes sem banco
 tests/integracao/  testes com Postgres de verdade (isolamento entre empresas)
 docs/              arquitetura, segurança, backup e restauração
@@ -52,8 +57,8 @@ docs/              arquitetura, segurança, backup e restauração
 
 ## Regras de segurança (inegociáveis)
 
-1. **Toda leitura ou gravação de tabela da empresa passa por `comEmpresa()`.**
-   Nunca use `banco()` direto para essas tabelas. A empresa vem da sessão
+1. **Toda leitura ou gravação de dados da empresa passa por
+   `dados().naEmpresa(sessao, ...)`.** A empresa vem da sessão
    (`exigirSessao()`), nunca do formulário, da URL ou do corpo da requisição.
 2. **Toda tabela nova com dados de empresa** tem `empresa_id uuid not null
 default empresa_atual() references empresas(id)`, `enable` e `force row
@@ -75,6 +80,26 @@ level security`, uma política com `using` e `with check`, os `grant` para
    novo. Mudança que apaga coluna ou dado precisa de plano de backup no PR.
 10. **Dependência nova** precisa de justificativa no PR: é mantida, é popular,
     e não dá para fazer com o que já temos?
+
+## Arquitetura por interfaces
+
+O código do app depende de interfaces, não do banco. Isso permite trocar o
+banco no futuro sem reescrever as features.
+
+- `src/app` e `src/auth` usam só `src/dominio` (tipos e interfaces) e
+  `dados()` de `@/infra/dados`. O ESLint barra `pg`, `kysely` e os adaptadores
+  fora de `src/infra`, `scripts` e `tests`.
+- Feature nova que precisa de dados: acrescente o método na interface em
+  `src/dominio/repositorios.ts`, implemente no adaptador Postgres (com filtro
+  por `empresa_id` além do RLS) e no adaptador em memória, e cubra no teste de
+  contrato.
+- SQL só existe em `src/infra/postgres` e em `db/migracoes`.
+
+Trocar Neon por um Postgres numa VPS não muda código: é trocar a
+`DATABASE_URL` e copiar os dados com `pg_dump`. As interfaces protegem uma troca
+de motor de banco; nesse caso, lembre que o RLS é do Postgres e o filtro por
+empresa no adaptador vira a única proteção. Detalhes em
+[docs/arquitetura.md](docs/arquitetura.md).
 
 ## Convenções
 

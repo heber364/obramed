@@ -1,33 +1,33 @@
-import 'server-only';
-import { banco } from '@/db/cliente';
+import type { TentativasLoginRepositorio } from '@/dominio/repositorios';
 
 // Limite de tentativas de login: freia quem tenta adivinhar senhas.
-// Guardado no Postgres para valer mesmo com várias instâncias do app.
+// Guardado no banco para valer mesmo com várias instâncias do app.
+// Recebe o repositório como parâmetro: assim o teste usa o adaptador em memória.
 const JANELA_MS = 15 * 60 * 1000;
-const MAX_POR_EMAIL = 5;
-const MAX_POR_IP = 30;
+export const MAX_POR_EMAIL = 5;
+export const MAX_POR_IP = 30;
 
-export async function podeTentarLogin(email: string, ip: string): Promise<boolean> {
-  const desde = new Date(Date.now() - JANELA_MS);
-  const contagens = await banco()
-    .selectFrom('tentativas_login')
-    .select((eb) => [
-      eb.fn.countAll<string>().filterWhere('chave', '=', `email:${email}`).as('porEmail'),
-      eb.fn.countAll<string>().filterWhere('chave', '=', `ip:${ip}`).as('porIp'),
-    ])
-    .where('criado_em', '>', desde)
-    .where('chave', 'in', [`email:${email}`, `ip:${ip}`])
-    .executeTakeFirstOrThrow();
-  return Number(contagens.porEmail) < MAX_POR_EMAIL && Number(contagens.porIp) < MAX_POR_IP;
+const chaves = (email: string, ip: string) => ({ email: `email:${email}`, ip: `ip:${ip}` });
+
+export async function podeTentarLogin(
+  repo: TentativasLoginRepositorio,
+  email: string,
+  ip: string,
+): Promise<boolean> {
+  const c = chaves(email, ip);
+  const contagem = await repo.contarDesde([c.email, c.ip], new Date(Date.now() - JANELA_MS));
+  return (contagem[c.email] ?? 0) < MAX_POR_EMAIL && (contagem[c.ip] ?? 0) < MAX_POR_IP;
 }
 
-export async function registrarFalhaDeLogin(email: string, ip: string): Promise<void> {
-  await banco()
-    .insertInto('tentativas_login')
-    .values([{ chave: `email:${email}` }, { chave: `ip:${ip}` }])
-    .execute();
+export async function registrarFalhaDeLogin(
+  repo: TentativasLoginRepositorio,
+  email: string,
+  ip: string,
+): Promise<void> {
+  const c = chaves(email, ip);
+  await repo.registrar([c.email, c.ip]);
 }
 
-export async function limparFalhasDeLogin(email: string): Promise<void> {
-  await banco().deleteFrom('tentativas_login').where('chave', '=', `email:${email}`).execute();
+export async function limparFalhasDeLogin(repo: TentativasLoginRepositorio, email: string): Promise<void> {
+  await repo.limpar(chaves(email, '').email);
 }

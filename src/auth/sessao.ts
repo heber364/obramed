@@ -1,31 +1,20 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import { banco } from '@/db/cliente';
+import type { Sessao } from '@/dominio/entidades';
+import { dados } from '@/infra/dados';
 import { gerarTokenDeSessao, hashDoToken } from './token';
+
+export type { Sessao };
 
 export const COOKIE_SESSAO = 'obramed_sessao';
 // Duração fixa de 30 dias. Renovar a sessão exige gravar o cookie de novo, o que
 // só pode ser feito em Server Actions ou Route Handlers; fica para uma issue.
 const DURACAO_MS = 30 * 24 * 60 * 60 * 1000;
 
-export interface Sessao {
-  usuarioId: string;
-  empresaId: string;
-  expiraEm: Date;
-}
-
 export async function criarSessao(usuarioId: string, empresaId: string): Promise<void> {
   const token = gerarTokenDeSessao();
   const expiraEm = new Date(Date.now() + DURACAO_MS);
-  await banco()
-    .insertInto('sessoes')
-    .values({
-      id_hash: hashDoToken(token),
-      usuario_id: usuarioId,
-      empresa_id: empresaId,
-      expira_em: expiraEm,
-    })
-    .execute();
+  await dados().sessoes.criar({ idHash: hashDoToken(token), usuarioId, empresaId, expiraEm });
   await gravarCookie(token, expiraEm);
 }
 
@@ -35,28 +24,20 @@ export async function sessaoAtual(): Promise<Sessao | null> {
   if (!token) return null;
 
   const idHash = hashDoToken(token);
-  const linha = await banco()
-    .selectFrom('sessoes')
-    .select(['usuario_id', 'empresa_id', 'expira_em'])
-    .where('id_hash', '=', idHash)
-    .executeTakeFirst();
-  if (!linha) return null;
+  const sessao = await dados().sessoes.buscar(idHash);
+  if (!sessao) return null;
 
-  const expiraEm = new Date(linha.expira_em);
-  if (expiraEm.getTime() <= Date.now()) {
-    await banco().deleteFrom('sessoes').where('id_hash', '=', idHash).execute();
+  if (sessao.expiraEm.getTime() <= Date.now()) {
+    await dados().sessoes.remover(idHash);
     return null;
   }
-
-  return { usuarioId: linha.usuario_id, empresaId: linha.empresa_id, expiraEm };
+  return sessao;
 }
 
 export async function encerrarSessao(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(COOKIE_SESSAO)?.value;
-  if (token) {
-    await banco().deleteFrom('sessoes').where('id_hash', '=', hashDoToken(token)).execute();
-  }
+  if (token) await dados().sessoes.remover(hashDoToken(token));
   jar.delete(COOKIE_SESSAO);
 }
 

@@ -1,5 +1,24 @@
 import type { Metadata, Viewport } from 'next';
+import { Barlow, Barlow_Semi_Condensed } from 'next/font/google';
 import './globais.css';
+import { tema } from './tema';
+
+// Fontes da identidade Sinalização (docs/design.md): Barlow no texto e
+// Barlow Semi Condensed nos títulos, botões e números grandes. O next/font
+// baixa as fontes no build e as serve do próprio app: o celular não fala com
+// o Google, e o texto não "pula" quando a fonte carrega. Só os pesos usados.
+const fonteBase = Barlow({
+  subsets: ['latin'],
+  weight: ['400', '600', '700'],
+  display: 'swap',
+  variable: '--fonte-carregada',
+});
+const fonteTitulo = Barlow_Semi_Condensed({
+  subsets: ['latin'],
+  weight: ['700', '800'],
+  display: 'swap',
+  variable: '--fonte-titulo-carregada',
+});
 
 export const metadata: Metadata = {
   title: 'OBRAMED',
@@ -11,12 +30,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#1f6f50',
+  themeColor: tema.corPrimaria,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className={`${fonteBase.variable} ${fonteTitulo.variable}`}>
       <body>{children}</body>
     </html>
   );

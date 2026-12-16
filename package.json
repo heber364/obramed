@@ -18,6 +18,7 @@
     "test:unit": "vitest run --project unit",
     "test:watch": "vitest",
     "db:migrar": "tsx scripts/migrar.ts",
+    "db:verificar": "tsx scripts/verificar-login-da-app.ts",
     "db:backup": "bash scripts/backup.sh",
     "db:restaurar": "bash scripts/restaurar.sh"
   },

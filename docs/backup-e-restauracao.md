@@ -3,6 +3,12 @@
 Objetivo: nenhum dado de obra se perde, e voltar de um desastre é um
 procedimento conhecido e testado, não uma improvisação.
 
+> **Status: política de produção adiada** (decisão do Héber em 16/12/2026).
+> Já valem os scripts `backup.sh` e `restaurar.sh` e o teste de backup e
+> restauração na CI. Ficam para decidir: PITR no plano do Neon, backup diário
+> fora do provedor, criptografia, retenção e o teste mensal. Precisa estar
+> decidido antes do primeiro cliente pagante.
+
 ## Metas
 
 | Meta                             | Valor                                                       | O que quer dizer                                              |

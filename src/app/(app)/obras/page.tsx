@@ -1,15 +1,14 @@
 import { sair } from '@/auth/acoes';
 import { exigirSessao } from '@/auth/exigir-sessao';
-import { comEmpresa } from '@/db/contexto';
+import { dados } from '@/infra/dados';
 import { Formulario } from '../../formulario';
 import { criarObra } from './acoes';
 
 export default async function PaginaObras() {
   const sessao = await exigirSessao();
-  // Sem WHERE empresa_id: o RLS do banco já devolve só as obras da empresa ativa.
-  const obras = await comEmpresa(sessao, (trx) =>
-    trx.selectFrom('obras').select(['id', 'nome']).orderBy('criado_em', 'desc').execute(),
-  );
+  // A página só conhece a interface. Quem garante que vêm só obras da empresa
+  // ativa é o adaptador de dados (no Postgres, com RLS e filtro).
+  const obras = await dados().naEmpresa(sessao, (repos) => repos.obras.listar());
 
   return (
     <main>

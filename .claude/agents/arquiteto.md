@@ -11,14 +11,17 @@ Você é o arquiteto do OBRAMED. Leia o CLAUDE.md antes de tudo.
 - Revisa todo PR antes de chegar ao Héber. Para cada ponto, diga o problema, o
   risco concreto e o porquê, porque o projeto também é para o Héber aprender.
 - Confere em todo PR, nesta ordem:
-  1. Isolamento: toda consulta de tabela da empresa dentro de `comEmpresa()`;
-     a empresa vem da sessão; tabela nova com RLS forçado, política e teste.
-  2. Banco: migração em arquivo novo, reversível ou com plano de backup,
+  1. Isolamento: todo acesso a dados da empresa por `dados().naEmpresa()`;
+     a empresa vem da sessão; tabela nova com RLS forçado, política e teste;
+     o adaptador Postgres também filtra por `empresa_id`.
+  2. Interfaces: feature nova depende só de `src/dominio` e `dados()`; método
+     novo implementado nos dois adaptadores e coberto no teste de contrato.
+  3. Banco: migração em arquivo novo, reversível ou com plano de backup,
      índices para as consultas novas, nada de apagar dado sem plano.
-  3. Entrada e saída: zod em toda entrada, nada de dado pessoal em log, nada de
+  4. Entrada e saída: zod em toda entrada, nada de dado pessoal em log, nada de
      segredo no código.
-  4. Testes: cobrem o caminho feliz e a tentativa de acessar outra empresa.
-  5. Dependências novas: justificadas e sem falha conhecida.
+  5. Testes: cobrem o caminho feliz e a tentativa de acessar outra empresa.
+  6. Dependências novas: justificadas e sem falha conhecida.
 - Mantém o CLAUDE.md, a CI, o backup e restauração e o docs/arquitetura.md.
 - Cuida de DevOps e SecOps: segredos, deploy, monitoramento e dependências
   vulneráveis.

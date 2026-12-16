@@ -16,6 +16,7 @@ decisão mudar, atualize aqui no mesmo PR.
 | Testes          | Vitest, com Postgres de verdade nos testes de isolamento             | Isolamento entre empresas só se prova contra o banco real, com o mesmo login da aplicação.                                                    |
 | PWA             | Manifesto do Next (`src/app/manifest.ts`)                            | Instala na tela inicial do celular. Service worker fica para depois (veja abaixo).                                                            |
 | CI              | GitHub Actions                                                       | Já está onde o código está; gratuito para o volume do MVP.                                                                                    |
+| Hospedagem      | Vercel (app) e Neon (Postgres), por enquanto                         | Decisão do Héber (16/12/2026): facilidade para começar. O plano futuro é uma VPS. Veja "Trocar de hospedagem ou de banco".                    |
 
 ## Isolamento entre empresas (multi-tenant)
 
@@ -36,8 +37,9 @@ Como funciona, passo a passo:
 1. A aplicação conecta com um login que tem o papel `obramed_app`. Esse papel
    **não é dono das tabelas, não é superusuário e não tem BYPASSRLS**. Por isso
    as políticas valem para ele.
-2. Cada requisição roda dentro de `comEmpresa({ empresaId, usuarioId }, fn)`
-   (`src/db/contexto.ts`). Ela abre uma transação e executa
+2. Cada requisição usa `dados().naEmpresa(sessao, fn)`. No adaptador Postgres,
+   isso vira `comEmpresa()` (`src/infra/postgres/contexto.ts`), que abre uma
+   transação e executa
    `set_config('app.empresa_id', ..., true)`. O `true` quer dizer "só nesta
    transação": quando ela termina, a conexão volta limpa para o pool.
 3. As políticas comparam `empresa_id` com `empresa_atual()`. Sem empresa
@@ -80,8 +82,88 @@ de obra exige decidir o que fica no aparelho depois do logout e como sincronizar
 lançamentos feitos sem internet. Isso merece uma issue própria, com o
 arquiteto, antes de qualquer service worker.
 
+## Arquitetura por interfaces (portas e adaptadores)
+
+Decisão do Héber (16/12/2026): o código depende de interfaces, para que trocar
+o banco no futuro seja fácil.
+
+```
+src/dominio/        entidades e interfaces (portas). Não importa nada de banco.
+src/infra/postgres/ adaptador Postgres com Kysely: o único lugar com SQL do app
+src/infra/memoria/  adaptador em memória, para testes e como prova da interface
+src/infra/dados.ts  escolhe o adaptador (composition root)
+src/app, src/auth   usam só as interfaces, por dados()
+```
+
+Como isso se sustenta:
+
+- **O ESLint barra** `pg`, `kysely` e os adaptadores fora de `src/infra`,
+  `scripts` e `tests`. Uma feature que tente consultar o banco direto não passa
+  na CI.
+- **Testes de contrato** (`tests/contrato/dados.contrato.ts`) descrevem o que
+  toda implementação precisa fazer, inclusive o isolamento entre empresas. Hoje
+  rodam contra o Postgres e contra o adaptador em memória. Um adaptador novo só
+  entra se passar neles.
+- **Toda feature nova** acrescenta métodos às interfaces em
+  `src/dominio/repositorios.ts`, implementa no adaptador Postgres e no em
+  memória, e cobre no contrato.
+
+O porquê, para aprender: a feature diz _o que_ precisa ("listar as obras da
+empresa"), e o adaptador decide _como_ ("SELECT com RLS no Postgres"). Assim a
+regra de negócio não muda quando a tecnologia muda, e dá para testar a regra
+sem banco nenhum. O custo é um pouco mais de código por feature (interface +
+implementação); para um SaaS que já planeja trocar de infraestrutura, compensa.
+
+## Trocar de hospedagem ou de banco
+
+Há duas trocas diferentes, e só uma delas precisa das interfaces.
+
+**Neon para Postgres numa VPS (o plano atual).** É o mesmo motor de banco, então
+nenhum código muda:
+
+1. Na VPS, instalar Postgres 16 ou mais novo, criar o login da aplicação com
+   SQL e rodar `npm run db:migrar`.
+2. Copiar os dados com `pg_dump` do Neon e `pg_restore` na VPS
+   (`scripts/backup.sh` e `scripts/restaurar.sh`).
+3. Trocar a `DATABASE_URL` (e a `MIGRATION_DATABASE_URL`).
+
+O app saindo da Vercel para a VPS também não muda código: é um `next build` e
+`next start` atrás de um nginx com HTTPS. Conferir só o cabeçalho de IP do
+limite de login (`x-forwarded-for`), que o nginx precisa sobrescrever.
+
+**Postgres para outro motor de banco.** Aqui as interfaces protegem: escreve-se
+um adaptador novo em `src/infra/<banco>/` que passe nos testes de contrato, e
+troca-se a linha de `src/infra/dados.ts`. Login, obras e telas não mudam.
+
+Ponto de atenção: **o RLS é um recurso do Postgres.** Um banco sem RLS perde a
+primeira camada do isolamento, e o filtro por empresa no adaptador passa a ser
+a única. Por isso o adaptador Postgres já filtra por `empresa_id` em toda
+consulta, além do RLS, e os testes de contrato cobram o isolamento de qualquer
+adaptador. Mesmo assim, trocar para um banco sem RLS deve passar por uma
+revisão de segurança dedicada.
+
+## Neon e Vercel: cuidados
+
+O passo a passo está em [deploy.md](deploy.md); aqui fica o porquê.
+
+- **Login da aplicação criado por SQL**, não pelo painel do Neon:
+  `create role obramed_app_user login password '...'`. Depois de migrar,
+  conferir que ele não tem BYPASSRLS
+  (`select rolbypassrls from pg_roles where rolname = 'obramed_app_user'`
+  precisa dar `false`). O `npm run db:verificar` confere isso, inclusive o que o
+  login herda de outros papéis.
+- **Conexão pelo pooler do Neon** (o endereço com `-pooler`), porque cada
+  função da Vercel abre conexões. Nosso contexto de empresa usa
+  `set_config(..., true)`, que vale só dentro da transação, e por isso funciona
+  com pooling por transação. Uma configuração por sessão (`SET` sem `LOCAL`)
+  vazaria entre clientes nesse modo.
+- **Migrações com o login dono** (`MIGRATION_DATABASE_URL`), pelo endereço
+  direto, sem pooler.
+- **Variáveis de ambiente** ficam no painel da Vercel, separadas por ambiente
+  (produção e preview). Preview nunca aponta para o banco de produção.
+
 ## O que ainda não foi escolhido
 
-Hospedagem do app, banco gerenciado e envio de e-mail dependem de conta e
-custo, então ficam para o Héber decidir. Veja `docs/backup-e-restauracao.md`
-para o que o banco precisa oferecer.
+- Envio de e-mail (confirmação de conta e recuperação de senha).
+- Política de backup em produção: adiada pelo Héber em 16/12/2026. Veja
+  `docs/backup-e-restauracao.md`.

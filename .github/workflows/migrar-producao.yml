@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 10
     environment: producao
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: main
 

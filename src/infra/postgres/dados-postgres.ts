@@ -1,5 +1,5 @@
 import { sql, type Kysely } from 'kysely';
-import type { Obra, Sessao, Usuario } from '@/dominio/entidades';
+import type { Categoria, FiltroDeLancamentos, Lancamento, Obra, Sessao, Usuario } from '@/dominio/entidades';
 import type { Dados, NovaConta, RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { comEmpresa, comUsuario, type Trx } from './contexto';
 import type { BancoObramed } from './tipos';
@@ -153,6 +153,37 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
     return linha && paraObra(linha);
   }
 
+  function selecionarLancamentos() {
+    return trx
+      .selectFrom('lancamentos')
+      .leftJoin('usuarios as criador', 'criador.id', 'lancamentos.criado_por')
+      .leftJoin('usuarios as alterador', 'alterador.id', 'lancamentos.alterado_por')
+      .select([
+        'lancamentos.id',
+        'lancamentos.empresa_id',
+        'lancamentos.obra_id',
+        'lancamentos.tipo',
+        'lancamentos.categoria',
+        'lancamentos.valor_centavos',
+        sql<string>`to_char(lancamentos.data, 'YYYY-MM-DD')`.as('data'),
+        'lancamentos.descricao',
+        'lancamentos.criado_por',
+        'criador.nome as criado_por_nome',
+        'lancamentos.criado_em',
+        'lancamentos.alterado_por',
+        'alterador.nome as alterado_por_nome',
+        'lancamentos.alterado_em',
+      ])
+      .where('lancamentos.empresa_id', '=', empresaId)
+      .where('lancamentos.excluido_em', 'is', null);
+  }
+
+  async function buscarLancamento(id: string): Promise<Lancamento | undefined> {
+    if (!UUID.test(id)) return undefined;
+    const linha = await selecionarLancamentos().where('lancamentos.id', '=', id).executeTakeFirst();
+    return linha && paraLancamento(linha);
+  }
+
   return {
     obras: {
       async listar(): Promise<Obra[]> {
@@ -223,7 +254,112 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
         return r.numUpdatedRows > 0n;
       },
     },
+
+    lancamentos: {
+      async listar(filtro): Promise<Lancamento[]> {
+        if (!UUID.test(filtro.obraId)) return [];
+        const linhas = await selecionarLancamentos()
+          .where(condicaoDoFiltro(filtro))
+          .orderBy('lancamentos.data', 'desc')
+          .orderBy('lancamentos.criado_em', 'desc')
+          .execute();
+        return linhas.map(paraLancamento);
+      },
+      buscar: buscarLancamento,
+      async criar(d): Promise<Lancamento | undefined> {
+        // Confere a obra antes de gravar. A chave estrangeira composta também
+        // barraria, mas o erro derrubaria a transação inteira.
+        if (!UUID.test(d.obraId)) return undefined;
+        const obra = await trx
+          .selectFrom('obras')
+          .select('id')
+          .where('id', '=', d.obraId)
+          .where('empresa_id', '=', empresaId)
+          .executeTakeFirst();
+        if (!obra) return undefined;
+        const { id } = await trx
+          .insertInto('lancamentos')
+          .values({
+            empresa_id: empresaId,
+            obra_id: d.obraId,
+            tipo: d.tipo,
+            categoria: d.categoria,
+            valor_centavos: d.valorCentavos,
+            data: d.data,
+            descricao: d.descricao ?? null,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return buscarLancamento(id);
+      },
+      async alterar(id, d): Promise<Lancamento | undefined> {
+        if (!UUID.test(id)) return undefined;
+        const mudancas = {
+          ...(d.tipo !== undefined && { tipo: d.tipo }),
+          ...(d.categoria !== undefined && { categoria: d.categoria }),
+          ...(d.valorCentavos !== undefined && { valor_centavos: d.valorCentavos }),
+          ...(d.data !== undefined && { data: d.data }),
+          ...(d.descricao !== undefined && { descricao: d.descricao }),
+        };
+        if (Object.keys(mudancas).length === 0) return buscarLancamento(id);
+        const r = await trx
+          .updateTable('lancamentos')
+          .set({ ...mudancas, alterado_por: sql<string>`usuario_atual()`, alterado_em: sql<Date>`now()` })
+          .where('id', '=', id)
+          .where('empresa_id', '=', empresaId)
+          .where('excluido_em', 'is', null)
+          .executeTakeFirst();
+        if (r.numUpdatedRows === 0n) return undefined;
+        return buscarLancamento(id);
+      },
+      async excluir(id): Promise<boolean> {
+        if (!UUID.test(id)) return false;
+        const r = await trx
+          .updateTable('lancamentos')
+          .set({ excluido_por: sql<string>`usuario_atual()`, excluido_em: sql<Date>`now()` })
+          .where('id', '=', id)
+          .where('empresa_id', '=', empresaId)
+          .where('excluido_em', 'is', null)
+          .executeTakeFirst();
+        return r.numUpdatedRows > 0n;
+      },
+      async totaisPorCategoria(filtro) {
+        if (!UUID.test(filtro.obraId)) return [];
+        const linhas = await trx
+          .selectFrom('lancamentos')
+          .select((eb) => [
+            'lancamentos.tipo',
+            'lancamentos.categoria',
+            eb.fn.countAll<string>().as('quantidade'),
+            eb.fn.sum<string>('lancamentos.valor_centavos').as('total'),
+          ])
+          .where('lancamentos.empresa_id', '=', empresaId)
+          .where('lancamentos.excluido_em', 'is', null)
+          .where(condicaoDoFiltro(filtro))
+          .groupBy(['lancamentos.tipo', 'lancamentos.categoria'])
+          .orderBy('lancamentos.tipo')
+          .orderBy('lancamentos.categoria')
+          .execute();
+        return linhas.map((l) => ({
+          tipo: l.tipo,
+          categoria: l.categoria as Categoria,
+          quantidade: Number(l.quantidade),
+          totalCentavos: Number(l.total),
+        }));
+      },
+    },
   };
+}
+
+// Obra, período, tipo e categoria, para a lista e os totais. Cada valor vai
+// como parâmetro; nada do filtro entra no texto do SQL.
+function condicaoDoFiltro(filtro: FiltroDeLancamentos) {
+  const partes = [sql`lancamentos.obra_id = ${filtro.obraId}`];
+  if (filtro.de !== undefined) partes.push(sql`lancamentos.data >= ${filtro.de}`);
+  if (filtro.ate !== undefined) partes.push(sql`lancamentos.data <= ${filtro.ate}`);
+  if (filtro.tipo !== undefined) partes.push(sql`lancamentos.tipo = ${filtro.tipo}`);
+  if (filtro.categoria !== undefined) partes.push(sql`lancamentos.categoria = ${filtro.categoria}`);
+  return sql<boolean>`${sql.join(partes, sql` and `)}`;
 }
 
 // Ids vêm de URL e formulário: um texto que não é uuid faria o Postgres
@@ -255,6 +391,43 @@ function paraObra(l: LinhaObra): Obra {
     criadaPorNome: l.criada_por_nome,
     criadoEm: new Date(l.criado_em),
     arquivadaEm: l.arquivada_em === null ? null : new Date(l.arquivada_em),
+  };
+}
+
+interface LinhaLancamento {
+  id: string;
+  empresa_id: string;
+  obra_id: string;
+  tipo: 'despesa' | 'receita';
+  categoria: string;
+  valor_centavos: string;
+  data: string;
+  descricao: string | null;
+  criado_por: string | null;
+  criado_por_nome: string | null;
+  criado_em: Date;
+  alterado_por: string | null;
+  alterado_por_nome: string | null;
+  alterado_em: Date | null;
+}
+
+function paraLancamento(l: LinhaLancamento): Lancamento {
+  return {
+    id: l.id,
+    empresaId: l.empresa_id,
+    obraId: l.obra_id,
+    tipo: l.tipo,
+    // O banco só aceita as categorias do tipo (check na migração 0003).
+    categoria: l.categoria as Categoria,
+    valorCentavos: Number(l.valor_centavos),
+    data: l.data,
+    descricao: l.descricao,
+    criadoPor: l.criado_por,
+    criadoPorNome: l.criado_por_nome,
+    criadoEm: new Date(l.criado_em),
+    alteradoPor: l.alterado_por,
+    alteradoPorNome: l.alterado_por_nome,
+    alteradoEm: l.alterado_em === null ? null : new Date(l.alterado_em),
   };
 }
 

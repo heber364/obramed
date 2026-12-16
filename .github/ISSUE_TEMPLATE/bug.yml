@@ -1,0 +1,20 @@
+name: Bug
+description: Algo que não funciona como deveria
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Não cole dados reais de clientes. Descreva com dados inventados.
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como reproduzir
+      description: Passo a passo, com o aparelho e o navegador.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que era esperado e o que aconteceu
+    validations:
+      required: true

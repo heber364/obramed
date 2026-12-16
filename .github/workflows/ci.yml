@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# O token da CI só lê o código. Nenhum job aqui faz deploy.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Lint, tipos, testes e backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: obramed_admin
+          POSTGRES_PASSWORD: senha-somente-ci
+          POSTGRES_DB: obramed_teste
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U obramed_admin -d obramed_teste"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    # Senhas descartáveis de um banco que só existe durante este job.
+    env:
+      MIGRATION_DATABASE_URL: postgres://obramed_admin:senha-somente-ci@localhost:5432/obramed_teste
+      DATABASE_URL: postgres://obramed_app_user:senha-app-somente-ci@localhost:5432/obramed_teste
+      DB_APP_LOGIN: obramed_app_user
+      PGPASSWORD: senha-somente-ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Instalar dependências
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            echo "::warning::Sem package-lock.json. Rode npm install e versione o lockfile."
+            npm install --no-fund
+          fi
+
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+
+      - name: Criar o login da aplicação no banco de teste
+        run: psql -h localhost -U obramed_admin -d obramed_teste -c "create role obramed_app_user login password 'senha-app-somente-ci'"
+
+      - name: Migrações
+        run: npm run db:migrar
+
+      - name: Testes (unidade e isolamento entre empresas)
+        run: npm test
+
+      - name: Backup e restauração de verdade
+        run: |
+          pg="docker exec -e PGPASSWORD=senha-somente-ci ${{ job.services.postgres.id }}"
+          $pg createdb -U obramed_admin obramed_restaurado
+          $pg pg_dump -U obramed_admin -d obramed_teste --format=custom --no-owner -f /tmp/teste.dump
+          $pg pg_restore -U obramed_admin -d obramed_restaurado --no-owner --exit-on-error /tmp/teste.dump
+          for t in usuarios empresas membros obras; do
+            antes=$($pg psql -U obramed_admin -d obramed_teste -Atc "set row_security = off; select count(*) from $t")
+            depois=$($pg psql -U obramed_admin -d obramed_restaurado -Atc "set row_security = off; select count(*) from $t")
+            echo "$t: $antes -> $depois"
+            [ "$antes" = "$depois" ]
+          done
+          $pg psql -U obramed_admin -d obramed_restaurado -Atc \
+            "select count(*) from pg_class where relname in ('empresas','membros','obras') and relrowsecurity and relforcerowsecurity" | grep -qx 3
+
+      - name: Build
+        run: npm run build
+
+  dependencias:
+    name: Dependências com falha de segurança
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: npm audit (alta e crítica)
+        run: |
+          [ -f package-lock.json ] || npm install --package-lock-only --no-fund
+          npm audit --audit-level=high
+
+  segredos:
+    name: Segredos no código
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

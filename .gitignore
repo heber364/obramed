@@ -1,0 +1,19 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Segredos: nunca versionar
+.env
+.env.*
+!.env.example
+
+# Backups locais
+backups/
+*.dump
+
+.DS_Store
+npm-debug.log*

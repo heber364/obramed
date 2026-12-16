@@ -6,8 +6,8 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { criarBanco } from '@/db/cliente';
-import { comEmpresa, comUsuario } from '@/db/contexto';
+import { criarBanco } from '@/infra/postgres/cliente';
+import { comEmpresa, comUsuario } from '@/infra/postgres/contexto';
 
 const db = criarBanco(process.env.DATABASE_URL!);
 

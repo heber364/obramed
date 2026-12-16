@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  Arquivo,
   Etapa,
   FiltroDeLancamentos,
   Lancamento,
@@ -10,7 +11,12 @@ import type {
   TotalPorCategoria,
   Usuario,
 } from '@/dominio/entidades';
-import type { Dados, DiarioRepositorio, EtapasRepositorio } from '@/dominio/repositorios';
+import type {
+  ArquivosRepositorio,
+  Dados,
+  DiarioRepositorio,
+  EtapasRepositorio,
+} from '@/dominio/repositorios';
 
 /**
  * Adaptador em memória das mesmas portas. Serve para testes rápidos e como
@@ -29,6 +35,7 @@ export function criarDadosEmMemoria(): Dados {
   const etapas: (Etapa & { arquivadaEm: Date | null; criadoEm: Date })[] = [];
   const historico: (MudancaDeAndamento & { empresaId: string })[] = [];
   const diario: RegistroDoDiario[] = [];
+  const arquivos: (Arquivo & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
   let relogio = 0;
   // Relógio que só anda para frente: duas coisas criadas no mesmo
   // milissegundo ainda ficam em ordem.
@@ -285,9 +292,65 @@ export function criarDadosEmMemoria(): Dados {
         },
       };
 
+      const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const arquivoVisivel = (a: (typeof arquivos)[number]) =>
+        a.empresaId === empresaId && a.excluidoEm === null;
+      const copiaArquivo = (a: (typeof arquivos)[number]): Arquivo => {
+        const copia: Arquivo & { excluidoEm?: Date | null; excluidoPor?: string | null } = {
+          ...a,
+          criadoPorNome: nomeDe(a.criadoPor),
+        };
+        delete copia.excluidoEm;
+        delete copia.excluidoPor;
+        return copia;
+      };
+      const repoDeArquivos: ArquivosRepositorio = {
+        async listar(obraId) {
+          return arquivos
+            .filter((a) => arquivoVisivel(a) && a.obraId === obraId)
+            .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())
+            .map(copiaArquivo);
+        },
+        async buscar(id) {
+          const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
+          return a && copiaArquivo(a);
+        },
+        async criar(d) {
+          if (!UUID.test(d.obraId) || !daEmpresa(d.obraId)) return undefined;
+          // Como a restrição única do banco: chave repetida é erro, não resultado.
+          if (arquivos.some((a) => a.chave === d.chave || a.chaveMiniatura === d.chaveMiniatura))
+            throw new Error('chave de arquivo repetida');
+          const a = {
+            id: randomUUID(),
+            empresaId,
+            ...d,
+            criadoPor: usuarioId,
+            criadoPorNome: null,
+            criadoEm: agora(),
+            excluidoEm: null,
+            excluidoPor: null,
+          };
+          arquivos.push(a);
+          return copiaArquivo(a);
+        },
+        async excluir(id) {
+          const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
+          if (!a) return false;
+          a.excluidoEm = agora();
+          a.excluidoPor = usuarioId;
+          return true;
+        },
+        async espacoUsado() {
+          return arquivos
+            .filter(arquivoVisivel)
+            .reduce((soma, a) => soma + a.tamanho + a.tamanhoMiniatura, 0);
+        },
+      };
+
       return fn({
         etapas: repoDeEtapas,
         diario: repoDoDiario,
+        arquivos: repoDeArquivos,
         obras: {
           async listar() {
             return obras

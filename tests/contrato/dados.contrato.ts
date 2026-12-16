@@ -3,9 +3,14 @@
  * TODO adaptador precisa passar aqui: hoje o Postgres e o em memória.
  * Um adaptador novo (outro banco, outra biblioteca) só entra se passar.
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { NovoLancamento, NovoRegistroDoDiario, TotalPorCategoria } from '@/dominio/entidades';
+import type {
+  NovoArquivo,
+  NovoLancamento,
+  NovoRegistroDoDiario,
+  TotalPorCategoria,
+} from '@/dominio/entidades';
 import type { Dados, NovaConta } from '@/dominio/repositorios';
 
 function novaConta(): NovaConta {
@@ -723,6 +728,118 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         ).toBeUndefined();
         expect(await d.naEmpresa(ctxA, (repos) => repos.diario.criar(dia('x')))).toBeUndefined();
         expect(await d.naEmpresa(ctxA, (repos) => repos.diario.alterar('x', { equipe: 1 }))).toBeUndefined();
+      });
+    });
+
+    describe('fotos', () => {
+      async function obraComDuasEmpresas(d: Dados) {
+        const a = novaConta();
+        const b = novaConta();
+        await d.criarConta(a);
+        await d.criarConta(b);
+        const ctxA = { empresaId: a.empresaId, usuarioId: a.usuarioId };
+        const ctxB = { empresaId: b.empresaId, usuarioId: b.usuarioId };
+        const obra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Obra da A' }));
+        const outra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Outra obra da A' }));
+        const obraDaB = await d.naEmpresa(ctxB, (r) => r.obras.criar({ nome: 'Obra da B' }));
+        return { a, ctxA, ctxB, obra, outra, obraDaB };
+      }
+
+      const foto = (obraId: string, tamanho = 1000): NovoArquivo => {
+        const chave = `f/${randomBytes(32).toString('base64url')}`;
+        return {
+          obraId,
+          chave,
+          chaveMiniatura: `${chave}-m`,
+          tipo: 'image/jpeg',
+          tipoMiniatura: 'image/webp',
+          tamanho,
+          tamanhoMiniatura: 100,
+          largura: 1600,
+          altura: 1200,
+        };
+      };
+
+      it('guarda a foto com quem enviou e acha pelo id', async () => {
+        const d = criar();
+        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
+        const nova = foto(obra.id);
+        const criada = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(nova));
+        expect(criada).toMatchObject({
+          ...nova,
+          empresaId: a.empresaId,
+          criadoPor: a.usuarioId,
+          criadoPorNome: 'Pessoa de teste',
+        });
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.buscar(criada!.id))).toEqual(criada);
+      });
+
+      it('lista as fotos da obra, da mais nova para a mais antiga, sem as de outra obra', async () => {
+        const d = criar();
+        const { ctxA, obra, outra } = await obraComDuasEmpresas(d);
+        const primeira = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obra.id)));
+        const segunda = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obra.id)));
+        await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(outra.id)));
+        const lista = await d.naEmpresa(ctxA, (r) => r.arquivos.listar(obra.id));
+        expect(lista.map((f) => f.id)).toEqual([segunda!.id, primeira!.id]);
+      });
+
+      it('foto excluída some da lista e da busca, e não exclui duas vezes', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        const f = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obra.id)));
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.excluir(f!.id))).toBe(true);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.excluir(f!.id))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.buscar(f!.id))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.listar(obra.id))).toEqual([]);
+      });
+
+      it('o espaço usado soma foto e miniatura da empresa, sem as excluídas', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra, outra, obraDaB } = await obraComDuasEmpresas(d);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.espacoUsado())).toBe(0);
+        await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obra.id, 2000)));
+        const excluir = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(outra.id, 5000)));
+        await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(outra.id, 3000)));
+        await d.naEmpresa(ctxB, (r) => r.arquivos.criar(foto(obraDaB.id, 9000)));
+        await d.naEmpresa(ctxA, (r) => r.arquivos.excluir(excluir!.id));
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.espacoUsado())).toBe(2000 + 100 + 3000 + 100);
+        expect(await d.naEmpresa(ctxB, (r) => r.arquivos.espacoUsado())).toBe(9000 + 100);
+      });
+
+      it('não grava foto em obra de outra empresa nem em obra que não existe', async () => {
+        const d = criar();
+        const { ctxA, obraDaB } = await obraComDuasEmpresas(d);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obraDaB.id)))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(randomUUID())))).toBeUndefined();
+      });
+
+      it('outra empresa não vê, não acha e não exclui a foto', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra } = await obraComDuasEmpresas(d);
+        const f = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obra.id)));
+        expect(await d.naEmpresa(ctxB, (r) => r.arquivos.listar(obra.id))).toEqual([]);
+        expect(await d.naEmpresa(ctxB, (r) => r.arquivos.buscar(f!.id))).toBeUndefined();
+        expect(await d.naEmpresa(ctxB, (r) => r.arquivos.excluir(f!.id))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.buscar(f!.id))).toBeDefined();
+      });
+
+      it('chave repetida é recusada', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        const f = foto(obra.id);
+        await d.naEmpresa(ctxA, (r) => r.arquivos.criar(f));
+        await expect(d.naEmpresa(ctxA, (r) => r.arquivos.criar(f))).rejects.toThrow();
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.listar(obra.id))).toHaveLength(1);
+      });
+
+      it('ids inválidos voltam vazios sem erro', async () => {
+        const d = criar();
+        const { ctxA } = await obraComDuasEmpresas(d);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.listar('1 or 1=1'))).toEqual([]);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.buscar("x' or '1'='1"))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.excluir('x'))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto('x')))).toBeUndefined();
       });
     });
   });

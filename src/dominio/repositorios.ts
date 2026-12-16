@@ -1,6 +1,7 @@
 import type {
   AlteracaoDeLancamento,
   AlteracaoDoRegistro,
+  Arquivo,
   AlteracaoDeObra,
   ContextoEmpresa,
   Etapa,
@@ -9,6 +10,7 @@ import type {
   Lancamento,
   MudancaDeAndamento,
   NovaObra,
+  NovoArquivo,
   NovoLancamento,
   NovoRegistroDoDiario,
   Obra,
@@ -133,12 +135,30 @@ export interface DiarioRepositorio {
   alterar(id: string, dados: AlteracaoDoRegistro): Promise<ResultadoDoRegistro | undefined>;
 }
 
+/**
+ * Fotos da obra. Foto excluída não aparece em nenhuma leitura, mas a linha
+ * continua guardada com quem excluiu e quando.
+ */
+export interface ArquivosRepositorio {
+  /** Fotos da obra, da mais nova para a mais antiga. Obra de outra empresa volta vazia. */
+  listar(obraId: string): Promise<Arquivo[]>;
+  /** Foto de outra empresa ou excluída volta como undefined. */
+  buscar(id: string): Promise<Arquivo | undefined>;
+  /** undefined se a obra não existe ou é de outra empresa. */
+  criar(dados: NovoArquivo): Promise<Arquivo | undefined>;
+  /** Marca como excluída, com quem e quando. false se não existe, é de outra empresa ou já foi excluída. */
+  excluir(id: string): Promise<boolean>;
+  /** Bytes das fotos não excluídas da empresa (foto e miniatura), para a cota. */
+  espacoUsado(): Promise<number>;
+}
+
 /** Repositórios que só existem dentro de uma empresa. */
 export interface RepositoriosDaEmpresa {
   obras: ObrasRepositorio;
   lancamentos: LancamentosRepositorio;
   etapas: EtapasRepositorio;
   diario: DiarioRepositorio;
+  arquivos: ArquivosRepositorio;
 }
 
 export interface NovaConta {

@@ -1,6 +1,7 @@
 import { sair } from '@/auth/acoes';
 import { exigirSessao } from '@/auth/exigir-sessao';
 import { dados } from '@/infra/dados';
+import { hojeEmSaoPaulo } from '@/lib/datas';
 import { Formulario } from '../../formulario';
 import { criarObra } from './acoes';
 
@@ -27,6 +28,8 @@ export default async function PaginaObras() {
           Nova obra
           <input name="nome" required maxLength={200} />
         </label>
+        {/* Tela provisória: a tela de criar obra do design entra no próximo PR. */}
+        <input type="hidden" name="inicio" value={hojeEmSaoPaulo()} />
       </Formulario>
       <form action={sair}>
         <button type="submit">Sair</button>

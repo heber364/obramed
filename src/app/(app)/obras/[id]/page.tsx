@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { IconeDados, IconeMais, IconeOk } from '@/app/icones';
+import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
 import { BarraDaObra } from './barra-da-obra';
@@ -13,12 +14,13 @@ export default async function InicioDaObra({
   searchParams: Promise<{ criada?: string }>;
 }) {
   const { id } = await params;
-  const { obra, resumo } = await buscarObraAtivaComResumo(id);
+  const { obra, resumo, etapas } = await buscarObraAtivaComResumo(id);
   const { criada } = await searchParams;
 
   const subtitulo = subtituloDaObra(obra.inicio, hojeEmSaoPaulo());
   const gasto = totalGasto(resumo.saiuCentavos, obra.valorPrevistoCentavos);
   const caixa = saldo(resumo.entrouCentavos, resumo.saiuCentavos);
+  const avanco = percentualDaObra(etapas);
 
   return (
     <main>
@@ -40,13 +42,27 @@ export default async function InicioDaObra({
           </div>
         )}
 
-        <section className="card" aria-label="Avanço da obra">
-          <p className="card__rotulo">Avanço da obra</p>
-          <p className="card__numero" aria-label="sem medição">
-            —
-          </p>
-          <p className="card__legenda">O avanço aparece quando as etapas forem cadastradas.</p>
-        </section>
+        {avanco === null ? (
+          <section className="card" aria-label="Avanço da obra">
+            <p className="card__rotulo">Avanço da obra</p>
+            <p className="card__numero" aria-label="sem medição">
+              —
+            </p>
+            <p className="card__legenda">O avanço aparece quando as etapas forem cadastradas.</p>
+            <Link className="card__link" href={`/obras/${obra.id}/avanco`}>
+              Cadastrar etapas
+            </Link>
+          </section>
+        ) : (
+          <Link className="card" href={`/obras/${obra.id}/avanco`} aria-label={`Avanço da obra, ${avanco}%`}>
+            <p className="card__rotulo">Avanço da obra</p>
+            <p className="card__numero">{avanco}%</p>
+            <span className="progresso" aria-hidden="true">
+              <span className="progresso__barra" style={{ width: `${avanco}%` }} />
+            </span>
+            <p className="card__legenda">{textoDasProntas(etapas)}</p>
+          </Link>
+        )}
 
         <section className="card" aria-label="Total gasto">
           <div className="card__topo">

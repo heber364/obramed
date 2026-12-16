@@ -394,5 +394,171 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
       await d.tentativasLogin.limpar(chave);
       expect(await d.tentativasLogin.contarDesde([chave], desde)).toEqual({ [chave]: 0 });
     });
+
+    describe('etapas', () => {
+      async function obraComDuasEmpresas(d: Dados) {
+        const a = novaConta();
+        const b = novaConta();
+        await d.criarConta(a);
+        await d.criarConta(b);
+        const ctxA = { empresaId: a.empresaId, usuarioId: a.usuarioId };
+        const ctxB = { empresaId: b.empresaId, usuarioId: b.usuarioId };
+        const obra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Obra da A' }));
+        const obraDaB = await d.naEmpresa(ctxB, (r) => r.obras.criar({ nome: 'Obra da B' }));
+        return { a, ctxA, ctxB, obra, obraDaB };
+      }
+
+      const tres = [
+        { nome: 'Fundação', peso: 30 },
+        { nome: 'Alvenaria', peso: 50 },
+        { nome: 'Pintura', peso: 20 },
+      ];
+
+      it('cria a lista em ordem, com 0% em cada etapa', async () => {
+        const d = criar();
+        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
+        const lista = await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obra.id, tres));
+        expect(lista?.map((e) => [e.nome, e.ordem, e.peso, e.percentualConcluido])).toEqual([
+          ['Fundação', 0, 30, 0],
+          ['Alvenaria', 1, 50, 0],
+          ['Pintura', 2, 20, 0],
+        ]);
+        expect(lista?.every((e) => e.empresaId === a.empresaId && e.obraId === obra.id)).toBe(true);
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.listar(obra.id))).toEqual(lista);
+      });
+
+      it('reordena, renomeia, cria e tira etapas, mantendo o andamento', async () => {
+        const d = criar();
+        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
+        const [fundacao, alvenaria, pintura] =
+          (await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obra.id, tres))) ?? [];
+        await d.naEmpresa(ctxA, (r) => r.etapas.atualizarAndamento(alvenaria!.id, 40));
+
+        const nova = await d.naEmpresa(ctxA, (r) =>
+          r.etapas.salvarLista(obra.id, [
+            { id: alvenaria!.id, nome: 'Alvenaria e reboco', peso: 50 },
+            { id: fundacao!.id, nome: 'Fundação', peso: 30 },
+            { nome: 'Cobertura', peso: 20 },
+          ]),
+        );
+        expect(nova?.map((e) => [e.nome, e.ordem, e.peso, e.percentualConcluido])).toEqual([
+          ['Alvenaria e reboco', 0, 50, 40],
+          ['Fundação', 1, 30, 0],
+          ['Cobertura', 2, 20, 0],
+        ]);
+        expect(nova?.[0]?.alteradoPor).toBe(a.usuarioId);
+        // A etapa tirada some das leituras, mas o histórico dela fica.
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.buscar(pintura!.id))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.historico(alvenaria!.id))).toHaveLength(1);
+      });
+
+      it('recusa a lista inteira se um id não é etapa ativa da obra', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra, obraDaB } = await obraComDuasEmpresas(d);
+        const daA = (await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obra.id, tres))) ?? [];
+        const daB = (await d.naEmpresa(ctxB, (r) => r.etapas.salvarLista(obraDaB.id, tres))) ?? [];
+        const outraObra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Outra obra da A' }));
+
+        for (const id of [daB[0]!.id, randomUUID(), 'nao-e-uuid']) {
+          expect(
+            await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obra.id, [{ id, nome: 'X', peso: 100 }])),
+          ).toBeUndefined();
+        }
+        // Etapa da mesma empresa, mas de outra obra.
+        expect(
+          await d.naEmpresa(ctxA, (r) =>
+            r.etapas.salvarLista(outraObra.id, [{ id: daA[0]!.id, nome: 'X', peso: 100 }]),
+          ),
+        ).toBeUndefined();
+        // Id repetido.
+        expect(
+          await d.naEmpresa(ctxA, (r) =>
+            r.etapas.salvarLista(obra.id, [
+              { id: daA[0]!.id, nome: 'X', peso: 50 },
+              { id: daA[0]!.id, nome: 'Y', peso: 50 },
+            ]),
+          ),
+        ).toBeUndefined();
+        // Nada mudou, e a transação continua usável.
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.listar(obra.id))).toEqual(daA);
+      });
+
+      it('não salva lista em obra de outra empresa, inexistente ou com id inválido', async () => {
+        const d = criar();
+        const { ctxA, obraDaB } = await obraComDuasEmpresas(d);
+        for (const obraId of [obraDaB.id, randomUUID(), 'nao-e-uuid']) {
+          expect(await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obraId, tres))).toBeUndefined();
+          expect(await d.naEmpresa(ctxA, (r) => r.etapas.listar(obraId))).toEqual([]);
+        }
+      });
+
+      it('atualiza o andamento e guarda o histórico, do mais novo para o mais antigo', async () => {
+        const d = criar();
+        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
+        const [etapa] = (await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obra.id, tres))) ?? [];
+        const id = etapa!.id;
+
+        const primeira = await d.naEmpresa(ctxA, (r) => r.etapas.atualizarAndamento(id, 50));
+        expect(primeira?.situacao).toBe('salvo');
+        expect(primeira?.etapa).toMatchObject({ percentualConcluido: 50, alteradoPor: a.usuarioId });
+        await d.naEmpresa(ctxA, (r) => r.etapas.atualizarAndamento(id, 40)); // correção para baixo
+
+        const h = await d.naEmpresa(ctxA, (r) => r.etapas.historico(id));
+        expect(h.map((m) => [m.de, m.para])).toEqual([
+          [50, 40],
+          [0, 50],
+        ]);
+        expect(h[0]).toMatchObject({ etapaId: id, criadoPor: a.usuarioId, criadoPorNome: 'Pessoa de teste' });
+      });
+
+      it('sem mudança não entra no histórico', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        const [etapa] = (await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obra.id, tres))) ?? [];
+        const r1 = await d.naEmpresa(ctxA, (r) => r.etapas.atualizarAndamento(etapa!.id, 0));
+        expect(r1?.situacao).toBe('sem_mudanca');
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.historico(etapa!.id))).toEqual([]);
+      });
+
+      it('com valor esperado diferente do atual, avisa e não grava', async () => {
+        const d = criar();
+        const { ctxA, obra } = await obraComDuasEmpresas(d);
+        const [etapa] = (await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obra.id, tres))) ?? [];
+        await d.naEmpresa(ctxA, (r) => r.etapas.atualizarAndamento(etapa!.id, 60));
+        // A tela foi aberta quando a etapa estava em 0%.
+        const r = await d.naEmpresa(ctxA, (rr) => rr.etapas.atualizarAndamento(etapa!.id, 30, 0));
+        expect(r?.situacao).toBe('mudou_antes');
+        expect(r?.etapa.percentualConcluido).toBe(60);
+        expect(await d.naEmpresa(ctxA, (rr) => rr.etapas.historico(etapa!.id))).toHaveLength(1);
+        // Com o valor certo, grava.
+        const ok = await d.naEmpresa(ctxA, (rr) => rr.etapas.atualizarAndamento(etapa!.id, 30, 60));
+        expect(ok?.situacao).toBe('salvo');
+      });
+
+      it('outra empresa não lê, não muda, não vê histórico e não tira etapa', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra, obraDaB } = await obraComDuasEmpresas(d);
+        const [etapa] = (await d.naEmpresa(ctxA, (r) => r.etapas.salvarLista(obra.id, tres))) ?? [];
+        await d.naEmpresa(ctxA, (r) => r.etapas.atualizarAndamento(etapa!.id, 50));
+
+        expect(await d.naEmpresa(ctxB, (r) => r.etapas.listar(obra.id))).toEqual([]);
+        expect(await d.naEmpresa(ctxB, (r) => r.etapas.buscar(etapa!.id))).toBeUndefined();
+        expect(await d.naEmpresa(ctxB, (r) => r.etapas.atualizarAndamento(etapa!.id, 100))).toBeUndefined();
+        expect(await d.naEmpresa(ctxB, (r) => r.etapas.historico(etapa!.id))).toEqual([]);
+        // B salvando a própria lista não tira a etapa da A.
+        await d.naEmpresa(ctxB, (r) => r.etapas.salvarLista(obraDaB.id, []));
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.buscar(etapa!.id))).toMatchObject({
+          percentualConcluido: 50,
+        });
+      });
+
+      it('ids que não são uuid voltam vazios', async () => {
+        const d = criar();
+        const { ctxA } = await obraComDuasEmpresas(d);
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.buscar('1 or 1=1'))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.atualizarAndamento('x', 10))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (r) => r.etapas.historico('x'))).toEqual([]);
+      });
+    });
   });
 }

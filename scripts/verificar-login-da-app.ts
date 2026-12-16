@@ -29,7 +29,7 @@ export async function verificarLoginDaApp(url: string): Promise<string[]> {
                    where pg_has_role(current_user, r.oid, 'member') and r.rolbypassrls) as ignora_rls,
           pg_has_role(current_user, 'obramed_app', 'member') as tem_papel_app,
           exists (select 1 from pg_class c
-                   where c.relname in ('empresas', 'membros', 'obras', 'lancamentos')
+                   where c.relname in ('empresas', 'membros', 'obras', 'lancamentos', 'etapas', 'etapas_historico')
                      and pg_has_role(current_user, c.relowner, 'member')) as dono_de_tabela`);
     const r = rows[0];
     if (!r) throw new Error('consulta sem resultado');

@@ -15,6 +15,7 @@ import { formatarReais } from '@/lib/dinheiro';
 import { BarraDaObra } from '../barra-da-obra';
 import { AvisoDeLancado } from './aviso-de-lancado';
 import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './carregar';
+import { valorComSinal } from './textos';
 
 // Lista do mês (Dinheiro), especificação na issue #12. Os chips e as setas
 // do mês são links (mudam a URL), então o chip escolhido usa aria-current, e
@@ -33,10 +34,6 @@ const CHIPS: { filtro: Filtro; rotulo: string }[] = [
 
 function rotuloDoFiltro(f: Filtro): string {
   return CHIPS.find((c) => textoDoFiltro(c.filtro) === textoDoFiltro(f))?.rotulo ?? '';
-}
-
-function comSinal(l: Pick<Lancamento, 'tipo' | 'valorCentavos'>): string {
-  return `${l.tipo === 'receita' ? '+' : '−'}R$ ${formatarReais(l.valorCentavos)}`;
 }
 
 function agruparPorDia(lancamentos: Lancamento[]): [string, Lancamento[]][] {
@@ -200,18 +197,20 @@ export default async function Dinheiro({
               </h2>
               <ul className="lista lista--colada">
                 {doDia.map((l) => (
-                  <li key={l.id} className="lancamento">
-                    <div className="lancamento__texto">
-                      <p className="lancamento__titulo">{rotuloDaCategoria(l.tipo, l.categoria)}</p>
-                      <p className="lancamento__sub">
-                        {[l.descricao, l.criadoPorNome].filter(Boolean).join(' · ')}
+                  <li key={l.id}>
+                    <Link className="lancamento lancamento--link" href={`/obras/${obra.id}/dinheiro/${l.id}`}>
+                      <div className="lancamento__texto">
+                        <p className="lancamento__titulo">{rotuloDaCategoria(l.tipo, l.categoria)}</p>
+                        <p className="lancamento__sub">
+                          {[l.descricao, l.criadoPorNome].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <p
+                        className={`lancamento__valor lancamento__valor--${l.tipo === 'receita' ? 'entrada' : 'saida'}`}
+                      >
+                        {valorComSinal(l)}
                       </p>
-                    </div>
-                    <p
-                      className={`lancamento__valor lancamento__valor--${l.tipo === 'receita' ? 'entrada' : 'saida'}`}
-                    >
-                      {comSinal(l)}
-                    </p>
+                    </Link>
                   </li>
                 ))}
               </ul>

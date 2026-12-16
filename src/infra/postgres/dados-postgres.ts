@@ -1,6 +1,14 @@
 import { sql, type Kysely } from 'kysely';
-import type { Categoria, FiltroDeLancamentos, Lancamento, Obra, Sessao, Usuario } from '@/dominio/entidades';
-import type { Dados, NovaConta, RepositoriosDaEmpresa } from '@/dominio/repositorios';
+import type {
+  Categoria,
+  Etapa,
+  FiltroDeLancamentos,
+  Lancamento,
+  Obra,
+  Sessao,
+  Usuario,
+} from '@/dominio/entidades';
+import type { Dados, EtapasRepositorio, NovaConta, RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { comEmpresa, comUsuario, type Trx } from './contexto';
 import type { BancoObramed } from './tipos';
 
@@ -348,6 +356,183 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
         }));
       },
     },
+    etapas: repositorioDeEtapas(trx, empresaId),
+  };
+}
+
+function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
+  function selecionarEtapas() {
+    return trx
+      .selectFrom('etapas')
+      .leftJoin('usuarios as alterador', 'alterador.id', 'etapas.alterado_por')
+      .select([
+        'etapas.id',
+        'etapas.empresa_id',
+        'etapas.obra_id',
+        'etapas.nome',
+        'etapas.ordem',
+        'etapas.peso',
+        'etapas.percentual_concluido',
+        'etapas.alterado_por',
+        'alterador.nome as alterado_por_nome',
+        'etapas.alterado_em',
+      ])
+      .where('etapas.empresa_id', '=', empresaId)
+      .where('etapas.arquivada_em', 'is', null);
+  }
+
+  async function listar(obraId: string): Promise<Etapa[]> {
+    if (!UUID.test(obraId)) return [];
+    const linhas = await selecionarEtapas()
+      .where('etapas.obra_id', '=', obraId)
+      .orderBy('etapas.ordem')
+      .orderBy('etapas.criado_em')
+      .execute();
+    return linhas.map(paraEtapa);
+  }
+
+  async function buscar(id: string): Promise<Etapa | undefined> {
+    if (!UUID.test(id)) return undefined;
+    const linha = await selecionarEtapas().where('etapas.id', '=', id).executeTakeFirst();
+    return linha && paraEtapa(linha);
+  }
+
+  return {
+    listar,
+    buscar,
+    async salvarLista(obraId, lista) {
+      if (!UUID.test(obraId)) return undefined;
+      const obra = await trx
+        .selectFrom('obras')
+        .select('id')
+        .where('id', '=', obraId)
+        .where('empresa_id', '=', empresaId)
+        .executeTakeFirst();
+      if (!obra) return undefined;
+
+      // Trava as etapas da obra até o fim da transação: duas pessoas salvando
+      // a lista ao mesmo tempo ficam uma depois da outra.
+      const atuais = await trx
+        .selectFrom('etapas')
+        .select(['id', 'nome', 'peso', 'ordem'])
+        .where('obra_id', '=', obraId)
+        .where('empresa_id', '=', empresaId)
+        .where('arquivada_em', 'is', null)
+        .forUpdate()
+        .execute();
+      const porId = new Map(atuais.map((e) => [e.id, e] as const));
+
+      // Confere tudo antes de mudar qualquer coisa.
+      const mantidas = lista.flatMap((e) => (e.id === undefined ? [] : [e.id]));
+      if (new Set(mantidas).size !== mantidas.length) return undefined;
+      if (mantidas.some((id) => !porId.has(id))) return undefined;
+
+      const tirar = atuais.map((e) => e.id).filter((id) => !mantidas.includes(id));
+      if (tirar.length > 0) {
+        await trx
+          .updateTable('etapas')
+          .set({ arquivada_por: sql<string>`usuario_atual()`, arquivada_em: sql<Date>`now()` })
+          .where('empresa_id', '=', empresaId)
+          .where('id', 'in', tirar)
+          .execute();
+      }
+
+      for (const [ordem, e] of lista.entries()) {
+        const atual = e.id === undefined ? undefined : porId.get(e.id);
+        if (!atual) {
+          await trx
+            .insertInto('etapas')
+            .values({ empresa_id: empresaId, obra_id: obraId, nome: e.nome, ordem, peso: e.peso })
+            .execute();
+        } else if (atual.nome !== e.nome || atual.peso !== e.peso || atual.ordem !== ordem) {
+          await trx
+            .updateTable('etapas')
+            .set({
+              nome: e.nome,
+              peso: e.peso,
+              ordem,
+              alterado_por: sql<string>`usuario_atual()`,
+              alterado_em: sql<Date>`now()`,
+            })
+            .where('id', '=', atual.id)
+            .where('empresa_id', '=', empresaId)
+            .execute();
+        }
+      }
+      return listar(obraId);
+    },
+
+    async atualizarAndamento(id, percentual, esperado) {
+      if (!UUID.test(id)) return undefined;
+      // "for update": a leitura do valor de antes e a gravação ficam juntas,
+      // sem outra pessoa mudar a etapa no meio.
+      const antes = await trx
+        .selectFrom('etapas')
+        .select('percentual_concluido')
+        .where('id', '=', id)
+        .where('empresa_id', '=', empresaId)
+        .where('arquivada_em', 'is', null)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!antes) return undefined;
+      const de = antes.percentual_concluido;
+
+      if ((esperado === undefined || esperado === de) && de !== percentual) {
+        await trx
+          .updateTable('etapas')
+          .set({
+            percentual_concluido: percentual,
+            alterado_por: sql<string>`usuario_atual()`,
+            alterado_em: sql<Date>`now()`,
+          })
+          .where('id', '=', id)
+          .where('empresa_id', '=', empresaId)
+          .execute();
+        await trx
+          .insertInto('etapas_historico')
+          .values({ empresa_id: empresaId, etapa_id: id, de, para: percentual })
+          .execute();
+      }
+
+      const etapa = await buscar(id);
+      if (!etapa) return undefined;
+      const situacao =
+        esperado !== undefined && esperado !== de
+          ? 'mudou_antes'
+          : de === percentual
+            ? 'sem_mudanca'
+            : 'salvo';
+      return { situacao, etapa };
+    },
+
+    async historico(etapaId) {
+      if (!UUID.test(etapaId)) return [];
+      const linhas = await trx
+        .selectFrom('etapas_historico')
+        .leftJoin('usuarios', 'usuarios.id', 'etapas_historico.criado_por')
+        .select([
+          'etapas_historico.id',
+          'etapas_historico.etapa_id',
+          'etapas_historico.de',
+          'etapas_historico.para',
+          'etapas_historico.criado_por',
+          'usuarios.nome as criado_por_nome',
+          'etapas_historico.criado_em',
+        ])
+        .where('etapas_historico.empresa_id', '=', empresaId)
+        .where('etapas_historico.etapa_id', '=', etapaId)
+        .orderBy('etapas_historico.criado_em', 'desc')
+        .execute();
+      return linhas.map((l) => ({
+        id: l.id,
+        etapaId: l.etapa_id,
+        de: l.de,
+        para: l.para,
+        criadoPor: l.criado_por,
+        criadoPorNome: l.criado_por_nome,
+        criadoEm: new Date(l.criado_em),
+      }));
+    },
   };
 }
 
@@ -425,6 +610,34 @@ function paraLancamento(l: LinhaLancamento): Lancamento {
     criadoPor: l.criado_por,
     criadoPorNome: l.criado_por_nome,
     criadoEm: new Date(l.criado_em),
+    alteradoPor: l.alterado_por,
+    alteradoPorNome: l.alterado_por_nome,
+    alteradoEm: l.alterado_em === null ? null : new Date(l.alterado_em),
+  };
+}
+
+interface LinhaEtapa {
+  id: string;
+  empresa_id: string;
+  obra_id: string;
+  nome: string;
+  ordem: number;
+  peso: number;
+  percentual_concluido: number;
+  alterado_por: string | null;
+  alterado_por_nome: string | null;
+  alterado_em: Date | null;
+}
+
+function paraEtapa(l: LinhaEtapa): Etapa {
+  return {
+    id: l.id,
+    empresaId: l.empresa_id,
+    obraId: l.obra_id,
+    nome: l.nome,
+    ordem: l.ordem,
+    peso: l.peso,
+    percentualConcluido: l.percentual_concluido,
     alteradoPor: l.alterado_por,
     alteradoPorNome: l.alterado_por_nome,
     alteradoEm: l.alterado_em === null ? null : new Date(l.alterado_em),

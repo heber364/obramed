@@ -255,6 +255,144 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
   });
 });
 
+describe('isolamento das etapas e do histórico do andamento', () => {
+  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  let etapaDaA = '';
+  let etapaDaB = '';
+
+  function etapaDeTeste(obraId: string, nome = 'Fundação') {
+    return { obra_id: obraId, nome, ordem: 0, peso: 10 };
+  }
+
+  beforeAll(async () => {
+    etapaDaA = (
+      await comEmpresa(
+        ctxA,
+        (trx) =>
+          trx.insertInto('etapas').values(etapaDeTeste(obraDaA)).returning('id').executeTakeFirstOrThrow(),
+        db,
+      )
+    ).id;
+    etapaDaB = await comEmpresa(
+      ctxB,
+      async (trx) => {
+        const etapa = await trx
+          .insertInto('etapas')
+          .values(etapaDeTeste(obraDaB))
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await trx.insertInto('etapas_historico').values({ etapa_id: etapa.id, de: 0, para: 30 }).execute();
+        return etapa.id;
+      },
+      db,
+    );
+  });
+
+  it('sem empresa definida, não aparece nenhuma etapa nem histórico', async () => {
+    expect(await db.selectFrom('etapas').selectAll().execute()).toHaveLength(0);
+    expect(await db.selectFrom('etapas_historico').selectAll().execute()).toHaveLength(0);
+  });
+
+  it('a empresa A não vê as etapas nem o histórico da B', async () => {
+    const vistos = await comEmpresa(
+      ctxA,
+      async (trx) => ({
+        etapas: await trx.selectFrom('etapas').selectAll().execute(),
+        historico: await trx.selectFrom('etapas_historico').selectAll().execute(),
+      }),
+      db,
+    );
+    expect(vistos.etapas.some((e) => e.id === etapaDaB)).toBe(false);
+    expect(vistos.etapas.every((e) => e.empresa_id === empresaA)).toBe(true);
+    expect(vistos.historico.some((h) => h.etapa_id === etapaDaB)).toBe(false);
+  });
+
+  it('a empresa A não cria etapa na obra da B, nem em nome da B', async () => {
+    await expect(
+      comEmpresa(ctxA, (trx) => trx.insertInto('etapas').values(etapaDeTeste(obraDaB)).execute(), db),
+    ).rejects.toThrow(/etapas_obra_da_empresa/);
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('etapas')
+            .values({ ...etapaDeTeste(obraDaB), empresa_id: empresaB })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it('a empresa A não altera nem arquiva a etapa da B', async () => {
+    const resultado = await comEmpresa(
+      ctxA,
+      async (trx) => {
+        const alterou = await trx
+          .updateTable('etapas')
+          .set({ percentual_concluido: 100 })
+          .where('id', '=', etapaDaB)
+          .executeTakeFirst();
+        const arquivou = await trx
+          .updateTable('etapas')
+          .set({ arquivada_em: sql<Date>`now()` })
+          .where('id', '=', etapaDaB)
+          .executeTakeFirst();
+        return { alterou: alterou.numUpdatedRows, arquivou: arquivou.numUpdatedRows };
+      },
+      db,
+    );
+    expect(resultado).toEqual({ alterou: 0n, arquivou: 0n });
+  });
+
+  it('a empresa A não grava histórico na etapa da B', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx.insertInto('etapas_historico').values({ etapa_id: etapaDaB, de: 30, para: 90 }).execute(),
+        db,
+      ),
+    ).rejects.toThrow(/etapas_historico_etapa_da_empresa/);
+  });
+
+  it('a aplicação não apaga etapa, nem muda ou apaga o histórico, nem o próprio', async () => {
+    await expect(
+      comEmpresa(ctxB, (trx) => trx.deleteFrom('etapas').where('id', '=', etapaDaB).execute(), db),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      comEmpresa(ctxB, (trx) => trx.updateTable('etapas_historico').set({ para: 99 }).execute(), db),
+    ).rejects.toThrow(/permission denied/);
+    await expect(comEmpresa(ctxB, (trx) => trx.deleteFrom('etapas_historico').execute(), db)).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
+  it('peso, percentual e mudança fora da regra são recusados pelo banco', async () => {
+    for (const valores of [{ peso: 101 }, { peso: -1 }, { percentual_concluido: 101 }, { nome: '' }]) {
+      await expect(
+        comEmpresa(
+          ctxA,
+          (trx) =>
+            trx
+              .insertInto('etapas')
+              .values({ ...etapaDeTeste(obraDaA), ...valores })
+              .execute(),
+          db,
+        ),
+      ).rejects.toThrow(/check constraint/);
+    }
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx.insertInto('etapas_historico').values({ etapa_id: etapaDaA, de: 20, para: 20 }).execute(),
+        db,
+      ),
+    ).rejects.toThrow(/etapas_historico_muda/);
+  });
+});
+
 describe('regras do banco que protegem features futuras', () => {
   it('o login da aplicação não é superusuário, não tem BYPASSRLS e não é dono de tabelas', async () => {
     const papel = await sql<{ rolsuper: boolean; rolbypassrls: boolean }>`

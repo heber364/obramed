@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  Etapa,
   FiltroDeLancamentos,
   Lancamento,
+  MudancaDeAndamento,
   Obra,
   Sessao,
   TotalPorCategoria,
   Usuario,
 } from '@/dominio/entidades';
-import type { Dados } from '@/dominio/repositorios';
+import type { Dados, EtapasRepositorio } from '@/dominio/repositorios';
 
 /**
  * Adaptador em memória das mesmas portas. Serve para testes rápidos e como
@@ -23,6 +25,8 @@ export function criarDadosEmMemoria(): Dados {
   const empresas = new Set<string>();
   const obras: Obra[] = [];
   const lancamentos: (Lancamento & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
+  const etapas: (Etapa & { arquivadaEm: Date | null; criadoEm: Date })[] = [];
+  const historico: (MudancaDeAndamento & { empresaId: string })[] = [];
   let relogio = 0;
   // Relógio que só anda para frente: duas coisas criadas no mesmo
   // milissegundo ainda ficam em ordem.
@@ -110,7 +114,112 @@ export function criarDadosEmMemoria(): Dados {
             (f.categoria === undefined || l.categoria === f.categoria),
         );
 
+      const etapaAtiva = (id: string) =>
+        etapas.find((e) => e.id === id && e.empresaId === empresaId && e.arquivadaEm === null);
+      const copiaEtapa = (e: Etapa): Etapa => ({
+        id: e.id,
+        empresaId: e.empresaId,
+        obraId: e.obraId,
+        nome: e.nome,
+        ordem: e.ordem,
+        peso: e.peso,
+        percentualConcluido: e.percentualConcluido,
+        alteradoPor: e.alteradoPor,
+        alteradoPorNome: nomeDe(e.alteradoPor),
+        alteradoEm: e.alteradoEm,
+      });
+      const listarEtapas = (obraId: string) =>
+        etapas
+          .filter((e) => e.empresaId === empresaId && e.obraId === obraId && e.arquivadaEm === null)
+          .sort((a, b) => a.ordem - b.ordem || a.criadoEm.getTime() - b.criadoEm.getTime())
+          .map(copiaEtapa);
+
+      const repoDeEtapas: EtapasRepositorio = {
+        async listar(obraId) {
+          return listarEtapas(obraId);
+        },
+        async buscar(id) {
+          const e = etapaAtiva(id);
+          return e && copiaEtapa(e);
+        },
+        async salvarLista(obraId, lista) {
+          if (!daEmpresa(obraId)) return undefined;
+          const atuais = etapas.filter(
+            (e) => e.empresaId === empresaId && e.obraId === obraId && e.arquivadaEm === null,
+          );
+          // Confere tudo antes de mudar qualquer coisa.
+          const mantidas = lista.flatMap((e) => (e.id === undefined ? [] : [e.id]));
+          if (new Set(mantidas).size !== mantidas.length) return undefined;
+          if (mantidas.some((id) => !atuais.some((e) => e.id === id))) return undefined;
+
+          for (const e of atuais) if (!mantidas.includes(e.id)) e.arquivadaEm = new Date();
+          for (const [ordem, item] of lista.entries()) {
+            const atual = atuais.find((e) => e.id === item.id);
+            if (!atual) {
+              etapas.push({
+                id: randomUUID(),
+                empresaId,
+                obraId,
+                nome: item.nome,
+                ordem,
+                peso: item.peso,
+                percentualConcluido: 0,
+                alteradoPor: null,
+                alteradoPorNome: null,
+                alteradoEm: null,
+                arquivadaEm: null,
+                criadoEm: agora(),
+              });
+            } else if (atual.nome !== item.nome || atual.peso !== item.peso || atual.ordem !== ordem) {
+              atual.nome = item.nome;
+              atual.peso = item.peso;
+              atual.ordem = ordem;
+              atual.alteradoPor = usuarioId;
+              atual.alteradoEm = new Date();
+            }
+          }
+          return listarEtapas(obraId);
+        },
+        async atualizarAndamento(id, percentual, esperado) {
+          const e = etapaAtiva(id);
+          if (!e) return undefined;
+          const de = e.percentualConcluido;
+          if (esperado !== undefined && esperado !== de)
+            return { situacao: 'mudou_antes', etapa: copiaEtapa(e) };
+          if (de === percentual) return { situacao: 'sem_mudanca', etapa: copiaEtapa(e) };
+          e.percentualConcluido = percentual;
+          e.alteradoPor = usuarioId;
+          e.alteradoEm = new Date();
+          historico.push({
+            id: randomUUID(),
+            empresaId,
+            etapaId: id,
+            de,
+            para: percentual,
+            criadoPor: usuarioId,
+            criadoPorNome: null,
+            criadoEm: agora(),
+          });
+          return { situacao: 'salvo', etapa: copiaEtapa(e) };
+        },
+        async historico(etapaId) {
+          return historico
+            .filter((h) => h.empresaId === empresaId && h.etapaId === etapaId)
+            .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())
+            .map((h) => ({
+              id: h.id,
+              etapaId: h.etapaId,
+              de: h.de,
+              para: h.para,
+              criadoPor: h.criadoPor,
+              criadoPorNome: nomeDe(h.criadoPor),
+              criadoEm: h.criadoEm,
+            }));
+        },
+      };
+
       return fn({
+        etapas: repoDeEtapas,
         obras: {
           async listar() {
             return obras

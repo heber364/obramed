@@ -8,10 +8,11 @@ import { CATEGORIAS } from '@/dominio/regras/lancamentos';
 import { IconeDaCategoria } from '../icone-da-categoria';
 
 export function EscolhaDeCategoria({
-  obraId,
+  destino,
   tipoInicial,
 }: {
-  obraId: string;
+  /** Tela que recebe ?tipo=&categoria= (o valor de um novo lançamento, ou a edição). */
+  destino: string;
   tipoInicial: TipoDeLancamento;
 }) {
   const [tipo, setTipo] = useState<TipoDeLancamento>(tipoInicial);
@@ -23,10 +24,7 @@ export function EscolhaDeCategoria({
       <ul className="grade-categorias">
         {CATEGORIAS[tipo].map((c) => (
           <li key={c.valor}>
-            <Link
-              className="categoria-botao"
-              href={`/obras/${obraId}/lancar/valor?tipo=${tipo}&categoria=${c.valor}`}
-            >
+            <Link className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.valor}`}>
               <IconeDaCategoria categoria={c.valor} />
               {c.rotulo}
             </Link>

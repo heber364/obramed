@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Os testes de integração dividem o mesmo banco: um arquivo por vez.
+    fileParallelism: false,
     projects: [
       { extends: true, test: { name: 'unit', include: ['tests/unit/**/*.test.ts'] } },
       {
@@ -19,7 +21,6 @@ export default defineConfig({
           name: 'integracao',
           include: ['tests/integracao/**/*.test.ts'],
           globalSetup: ['tests/preparar-banco.ts'],
-          fileParallelism: false,
         },
       },
     ],

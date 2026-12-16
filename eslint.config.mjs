@@ -16,10 +16,22 @@ export default defineConfig([
           paths: [
             { name: 'pg', message: 'Acesso ao banco só em src/infra. Use dados() de @/infra/dados.' },
             { name: 'kysely', message: 'Acesso ao banco só em src/infra. Use dados() de @/infra/dados.' },
+            {
+              name: '@vercel/blob',
+              message:
+                'Fotos só pela porta de @/dominio/armazenamento. Use armazenamento() de @/infra/armazenamento.',
+            },
           ],
           patterns: [
             {
-              group: ['@/infra/postgres/*', '@/infra/memoria/*', '**/infra/postgres/*', '**/infra/memoria/*'],
+              group: [
+                '@/infra/postgres/*',
+                '@/infra/memoria/*',
+                '@/infra/vercel-blob/*',
+                '**/infra/postgres/*',
+                '**/infra/memoria/*',
+                '**/infra/vercel-blob/*',
+              ],
               message:
                 'Dependa das interfaces de @/dominio e de dados() em @/infra/dados, não de um adaptador.',
             },

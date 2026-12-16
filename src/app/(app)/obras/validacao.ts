@@ -7,16 +7,20 @@ const opcional = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? nul
 
 export const novaObraSchema = z.object({
   nome: z.string().trim().min(1, 'Informe o nome da obra.').max(200, 'Use até 200 letras no nome.'),
-  inicio: z.string().trim().refine(ehDataValida, 'Informe a data de início.'),
-  endereco: z.preprocess(opcional, z.string().trim().max(300, 'Use até 300 letras no endereço.').nullable()),
+  inicio: z.string().trim().refine(ehDataValida, 'Escolha uma data válida.'),
+  endereco: z.preprocess(opcional, z.string().trim().max(200, 'Use até 200 letras no endereço.').nullable()),
   valorPrevisto: z.preprocess(
     opcional,
     z
       .string()
       .transform((texto, ctx) => {
         const centavos = reaisParaCentavos(texto);
-        if (centavos === undefined || centavos <= 0) {
+        if (centavos === undefined) {
           ctx.addIssue({ code: 'custom', message: 'Use só números, como 250.000,00.' });
+          return z.NEVER;
+        }
+        if (centavos <= 0) {
+          ctx.addIssue({ code: 'custom', message: 'Informe um valor maior que zero ou deixe em branco.' });
           return z.NEVER;
         }
         return centavos;
@@ -30,9 +34,7 @@ export type CampoDaObra = keyof z.input<typeof novaObraSchema>;
 export type ErrosDeCampo = Partial<Record<CampoDaObra, string>>;
 
 /** Lê o formulário. Devolve os dados prontos para o repositório ou um erro por campo. */
-export function lerFormularioDeObra(
-  form: FormData,
-):
+export function lerFormularioDeObra(form: FormData):
   | {
       ok: true;
       obra: { nome: string; inicio: string; endereco: string | null; valorPrevistoCentavos: number | null };

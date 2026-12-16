@@ -36,7 +36,7 @@ describe('formulário de obra', () => {
       ok: false,
       erros: {
         nome: 'Informe o nome da obra.',
-        inicio: 'Informe a data de início.',
+        inicio: 'Escolha uma data válida.',
         valorPrevisto: 'Use só números, como 250.000,00.',
       },
     });
@@ -46,7 +46,17 @@ describe('formulário de obra', () => {
     const r = lerFormularioDeObra(
       formulario({ nome: 'Casa Teste', inicio: '2026-09-02', valorPrevisto: '0,00' }),
     );
-    expect(r).toMatchObject({ ok: false, erros: { valorPrevisto: 'Use só números, como 250.000,00.' } });
+    expect(r).toMatchObject({
+      ok: false,
+      erros: { valorPrevisto: 'Informe um valor maior que zero ou deixe em branco.' },
+    });
+  });
+
+  it('recusa endereço com mais de 200 letras', () => {
+    const r = lerFormularioDeObra(
+      formulario({ nome: 'Casa Teste', inicio: '2026-09-02', endereco: 'a'.repeat(201) }),
+    );
+    expect(r).toMatchObject({ ok: false, erros: { endereco: 'Use até 200 letras no endereço.' } });
   });
 
   it('trata campo ausente como vazio', () => {

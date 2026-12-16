@@ -2,7 +2,7 @@
 # as senhas vêm do .env (copie de .env.example), nunca do repositório.
 services:
   postgres:
-    image: postgres:16
+    image: postgres:18
     environment:
       POSTGRES_USER: obramed_admin
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina no .env}
@@ -11,7 +11,9 @@ services:
     ports:
       - '127.0.0.1:5432:5432' # só a sua máquina acessa
     volumes:
-      - dados:/var/lib/postgresql/data
+      # No Postgres 18 a imagem guarda os dados em /var/lib/postgresql/18/docker,
+      # então o volume é montado na pasta de cima.
+      - dados:/var/lib/postgresql
       - ./db/local/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U obramed_admin -d obramed']

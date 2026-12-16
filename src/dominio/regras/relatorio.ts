@@ -1,0 +1,174 @@
+import type { Lancamento, Obra, TotalPorCategoria } from '../entidades';
+import { deslocarMes, ehDataValida, formatarData, FUSO, limitesDoMes, mesDe, nomeDoMes } from '@/lib/datas';
+import {
+  resumirTotais,
+  rotuloDaCategoria,
+  totaisDoTipo,
+  type LinhaPorCategoria,
+  type Resumo,
+} from './lancamentos';
+
+// Relatório financeiro do período (issue #12). Aqui ficam só o período e os
+// números; o desenho do PDF fica junto da rota que o gera.
+
+/** As opções da tela: este mês, o mês anterior, desde o início ou duas datas. */
+export type EscolhaDePeriodo = 'mes' | 'mes-anterior' | 'inicio' | 'datas';
+
+export interface PedidoDePeriodo {
+  escolha: EscolhaDePeriodo;
+  /** Só para "datas": AAAA-MM-DD, as duas inclusivas. */
+  de?: string;
+  ate?: string;
+}
+
+export interface Periodo {
+  /** Sem `de` quer dizer sem limite no começo (obra sem data de início). */
+  de?: string;
+  ate: string;
+  /** "Dezembro 2026", "Desde 02/09/2026" ou "01/12/2026 a 16/12/2026". */
+  rotulo: string;
+  /** Pedaço do nome do arquivo: "2026-12", "inicio" ou "2026-12-01-a-2026-12-16". */
+  sufixoDoArquivo: string;
+}
+
+export type ErroDePeriodo = 'datas-invalidas' | 'datas-invertidas';
+
+/**
+ * Transforma a escolha da tela em datas. `hoje` vem de `hojeEmSaoPaulo()`.
+ * "Desde o início" usa a data de início da obra; sem ela, pega tudo até hoje.
+ */
+export function resolverPeriodo(
+  pedido: PedidoDePeriodo,
+  hoje: string,
+  obra: Pick<Obra, 'inicio'>,
+): Periodo | { erro: ErroDePeriodo } {
+  switch (pedido.escolha) {
+    case 'mes':
+    case 'mes-anterior': {
+      const mes = pedido.escolha === 'mes' ? mesDe(hoje) : deslocarMes(mesDe(hoje), -1);
+      return { ...limitesDoMes(mes), rotulo: nomeDoMes(mes), sufixoDoArquivo: mes };
+    }
+    case 'inicio': {
+      const inicio = obra.inicio ?? undefined;
+      return {
+        de: inicio,
+        ate: hoje,
+        rotulo: inicio ? `Desde ${formatarData(inicio)}` : 'Desde o início da obra',
+        sufixoDoArquivo: 'inicio',
+      };
+    }
+    case 'datas': {
+      const { de, ate } = pedido;
+      if (!de || !ate || !ehDataValida(de) || !ehDataValida(ate)) return { erro: 'datas-invalidas' };
+      if (de > ate) return { erro: 'datas-invertidas' };
+      return {
+        de,
+        ate,
+        rotulo: `${formatarData(de)} a ${formatarData(ate)}`,
+        sufixoDoArquivo: `${de}-a-${ate}`,
+      };
+    }
+  }
+}
+
+export interface LinhaDoRelatorio extends LinhaPorCategoria {
+  /** Parte do total do tipo, em décimos de ponto percentual: 382 = 38,2%. */
+  decimosDePercentual: number;
+}
+
+export interface LancamentoDoRelatorio {
+  /** "16/12/2026". */
+  data: string;
+  tipo: 'Despesa' | 'Receita';
+  categoria: string;
+  descricao: string;
+  lancadoPor: string;
+  /** Negativo para despesa, positivo para receita. */
+  valorComSinalCentavos: number;
+}
+
+export interface Relatorio {
+  obra: string;
+  periodo: string;
+  /** "16/12/2026 às 21:40", no fuso de São Paulo. */
+  geradoEm: string;
+  resumo: Resumo;
+  despesas: LinhaDoRelatorio[];
+  totalDespesas: { quantidade: number; totalCentavos: number };
+  receitas: LinhaDoRelatorio[];
+  totalReceitas: { quantidade: number; totalCentavos: number };
+  /** Do mais antigo para o mais novo. */
+  lancamentos: LancamentoDoRelatorio[];
+}
+
+const horaEmSaoPaulo = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: FUSO,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** 2026-12-17T00:40Z → "16/12/2026 às 21:40". */
+export function formatarGeradoEm(quando: Date): string {
+  const p = Object.fromEntries(horaEmSaoPaulo.formatToParts(quando).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year} às ${p.hour}:${p.minute}`;
+}
+
+/**
+ * Parte de um total em décimos de ponto percentual, arredondando para o mais
+ * próximo. Total zero dá zero (categoria sem lançamento aparece com 0%).
+ */
+export function decimosDePercentual(parte: number, total: number): number {
+  return total > 0 ? Math.round((parte * 1000) / total) : 0;
+}
+
+function linhasDoTipo(totais: readonly TotalPorCategoria[], tipo: 'despesa' | 'receita') {
+  const linhas = totaisDoTipo(totais, tipo);
+  const total = linhas.reduce(
+    (soma, l) => ({
+      quantidade: soma.quantidade + l.quantidade,
+      totalCentavos: soma.totalCentavos + l.totalCentavos,
+    }),
+    { quantidade: 0, totalCentavos: 0 },
+  );
+  return {
+    linhas: linhas.map((l) => ({
+      ...l,
+      decimosDePercentual: decimosDePercentual(l.totalCentavos, total.totalCentavos),
+    })),
+    total,
+  };
+}
+
+/** Junta o que o PDF mostra. `lancamentos` vem de `listar`, do mais novo para o mais antigo. */
+export function montarRelatorio(entrada: {
+  obra: Pick<Obra, 'nome'>;
+  periodo: Pick<Periodo, 'rotulo'>;
+  totais: readonly TotalPorCategoria[];
+  lancamentos: readonly Lancamento[];
+  geradoEm: Date;
+}): Relatorio {
+  const despesas = linhasDoTipo(entrada.totais, 'despesa');
+  const receitas = linhasDoTipo(entrada.totais, 'receita');
+  return {
+    obra: entrada.obra.nome,
+    periodo: entrada.periodo.rotulo,
+    geradoEm: formatarGeradoEm(entrada.geradoEm),
+    resumo: resumirTotais(entrada.totais),
+    despesas: despesas.linhas,
+    totalDespesas: despesas.total,
+    receitas: receitas.linhas,
+    totalReceitas: receitas.total,
+    lancamentos: [...entrada.lancamentos].reverse().map((l) => ({
+      data: formatarData(l.data),
+      tipo: l.tipo === 'despesa' ? 'Despesa' : 'Receita',
+      categoria: rotuloDaCategoria(l.tipo, l.categoria),
+      descricao: l.descricao ?? '',
+      lancadoPor: l.criadoPorNome ?? '',
+      valorComSinalCentavos: l.tipo === 'despesa' ? -l.valorCentavos : l.valorCentavos,
+    })),
+  };
+}

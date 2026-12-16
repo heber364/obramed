@@ -27,7 +27,9 @@ const cabecalhosDeSeguranca = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ['@node-rs/argon2'],
+  // Pacotes que o servidor carrega do node_modules em vez de empacotar. O pdfkit
+  // lê as fontes padrão do próprio pacote (relatório em PDF, #12).
+  serverExternalPackages: ['@node-rs/argon2', 'pdfkit'],
   async headers() {
     return [{ source: '/:path*', headers: cabecalhosDeSeguranca }];
   },

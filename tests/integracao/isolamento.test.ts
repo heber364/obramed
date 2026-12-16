@@ -3,7 +3,7 @@
  * login que a aplicação usa (DATABASE_URL) e usam os mesmos helpers
  * (comEmpresa/comUsuario). Se algum falhar, o PR não entra.
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { criarBanco } from '@/infra/postgres/cliente';
@@ -542,5 +542,134 @@ describe('regras do banco que protegem features futuras', () => {
         and c.relname not in ('sessoes')
         and not (c.relrowsecurity and c.relforcerowsecurity)`.execute(db);
     expect(semRls.rows).toEqual([]);
+  });
+});
+
+describe('isolamento das fotos', () => {
+  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  let fotoDaB = '';
+
+  function fotoDeTeste(obraId: string) {
+    const chave = `f/${randomBytes(32).toString('base64url')}`;
+    return {
+      obra_id: obraId,
+      chave,
+      chave_miniatura: `${chave}-m`,
+      tipo: 'image/jpeg' as const,
+      tipo_miniatura: 'image/webp' as const,
+      tamanho: 1000,
+      tamanho_miniatura: 100,
+      largura: 1600,
+      altura: 1200,
+    };
+  }
+
+  beforeAll(async () => {
+    fotoDaB = (
+      await comEmpresa(
+        ctxB,
+        (trx) =>
+          trx.insertInto('arquivos').values(fotoDeTeste(obraDaB)).returning('id').executeTakeFirstOrThrow(),
+        db,
+      )
+    ).id;
+    await comEmpresa(ctxA, (trx) => trx.insertInto('arquivos').values(fotoDeTeste(obraDaA)).execute(), db);
+  });
+
+  it('sem empresa definida, não aparece nenhuma foto', async () => {
+    expect(await db.selectFrom('arquivos').selectAll().execute()).toHaveLength(0);
+  });
+
+  it('a empresa A não vê as fotos da B, mesmo sem WHERE e pelo id', async () => {
+    const vistas = await comEmpresa(ctxA, (trx) => trx.selectFrom('arquivos').selectAll().execute(), db);
+    expect(vistas.length).toBeGreaterThan(0);
+    expect(vistas.every((f) => f.empresa_id === empresaA)).toBe(true);
+    expect(vistas.some((f) => f.id === fotoDaB)).toBe(false);
+  });
+
+  it('a empresa A não grava foto na obra da B, nem em nome da B', async () => {
+    await expect(
+      comEmpresa(ctxA, (trx) => trx.insertInto('arquivos').values(fotoDeTeste(obraDaB)).execute(), db),
+    ).rejects.toThrow(/arquivos_obra_da_empresa/);
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('arquivos')
+            .values({ ...fotoDeTeste(obraDaB), empresa_id: empresaB })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it('a empresa A não exclui a foto da B', async () => {
+    const r = await comEmpresa(
+      ctxA,
+      (trx) =>
+        trx
+          .updateTable('arquivos')
+          .set({ excluido_em: new Date() })
+          .where('id', '=', fotoDaB)
+          .executeTakeFirst(),
+      db,
+    );
+    expect(r.numUpdatedRows).toBe(0n);
+  });
+
+  it('a aplicação só muda as colunas de exclusão, e não apaga a linha', async () => {
+    for (const coluna of ['chave', 'obra_id', 'tipo', 'empresa_id', 'tamanho']) {
+      await expect(
+        comEmpresa(
+          ctxB,
+          (trx) =>
+            sql`update arquivos set ${sql.ref(coluna)} = ${sql.ref(coluna)} where id = ${fotoDaB}`.execute(
+              trx,
+            ),
+          db,
+        ),
+      ).rejects.toThrow(/permission denied/);
+    }
+    await expect(
+      comEmpresa(ctxB, (trx) => trx.deleteFrom('arquivos').where('id', '=', fotoDaB).execute(), db),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('a mesma chave não entra duas vezes, nem em outra empresa', async () => {
+    const f = fotoDeTeste(obraDaA);
+    await comEmpresa(ctxA, (trx) => trx.insertInto('arquivos').values(f).execute(), db);
+    await expect(
+      comEmpresa(
+        ctxB,
+        (trx) =>
+          trx
+            .insertInto('arquivos')
+            .values({ ...f, obra_id: obraDaB })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/duplicate key/);
+  });
+
+  it('chave, tipo, tamanho e medidas fora da regra são recusados pelo banco', async () => {
+    const invalidos = [
+      { chave: 'empresa/123/foto.jpg' },
+      { chave_miniatura: 'f/outra-m' },
+      { tipo: 'image/svg+xml' as 'image/jpeg' },
+      { tipo_miniatura: 'text/html' as 'image/webp' },
+      { tamanho: 0 },
+      { tamanho: 4194305 },
+      { largura: 0 },
+      { altura: 4097 },
+    ];
+    for (const valores of invalidos) {
+      const base = fotoDeTeste(obraDaA);
+      const linha = { ...base, ...valores };
+      if (valores.chave) linha.chave_miniatura = `${valores.chave}-m`;
+      await expect(
+        comEmpresa(ctxA, (trx) => trx.insertInto('arquivos').values(linha).execute(), db),
+      ).rejects.toThrow(/check constraint/);
+    }
   });
 });

@@ -10,6 +10,7 @@ import type {
 } from '@/dominio/entidades';
 import type { Dados, EtapasRepositorio, NovaConta, RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { comEmpresa, comUsuario, type Trx } from './contexto';
+import { repositorioDeArquivos } from './arquivos-postgres';
 import { repositorioDoDiario } from './diario-postgres';
 import type { BancoObramed } from './tipos';
 
@@ -359,6 +360,7 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
     },
     etapas: repositorioDeEtapas(trx, empresaId),
     diario: repositorioDoDiario(trx, empresaId),
+    arquivos: repositorioDeArquivos(trx, empresaId),
   };
 }
 

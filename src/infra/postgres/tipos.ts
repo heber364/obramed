@@ -120,6 +120,35 @@ export interface TabelaDiarioRegistros {
   alterado_em: ColumnType<Date | null, never, Date>;
 }
 
+export interface TabelaArquivos {
+  id: Generated<string>;
+  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  empresa_id: Generated<string>;
+  obra_id: ColumnType<string, string, never>;
+  chave: ColumnType<string, string, never>;
+  chave_miniatura: ColumnType<string, string, never>;
+  tipo: ColumnType<
+    'image/jpeg' | 'image/png' | 'image/webp',
+    'image/jpeg' | 'image/png' | 'image/webp',
+    never
+  >;
+  tipo_miniatura: ColumnType<
+    'image/jpeg' | 'image/png' | 'image/webp',
+    'image/jpeg' | 'image/png' | 'image/webp',
+    never
+  >;
+  tamanho: ColumnType<number, number, never>;
+  tamanho_miniatura: ColumnType<number, number, never>;
+  largura: ColumnType<number, number, never>;
+  altura: ColumnType<number, number, never>;
+  // Preenchida pelo banco com usuario_atual().
+  criado_por: ColumnType<string | null, never, never>;
+  criado_em: Generated<Date>;
+  // As únicas colunas que a aplicação pode mudar (grant por coluna).
+  excluido_por: ColumnType<string | null, never, string | null>;
+  excluido_em: ColumnType<Date | null, never, Date>;
+}
+
 export interface BancoObramed {
   usuarios: TabelaUsuarios;
   sessoes: TabelaSessoes;
@@ -131,4 +160,5 @@ export interface BancoObramed {
   etapas: TabelaEtapas;
   etapas_historico: TabelaEtapasHistorico;
   diario_registros: TabelaDiarioRegistros;
+  arquivos: TabelaArquivos;
 }

@@ -181,6 +181,44 @@ export interface PaginaDoDiario {
   limite?: number;
 }
 
+export type TipoDeImagem = 'image/jpeg' | 'image/png' | 'image/webp';
+
+/**
+ * Uma foto da obra (#13). Os bytes ficam no armazenamento; aqui ficam a chave
+ * do objeto e os dados conferidos no envio. A tela nunca recebe a chave: a
+ * foto sai pela rota /fotos/[id], que confere a sessão.
+ */
+export interface Arquivo {
+  id: string;
+  empresaId: string;
+  obraId: string;
+  chave: string;
+  chaveMiniatura: string;
+  /** Tipo conferido pelos bytes no envio. É o que a rota devolve. */
+  tipo: TipoDeImagem;
+  tipoMiniatura: TipoDeImagem;
+  /** Bytes. */
+  tamanho: number;
+  tamanhoMiniatura: number;
+  largura: number;
+  altura: number;
+  criadoPor: string | null;
+  criadoPorNome: string | null;
+  criadoEm: Date;
+}
+
+export interface NovoArquivo {
+  obraId: string;
+  chave: string;
+  chaveMiniatura: string;
+  tipo: TipoDeImagem;
+  tipoMiniatura: TipoDeImagem;
+  tamanho: number;
+  tamanhoMiniatura: number;
+  largura: number;
+  altura: number;
+}
+
 /** Qual empresa e qual usuário estão ativos numa operação. Vem sempre da sessão. */
 export interface ContextoEmpresa {
   empresaId: string;

@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { IconeDados, IconeOk } from '@/app/icones';
+import { IconeDados, IconeMais, IconeOk } from '@/app/icones';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
+import { BarraDaObra } from './barra-da-obra';
 import { buscarObraAtivaComResumo } from './buscar-obra';
 
 export default async function InicioDaObra({
@@ -74,7 +75,16 @@ export default async function InicioDaObra({
           </p>
           <p className="card__legenda">{caixa.legenda}</p>
         </section>
+
+        <div className="barra-acoes barra-acoes--sobre-barra-inferior">
+          <Link className="botao" href={`/obras/${obra.id}/lancar`}>
+            <IconeMais />
+            Lançar
+          </Link>
+        </div>
       </div>
+
+      <BarraDaObra obraId={obra.id} atual="inicio" />
     </main>
   );
 }

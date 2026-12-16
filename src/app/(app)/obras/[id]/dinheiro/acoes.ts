@@ -95,3 +95,9 @@ export async function excluirLancamento(
   const aviso = desfazer ? 'desfeito=1' : 'excluido=1';
   redirect(`/obras/${excluido.obraId}/dinheiro?mes=${mesDe(excluido.data)}&${aviso}`);
 }
+
+/** O Desfazer do aviso de sucesso: a mesma exclusão, chamada direto do formulário. */
+export async function desfazerLancamento(form: FormData): Promise<void> {
+  form.set('desfazer', '1');
+  await excluirLancamento({}, form);
+}

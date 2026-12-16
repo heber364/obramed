@@ -1,4 +1,5 @@
 import type { Lancamento, Obra, TotalPorCategoria } from '../entidades';
+import type { RepositoriosDaEmpresa } from '../repositorios';
 import { deslocarMes, ehDataValida, formatarData, FUSO, limitesDoMes, mesDe, nomeDoMes } from '@/lib/datas';
 import {
   resumirTotais,
@@ -171,4 +172,26 @@ export function montarRelatorio(entrada: {
       valorComSinalCentavos: l.tipo === 'despesa' ? -l.valorCentavos : l.valorCentavos,
     })),
   };
+}
+
+/**
+ * Lê e monta o relatório de uma obra ativa da empresa. Roda dentro de
+ * `naEmpresa`. Obra de outra empresa, arquivada ou que não existe dão
+ * undefined; período impossível dá o erro.
+ */
+export async function relatorioDaObra(
+  repos: RepositoriosDaEmpresa,
+  obraId: string,
+  pedido: PedidoDePeriodo,
+  hoje: string,
+  agora: Date,
+): Promise<{ relatorio: Relatorio; periodo: Periodo } | { erro: ErroDePeriodo } | undefined> {
+  const obra = await repos.obras.buscar(obraId);
+  if (!obra || obra.arquivadaEm) return undefined;
+  const periodo = resolverPeriodo(pedido, hoje, obra);
+  if ('erro' in periodo) return periodo;
+  const filtro = { obraId: obra.id, de: periodo.de, ate: periodo.ate };
+  const totais = await repos.lancamentos.totaisPorCategoria(filtro);
+  const lancamentos = await repos.lancamentos.listar(filtro);
+  return { relatorio: montarRelatorio({ obra, periodo, totais, lancamentos, geradoEm: agora }), periodo };
 }

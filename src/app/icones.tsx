@@ -87,6 +87,16 @@ export function IconeDinheiro() {
   );
 }
 
+/** Folha com linhas: o relatório em PDF. */
+export function IconeRelatorio() {
+  return (
+    <Svg>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M14 3v5h5M9 12h7M9 15h7M9 18h4" />
+    </Svg>
+  );
+}
+
 export function IconeMais() {
   return (
     <Svg>

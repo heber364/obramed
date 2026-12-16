@@ -1479,3 +1479,53 @@ a.etapas__item:focus-visible {
   color: var(--cor-alerta);
   font-size: var(--fonte-tamanho-pequeno);
 }
+
+/* ---------- Relatório (#12) ---------- */
+/* Opção de período: botão de escolha de 52 px, como a categoria escolhida. */
+.escolha {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  width: 100%;
+  min-height: calc(var(--alvo-de-toque) + var(--espaco-1));
+  padding: var(--espaco-2) var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: var(--fonte-peso-forte);
+  text-align: left;
+  box-shadow: var(--sombra-pequena);
+  cursor: pointer;
+}
+
+.escolha[aria-pressed='true'] {
+  background: var(--cor-destaque-suave);
+  border: var(--borda-erro) solid var(--cor-tinta);
+  box-shadow: none;
+}
+
+.escolha:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--contorno-foco);
+}
+
+.escolha:disabled {
+  cursor: default;
+}
+
+.escolha__detalhe {
+  color: var(--cor-texto-suave);
+  font-weight: normal;
+}
+
+.datas-do-relatorio {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-3);
+}
+
+.datas-do-relatorio .campo__erro {
+  grid-column: 1 / -1;
+}

@@ -1529,3 +1529,235 @@ a.etapas__item:focus-visible {
 .datas-do-relatorio .campo__erro {
   grid-column: 1 / -1;
 }
+
+/* ---------- Diário de obra (#14) ---------- */
+.campo__topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+}
+
+/* "trocar" no botão de data, empurrado para a direita. */
+.botao__trocar {
+  margin-left: auto;
+  text-decoration: underline;
+  text-transform: none;
+  font-weight: var(--fonte-peso-normal);
+}
+
+/* Clima: grupo de 4 escolhas, uma só marcada. */
+.clima {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--espaco-2);
+}
+
+.clima__opcao {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--espaco-1);
+  min-height: calc(var(--alvo-de-toque) + var(--espaco-4));
+  padding: var(--espaco-2) var(--espaco-1);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  box-shadow: none;
+  color: var(--cor-texto);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+  text-align: center;
+}
+
+.clima__opcao[aria-checked='true'] {
+  background: var(--cor-tinta);
+  border-color: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.clima__opcao:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--contorno-foco);
+}
+
+.clima--erro .clima__opcao {
+  border: var(--borda-erro) solid var(--cor-erro);
+}
+
+/* Contador da equipe: − número +. */
+.contador {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.contador__botao {
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--alvo-de-toque) + var(--espaco-2));
+  height: calc(var(--alvo-de-toque) + var(--espaco-2));
+  padding: 0;
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  box-shadow: none;
+  color: var(--cor-texto);
+}
+
+.contador__botao:disabled {
+  border-style: dashed;
+  background: var(--cor-superficie-desativada);
+  color: var(--cor-texto-suave);
+}
+
+.contador__valor {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--espaco-2);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.contador__numero {
+  width: 3.5ch;
+  min-height: var(--alvo-de-toque);
+  padding: 0;
+  border: 0;
+  border-bottom: var(--borda-grossa) solid var(--cor-borda);
+  background: transparent;
+  color: var(--cor-texto);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-numero);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.contador__numero[aria-invalid='true'] {
+  border-bottom: var(--borda-erro) solid var(--cor-erro);
+}
+
+/* Linha do tempo: linha de 2 px e marcador quadrado de 14 px por dia. */
+.linha-tempo {
+  display: grid;
+  gap: var(--espaco-3);
+  margin: 0;
+  padding: 0 0 0 var(--espaco-6);
+  list-style: none;
+  position: relative;
+}
+
+.linha-tempo::before {
+  content: '';
+  position: absolute;
+  top: var(--espaco-2);
+  bottom: var(--espaco-2);
+  left: calc(var(--espaco-2) + 6px);
+  width: 2px;
+  background: var(--cor-tinta);
+}
+
+.linha-tempo__item {
+  position: relative;
+}
+
+.linha-tempo__marcador {
+  position: absolute;
+  top: var(--espaco-4);
+  left: calc(var(--espaco-6) * -1 + var(--espaco-2));
+  width: 14px;
+  height: 14px;
+  background: var(--cor-tinta);
+}
+
+.linha-tempo__marcador--hoje {
+  background: var(--cor-primaria);
+  outline: var(--borda-grossa) solid var(--cor-tinta);
+}
+
+.linha-tempo__dia {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3) var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+a.linha-tempo__dia:active {
+  background: var(--cor-destaque-suave);
+}
+
+a.linha-tempo__dia:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--borda-grossa);
+}
+
+.linha-tempo__topo {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.linha-tempo__data {
+  font-family: var(--fonte-titulo);
+  font-weight: var(--fonte-peso-titulo);
+  text-transform: uppercase;
+}
+
+.linha-tempo__fatos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-4);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.linha-tempo__fatos > span,
+.dia-resumo__valor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+}
+
+.linha-tempo__texto {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* "HOJE": texto em fundo amarelo; a cor nunca é o único sinal. */
+.etiqueta--hoje {
+  background: var(--cor-primaria);
+  border-color: var(--cor-tinta);
+  color: var(--cor-texto-sobre-primaria);
+}
+
+/* Aviso neutro de "Hoje ainda não tem registro", com borda amarela. */
+.aviso--hoje {
+  border-color: var(--cor-primaria);
+}
+
+/* Um dia aberto: Clima e Equipe lado a lado. */
+.dia-resumo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-3);
+}
+
+.dia-resumo__valor {
+  margin: 0;
+  font-weight: var(--fonte-peso-forte);
+}
+
+/* Texto do usuário: escapado pelo React, com as quebras de linha mantidas. */
+.texto-do-dia {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

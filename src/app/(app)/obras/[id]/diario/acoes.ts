@@ -4,9 +4,15 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { exigirSessao } from '@/auth/exigir-sessao';
-import { editarNoDiario, registrarNoDiario, registroDaObraAtiva } from '@/dominio/regras/diario';
+import {
+  editarNoDiario,
+  linhaDoTempo,
+  registrarNoDiario,
+  registroDaObraAtiva,
+} from '@/dominio/regras/diario';
 import { dados } from '@/infra/dados';
 import { diaEMes, ehDataValida, hojeEmSaoPaulo } from '@/lib/datas';
+import { diaDaLinha, type DiaDaLinha } from './textos';
 import { lerFormularioDoDia, MENSAGENS_DO_DIARIO, resumoDosErros, type ErrosDoDia } from './validacao';
 
 // Ações do diário de obra (#14). Mesmo padrão das outras features:
@@ -78,4 +84,16 @@ export async function diaTemRegistro(obraId: string, data: string): Promise<bool
   if (!id.success || !ehDataValida(data)) return false;
   const registro = await dados().naEmpresa(sessao, (repos) => registroDaObraAtiva(repos, id.data, data));
   return registro !== undefined;
+}
+
+export type MaisDias = { ok: true; dias: DiaDaLinha[]; proximaAntesDe: string | undefined } | { ok: false };
+
+/** Próxima página da linha do tempo, ao rolar. Obra fora da empresa: ok false. */
+export async function maisDias(obraId: string, antesDe: string): Promise<MaisDias> {
+  const sessao = await exigirSessao();
+  const id = idSchema.safeParse(obraId);
+  if (!id.success || !ehDataValida(antesDe)) return { ok: false };
+  const pagina = await dados().naEmpresa(sessao, (repos) => linhaDoTempo(repos, id.data, antesDe));
+  if (!pagina) return { ok: false };
+  return { ok: true, dias: pagina.registros.map(diaDaLinha), proximaAntesDe: pagina.proximaAntesDe };
 }

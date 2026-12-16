@@ -15,7 +15,9 @@ const empresaA = randomUUID();
 const empresaB = randomUUID();
 const usuarioA = randomUUID();
 const usuarioB = randomUUID();
+let obraDaA = '';
 let obraDaB = '';
+let lancamentoDaB = '';
 
 async function criarEmpresaComDono(empresaId: string, usuarioId: string, nome: string): Promise<string> {
   return comEmpresa(
@@ -41,9 +43,30 @@ async function criarEmpresaComDono(empresaId: string, usuarioId: string, nome: s
   );
 }
 
+function lancamentoDeTeste(obraId: string) {
+  return {
+    obra_id: obraId,
+    tipo: 'despesa' as const,
+    categoria: 'material',
+    valor_centavos: 1_480_00,
+    data: '2026-12-10',
+  };
+}
+
 beforeAll(async () => {
-  await criarEmpresaComDono(empresaA, usuarioA, 'Empresa A');
+  obraDaA = await criarEmpresaComDono(empresaA, usuarioA, 'Empresa A');
   obraDaB = await criarEmpresaComDono(empresaB, usuarioB, 'Empresa B');
+  const lancamento = await comEmpresa(
+    { empresaId: empresaB, usuarioId: usuarioB },
+    (trx) =>
+      trx
+        .insertInto('lancamentos')
+        .values(lancamentoDeTeste(obraDaB))
+        .returning('id')
+        .executeTakeFirstOrThrow(),
+    db,
+  );
+  lancamentoDaB = lancamento.id;
 });
 
 afterAll(async () => {
@@ -126,6 +149,109 @@ describe('isolamento entre empresas', () => {
         await trx.selectFrom('obras').selectAll().execute();
       }),
     ).rejects.toThrow(/row-level security/);
+  });
+});
+
+describe('isolamento dos lançamentos (receitas e despesas)', () => {
+  it('sem empresa definida, não aparece nenhum lançamento', async () => {
+    expect(await db.selectFrom('lancamentos').selectAll().execute()).toHaveLength(0);
+  });
+
+  it('a empresa A não vê os lançamentos da B, mesmo sem WHERE e pelo id', async () => {
+    const vistos = await comEmpresa(ctxA, (trx) => trx.selectFrom('lancamentos').selectAll().execute(), db);
+    expect(vistos.every((l) => l.empresa_id === empresaA)).toBe(true);
+    expect(vistos.some((l) => l.id === lancamentoDaB)).toBe(false);
+  });
+
+  it('a empresa A não lança na obra da B', async () => {
+    // O lançamento fica com a empresa A (default empresa_atual()), mas a
+    // chave estrangeira composta exige que a obra seja da mesma empresa.
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) => trx.insertInto('lancamentos').values(lancamentoDeTeste(obraDaB)).execute(),
+        db,
+      ),
+    ).rejects.toThrow(/lancamentos_obra_da_empresa/);
+  });
+
+  it('a empresa A não grava lançamento em nome da B', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('lancamentos')
+            .values({ ...lancamentoDeTeste(obraDaB), empresa_id: empresaB })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it('a empresa A não altera nem exclui o lançamento da B', async () => {
+    const resultado = await comEmpresa(
+      ctxA,
+      async (trx) => {
+        const alterou = await trx
+          .updateTable('lancamentos')
+          .set({ valor_centavos: 1 })
+          .where('id', '=', lancamentoDaB)
+          .executeTakeFirst();
+        const excluiu = await trx
+          .updateTable('lancamentos')
+          .set({ excluido_em: sql<Date>`now()` })
+          .where('id', '=', lancamentoDaB)
+          .executeTakeFirst();
+        return { alterou: alterou.numUpdatedRows, excluiu: excluiu.numUpdatedRows };
+      },
+      db,
+    );
+    expect(resultado).toEqual({ alterou: 0n, excluiu: 0n });
+  });
+
+  it('a aplicação não apaga lançamento de verdade, nem o próprio', async () => {
+    const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+    await expect(
+      comEmpresa(ctxB, (trx) => trx.deleteFrom('lancamentos').where('id', '=', lancamentoDaB).execute(), db),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('apagar uma obra com lançamentos dá erro, em vez de levar o dinheiro junto', async () => {
+    const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+    await expect(
+      comEmpresa(ctxB, (trx) => trx.deleteFrom('obras').where('id', '=', obraDaB).execute(), db),
+    ).rejects.toThrow(/lancamentos_obra_da_empresa/);
+  });
+
+  it('valor zero, negativo ou acima do teto é recusado pelo banco', async () => {
+    for (const valor_centavos of [0, -100, 1_000_000_000]) {
+      await expect(
+        comEmpresa(
+          ctxA,
+          (trx) =>
+            trx
+              .insertInto('lancamentos')
+              .values({ ...lancamentoDeTeste(obraDaA), valor_centavos })
+              .execute(),
+          db,
+        ),
+      ).rejects.toThrow(/check constraint/);
+    }
+  });
+
+  it('categoria de receita não entra como despesa', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('lancamentos')
+            .values({ ...lancamentoDeTeste(obraDaA), categoria: 'parcela_caixa' })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/lancamentos_categoria_do_tipo/);
   });
 });
 

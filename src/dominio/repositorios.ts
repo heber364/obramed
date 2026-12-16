@@ -1,4 +1,16 @@
-import type { ContextoEmpresa, Obra, Sessao, Usuario } from './entidades';
+import type {
+  AlteracaoDeLancamento,
+  AlteracaoDeObra,
+  ContextoEmpresa,
+  FiltroDeLancamentos,
+  Lancamento,
+  NovaObra,
+  NovoLancamento,
+  Obra,
+  Sessao,
+  TotalPorCategoria,
+  Usuario,
+} from './entidades';
 
 /**
  * Portas de acesso a dados. As features dependem SÓ destas interfaces. Quem
@@ -32,13 +44,43 @@ export interface TentativasLoginRepositorio {
 }
 
 export interface ObrasRepositorio {
+  /** Todas as obras da empresa, arquivadas inclusive, da mais nova para a mais antiga. */
   listar(): Promise<Obra[]>;
-  criar(dados: { nome: string }): Promise<Obra>;
+  /** Só as obras não arquivadas, da mais nova para a mais antiga. */
+  listarAtivas(): Promise<Obra[]>;
+  contarAtivas(): Promise<number>;
+  /** Obra de outra empresa volta como undefined, igual a uma que não existe. */
+  buscar(id: string): Promise<Obra | undefined>;
+  criar(dados: NovaObra): Promise<Obra>;
+  /** Devolve undefined se a obra não existe ou é de outra empresa. */
+  alterar(id: string, dados: AlteracaoDeObra): Promise<Obra | undefined>;
+  /** true se arquivou agora; false se não existe, é de outra empresa ou já estava arquivada. */
+  arquivar(id: string): Promise<boolean>;
+}
+
+/**
+ * Receitas e despesas. Lançamento excluído não aparece em nenhuma leitura, mas
+ * continua guardado com quem excluiu e quando.
+ */
+export interface LancamentosRepositorio {
+  /** Do mais novo para o mais antigo (data, depois hora em que foi lançado). */
+  listar(filtro: FiltroDeLancamentos): Promise<Lancamento[]>;
+  /** Lançamento de outra empresa ou excluído volta como undefined. */
+  buscar(id: string): Promise<Lancamento | undefined>;
+  /** undefined se a obra não existe ou é de outra empresa. */
+  criar(dados: NovoLancamento): Promise<Lancamento | undefined>;
+  /** Guarda quem alterou e quando. undefined se não existe, é de outra empresa ou foi excluído. */
+  alterar(id: string, dados: AlteracaoDeLancamento): Promise<Lancamento | undefined>;
+  /** Marca como excluído, com quem e quando. false se não existe, é de outra empresa ou já foi excluído. */
+  excluir(id: string): Promise<boolean>;
+  /** Quantidade e soma por tipo e categoria; só aparecem categorias com lançamento. */
+  totaisPorCategoria(filtro: FiltroDeLancamentos): Promise<TotalPorCategoria[]>;
 }
 
 /** Repositórios que só existem dentro de uma empresa. */
 export interface RepositoriosDaEmpresa {
   obras: ObrasRepositorio;
+  lancamentos: LancamentosRepositorio;
 }
 
 export interface NovaConta {

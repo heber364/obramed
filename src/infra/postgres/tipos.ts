@@ -43,7 +43,36 @@ export interface TabelaObras {
   // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
   empresa_id: Generated<string>;
   nome: string;
+  endereco: ColumnType<string | null, string | null | undefined, string | null>;
+  // date: lida com to_char(...) como AAAA-MM-DD, para não passar por fuso.
+  inicio: ColumnType<Date | null, string | null | undefined, string | null>;
+  // bigint chega do pg como texto; o adaptador converte para number.
+  valor_previsto_centavos: ColumnType<string | null, number | null | undefined, number | null>;
+  // Preenchida pelo banco com usuario_atual().
+  criada_por: ColumnType<string | null, never, never>;
   criado_em: Generated<Date>;
+  arquivada_em: ColumnType<Date | null, never, Date>;
+}
+
+export interface TabelaLancamentos {
+  id: Generated<string>;
+  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  empresa_id: Generated<string>;
+  obra_id: string;
+  tipo: 'despesa' | 'receita';
+  categoria: string;
+  // bigint chega do pg como texto; o adaptador converte para number.
+  valor_centavos: ColumnType<string, number, number>;
+  // date: lida com to_char(...) como AAAA-MM-DD, para não passar por fuso.
+  data: ColumnType<Date, string, string>;
+  descricao: ColumnType<string | null, string | null | undefined, string | null>;
+  // Preenchida pelo banco com usuario_atual().
+  criado_por: ColumnType<string | null, never, never>;
+  criado_em: Generated<Date>;
+  alterado_por: ColumnType<string | null, never, string | null>;
+  alterado_em: ColumnType<Date | null, never, Date>;
+  excluido_por: ColumnType<string | null, never, string | null>;
+  excluido_em: ColumnType<Date | null, never, Date>;
 }
 
 export interface BancoObramed {
@@ -53,4 +82,5 @@ export interface BancoObramed {
   empresas: TabelaEmpresas;
   membros: TabelaMembros;
   obras: TabelaObras;
+  lancamentos: TabelaLancamentos;
 }

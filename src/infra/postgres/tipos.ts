@@ -75,6 +75,34 @@ export interface TabelaLancamentos {
   excluido_em: ColumnType<Date | null, never, Date>;
 }
 
+export interface TabelaEtapas {
+  id: Generated<string>;
+  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  empresa_id: Generated<string>;
+  obra_id: string;
+  nome: string;
+  ordem: number;
+  peso: number;
+  percentual_concluido: Generated<number>;
+  // Preenchida pelo banco com usuario_atual().
+  criado_por: ColumnType<string | null, never, never>;
+  criado_em: Generated<Date>;
+  alterado_por: ColumnType<string | null, never, string | null>;
+  alterado_em: ColumnType<Date | null, never, Date>;
+  arquivada_por: ColumnType<string | null, never, string | null>;
+  arquivada_em: ColumnType<Date | null, never, Date>;
+}
+
+export interface TabelaEtapasHistorico {
+  id: Generated<string>;
+  empresa_id: Generated<string>;
+  etapa_id: string;
+  de: number;
+  para: number;
+  criado_por: ColumnType<string | null, never, never>;
+  criado_em: Generated<Date>;
+}
+
 export interface BancoObramed {
   usuarios: TabelaUsuarios;
   sessoes: TabelaSessoes;
@@ -83,4 +111,6 @@ export interface BancoObramed {
   membros: TabelaMembros;
   obras: TabelaObras;
   lancamentos: TabelaLancamentos;
+  etapas: TabelaEtapas;
+  etapas_historico: TabelaEtapasHistorico;
 }

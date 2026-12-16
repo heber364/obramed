@@ -31,3 +31,66 @@ export function diaDaObra(inicio: string, hoje: string): number {
   const dias = (Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86_400_000;
   return Math.max(1, Math.floor(dias) + 1);
 }
+
+const MES = /^(\d{4})-(\d{2})$/;
+const NOMES_DOS_MESES = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
+];
+const DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+/** true se o texto é um mês AAAA-MM. */
+export function ehMesValido(texto: string): boolean {
+  const m = MES.exec(texto);
+  return m !== null && Number(m[2]) >= 1 && Number(m[2]) <= 12;
+}
+
+/** "2026-12-16" → "2026-12". */
+export function mesDe(data: string): string {
+  return data.slice(0, 7);
+}
+
+/** Primeiro e último dia do mês, para filtrar: "2026-02" → 2026-02-01 a 2026-02-28. */
+export function limitesDoMes(mes: string): { de: string; ate: string } {
+  const [ano, m] = mes.split('-').map(Number) as [number, number];
+  const ultimo = new Date(Date.UTC(ano, m, 0)).getUTCDate();
+  return { de: `${mes}-01`, ate: `${mes}-${String(ultimo).padStart(2, '0')}` };
+}
+
+/** Anda `n` meses para frente (ou para trás, com n negativo). */
+export function deslocarMes(mes: string, n: number): string {
+  const [ano, m] = mes.split('-').map(Number) as [number, number];
+  const d = new Date(Date.UTC(ano, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** "2026-12" → "Dezembro 2026". */
+export function nomeDoMes(mes: string): string {
+  const [ano, m] = mes.split('-').map(Number) as [number, number];
+  return `${NOMES_DOS_MESES[m - 1] ?? ''} ${ano}`;
+}
+
+/** "2026-12" → "dezembro", para frases como "Nada lançado em dezembro". */
+export function nomeDoMesMinusculo(mes: string): string {
+  return (NOMES_DOS_MESES[Number(mes.slice(5, 7)) - 1] ?? '').toLowerCase();
+}
+
+/** Grupo da lista: "Hoje · 16/12", "Ontem · 15/12" ou "Sex · 12/12". */
+export function rotuloDoDia(data: string, hoje: string): string {
+  const ddmm = `${data.slice(8, 10)}/${data.slice(5, 7)}`;
+  if (data === hoje) return `Hoje · ${ddmm}`;
+  const dias = (Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${data}T00:00:00Z`)) / 86_400_000;
+  if (dias === 1) return `Ontem · ${ddmm}`;
+  const semana = DIAS_DA_SEMANA[new Date(`${data}T00:00:00Z`).getUTCDay()] ?? '';
+  return `${semana} · ${ddmm}`;
+}

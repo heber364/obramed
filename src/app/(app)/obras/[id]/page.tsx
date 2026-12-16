@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { IconeDados, IconeOk } from '@/app/icones';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
-import { buscarObraAtiva } from './buscar-obra';
+import { buscarObraAtivaComResumo } from './buscar-obra';
 
 export default async function InicioDaObra({
   params,
@@ -12,13 +12,12 @@ export default async function InicioDaObra({
   searchParams: Promise<{ criada?: string }>;
 }) {
   const { id } = await params;
-  const obra = await buscarObraAtiva(id);
+  const { obra, resumo } = await buscarObraAtivaComResumo(id);
   const { criada } = await searchParams;
 
   const subtitulo = subtituloDaObra(obra.inicio, hojeEmSaoPaulo());
-  // Os totais chegam com a feature 2 (receitas e despesas); até lá, zerados.
-  const gasto = totalGasto(0, obra.valorPrevistoCentavos);
-  const caixa = saldo(0, 0);
+  const gasto = totalGasto(resumo.saiuCentavos, obra.valorPrevistoCentavos);
+  const caixa = saldo(resumo.entrouCentavos, resumo.saiuCentavos);
 
   return (
     <main>

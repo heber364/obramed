@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { tema } from '@/app/tema';
+import { coresDoPdf, tema, tokensDasCoresDoPdf } from '@/app/tema';
 
 const SRC = path.resolve(import.meta.dirname, '..', '..', 'src');
 const TOKENS = path.join(SRC, 'app', 'tokens.css');
@@ -81,6 +81,10 @@ describe('tokens de design', () => {
   it('tema.ts usa as mesmas cores de tokens.css', () => {
     expect(tema.corPrimaria).toBe(valorDoToken('--cor-primaria'));
     expect(tema.corFundo).toBe(valorDoToken('--cor-fundo'));
+  });
+
+  it.each(Object.entries(tokensDasCoresDoPdf))('a cor %s do PDF é igual ao token %s', (cor, token) => {
+    expect(coresDoPdf[cor as keyof typeof coresDoPdf]).toBe(valorDoToken(token));
   });
 
   it('tokens.css define cor, fonte, espaço e raio', () => {

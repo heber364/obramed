@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeAvancar, IconeMais, IconeOk, IconeVoltar } from '@/app/icones';
+import { IconeAvancar, IconeMais, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icones';
 import type { Lancamento } from '@/dominio/entidades';
 import { CATEGORIAS, rotuloDaCategoria } from '@/dominio/regras/lancamentos';
 import {
@@ -80,6 +80,9 @@ export default async function Dinheiro({
           <h1>Dinheiro</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
+        <Link className="botao-icone" href={`/obras/${obra.id}/relatorio`} aria-label="Relatório em PDF">
+          <IconeRelatorio />
+        </Link>
       </header>
 
       <div className="pilha">

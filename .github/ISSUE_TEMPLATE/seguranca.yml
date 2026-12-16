@@ -1,0 +1,21 @@
+name: Segurança
+description: Risco de vazamento, acesso indevido ou perda de dados
+labels: [seguranca]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Se for um vazamento acontecendo agora, avise o Héber direto antes de abrir a issue.
+        Não cole senhas, chaves, tokens ou dados reais aqui.
+  - type: textarea
+    id: risco
+    attributes:
+      label: Qual é o risco
+      description: O que alguém conseguiria fazer ou ver que não deveria.
+    validations:
+      required: true
+  - type: textarea
+    id: onde
+    attributes:
+      label: Onde está
+      description: Arquivo, rota ou tela.

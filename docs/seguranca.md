@@ -1,0 +1,38 @@
+# Segurança: o que já existe e o que falta
+
+## Já na base
+
+- Isolamento entre empresas no banco com RLS forçado, provado por testes.
+- Login da aplicação sem privilégios de dono, superusuário ou BYPASSRLS.
+- Senhas com Argon2id; tokens de sessão guardados só como hash.
+- Limite de tentativas de login.
+- Validação de toda entrada com zod.
+- Cabeçalhos de segurança (`next.config.ts`): `X-Frame-Options`, `nosniff`,
+  `Referrer-Policy`, `Permissions-Policy`, HSTS e uma CSP básica.
+- Segredos só em variáveis de ambiente; `.env` no `.gitignore`.
+- CI com `npm audit` (alta e crítica), gitleaks (segredos no histórico) e
+  Dependabot semanal.
+
+## Próximos passos de segurança (viram issues)
+
+1. **CSP com nonce.** Hoje a CSP permite `'unsafe-inline'` em scripts porque o
+   Next precisa disso sem nonce. Gerar um nonce por requisição no `proxy.ts`
+   fecha essa porta contra XSS.
+2. **Fixar as actions da CI por SHA.** Hoje usamos a versão (`@v4`). Fixar por
+   SHA evita que uma action comprometida rode na CI. O Dependabot atualiza os
+   SHAs.
+3. **Renovação de sessão** e tela de "sair de todos os aparelhos".
+4. **Confirmação de e-mail e recuperação de senha**, que dependem de um serviço
+   de e-mail.
+5. **LGPD:** política de privacidade, exportar e apagar os dados de uma conta,
+   e prazo de retenção de backups e logs.
+6. **Logs e monitoramento** sem dados pessoais (nada de e-mail, CPF ou senha em
+   log), com alerta de erro.
+7. **IP real atrás do proxy:** confirmar qual cabeçalho o provedor de hospedagem
+   garante antes de confiar no limite por IP.
+8. **Proteção da branch `main`:** exigir PR, CI verde e revisão antes do merge.
+
+## Regras para quem escreve código
+
+Estão no [CLAUDE.md](../CLAUDE.md), seção "Regras de segurança". Elas valem
+para pessoas e agentes.

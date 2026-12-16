@@ -1,0 +1,25 @@
+name: Feature
+description: Uma função nova ou uma mudança de comportamento
+labels: [feature]
+body:
+  - type: markdown
+    attributes:
+      value: Não cole dados reais de clientes (nomes, CPF, valores, fotos de obra). Use exemplos inventados.
+  - type: textarea
+    id: problema
+    attributes:
+      label: Quem precisa e para quê
+      description: Quem usa (dono da obra, engenheiro, construtora) e o que quer conseguir fazer.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Critérios de aceite
+      description: Como saber que está pronto. Uma linha por critério.
+    validations:
+      required: true
+  - type: textarea
+    id: fora
+    attributes:
+      label: Fora do escopo

@@ -1,0 +1,22 @@
+# Postgres local para desenvolvimento e testes. Só para a sua máquina:
+# as senhas vêm do .env (copie de .env.example), nunca do repositório.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: obramed_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina no .env}
+      POSTGRES_DB: obramed
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?defina no .env}
+    ports:
+      - '127.0.0.1:5432:5432' # só a sua máquina acessa
+    volumes:
+      - dados:/var/lib/postgresql/data
+      - ./db/local/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U obramed_admin -d obramed']
+      interval: 5s
+      retries: 10
+
+volumes:
+  dados:

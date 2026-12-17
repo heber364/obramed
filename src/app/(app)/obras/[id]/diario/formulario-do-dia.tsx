@@ -3,14 +3,7 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import {
-  IconeAlerta,
-  IconeErro,
-  IconeFechar,
-  IconeMais,
-  IconeMenos,
-  IconeVoltar,
-} from '@/app/icones';
+import { IconeAlerta, IconeErro, IconeFechar, IconeMais, IconeMenos, IconeVoltar } from '@/app/icones';
 import type { Clima } from '@/dominio/entidades';
 import { CLIMAS, SERVICOS_MAXIMO } from '@/dominio/regras/diario';
 import { diaEMes } from '@/lib/datas';

@@ -74,6 +74,21 @@ textarea {
   font-weight: var(--fonte-peso-normal);
 }
 
+/* Campo de data (bug #60): no iPhone, o Safari desenha o campo de data com a
+   aparência do sistema, uma largura mínima própria e o texto no centro, e o
+   campo passa da tela mesmo com width: 100%. Sem essa aparência ele fica na
+   largura dos outros campos e continua abrindo o calendário do celular. */
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: start;
+}
+
 input:focus,
 select:focus,
 textarea:focus {

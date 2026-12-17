@@ -2327,3 +2327,207 @@ body:has(.pagina-publica) {
   color: var(--cor-destaque-sobre-tinta);
   font-weight: var(--fonte-peso-forte);
 }
+
+/* ---------- Login e cadastro: placa de obra (issue #67) ---------- */
+
+/* Faixa de obra: listras amarelas e pretas a 45 graus. Só em faixa fina; em área
+   grande cansa a vista (docs/design.md). */
+.faixa-zebrada {
+  display: block;
+  height: var(--faixa-zebrada);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--cor-primaria) 0 var(--faixa-zebrada),
+    var(--cor-tinta) var(--faixa-zebrada) calc(var(--faixa-zebrada) * 2)
+  );
+}
+
+/* Placa preta no topo do login e do cadastro. Encosta nas bordas da tela como
+   o .cabecalho-tela. */
+.placa {
+  margin: calc(var(--espaco-4) * -1) calc(var(--espaco-4) * -1) 0;
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+  border-bottom: var(--espaco-1) solid var(--cor-primaria);
+}
+
+.placa__conteudo {
+  display: grid;
+  gap: var(--espaco-4);
+  padding: var(--espaco-8) var(--espaco-4) var(--espaco-6);
+}
+
+.placa__frases {
+  display: grid;
+  gap: var(--espaco-2);
+}
+
+.placa p {
+  margin: 0;
+}
+
+.placa__marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-marca);
+  font-weight: var(--fonte-peso-titulo);
+  line-height: var(--altura-linha-titulo);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.placa__quadrado {
+  flex: none;
+  width: var(--marca-quadrado);
+  height: var(--marca-quadrado);
+  background: var(--cor-primaria);
+}
+
+.placa__chamada {
+  color: var(--cor-destaque-sobre-tinta);
+  font-size: var(--fonte-tamanho-chamada);
+  font-weight: var(--fonte-peso-negrito);
+  line-height: var(--altura-linha-chamada);
+}
+
+.placa__texto {
+  color: var(--cor-divisoria);
+  font-size: var(--fonte-tamanho-base);
+  line-height: var(--altura-linha-texto-curto);
+}
+
+.placa--compacta .placa__conteudo {
+  gap: var(--espaco-3);
+  padding: var(--espaco-5) var(--espaco-4) var(--espaco-4);
+}
+
+.placa--compacta .placa__marca {
+  font-size: var(--fonte-tamanho-marca-compacta);
+}
+
+.placa--compacta .placa__quadrado {
+  width: var(--marca-quadrado-compacto);
+  height: var(--marca-quadrado-compacto);
+}
+
+.placa--compacta .placa__chamada {
+  font-size: var(--fonte-tamanho-chamada-compacta);
+}
+
+/* Formulário do login e do cadastro. */
+.acesso {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-4);
+  padding-block: var(--espaco-6);
+}
+
+.acesso h1 {
+  margin: 0;
+}
+
+.acesso form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.acesso__enviar {
+  padding-top: var(--espaco-2);
+}
+
+.acesso__outra-conta {
+  display: grid;
+  gap: var(--espaco-2);
+  padding-top: var(--espaco-4);
+  border-top: var(--borda-fina) solid var(--cor-divisoria);
+}
+
+.acesso__outra-conta p {
+  margin: 0;
+  font-weight: var(--fonte-peso-forte);
+}
+
+.acesso__trocar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin: 0;
+  min-height: var(--alvo-de-toque);
+}
+
+.acesso__trocar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-de-toque);
+  font-weight: var(--fonte-peso-negrito);
+}
+
+.aviso__detalhe {
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-tamanho-pequeno);
+}
+
+/* Enquanto envia, os campos ficam só de leitura e em cinza. */
+.campo__entrada[readonly] {
+  background: var(--cor-superficie-desativada);
+  color: var(--cor-texto-suave);
+}
+
+/* Campo de senha com o botão Mostrar dentro dele, na altura toda do campo. */
+.campo-senha {
+  position: relative;
+}
+
+.campo-senha .campo__entrada {
+  padding-right: calc(var(--largura-botao-mostrar) + var(--espaco-2));
+}
+
+.campo-senha__mostrar {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-1);
+  width: var(--largura-botao-mostrar);
+  min-height: var(--alvo-de-toque);
+  padding: 0;
+  border: var(--borda-grossa) solid var(--cor-borda);
+  border-radius: 0 var(--raio-medio) var(--raio-medio) 0;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  box-shadow: none;
+  font-family: var(--fonte-base);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+  text-transform: none;
+}
+
+.campo-senha__mostrar .icone {
+  width: var(--espaco-5);
+  height: var(--espaco-5);
+}
+
+.campo-senha__mostrar:active {
+  background: var(--cor-destaque-suave);
+  transform: none;
+}
+
+/* O botão acompanha a borda do campo: em foco fica tinta, com erro fica vermelho. */
+.campo-senha:has(.campo__entrada:focus) .campo-senha__mostrar {
+  border-color: var(--cor-borda-forte);
+  border-left-color: var(--cor-borda);
+}
+
+.campo-senha:has(.campo__entrada[aria-invalid='true']) .campo-senha__mostrar {
+  border: var(--borda-erro) solid var(--cor-erro);
+  border-left: var(--borda-grossa) solid var(--cor-borda);
+}
+
+.campo-senha:has(.campo__entrada[readonly]) .campo-senha__mostrar {
+  background: var(--cor-superficie-desativada);
+}

@@ -1,0 +1,105 @@
+// Bug #54: a barra com Diário e Lançar ficava colada nas abas e só ganhava
+// espaço no fim da rolagem. A barra é sticky: ela precisa parar, presa, no
+// mesmo lugar em que fica quando a página chega ao fim. Este teste confere
+// isso nas regras do CSS, com a área segura do iPhone valendo 0.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const APP = path.resolve(import.meta.dirname, '..', '..', 'src', 'app');
+const CSS = ['tokens.css', 'globais.css', 'componentes.css']
+  .map((arquivo) => readFileSync(path.join(APP, arquivo), 'utf8'))
+  .join('\n');
+const PX_POR_REM = 16;
+
+function regra(seletor: string): string {
+  const inicio = CSS.indexOf(`\n${seletor} {\n`);
+  if (inicio < 0) throw new Error(`regra ${seletor} não existe`);
+  return CSS.slice(inicio, CSS.indexOf('}', inicio));
+}
+
+function declaracao(seletor: string, propriedade: string): string {
+  const valor = regra(seletor).match(new RegExp(`\\n\\s*${propriedade}:\\s*([^;]+);`))?.[1];
+  if (!valor) throw new Error(`${seletor} não tem ${propriedade}`);
+  return valor.trim();
+}
+
+/** Troca var(--x) pelo valor do token e env() por 0, até sobrar só número. */
+function expandir(valor: string): string {
+  let atual = valor.replace(/env\([^)]*\)/g, '0px');
+  for (let i = 0; i < 10 && atual.includes('var('); i++) {
+    atual = atual.replace(/var\((--[a-z0-9-]+)\)/g, (_, nome: string) => declaracao(':root', nome));
+  }
+  return atual
+    .replace(/(-?[\d.]+)rem/g, (_, n: string) => String(Number(n) * PX_POR_REM))
+    .replace(/(-?[\d.]+)px/g, '$1')
+    .replace(/calc\(/g, '(');
+}
+
+/** Conta simples com + - * / e parênteses, em px. */
+function calcular(valor: string): number {
+  const partes = expandir(valor).match(/-?\d+(?:\.\d+)?|[-+*/()]/g) ?? [];
+  let i = 0;
+  const fator = (): number => {
+    const parte = partes[i++];
+    if (parte === '(') {
+      const n = soma();
+      i++;
+      return n;
+    }
+    if (parte === '-') return -fator();
+    return Number(parte);
+  };
+  const produto = (): number => {
+    let n = fator();
+    while (partes[i] === '*' || partes[i] === '/') n = partes[i++] === '*' ? n * fator() : n / fator();
+    return n;
+  };
+  const soma = (): number => {
+    let n = produto();
+    while (partes[i] === '+' || partes[i] === '-') n = partes[i++] === '+' ? n + produto() : n - produto();
+    return n;
+  };
+  return soma();
+}
+
+/** Lado de baixo de um atalho como margin ou padding (1 a 4 valores). */
+function embaixo(atalho: string): string {
+  const valores: string[] = [];
+  let nivel = 0;
+  let atual = '';
+  for (const letra of atalho) {
+    if (letra === '(') nivel++;
+    if (letra === ')') nivel--;
+    if (letra === ' ' && nivel === 0) {
+      valores.push(atual);
+      atual = '';
+    } else atual += letra;
+  }
+  valores.push(atual);
+  return valores[valores.length >= 3 ? 2 : 0] ?? '';
+}
+
+describe('barra de ações fixa no rodapé (bug #54)', () => {
+  it('acima das abas, para presa no mesmo lugar em que fica no fim da rolagem', () => {
+    const barra = '.barra-acoes--sobre-barra-inferior';
+    const presa = calcular(declaracao(barra, 'bottom'));
+    const noFim =
+      calcular(declaracao('body:has(.barra-inferior)', 'padding-bottom')) +
+      calcular(declaracao(barra, 'margin-bottom'));
+    expect(noFim).toBe(presa);
+  });
+
+  it('acima das abas, deixa espaço entre os botões e as abas', () => {
+    const espaco = calcular(declaracao('.barra-acoes--sobre-barra-inferior', 'padding-bottom'));
+    expect(espaco).toBeGreaterThanOrEqual(calcular('var(--espaco-6)'));
+  });
+
+  it('sem abas, também para presa no mesmo lugar do fim da rolagem', () => {
+    const presa = calcular(declaracao('.barra-acoes', 'bottom'));
+    const noFim =
+      calcular(embaixo(declaracao('body', 'padding'))) +
+      calcular(embaixo(declaracao('.barra-acoes', 'margin')));
+    expect(noFim).toBe(presa);
+  });
+});

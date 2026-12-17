@@ -624,11 +624,15 @@ button.cabecalho-tela__link:active {
 
 /* ---------- Componentes da feature 2 (especificação na issue #12) ---------- */
 
-/* Barra de ações que fica acima da barra inferior. */
+/* Barra de ações que fica acima da barra inferior. O body reserva
+   --espaco-6 a mais embaixo (body:has(.barra-inferior)); a margem negativa
+   puxa a barra para dentro desse espaço e o padding o preenche. Assim a barra
+   para no mesmo lugar presa ou no fim da rolagem, sempre com o espaço acima
+   das abas (bug #54). */
 .barra-acoes--sobre-barra-inferior {
   bottom: calc(var(--altura-barra-inferior) + env(safe-area-inset-bottom));
-  margin-bottom: 0;
-  padding-bottom: var(--espaco-3);
+  margin-bottom: calc(var(--espaco-6) * -1);
+  padding-bottom: calc(var(--espaco-3) + var(--espaco-6));
 }
 
 /* Despesa | Receita. */

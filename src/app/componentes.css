@@ -1546,6 +1546,47 @@ a.etapas__item:focus-visible {
   font-weight: var(--fonte-peso-normal);
 }
 
+/* Data do diário (bug #53): o campo de data do navegador fica invisível por
+   cima do botão, e o toque nele abre o calendário do próprio celular. */
+.campo-da-data {
+  position: relative;
+}
+
+.campo-da-data__entrada {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+.campo-da-data:active .botao--secundario {
+  background: var(--cor-destaque-suave);
+}
+
+.campo-da-data:has(.campo-da-data__entrada:focus-visible) .botao {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+.campo-da-data:has(.campo-da-data__entrada[aria-invalid='true']) .botao {
+  border: var(--borda-erro) solid var(--cor-erro);
+}
+
+.campo-da-data:has(.campo-da-data__entrada:disabled) .botao {
+  border-style: dashed;
+  border-color: var(--cor-borda);
+  background: var(--cor-superficie-desativada);
+  color: var(--cor-texto-suave);
+  box-shadow: none;
+}
+
 /* Clima: grupo de 4 escolhas, uma só marcada. */
 .clima {
   display: grid;

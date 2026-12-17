@@ -3,6 +3,7 @@ import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icones';
 import { formatarData, hojeEmSaoPaulo } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
 import { buscarObraAtiva } from '../buscar-obra';
+import { SairDaConta } from '../../../sair-da-conta';
 import { ArquivarObra } from './arquivar-obra';
 
 export default async function DadosDaObra({
@@ -72,6 +73,12 @@ export default async function DadosDaObra({
         <Link className="botao botao--secundario" href={`/obras/${obra.id}/dados/editar`}>
           Editar dados
         </Link>
+
+        <section className="secao" aria-labelledby="conta-titulo">
+          <h2 id="conta-titulo">Sua conta</h2>
+          <p>Para entrar com outro login ou deixar o aparelho com outra pessoa.</p>
+          <SairDaConta />
+        </section>
 
         <section className="zona-perigo" aria-labelledby="arquivar-titulo">
           <h2 id="arquivar-titulo">Arquivar obra</h2>

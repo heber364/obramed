@@ -5,9 +5,9 @@ import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeAlerta, IconeErro, IconeOk, IconeVoltar } from '@/app/icones';
 import { formatarReais, reaisParaCentavos } from '@/lib/dinheiro';
-import { sair } from '@/auth/acoes';
 import { alterarObra, criarObra, type EstadoDaObra } from './acoes';
 import type { CampoDaObra } from './validacao';
+import { SairDaConta } from '../sair-da-conta';
 
 type Valores = Record<CampoDaObra, string>;
 
@@ -136,13 +136,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
           <h1>{textos.titulo}</h1>
           {textos.sub && <p className="cabecalho-tela__sub">{textos.sub}</p>}
         </div>
-        {props.modo === 'criar' && (
-          <form action={sair}>
-            <button type="submit" className="cabecalho-tela__link">
-              Sair
-            </button>
-          </form>
-        )}
+        {props.modo === 'criar' && <SairDaConta formato="cabecalho" />}
       </header>
 
       <div className="pilha">

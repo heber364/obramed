@@ -566,6 +566,22 @@ fieldset.pilha {
   margin: 0;
 }
 
+/* Seção comum de uma tela, com título pequeno (ex.: "Sua conta" em Dados da obra). */
+.secao {
+  display: grid;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-6);
+}
+
+.secao h2,
+.secao p {
+  margin: 0;
+}
+
+.secao p {
+  color: var(--cor-texto-suave);
+}
+
 /* Diálogo de confirmação, preso embaixo da tela. */
 .dialogo {
   inset: auto var(--espaco-4) var(--espaco-4);

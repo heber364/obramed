@@ -321,3 +321,11 @@ export function IconeRelogio() {
     </Svg>
   );
 }
+
+export function IconeSair() {
+  return (
+    <Svg>
+      <path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9" />
+    </Svg>
+  );
+}

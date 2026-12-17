@@ -329,3 +329,14 @@ export function IconeSair() {
     </Svg>
   );
 }
+
+// ---------- Login e cadastro (#67) ----------
+
+export function IconeOlho() {
+  return (
+    <Svg>
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+      <path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
+    </Svg>
+  );
+}

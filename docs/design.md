@@ -89,6 +89,11 @@ Números de dinheiro usam `font-variant-numeric: tabular-nums` (já está em
 - `.barra-inferior`: fundo tinta, 4 itens, `aria-current="page"` em amarelo com
   filete em cima.
 - `.progresso`: trilho branco com borda, barra amarela.
+- `.placa` (e `.placa--compacta`): placa preta do login e do cadastro, com a
+  `.faixa-zebrada` de 12 px no topo, a marca OBRAMED em texto (`.placa__marca`)
+  e as frases. A faixa zebrada fica só nessa faixa fina.
+- `.campo-senha`: campo de senha com o botão Mostrar/Ocultar (`aria-pressed`)
+  dentro dele, na altura toda do campo.
 - `.icone`: 24 px, traço 2,5, cantos retos, herda a cor do texto.
 
 Exemplo de campo com erro:

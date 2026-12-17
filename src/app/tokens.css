@@ -56,11 +56,18 @@
   --fonte-tamanho-grande: 1.25rem; /* 20 px: botão principal, valor em campo */
   --fonte-tamanho-titulo: 1.875rem; /* 30 px: título de tela */
   --fonte-tamanho-numero: 2.75rem; /* 44 px: saldo, % da obra */
+  --fonte-tamanho-marca: 2.75rem; /* 44 px: OBRAMED na placa do login */
+  --fonte-tamanho-marca-compacta: 2rem; /* 32 px: OBRAMED na placa do cadastro */
+  --fonte-tamanho-chamada: 1.375rem; /* 22 px: "Sua obra no celular." no login */
+  --fonte-tamanho-chamada-compacta: 1.125rem; /* 18 px: a mesma frase no cadastro */
   --fonte-peso-normal: 400;
   --fonte-peso-forte: 600;
+  --fonte-peso-negrito: 700; /* frase da placa e link de trocar de tela */
   --fonte-peso-titulo: 800;
   --altura-linha: 1.45;
   --altura-linha-titulo: 1;
+  --altura-linha-chamada: 1.15; /* frase curta e grande, como a da placa */
+  --altura-linha-texto-curto: 1.4;
 
   /* Espaçamento (escala de 4 px) */
   --espaco-1: 0.25rem;
@@ -92,4 +99,8 @@
   --altura-barra-inferior: 56px;
   --icone: 24px;
   --icone-traco: 2.5; /* espessura do traço dos ícones */
+  --marca-quadrado: 28px; /* quadrado amarelo ao lado de OBRAMED */
+  --marca-quadrado-compacto: 20px;
+  --faixa-zebrada: 12px; /* altura da faixa e largura de cada listra */
+  --largura-botao-mostrar: 96px; /* botão Mostrar dentro do campo de senha */
 }

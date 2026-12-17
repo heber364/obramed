@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { IconeApagar, IconeCalendario, IconeErro, IconeFechar, IconeVoltar } from '@/app/icones';
+import { IconeApagar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icones';
 import type { Categoria, TipoDeLancamento } from '@/dominio/entidades';
-import { formatarData } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
 import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../dinheiro/acoes';
 import { IconeDaCategoria } from '../../icone-da-categoria';
 import { aplicarTecla, ehTecla, type Tecla } from '../teclado';
+import { DataDoLancamento } from './data-do-lancamento';
 
 interface Estado extends EstadoDoLancamento {
   /** Não chegou ao servidor ou o servidor falhou. O valor digitado continua. */
@@ -31,11 +31,6 @@ const TECLAS: { tecla: Tecla; rotulo?: string }[] = [
   { tecla: '0' },
   { tecla: 'apagar', rotulo: 'Apagar último número' },
 ];
-
-/** "Hoje, 16/12" ou "10/12/2026". */
-function rotuloDaData(data: string, hoje: string): string {
-  return data === hoje ? `Hoje, ${data.slice(8, 10)}/${data.slice(5, 7)}` : formatarData(data);
-}
 
 /** Lançamento que está sendo editado. Sem isto, a tela lança um novo. */
 export interface Edicao {
@@ -63,7 +58,6 @@ export function FormularioDeValor({
   const [centavos, setCentavos] = useState(edicao?.valorCentavos ?? 0);
   const [data, setData] = useState(edicao?.data ?? hoje);
   const formRef = useRef<HTMLFormElement>(null);
-  const dataRef = useRef<HTMLInputElement>(null);
 
   const [estado, enviar, enviando] = useActionState(
     async (anterior: Estado, form: FormData): Promise<Estado> => {
@@ -113,16 +107,6 @@ export function FormularioDeValor({
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
   }, [enviando, zerado]);
-
-  function abrirData() {
-    const campo = dataRef.current;
-    if (!campo) return;
-    try {
-      campo.showPicker();
-    } catch {
-      campo.focus();
-    }
-  }
 
   const erro = estado.falha ? 'Não deu para salvar. Confira a internet e tente de novo.' : estado.erro;
 
@@ -189,24 +173,7 @@ export function FormularioDeValor({
         <fieldset className="pilha" disabled={enviando}>
           <legend className="so-leitor">Opcionais</legend>
           <div className="opcionais">
-            <button type="button" className="botao botao--secundario" onClick={abrirData}>
-              <IconeCalendario />
-              <span>
-                <span className="so-leitor">Data: </span>
-                {rotuloDaData(data, hoje)}
-              </span>
-            </button>
-            <input
-              ref={dataRef}
-              className="so-leitor"
-              type="date"
-              name="data"
-              value={data}
-              max="9999-12-31"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(e) => setData(e.currentTarget.value || hoje)}
-            />
+            <DataDoLancamento data={data} hoje={hoje} aoTrocar={setData} />
           </div>
           <div className="campo">
             <label className="campo__rotulo" htmlFor="lancamento-descricao">

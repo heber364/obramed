@@ -461,8 +461,11 @@ describe('as funções não abrem outra porta', () => {
         expect((await obraDoLink(tokenA, null, trx))?.obra).toBe('Casa da Rua 7');
         const { rows } = await sql<{
           e: string;
-        }>`select current_setting('app.empresa_id', true) as e`.execute(trx);
+          u: string;
+        }>`select current_setting('app.empresa_id', true) as e,
+                  current_setting('app.usuario_id', true) as u`.execute(trx);
         expect(rows[0]?.e).toBe(empresaB);
+        expect(rows[0]?.u).toBe(usuarioB);
         const obras = await trx.selectFrom('obras').select('id').execute();
         expect(obras.map((o) => o.id)).toEqual([obraB]);
       },

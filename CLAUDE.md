@@ -93,6 +93,16 @@ no ar com o banco já migrado. Na prática:
 Renomear coluna, trocar tipo ou criar `not null` sem `default` numa tabela
 com dados são sempre dois ou três PRs, nunca um.
 
+**O dono do banco em produção não é superusuário.** No Neon, quem migra é o
+`neondb_owner` (cria papéis e bancos e ignora RLS, mas não é superusuário). A
+CI migra com `obramed_dono`, um dono igual a ele. Por isso, numa migração:
+
+- Não grave parâmetro próprio (`app.*`) em `create function ... set` nem em
+  `alter role/database ... set`: o Postgres recusa ("permission denied to set
+  parameter"). Dentro da função, use `set_config(..., true)` e devolva o valor
+  de quem chamou antes de sair (veja a 0007).
+- Nada de `alter system`, extensão não confiável ou papel com `superuser`.
+
 ## Regras de segurança (inegociáveis)
 
 1. **Toda leitura ou gravação de dados da empresa passa por

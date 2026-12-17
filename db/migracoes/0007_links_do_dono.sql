@@ -9,9 +9,16 @@
 -- ao "tudo por naEmpresa". Elas rodam como o papel obramed_link, que NÃO tem
 -- BYPASSRLS: as políticas de sempre continuam valendo. A função acha o link
 -- pelo hash (política só de leitura, só para obramed_link), confere se ele
--- vale e então define app.empresa_id com a empresa do link. O SET na
--- declaração das funções devolve app.empresa_id ao valor de quem chamou na
--- saída, com erro ou sem.
+-- vale e então define app.empresa_id com a empresa do link. Antes de
+-- devolver, a função põe app.empresa_id e app.usuario_id de volta no valor de
+-- quem chamou. Se der erro, o Postgres desfaz o set_config junto com a
+-- transação (ou o savepoint), então o valor também não vaza.
+--
+-- Por que não "set app.empresa_id = ''" na declaração da função: no Neon o
+-- dono do banco não é superusuário, e desde o Postgres 15 só superusuário pode
+-- gravar parâmetro próprio (app.*) em CREATE FUNCTION ... SET ou ALTER ROLE
+-- ... SET ("permission denied to set parameter"). A CI migra com um dono sem
+-- superusuário para pegar isso.
 --
 -- Defesa em camadas:
 --   * obramed_link só lê as colunas que as funções usam (grant por coluna):
@@ -101,8 +108,6 @@ create function obra_do_link(p_token_hash bytea, p_dias_antes date default null)
   language plpgsql
   security definer
   set search_path = pg_catalog, public, pg_temp
-  set app.empresa_id = ''
-  set app.usuario_id = ''
 as $$
 declare
   v_empresa  uuid;
@@ -117,108 +122,122 @@ declare
   v_atualizado timestamptz;
   v_dias     jsonb;
   v_mais     boolean;
+  -- Valores de quem chamou, para devolver na saída (veja o topo do arquivo).
+  v_ctx_empresa text := current_setting('app.empresa_id', true);
+  v_ctx_usuario text := current_setting('app.usuario_id', true);
+  v_resultado jsonb;
 begin
-  if p_token_hash is null or length(p_token_hash) <> 32 then
-    return null;
-  end if;
+  perform set_config('app.empresa_id', '', true);
+  perform set_config('app.usuario_id', '', true);
 
-  select l.empresa_id, l.obra_id into v_empresa, v_obra_id
-    from public.links_do_dono l
-   where l.token_hash = p_token_hash
-     and l.revogado_em is null
-     and l.vale_ate > now();
-  if not found then
-    return null;
-  end if;
+  <<corpo>>
+  begin
+    if p_token_hash is null or length(p_token_hash) <> 32 then
+      exit corpo;
+    end if;
 
-  -- Daqui em diante, as políticas de sempre: só a empresa do link.
-  perform set_config('app.empresa_id', v_empresa::text, true);
+    select l.empresa_id, l.obra_id into v_empresa, v_obra_id
+      from public.links_do_dono l
+     where l.token_hash = p_token_hash
+       and l.revogado_em is null
+       and l.vale_ate > now();
+    if not found then
+      exit corpo;
+    end if;
 
-  select o.nome, o.inicio
-    into v_nome, v_inicio
-    from public.obras o
-   where o.id = v_obra_id and o.empresa_id = v_empresa and o.arquivada_em is null;
-  if not found then
-    return null;
-  end if;
+    -- Daqui em diante, as políticas de sempre: só a empresa do link.
+    perform set_config('app.empresa_id', v_empresa::text, true);
 
-  select e.nome into v_empresa_nome from public.empresas e where e.id = v_empresa;
+    select o.nome, o.inicio
+      into v_nome, v_inicio
+      from public.obras o
+     where o.id = v_obra_id and o.empresa_id = v_empresa and o.arquivada_em is null;
+    if not found then
+      exit corpo;
+    end if;
 
-  select coalesce(sum(l.valor_centavos), 0)::bigint into v_total
-    from public.lancamentos l
-   where l.empresa_id = v_empresa and l.obra_id = v_obra_id
-     and l.tipo = 'despesa' and l.excluido_em is null;
+    select e.nome into v_empresa_nome from public.empresas e where e.id = v_empresa;
 
-  -- Mesma regra de percentualDaObra (src/dominio/regras/etapas.ts): soma de
-  -- peso × percentual ÷ 100 para baixo; 100 só com todas as etapas em 100.
-  select case
-           when count(*) = 0 then null
-           when least(100, sum(et.peso * et.percentual_concluido) / 100) = 100
-                and bool_or(et.percentual_concluido < 100) then 99
-           else least(100, sum(et.peso * et.percentual_concluido) / 100)
-         end
-    into v_pct
-    from public.etapas et
-   where et.empresa_id = v_empresa and et.obra_id = v_obra_id and et.arquivada_em is null;
+    select coalesce(sum(l.valor_centavos), 0)::bigint into v_total
+      from public.lancamentos l
+     where l.empresa_id = v_empresa and l.obra_id = v_obra_id
+       and l.tipo = 'despesa' and l.excluido_em is null;
 
-  select greatest(
-           (select max(greatest(l.criado_em, coalesce(l.alterado_em, l.criado_em)))
-              from public.lancamentos l
-             where l.empresa_id = v_empresa and l.obra_id = v_obra_id and l.excluido_em is null),
-           (select max(greatest(d.criado_em, coalesce(d.alterado_em, d.criado_em)))
-              from public.diario_registros d
-             where d.empresa_id = v_empresa and d.obra_id = v_obra_id),
-           (select max(greatest(et.criado_em, coalesce(et.alterado_em, et.criado_em)))
-              from public.etapas et
-             where et.empresa_id = v_empresa and et.obra_id = v_obra_id and et.arquivada_em is null),
-           (select max(a.criado_em)
-              from public.arquivos a
-             where a.empresa_id = v_empresa and a.obra_id = v_obra_id and a.excluido_em is null)
-         )
-    into v_atualizado;
+    -- Mesma regra de percentualDaObra (src/dominio/regras/etapas.ts): soma de
+    -- peso × percentual ÷ 100 para baixo; 100 só com todas as etapas em 100.
+    select case
+             when count(*) = 0 then null
+             when least(100, sum(et.peso * et.percentual_concluido) / 100) = 100
+                  and bool_or(et.percentual_concluido < 100) then 99
+             else least(100, sum(et.peso * et.percentual_concluido) / 100)
+           end
+      into v_pct
+      from public.etapas et
+     where et.empresa_id = v_empresa and et.obra_id = v_obra_id and et.arquivada_em is null;
 
-  v_antes := least(coalesce(p_dias_antes, v_hoje + 1), v_hoje + 1);
-  if v_antes <= date '2000-01-01' then
-    v_dias := '[]'::jsonb;
-    v_mais := false;
-  else
-    with pagina as (
-      select d.data, d.clima, d.equipe, d.servicos
-        from public.diario_registros d
-       where d.empresa_id = v_empresa and d.obra_id = v_obra_id and d.data < v_antes
-       order by d.data desc
-       limit 11
-    )
-    select coalesce(jsonb_agg(
-             jsonb_build_object(
-               'data', p.data,
-               'clima', p.clima,
-               'equipe', p.equipe,
-               'servicos', p.servicos,
-               'fotos', coalesce((
-                 select jsonb_agg(a.id order by a.criado_em)
-                   from public.arquivos a
-                  where a.empresa_id = v_empresa and a.obra_id = v_obra_id
-                    and a.excluido_em is null
-                    and (a.criado_em at time zone 'America/Sao_Paulo')::date = p.data
-               ), '[]'::jsonb)
-             ) order by p.data desc
-           ) filter (where p.n <= 10), '[]'::jsonb),
-           count(*) > 10
-      into v_dias, v_mais
-      from (select pagina.*, row_number() over (order by pagina.data desc) as n from pagina) p;
-  end if;
+    select greatest(
+             (select max(greatest(l.criado_em, coalesce(l.alterado_em, l.criado_em)))
+                from public.lancamentos l
+               where l.empresa_id = v_empresa and l.obra_id = v_obra_id and l.excluido_em is null),
+             (select max(greatest(d.criado_em, coalesce(d.alterado_em, d.criado_em)))
+                from public.diario_registros d
+               where d.empresa_id = v_empresa and d.obra_id = v_obra_id),
+             (select max(greatest(et.criado_em, coalesce(et.alterado_em, et.criado_em)))
+                from public.etapas et
+               where et.empresa_id = v_empresa and et.obra_id = v_obra_id and et.arquivada_em is null),
+             (select max(a.criado_em)
+                from public.arquivos a
+               where a.empresa_id = v_empresa and a.obra_id = v_obra_id and a.excluido_em is null)
+           )
+      into v_atualizado;
 
-  return jsonb_build_object(
-    'obra', v_nome,
-    'empresa', v_empresa_nome,
-    'inicio', v_inicio,
-    'percentual', v_pct,
-    'totalGastoCentavos', v_total,
-    'atualizadoEm', v_atualizado,
-    'dias', v_dias,
-    'maisDias', v_mais
-  );
+    v_antes := least(coalesce(p_dias_antes, v_hoje + 1), v_hoje + 1);
+    if v_antes <= date '2000-01-01' then
+      v_dias := '[]'::jsonb;
+      v_mais := false;
+    else
+      with pagina as (
+        select d.data, d.clima, d.equipe, d.servicos
+          from public.diario_registros d
+         where d.empresa_id = v_empresa and d.obra_id = v_obra_id and d.data < v_antes
+         order by d.data desc
+         limit 11
+      )
+      select coalesce(jsonb_agg(
+               jsonb_build_object(
+                 'data', p.data,
+                 'clima', p.clima,
+                 'equipe', p.equipe,
+                 'servicos', p.servicos,
+                 'fotos', coalesce((
+                   select jsonb_agg(a.id order by a.criado_em)
+                     from public.arquivos a
+                    where a.empresa_id = v_empresa and a.obra_id = v_obra_id
+                      and a.excluido_em is null
+                      and (a.criado_em at time zone 'America/Sao_Paulo')::date = p.data
+                 ), '[]'::jsonb)
+               ) order by p.data desc
+             ) filter (where p.n <= 10), '[]'::jsonb),
+             count(*) > 10
+        into v_dias, v_mais
+        from (select pagina.*, row_number() over (order by pagina.data desc) as n from pagina) p;
+    end if;
+
+    v_resultado := jsonb_build_object(
+      'obra', v_nome,
+      'empresa', v_empresa_nome,
+      'inicio', v_inicio,
+      'percentual', v_pct,
+      'totalGastoCentavos', v_total,
+      'atualizadoEm', v_atualizado,
+      'dias', v_dias,
+      'maisDias', v_mais
+    );
+  end corpo;
+
+  perform set_config('app.empresa_id', coalesce(v_ctx_empresa, ''), true);
+  perform set_config('app.usuario_id', coalesce(v_ctx_usuario, ''), true);
+  return v_resultado;
 end
 $$;
 
@@ -231,43 +250,55 @@ create function foto_do_link(p_token_hash bytea, p_arquivo_id uuid)
   language plpgsql
   security definer
   set search_path = pg_catalog, public, pg_temp
-  set app.empresa_id = ''
-  set app.usuario_id = ''
 as $$
 declare
   v_empresa uuid;
   v_obra_id uuid;
   v_foto    jsonb;
+  -- Valores de quem chamou, para devolver na saída (veja o topo do arquivo).
+  v_ctx_empresa text := current_setting('app.empresa_id', true);
+  v_ctx_usuario text := current_setting('app.usuario_id', true);
+  v_resultado jsonb;
 begin
-  if p_token_hash is null or length(p_token_hash) <> 32 or p_arquivo_id is null then
-    return null;
-  end if;
+  perform set_config('app.empresa_id', '', true);
+  perform set_config('app.usuario_id', '', true);
 
-  select l.empresa_id, l.obra_id into v_empresa, v_obra_id
-    from public.links_do_dono l
-   where l.token_hash = p_token_hash
-     and l.revogado_em is null
-     and l.vale_ate > now();
-  if not found then
-    return null;
-  end if;
+  <<corpo>>
+  begin
+    if p_token_hash is null or length(p_token_hash) <> 32 or p_arquivo_id is null then
+      exit corpo;
+    end if;
 
-  perform set_config('app.empresa_id', v_empresa::text, true);
+    select l.empresa_id, l.obra_id into v_empresa, v_obra_id
+      from public.links_do_dono l
+     where l.token_hash = p_token_hash
+       and l.revogado_em is null
+       and l.vale_ate > now();
+    if not found then
+      exit corpo;
+    end if;
 
-  select jsonb_build_object(
-           'chave', a.chave,
-           'tipo', a.tipo,
-           'chaveMiniatura', a.chave_miniatura,
-           'tipoMiniatura', a.tipo_miniatura
-         )
-    into v_foto
-    from public.arquivos a
-    join public.obras o on o.empresa_id = a.empresa_id and o.id = a.obra_id
-   where a.id = p_arquivo_id
-     and a.empresa_id = v_empresa and a.obra_id = v_obra_id
-     and a.excluido_em is null
-     and o.arquivada_em is null;
-  return v_foto;
+    perform set_config('app.empresa_id', v_empresa::text, true);
+
+    select jsonb_build_object(
+             'chave', a.chave,
+             'tipo', a.tipo,
+             'chaveMiniatura', a.chave_miniatura,
+             'tipoMiniatura', a.tipo_miniatura
+           )
+      into v_foto
+      from public.arquivos a
+      join public.obras o on o.empresa_id = a.empresa_id and o.id = a.obra_id
+     where a.id = p_arquivo_id
+       and a.empresa_id = v_empresa and a.obra_id = v_obra_id
+       and a.excluido_em is null
+       and o.arquivada_em is null;
+    v_resultado := v_foto;
+  end corpo;
+
+  perform set_config('app.empresa_id', coalesce(v_ctx_empresa, ''), true);
+  perform set_config('app.usuario_id', coalesce(v_ctx_usuario, ''), true);
+  return v_resultado;
 end
 $$;
 

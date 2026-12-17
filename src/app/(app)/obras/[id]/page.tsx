@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeDados, IconeDiario, IconeMais, IconeOk } from '@/app/icones';
+import { IconeCamera, IconeDados, IconeDiario, IconeMais, IconeOk } from '@/app/icones';
 import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
@@ -14,7 +14,7 @@ export default async function InicioDaObra({
   searchParams: Promise<{ criada?: string }>;
 }) {
   const { id } = await params;
-  const { obra, resumo, etapas } = await buscarObraAtivaComResumo(id);
+  const { obra, resumo, etapas, fotos } = await buscarObraAtivaComResumo(id);
   const { criada } = await searchParams;
 
   const subtitulo = subtituloDaObra(obra.inicio, hojeEmSaoPaulo());
@@ -91,6 +91,11 @@ export default async function InicioDaObra({
           </p>
           <p className="card__legenda">{caixa.legenda}</p>
         </section>
+
+        <Link className="card__link" href={`/obras/${obra.id}/fotos`}>
+          <IconeCamera />
+          {fotos === 0 ? 'Fotos da obra' : `Todas as fotos · ${fotos}`}
+        </Link>
 
         <div className="barra-acoes barra-acoes--sobre-barra-inferior">
           <Link className="botao botao--secundario" href={`/obras/${obra.id}/diario/hoje`}>

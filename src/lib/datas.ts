@@ -129,10 +129,15 @@ export function rotuloCurtoDoDia(data: string): string {
   return `${semana} · ${diaEMes(data)}`;
 }
 
+/** "Terça, 16/12". */
+export function semanaEDia(data: string): string {
+  const semana = DIAS_DA_SEMANA_POR_EXTENSO[new Date(`${data}T00:00:00Z`).getUTCDay()] ?? '';
+  return `${semana}, ${diaEMes(data)}`;
+}
+
 /** Botão de data do formulário: "Hoje · Terça, 16/12", "Ontem · Segunda, 15/12" ou "Domingo, 14/12". */
 export function rotuloLongoDoDia(data: string, hoje: string): string {
-  const semana = DIAS_DA_SEMANA_POR_EXTENSO[new Date(`${data}T00:00:00Z`).getUTCDay()] ?? '';
-  const texto = `${semana}, ${diaEMes(data)}`;
+  const texto = semanaEDia(data);
   if (data === hoje) return `Hoje · ${texto}`;
   const dias = (Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${data}T00:00:00Z`)) / 86_400_000;
   return dias === 1 ? `Ontem · ${texto}` : texto;

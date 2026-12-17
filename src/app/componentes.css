@@ -1761,3 +1761,188 @@ a.linha-tempo__dia:focus-visible {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* ---------- Fotos da obra (#13) ---------- */
+.fotos-grade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espaco-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foto-miniatura {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--cor-superficie-desativada);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.foto-miniatura img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+button.foto-miniatura:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--borda-grossa);
+}
+
+/* Faixa de estado embaixo da foto que está subindo: sempre em texto. */
+.foto-miniatura__estado {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: var(--espaco-1);
+  padding: var(--espaco-1);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.foto-miniatura__estado .icone {
+  display: none;
+}
+
+.foto-miniatura--falhou {
+  outline: var(--borda-erro) solid var(--cor-erro);
+  outline-offset: calc(var(--borda-erro) * -1);
+}
+
+.foto-miniatura--falhou .foto-miniatura__estado {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-1);
+}
+
+.foto-miniatura--falhou .foto-miniatura__estado .icone {
+  display: inline-block;
+  color: var(--cor-erro);
+}
+
+.recusas {
+  display: grid;
+  gap: var(--espaco-1);
+  margin: 0;
+  padding-left: var(--espaco-4);
+  overflow-wrap: anywhere;
+}
+
+.nota-privacidade {
+  display: flex;
+  gap: var(--espaco-2);
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-tamanho-pequeno);
+  text-align: left;
+}
+
+/* Botão principal flexível e o secundário com a largura do conteúdo. */
+.barra-acoes--dupla {
+  grid-auto-columns: auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* Visualizador em tela cheia: fundo tinta, foto inteira. */
+.visor {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.visor[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.visor::backdrop {
+  background: var(--cor-tinta);
+}
+
+.visor__topo {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+}
+
+.visor .botao-icone {
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.visor__contador {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-weight: var(--fonte-peso-titulo);
+  text-transform: uppercase;
+}
+
+.visor__palco {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: 0 var(--espaco-2);
+  touch-action: pan-y;
+}
+
+.visor__foto {
+  grid-column: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.visor__seta:last-child {
+  grid-column: 3;
+}
+
+.visor__falhou {
+  grid-column: 2;
+  display: grid;
+  gap: var(--espaco-3);
+  padding: var(--espaco-5) var(--espaco-4);
+  border: var(--borda-grossa) dashed var(--cor-texto-sobre-tinta);
+  border-radius: var(--raio-medio);
+  text-align: center;
+}
+
+.visor__falhou p,
+.visor__rodape p {
+  margin: 0;
+}
+
+.visor__rodape {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3) var(--espaco-4) calc(var(--espaco-4) + env(safe-area-inset-bottom));
+}
+
+.visor__rodape p:first-child {
+  font-weight: var(--fonte-peso-forte);
+}
+
+.botao.visor__apagar {
+  border-color: var(--cor-texto-sobre-tinta);
+  background: transparent;
+  color: var(--cor-texto-sobre-tinta);
+  box-shadow: none;
+}

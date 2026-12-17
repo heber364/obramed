@@ -281,3 +281,27 @@ export function IconeMenos() {
     </Svg>
   );
 }
+
+export function IconeCamera() {
+  return (
+    <Svg>
+      <path d="M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" />
+    </Svg>
+  );
+}
+
+export function IconeGaleria() {
+  return (
+    <Svg>
+      <path d="M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h2" />
+    </Svg>
+  );
+}
+
+export function IconeCadeado() {
+  return (
+    <Svg>
+      <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2" />
+    </Svg>
+  );
+}

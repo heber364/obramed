@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { exigirSessao } from '@/auth/exigir-sessao';
 import { criarObraDentroDoLimite } from '@/dominio/regras/obras';
+import { arquivarObra as arquivarObraERevogarLink } from '@/dominio/regras/link-do-dono';
 import { dados } from '@/infra/dados';
 import { lerFormularioDeObra, type ErrosDeCampo } from './validacao';
 
@@ -64,7 +65,7 @@ export async function arquivarObra(_anterior: EstadoDaObra, form: FormData): Pro
   const id = idSchema.safeParse(form.get('id'));
   if (!id.success) return { erro: 'Essa obra não está mais aqui.' };
 
-  const arquivou = await dados().naEmpresa(sessao, (repos) => repos.obras.arquivar(id.data));
+  const arquivou = await dados().naEmpresa(sessao, (repos) => arquivarObraERevogarLink(repos, id.data));
   if (!arquivou) return { erro: 'Essa obra não está mais aqui.' };
 
   revalidatePath('/obras');

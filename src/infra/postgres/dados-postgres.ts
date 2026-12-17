@@ -12,6 +12,7 @@ import type { Dados, EtapasRepositorio, NovaConta, RepositoriosDaEmpresa } from 
 import { comEmpresa, comUsuario, type Trx } from './contexto';
 import { repositorioDeArquivos } from './arquivos-postgres';
 import { repositorioDoDiario } from './diario-postgres';
+import { leituraPublica, repositorioDeLinksDoDono } from './links-do-dono-postgres';
 import type { BancoObramed } from './tipos';
 
 // Adaptador Postgres (Kysely) das portas de src/dominio/repositorios.ts.
@@ -86,7 +87,25 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
       async limpar(chave) {
         await db.deleteFrom('tentativas_login').where('chave', '=', chave).execute();
       },
+      async registrarEContar(chave, desde) {
+        return db.transaction().execute(async (trx) => {
+          await trx
+            .deleteFrom('tentativas_login')
+            .where('chave', '=', chave)
+            .where('criado_em', '<=', desde)
+            .execute();
+          await trx.insertInto('tentativas_login').values({ chave }).execute();
+          const linha = await trx
+            .selectFrom('tentativas_login')
+            .select((eb) => eb.fn.countAll<string>().as('total'))
+            .where('chave', '=', chave)
+            .where('criado_em', '>', desde)
+            .executeTakeFirstOrThrow();
+          return Number(linha.total);
+        });
+      },
     },
+    publico: leituraPublica(db),
 
     async criarConta(c: NovaConta) {
       try {
@@ -361,6 +380,7 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
     etapas: repositorioDeEtapas(trx, empresaId),
     diario: repositorioDoDiario(trx, empresaId),
     arquivos: repositorioDeArquivos(trx, empresaId),
+    linksDoDono: repositorioDeLinksDoDono(trx, empresaId),
   };
 }
 

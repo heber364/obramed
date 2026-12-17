@@ -4,7 +4,9 @@
  * Um adaptador novo (outro banco, outra biblioteca) só entra se passar.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { hojeEmSaoPaulo } from '@/lib/datas';
 import type {
   NovoArquivo,
   NovoLancamento,
@@ -840,6 +842,199 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         expect(await d.naEmpresa(ctxA, (r) => r.arquivos.buscar("x' or '1'='1"))).toBeUndefined();
         expect(await d.naEmpresa(ctxA, (r) => r.arquivos.excluir('x'))).toBe(false);
         expect(await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto('x')))).toBeUndefined();
+      });
+    });
+    describe('link do dono da obra', () => {
+      const hash = () => createHash('sha256').update(randomBytes(32)).digest();
+      const emDias = (n: number) => new Date(Date.now() + n * 86_400_000);
+      const diaAtras = (n: number) =>
+        new Date(Date.parse(`${hojeEmSaoPaulo()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+      const despesa = (obraId: string, extra: Partial<NovoLancamento> = {}): NovoLancamento => ({
+        obraId,
+        tipo: 'despesa',
+        categoria: 'material',
+        valorCentavos: 1_480_00,
+        data: '2026-12-10',
+        descricao: 'Cimento e areia',
+        ...extra,
+      });
+      const dia = (obraId: string, data: string): NovoRegistroDoDiario => ({
+        obraId,
+        data,
+        clima: 'sol',
+        equipe: 6,
+        servicos: 'Concretagem da laje do 2º andar',
+      });
+      const foto = (obraId: string): NovoArquivo => {
+        const chave = `f/${randomBytes(32).toString('base64url')}`;
+        return {
+          obraId,
+          chave,
+          chaveMiniatura: `${chave}-m`,
+          tipo: 'image/jpeg',
+          tipoMiniatura: 'image/webp',
+          tamanho: 1000,
+          tamanhoMiniatura: 100,
+          largura: 1600,
+          altura: 1200,
+        };
+      };
+
+      async function cenario(d: Dados) {
+        const a = novaConta();
+        const b = novaConta();
+        await d.criarConta(a);
+        await d.criarConta(b);
+        const ctxA = { empresaId: a.empresaId, usuarioId: a.usuarioId };
+        const ctxB = { empresaId: b.empresaId, usuarioId: b.usuarioId };
+        const obra = await d.naEmpresa(ctxA, (r) =>
+          r.obras.criar({ nome: 'Casa da Rua 7', inicio: '2026-09-02', endereco: 'Rua Secreta, 42' }),
+        );
+        const obraDaB = await d.naEmpresa(ctxB, (r) => r.obras.criar({ nome: 'Obra da B' }));
+        return { a, ctxA, ctxB, obra, obraDaB };
+      }
+
+      it('gera, mostra o atual e revoga o anterior ao gerar outro', async () => {
+        const d = criar();
+        const { a, ctxA, obra } = await cenario(d);
+        const primeiro = hash();
+        const gerado = await d.naEmpresa(ctxA, (r) => r.linksDoDono.gerar(obra.id, primeiro, emDias(90)));
+        expect(gerado).toMatchObject({ obraId: obra.id, criadoPorNome: a.nome });
+        expect(await d.naEmpresa(ctxA, (r) => r.linksDoDono.atual(obra.id))).toEqual(gerado);
+
+        const segundo = hash();
+        const novo = await d.naEmpresa(ctxA, (r) => r.linksDoDono.gerar(obra.id, segundo, emDias(30)));
+        expect(novo?.id).not.toBe(gerado?.id);
+        expect(await d.publico.obraDoLink(primeiro)).toBeUndefined();
+        expect((await d.publico.obraDoLink(segundo))?.obra).toBe('Casa da Rua 7');
+
+        expect(await d.naEmpresa(ctxA, (r) => r.linksDoDono.revogar(obra.id))).toBe(true);
+        expect(await d.naEmpresa(ctxA, (r) => r.linksDoDono.revogar(obra.id))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.linksDoDono.atual(obra.id))).toBeUndefined();
+        expect(await d.publico.obraDoLink(segundo)).toBeUndefined();
+      });
+
+      it('outra empresa não vê, não gera e não revoga o link', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra } = await cenario(d);
+        const token = hash();
+        await d.naEmpresa(ctxA, (r) => r.linksDoDono.gerar(obra.id, token, emDias(90)));
+        expect(await d.naEmpresa(ctxB, (r) => r.linksDoDono.atual(obra.id))).toBeUndefined();
+        expect(
+          await d.naEmpresa(ctxB, (r) => r.linksDoDono.gerar(obra.id, hash(), emDias(90))),
+        ).toBeUndefined();
+        expect(await d.naEmpresa(ctxB, (r) => r.linksDoDono.revogar(obra.id))).toBe(false);
+        expect(await d.publico.obraDoLink(token)).toBeDefined();
+      });
+
+      it('não gera link para obra arquivada, e arquivar tira o link do ar', async () => {
+        const d = criar();
+        const { ctxA, obra } = await cenario(d);
+        const token = hash();
+        await d.naEmpresa(ctxA, (r) => r.linksDoDono.gerar(obra.id, token, emDias(90)));
+        await d.naEmpresa(ctxA, (r) => r.obras.arquivar(obra.id));
+        expect(await d.publico.obraDoLink(token)).toBeUndefined();
+        expect(
+          await d.naEmpresa(ctxA, (r) => r.linksDoDono.gerar(obra.id, hash(), emDias(90))),
+        ).toBeUndefined();
+      });
+
+      it('a página pública mostra só a lista fechada, com total, % e diário', async () => {
+        const d = criar();
+        const { a, ctxA, obra } = await cenario(d);
+        const token = hash();
+        const fotoDeHoje = await d.naEmpresa(ctxA, async (r) => {
+          await r.lancamentos.criar(despesa(obra.id, { valorCentavos: 100_00 }));
+          const excluir = await r.lancamentos.criar(despesa(obra.id, { valorCentavos: 50_00 }));
+          await r.lancamentos.excluir(excluir!.id);
+          await r.lancamentos.criar({
+            ...despesa(obra.id),
+            tipo: 'receita',
+            categoria: 'parcela_caixa',
+            valorCentavos: 9_000_00,
+          });
+          const [fundacao] =
+            (await r.etapas.salvarLista(obra.id, [
+              { nome: 'Fundação', peso: 60 },
+              { nome: 'Estrutura', peso: 40 },
+            ])) ?? [];
+          await r.etapas.atualizarAndamento(fundacao!.id, 100);
+          for (let n = 0; n < 11; n++) await r.diario.criar(dia(obra.id, diaAtras(n)));
+          return r.arquivos.criar(foto(obra.id));
+        });
+        await d.naEmpresa(ctxA, (r) => r.linksDoDono.gerar(obra.id, token, emDias(90)));
+
+        const pagina = await d.publico.obraDoLink(token);
+        expect(pagina).toMatchObject({
+          obra: 'Casa da Rua 7',
+          empresa: 'Empresa de teste',
+          inicio: '2026-09-02',
+          percentual: 60,
+          totalGastoCentavos: 100_00,
+          maisDias: true,
+        });
+        expect(pagina?.atualizadoEm).toBeInstanceOf(Date);
+        expect(pagina?.dias).toHaveLength(10);
+        expect(pagina?.dias[0]).toEqual({
+          data: diaAtras(0),
+          clima: 'sol',
+          equipe: 6,
+          servicos: 'Concretagem da laje do 2º andar',
+          fotos: [fotoDeHoje!.id],
+        });
+        const json = JSON.stringify(pagina);
+        for (const segredo of ['Rua Secreta', 'Cimento', a.nome, a.usuarioId, obra.id])
+          expect(json).not.toContain(segredo);
+
+        const seguinte = await d.publico.obraDoLink(token, pagina!.dias[9]!.data);
+        expect(seguinte?.dias.map((x) => x.data)).toEqual([diaAtras(10)]);
+        expect(seguinte?.maisDias).toBe(false);
+      });
+
+      it('obra sem etapas não tem %, e token errado ou fora do formato não mostra nada', async () => {
+        const d = criar();
+        const { ctxA, obra } = await cenario(d);
+        const token = hash();
+        await d.naEmpresa(ctxA, (r) => r.linksDoDono.gerar(obra.id, token, emDias(90)));
+        expect((await d.publico.obraDoLink(token))?.percentual).toBeNull();
+        expect(await d.publico.obraDoLink(hash())).toBeUndefined();
+        expect(await d.publico.obraDoLink(new Uint8Array(16))).toBeUndefined();
+        expect(await d.publico.obraDoLink(token, 'ontem')).toBeUndefined();
+      });
+
+      it('foto do link: só foto não excluída da obra do link', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra, obraDaB } = await cenario(d);
+        const token = hash();
+        const { minha, apagada } = await d.naEmpresa(ctxA, async (r) => {
+          const minha = await r.arquivos.criar(foto(obra.id));
+          const apagada = await r.arquivos.criar(foto(obra.id));
+          await r.arquivos.excluir(apagada!.id);
+          await r.linksDoDono.gerar(obra.id, token, emDias(90));
+          return { minha: minha!, apagada: apagada! };
+        });
+        const daB = await d.naEmpresa(ctxB, (r) => r.arquivos.criar(foto(obraDaB.id)));
+        expect(await d.publico.fotoDoLink(token, minha.id)).toEqual({
+          chave: minha.chave,
+          tipo: minha.tipo,
+          chaveMiniatura: minha.chaveMiniatura,
+          tipoMiniatura: minha.tipoMiniatura,
+        });
+        expect(await d.publico.fotoDoLink(token, apagada.id)).toBeUndefined();
+        expect(await d.publico.fotoDoLink(token, daB!.id)).toBeUndefined();
+        expect(await d.publico.fotoDoLink(hash(), minha.id)).toBeUndefined();
+        expect(await d.publico.fotoDoLink(token, 'nao-e-uuid')).toBeUndefined();
+      });
+
+      it('conta visitas por chave e apaga as antigas', async () => {
+        const d = criar();
+        const chave = `link:${randomUUID()}`;
+        const desde = new Date(Date.now() - 60_000);
+        expect(await d.tentativasLogin.registrarEContar(chave, desde)).toBe(1);
+        expect(await d.tentativasLogin.registrarEContar(chave, desde)).toBe(2);
+        // Janela que começa agora: as anteriores saem da conta e da tabela.
+        expect(await d.tentativasLogin.registrarEContar(chave, new Date(Date.now() + 1000))).toBe(0);
+        expect((await d.tentativasLogin.contarDesde([chave], new Date(0)))[chave]).toBe(1);
       });
     });
   });

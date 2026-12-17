@@ -6,6 +6,13 @@
 - Login da aplicação sem privilégios de dono, superusuário ou BYPASSRLS.
 - Senhas com Argon2id; tokens de sessão guardados só como hash.
 - Limite de tentativas de login.
+- Link do dono da obra (#15): a única leitura sem sessão passa por duas funções
+  do banco (`obra_do_link` e `foto_do_link`, migração 0007) que rodam como o
+  papel `obramed_link`, sem BYPASSRLS e com `select` só nas colunas que usam.
+  Elas devolvem uma lista fechada de campos (nunca lançamentos, endereço ou
+  valor previsto) e `null` igual para todo link que não vale. Depois de um
+  `pg_restore --no-owner`, o dono das funções volta para `obramed_link`
+  (`scripts/restaurar.sh` já faz isso).
 - Validação de toda entrada com zod.
 - Cabeçalhos de segurança (`next.config.ts`): `X-Frame-Options`, `nosniff`,
   `Referrer-Policy`, `Permissions-Policy`, HSTS e uma CSP básica.

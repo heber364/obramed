@@ -149,6 +149,22 @@ export interface TabelaArquivos {
   excluido_em: ColumnType<Date | null, never, Date>;
 }
 
+export interface TabelaLinksDoDono {
+  id: Generated<string>;
+  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  empresa_id: Generated<string>;
+  obra_id: ColumnType<string, string, never>;
+  // sha256 do token (32 bytes). O token em si nunca é gravado.
+  token_hash: ColumnType<Buffer, Buffer, never>;
+  vale_ate: ColumnType<Date, Date, never>;
+  // Preenchida pelo banco com usuario_atual().
+  criado_por: ColumnType<string | null, never, never>;
+  criado_em: Generated<Date>;
+  // As únicas colunas que a aplicação pode mudar (grant por coluna).
+  revogado_por: ColumnType<string | null, never, string | null>;
+  revogado_em: ColumnType<Date | null, never, Date>;
+}
+
 export interface BancoObramed {
   usuarios: TabelaUsuarios;
   sessoes: TabelaSessoes;
@@ -161,4 +177,5 @@ export interface BancoObramed {
   etapas_historico: TabelaEtapasHistorico;
   diario_registros: TabelaDiarioRegistros;
   arquivos: TabelaArquivos;
+  links_do_dono: TabelaLinksDoDono;
 }

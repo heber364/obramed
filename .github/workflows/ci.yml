@@ -76,14 +76,19 @@ jobs:
           $pg createdb -U obramed_admin obramed_restaurado
           $pg pg_dump -U obramed_admin -d obramed_teste --format=custom --no-owner -f /tmp/teste.dump
           $pg pg_restore -U obramed_admin -d obramed_restaurado --no-owner --exit-on-error /tmp/teste.dump
-          for t in usuarios empresas membros obras lancamentos etapas etapas_historico; do
+          for t in usuarios empresas membros obras lancamentos etapas etapas_historico diario_registros arquivos links_do_dono; do
             antes=$($pg psql -U obramed_admin -d obramed_teste -Atc "set row_security = off; select count(*) from $t")
             depois=$($pg psql -U obramed_admin -d obramed_restaurado -Atc "set row_security = off; select count(*) from $t")
             echo "$t: $antes -> $depois"
             [ "$antes" = "$depois" ]
           done
           $pg psql -U obramed_admin -d obramed_restaurado -Atc \
-            "select count(*) from pg_class where relname in ('empresas','membros','obras','lancamentos','etapas','etapas_historico') and relrowsecurity and relforcerowsecurity" | grep -qx 6
+            "select count(*) from pg_class where relname in ('empresas','membros','obras','lancamentos','etapas','etapas_historico','diario_registros','arquivos','links_do_dono') and relrowsecurity and relforcerowsecurity" | grep -qx 9
+          # O mesmo passo de scripts/restaurar.sh: as funções do link voltam para obramed_link.
+          $pg psql -U obramed_admin -d obramed_restaurado -v ON_ERROR_STOP=1 -qc \
+            "grant create on schema public to obramed_link; alter function obra_do_link(bytea, date) owner to obramed_link; alter function foto_do_link(bytea, uuid) owner to obramed_link; revoke create on schema public from obramed_link;"
+          $pg psql -U obramed_admin -d obramed_restaurado -Atc \
+            "select count(*) from pg_proc where proname in ('obra_do_link','foto_do_link') and pg_get_userbyid(proowner) = 'obramed_link'" | grep -qx 2
 
       - name: Build
         run: npm run build

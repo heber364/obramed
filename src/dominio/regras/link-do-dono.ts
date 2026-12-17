@@ -56,21 +56,29 @@ export async function arquivarObra(
  * Limite da página pública: 60 visitas por IP a cada 10 minutos (revisão do
  * arquiteto). Conta toda resposta, inclusive link inválido e a imagem de
  * prévia, para quem testa tokens em massa não passar.
+ *
+ * As fotos contam num limite à parte, de 600: uma página abre até 30
+ * miniaturas, e contar cada uma no limite da página travaria o dono na
+ * segunda visita. Quem testa tokens pela rota da foto também esbarra nele.
  */
 export const VISITAS_POR_IP = 60;
+export const FOTOS_POR_IP = 600;
 export const JANELA_DAS_VISITAS_MS = 10 * 60 * 1000;
+
+export type Visita = 'pagina' | 'foto';
 
 /** Registra a visita e diz se ela ainda cabe no limite. */
 export async function visitaDentroDoLimite(
   repo: TentativasLoginRepositorio,
   ip: string,
   agora: Date = new Date(),
+  visita: Visita = 'pagina',
 ): Promise<boolean> {
   const visitas = await repo.registrarEContar(
-    `link:${ip}`,
+    visita === 'foto' ? `link-foto:${ip}` : `link:${ip}`,
     new Date(agora.getTime() - JANELA_DAS_VISITAS_MS),
   );
-  return visitas <= VISITAS_POR_IP;
+  return visitas <= (visita === 'foto' ? FOTOS_POR_IP : VISITAS_POR_IP);
 }
 
 /**

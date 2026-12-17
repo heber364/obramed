@@ -2054,3 +2054,211 @@ button.foto-miniatura:focus-visible {
   border-color: var(--cor-tinta);
   color: var(--cor-texto-sobre-tinta);
 }
+
+/* ---------- Página do dono da obra (#15): pública, só leitura ---------- */
+body:has(.pagina-publica) {
+  max-width: calc(var(--largura-conteudo) * 1.25);
+  padding: 0;
+}
+
+.pagina-publica {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-rows: auto 1fr auto;
+}
+
+.pagina-publica__topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+  border-bottom: var(--espaco-1) solid var(--cor-primaria);
+}
+
+.pagina-publica__so-leitura {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+}
+
+/* Marca: quadrado amarelo + OBRAMED. Reaproveitável na landing. */
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-grande);
+  font-weight: var(--fonte-peso-titulo);
+  letter-spacing: 0.02em;
+}
+
+.marca__quadrado {
+  width: var(--espaco-5);
+  height: var(--espaco-5);
+  background: var(--cor-primaria);
+}
+
+.pagina-publica__conteudo {
+  display: grid;
+  align-content: start;
+  gap: var(--espaco-4);
+  padding: var(--espaco-4);
+}
+
+.pagina-publica__abertura p {
+  margin: 0;
+}
+
+.pagina-publica__nome {
+  margin-block: var(--espaco-1) var(--espaco-2);
+  font-size: calc(var(--fonte-tamanho-numero) * 0.95);
+  overflow-wrap: anywhere;
+}
+
+.pagina-publica__atualizado {
+  color: var(--cor-texto-suave);
+  font-size: var(--fonte-tamanho-pequeno);
+}
+
+.pagina-publica__percentual {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: calc(var(--fonte-tamanho-numero) * 1.45);
+  font-weight: var(--fonte-peso-titulo);
+  line-height: 1;
+}
+
+.progresso--grande {
+  height: calc(var(--espaco-4) + var(--espaco-1));
+}
+
+.lista-limpa {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dia-publico {
+  display: grid;
+  gap: var(--espaco-2);
+}
+
+.dia-publico h3 {
+  margin: 0;
+}
+
+.dia-publico__linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-4);
+  margin: 0;
+  font-weight: var(--fonte-peso-forte);
+}
+
+.dia-publico__linha > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+}
+
+.dia-publico__servicos {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dia-publico__fotos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-2);
+}
+
+.dia-publico__fotos a {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: var(--raio-pequeno);
+  overflow: hidden;
+}
+
+.dia-publico__fotos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: var(--cor-superficie-desativada);
+}
+
+.dia-publico__fotos a:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--contorno-foco);
+}
+
+.dia-publico__fotos .dia-publico__mais {
+  display: grid;
+  place-items: center;
+  background: var(--cor-tinta);
+  color: var(--cor-destaque-sobre-tinta);
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-numero);
+  font-weight: var(--fonte-peso-titulo);
+  text-decoration: none;
+}
+
+/* Link inválido: uma tela só, sem dizer o motivo. */
+.link-invalido {
+  display: grid;
+  gap: var(--espaco-3);
+  padding: var(--espaco-5) var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+}
+
+.link-invalido h1,
+.link-invalido p {
+  margin: 0;
+}
+
+.link-invalido__listras {
+  display: block;
+  height: var(--espaco-5);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--cor-primaria) 0 var(--espaco-4),
+    var(--cor-tinta) var(--espaco-4) var(--espaco-8)
+  );
+}
+
+.pagina-publica__rodape {
+  display: grid;
+  gap: var(--espaco-3);
+  padding: var(--espaco-5) var(--espaco-4) calc(var(--espaco-5) + env(safe-area-inset-bottom));
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+  font-size: var(--fonte-tamanho-pequeno);
+}
+
+.pagina-publica__rodape p {
+  margin: 0;
+}
+
+.pagina-publica__convite {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.pagina-publica__convite a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-de-toque);
+  color: var(--cor-destaque-sobre-tinta);
+  font-weight: var(--fonte-peso-forte);
+}

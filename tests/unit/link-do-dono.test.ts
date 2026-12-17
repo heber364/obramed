@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMATO_DO_TOKEN_DO_LINK, gerarTokenDoLink, hashDoTokenDoLink } from '@/auth/token';
 import {
   CABECALHOS_DO_LINK,
+  FOTOS_POR_IP,
   VISITAS_POR_IP,
   arquivarObra,
   gerarLinkDoDono,
@@ -44,6 +45,16 @@ describe('regras do link do dono', () => {
     expect(
       await visitaDentroDoLimite(d.tentativasLogin, '203.0.113.7', new Date(Date.now() + 11 * 60_000)),
     ).toBe(true);
+  });
+
+  it('fotos contam num limite à parte, maior', async () => {
+    const d = criarDadosEmMemoria();
+    const ip = '203.0.113.9';
+    for (let i = 0; i < VISITAS_POR_IP; i++) await visitaDentroDoLimite(d.tentativasLogin, ip);
+    expect(await visitaDentroDoLimite(d.tentativasLogin, ip)).toBe(false);
+    for (let i = 0; i < FOTOS_POR_IP; i++)
+      expect(await visitaDentroDoLimite(d.tentativasLogin, ip, new Date(), 'foto')).toBe(true);
+    expect(await visitaDentroDoLimite(d.tentativasLogin, ip, new Date(), 'foto')).toBe(false);
   });
 
   it('arquivar a obra revoga o link junto', async () => {

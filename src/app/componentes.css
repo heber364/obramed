@@ -1946,3 +1946,111 @@ button.foto-miniatura:focus-visible {
   color: var(--cor-texto-sobre-tinta);
   box-shadow: none;
 }
+
+/* Link do dono (#15): lado do engenheiro. */
+.grupo-escolhas {
+  gap: var(--espaco-2);
+}
+
+.grupo-escolhas legend {
+  margin-bottom: var(--espaco-2);
+  padding: 0;
+  font-weight: var(--fonte-peso-forte);
+}
+
+/* Radio grande: o próprio rótulo é o alvo de toque. */
+.escolha-radio {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-de-toque);
+  padding: var(--espaco-2) var(--espaco-4);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  font-weight: var(--fonte-peso-forte);
+  cursor: pointer;
+}
+
+.escolha-radio input {
+  width: var(--espaco-5);
+  height: var(--espaco-5);
+  margin: 0;
+  accent-color: var(--cor-tinta);
+}
+
+.escolha-radio:has(input:checked) {
+  background: var(--cor-destaque-suave);
+  border: var(--borda-erro) solid var(--cor-tinta);
+}
+
+.escolha-radio:has(input:focus-visible) {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--contorno-foco);
+}
+
+.o-dono-ve {
+  display: grid;
+  gap: var(--espaco-3);
+}
+
+.lista-marcada {
+  display: grid;
+  gap: var(--espaco-1);
+  margin: var(--espaco-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-marcada li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.lista-marcada--nao li {
+  color: var(--cor-texto-suave);
+}
+
+.ajuda-com-icone {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin: 0;
+  font-size: var(--fonte-tamanho-pequeno);
+  color: var(--cor-texto-suave);
+}
+
+/* Saída só leitura com o link e o botão Copiar ao lado. */
+.campo-link {
+  display: flex;
+  align-items: stretch;
+  gap: var(--espaco-2);
+}
+
+.campo-link__saida {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--alvo-de-toque);
+  padding: 0 var(--espaco-3);
+  overflow: hidden;
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: all;
+}
+
+.botao.campo-link__botao {
+  flex: none;
+  width: auto;
+}
+
+.botao.campo-link__botao--copiado {
+  background: var(--cor-tinta);
+  border-color: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}

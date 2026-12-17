@@ -305,3 +305,19 @@ export function IconeCadeado() {
     </Svg>
   );
 }
+
+export function IconeCompartilhar() {
+  return (
+    <Svg>
+      <path d="M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8.6 10.6l6.8-3.7M8.6 13.4l6.8 3.7" />
+    </Svg>
+  );
+}
+
+export function IconeRelogio() {
+  return (
+    <Svg>
+      <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" />
+    </Svg>
+  );
+}

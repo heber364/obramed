@@ -93,6 +93,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      # O build de preview da Vercel roda sem as variáveis de produção. Este
+      # passo repete o build sem elas, para a CI pegar o que quebra a preview.
+      - name: Build sem as variáveis de produção (como a preview da Vercel)
+        run: npm run build
+        env:
+          DATABASE_URL: ''
+          MIGRATION_DATABASE_URL: ''
+
   dependencias:
     name: Dependências com falha de segurança
     runs-on: ubuntu-latest

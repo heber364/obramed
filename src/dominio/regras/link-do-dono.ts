@@ -2,7 +2,7 @@ import type { LinkDoDono } from '../entidades';
 import type { RepositoriosDaEmpresa, TentativasLoginRepositorio } from '../repositorios';
 
 // Regras do link do dono da obra (#15). O token é gerado e transformado em
-// hash fora daqui (src/auth/token-do-link.ts); o domínio só vê o hash.
+// hash fora daqui (src/auth/token.ts); o domínio só vê o hash.
 
 const DIA_MS = 86_400_000;
 

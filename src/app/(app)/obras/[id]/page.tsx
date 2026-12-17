@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeCamera, IconeDados, IconeDiario, IconeMais, IconeOk } from '@/app/icones';
+import { IconeCamera, IconeCompartilhar, IconeDados, IconeDiario, IconeMais, IconeOk } from '@/app/icones';
 import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
@@ -29,6 +29,13 @@ export default async function InicioDaObra({
           <h1 className="cabecalho-tela__titulo-curto">{obra.nome}</h1>
           {subtitulo && <p className="cabecalho-tela__sub">{subtitulo}</p>}
         </div>
+        <Link
+          className="botao-icone"
+          href={`/obras/${obra.id}/link-do-dono`}
+          aria-label="Link do dono da obra"
+        >
+          <IconeCompartilhar />
+        </Link>
         <Link className="botao-icone" href={`/obras/${obra.id}/dados`} aria-label="Dados da obra">
           <IconeDados />
         </Link>

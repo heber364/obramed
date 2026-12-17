@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeOk, IconeVoltar } from '@/app/icones';
+import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icones';
 import { formatarData, hojeEmSaoPaulo } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
 import { buscarObraAtiva } from '../buscar-obra';
@@ -63,6 +63,11 @@ export default async function DadosDaObra({
             <dd>{obra.criadaPorNome ? `${obra.criadaPorNome}, em ${criadaEm}` : `Em ${criadaEm}`}</dd>
           </div>
         </dl>
+
+        <Link className="card__link" href={`/obras/${obra.id}/link-do-dono`}>
+          <IconeCompartilhar />
+          Link do dono
+        </Link>
 
         <Link className="botao botao--secundario" href={`/obras/${obra.id}/dados/editar`}>
           Editar dados

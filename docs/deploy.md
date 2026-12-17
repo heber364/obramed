@@ -96,11 +96,8 @@ O `db:migrar` cria as tabelas e dá o papel `obramed_app` ao login da app. O
 dono das tabelas ou enxergar obras sem empresa no contexto. **Não faça o deploy
 se ele falhar.**
 
-Alternativa sem a sua máquina: o workflow **Migrar banco de produção** (aba
-Actions, botão _Run workflow_) faz os dois passos. Para ele funcionar, crie no
-GitHub o ambiente `producao` (Settings > Environments), com os segredos
-`MIGRATION_DATABASE_URL` e `DATABASE_URL` e a variável `DB_APP_LOGIN`. Marque
-você como revisor obrigatório, para cada execução esperar o seu ok.
+Depois da primeira vez, você não precisa mais rodar isso à mão: o passo 5
+liga a migração automática a cada merge na main.
 
 ### 3. App na Vercel
 
@@ -129,13 +126,52 @@ você como revisor obrigatório, para cada execução esperar o seu ok.
 4. Para conferir o isolamento de verdade, crie uma segunda conta (outra empresa)
    e confira que ela não vê a obra da primeira.
 
+### 5. Migração automática a cada merge
+
+Cada merge na main segue este caminho, sem ninguém rodar nada:
+
+1. A Vercel constrói a versão de produção do commit.
+2. Com o build pronto, a Vercel avisa o GitHub (evento `repository_dispatch`).
+3. O workflow **Migrar banco de produção** aplica as migrações daquele commit
+   (`db:migrar`), confere o login da app (`db:verificar`) e marca o commit com o
+   status `migrar-producao`.
+4. A Vercel só põe a versão no endereço de produção quando esse status fica
+   verde (Deployment Check). Se a migração falhar, a versão anterior continua no
+   ar e o workflow `aviso-ci.yml` abre uma issue `ci-falhou`.
+
+Por que assim: o merge automático usa o `GITHUB_TOKEN`, e merge feito por ele
+não dispara workflow de push. O evento da Vercel chega igual para merge
+automático, merge manual ou push. E a trava fica no próprio commit que vai ao
+ar, sem desligar o deploy da Vercel nem criar uma chave da Vercel no GitHub.
+
+Configuração, feita uma vez, nesta ordem:
+
+1. **GitHub, ambiente `producao`** (Settings > Environments > producao):
+   - segredos `MIGRATION_DATABASE_URL` (host direto, sem `-pooler`, login
+     `neondb_owner`) e `DATABASE_URL` (pooler, `obramed_app_user`);
+   - variável `DB_APP_LOGIN` = `obramed_app_user`;
+   - em **Deployment branches and tags**, só a `main`;
+   - revisor obrigatório: se você se marcar, cada deploy espera o seu ok no
+     GitHub antes de migrar. Sem revisor, é automático.
+2. **Merge do PR** que trouxe este workflow. O primeiro build depois dele já
+   dispara a migração e aplica as que estiverem faltando.
+3. Confira na aba Actions que **Migrar banco de produção** ficou verde.
+4. **Vercel, Deployment Checks** (Settings > Build and Deployment > Deployment
+   Checks > Add Checks > GitHub): escolha `migrar-producao`. A partir daí,
+   nenhuma versão vai ao ar sem a migração passar. O status só aparece na lista
+   depois de rodar uma vez, por isso este passo vem depois do 3.
+
+Para rodar à mão (por exemplo, depois de trocar uma senha): aba Actions >
+**Migrar banco de produção** > _Run workflow_, na `main`.
+
 ## Regras para cada deploy
 
-1. **Migração antes do código.** Rode as migrações e depois faça o deploy do
-   código que precisa delas.
-2. **Migração compatível com o código anterior.** Entre a migração e o fim do
-   deploy, o código velho ainda roda. Primeiro acrescente (coluna nova, opcional),
-   depois o código passa a usar, e só num deploy seguinte remova o que sobrou.
+1. **Migração compatível com o código anterior (expandir antes de contrair).**
+   A migração roda antes da troca de versão, e se a publicação falhar o código
+   velho fica no ar com o banco novo. Primeiro acrescente (tabela, coluna
+   opcional), depois o código passa a usar, e só num PR seguinte remova o que
+   sobrou. Detalhes no `CLAUDE.md`, seção Deploy.
+2. **Migração aplicada nunca é editada.** Para mudar, crie um arquivo novo.
 3. **Segredos só nos painéis.** Nada de URL de banco em código, commit, issue ou
    chat. Se uma senha vazar, troque-a no Neon (`alter role ... password ...`) e
    atualize a Vercel e o GitHub.

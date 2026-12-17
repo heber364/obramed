@@ -1,0 +1,102 @@
+name: Aviso de CI vermelha
+
+# Quando a CI de um PR, a CI da main ou a migração de produção falha, abre uma
+# issue com o rótulo ci-falhou, para o dev (ou o arquiteto, se for da CI)
+# corrigir sem depender de alguém abrir a aba Actions. Se a issue já existe, só
+# acrescenta um comentário, para não duplicar. Quando voltar a passar, fecha.
+#
+# Segurança: roda com workflow_run, sem checkout de código nenhum e só com
+# permissão de escrever issues e ler execuções. Nome de branch e de job vêm de
+# quem abriu o PR, então entram só como argumento do gh e do jq, nunca como
+# código no shell.
+on:
+  workflow_run:
+    workflows: [CI, Migrar banco de produção]
+    types: [completed]
+
+permissions:
+  actions: read
+  issues: write
+
+concurrency:
+  group: aviso-ci-${{ github.event.workflow_run.head_branch }}-${{ github.event.workflow_run.name }}
+  cancel-in-progress: false
+
+jobs:
+  aviso:
+    name: Abrir, atualizar ou fechar a issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Execução cancelada ou pulada não diz nada sobre o código.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' ||
+      github.event.workflow_run.conclusion == 'failure' ||
+      github.event.workflow_run.conclusion == 'timed_out' ||
+      github.event.workflow_run.conclusion == 'startup_failure'
+    steps:
+      - name: Avisar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          FLUXO: ${{ github.event.workflow_run.name }}
+          EVENTO: ${{ github.event.workflow_run.event }}
+          CONCLUSAO: ${{ github.event.workflow_run.conclusion }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          set -euo pipefail
+          ROTULO=ci-falhou
+
+          # Uma issue por "lugar": cada PR, a main e a migração de produção.
+          if [ "$FLUXO" = "Migrar banco de produção" ]; then
+            TITULO="CI vermelha: migração de produção"
+            ONDE="a migração do banco de produção (a versão nova não foi ao ar)"
+          elif [ "$EVENTO" = pull_request ] && [ -n "$PR" ]; then
+            TITULO="CI vermelha: PR #${PR}"
+            ONDE="a CI do PR #${PR}"
+          elif [ "$EVENTO" = push ] && [ "$BRANCH" = main ]; then
+            TITULO="CI vermelha: main"
+            ONDE="a CI da main"
+          else
+            echo "Execução que não é de PR, da main nem da migração; nada a fazer."
+            exit 0
+          fi
+
+          # Issue aberta com esse título exato e o rótulo, se houver.
+          ISSUE=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=${ROTULO}&per_page=100" \
+            | jq -r --arg t "$TITULO" '[.[] | select(.pull_request == null and .title == $t)][0].number // empty')
+
+          if [ "$CONCLUSAO" = success ]; then
+            if [ -n "$ISSUE" ]; then
+              gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/comments" \
+                -f body="Voltou a passar em ${RUN_URL} (commit ${SHA:0:7}). Fechando." > /dev/null
+              gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}" \
+                -f state=closed -f state_reason=completed > /dev/null
+              echo "Issue #${ISSUE} fechada."
+            fi
+            exit 0
+          fi
+
+          # Jobs que falharam, com o link do log de cada um.
+          JOBS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+            | jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")
+                     | "- **\(.name)**: [log](\(.html_url))"')
+          [ -n "$JOBS" ] || JOBS="- Nenhum job com falha listado (a execução não chegou a começar): [execução](${RUN_URL})"
+
+          CORPO=$(jq -rn --arg onde "$ONDE" --arg jobs "$JOBS" --arg run "$RUN_URL" \
+            --arg sha "${SHA:0:7}" --arg branch "$BRANCH" --arg concl "$CONCLUSAO" \
+            '"Falhou \($onde).\n\n- Branch: `\($branch)`\n- Commit: `\($sha)`\n- Resultado: \($concl)\n- Execução: \($run)\n\nJobs que falharam:\n\($jobs)\n\nSe o erro é do código do PR, quem abriu o PR corrige. Se é da CI, do merge automático ou da migração, é do arquiteto. Esta issue fecha sozinha quando voltar a passar."')
+
+          if [ -n "$ISSUE" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/comments" -f body="$CORPO" > /dev/null
+            echo "Comentário na issue #${ISSUE}."
+          else
+            # Cria o rótulo na primeira vez; se já existe, a API responde 422 e seguimos.
+            gh api "repos/${GITHUB_REPOSITORY}/labels" -f name="$ROTULO" -f color=d73a4a \
+              -f description="CI ou migração de produção falhou" > /dev/null 2>&1 || true
+            NOVA=$(gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITULO" -f body="$CORPO" \
+              -f "labels[]=$ROTULO" --jq .number)
+            echo "Issue #${NOVA} aberta."
+          fi

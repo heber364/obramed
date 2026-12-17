@@ -5,6 +5,19 @@ import { IconeCalendario } from '@/app/icones';
 import { rotuloLongoDoDia } from '@/lib/datas';
 
 /**
+ * No computador, clicar no campo de data só marca o dia; o calendário abre por
+ * código. No celular, o toque no campo já abre o calendário do aparelho.
+ */
+export function abrirCalendarioNoComputador(evento: MouseEvent<HTMLInputElement>) {
+  if (!window.matchMedia('(pointer: fine)').matches) return;
+  try {
+    evento.currentTarget.showPicker();
+  } catch {
+    // Sem showPicker, a pessoa digita a data no próprio campo.
+  }
+}
+
+/**
  * Data do dia no diário (#14, bug #53). O campo de data do navegador fica
  * invisível por cima do botão: quem toca em "trocar" toca no próprio campo, e
  * o celular abre o calendário dele. Abrir um campo escondido por código
@@ -25,16 +38,6 @@ export function CampoDaData({
 }) {
   const rotulo = rotuloLongoDoDia(data, hoje);
 
-  // No computador, clicar no campo só marca o dia; o calendário abre por código.
-  function abrirNoComputador(evento: MouseEvent<HTMLInputElement>) {
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-    try {
-      evento.currentTarget.showPicker();
-    } catch {
-      // Sem showPicker, a pessoa digita a data no próprio campo.
-    }
-  }
-
   return (
     <div className="campo">
       <div className="campo-da-data">
@@ -53,7 +56,7 @@ export function CampoDaData({
           aria-label={`Data: ${rotulo}. Toque para trocar.`}
           aria-invalid={erro ? true : undefined}
           aria-describedby={erro ? 'dia-erro-data' : undefined}
-          onClick={abrirNoComputador}
+          onClick={abrirCalendarioNoComputador}
           onChange={(e) => aoTrocar(e.currentTarget.value || hoje)}
         />
       </div>

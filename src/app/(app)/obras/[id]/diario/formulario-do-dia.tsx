@@ -3,19 +3,12 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import {
-  IconeAlerta,
-  IconeCalendario,
-  IconeErro,
-  IconeFechar,
-  IconeMais,
-  IconeMenos,
-  IconeVoltar,
-} from '@/app/icones';
+import { IconeAlerta, IconeErro, IconeFechar, IconeMais, IconeMenos, IconeVoltar } from '@/app/icones';
 import type { Clima } from '@/dominio/entidades';
 import { CLIMAS, SERVICOS_MAXIMO } from '@/dominio/regras/diario';
-import { diaEMes, rotuloLongoDoDia } from '@/lib/datas';
+import { diaEMes } from '@/lib/datas';
 import { diaTemRegistro, salvarDia, type EstadoDoDia } from './acoes';
+import { CampoDaData } from './campo-da-data';
 import { IconeDoClima } from './icone-do-clima';
 import {
   avisoDeLetras,
@@ -59,7 +52,6 @@ export function FormularioDoDia({
   const [ocupado, setOcupado] = useState<string>();
 
   const dataRef = useRef<HTMLInputElement>(null);
-  const botaoDaData = useRef<HTMLButtonElement>(null);
   const climaRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const equipeRef = useRef<HTMLInputElement>(null);
   const servicosRef = useRef<HTMLTextAreaElement>(null);
@@ -83,7 +75,7 @@ export function FormularioDoDia({
   useEffect(() => {
     const erros = estado.erros;
     if (!erros) return;
-    if (erros.data) botaoDaData.current?.focus();
+    if (erros.data) dataRef.current?.focus();
     else if (erros.clima) climaRefs.current[0]?.focus();
     else if (erros.equipe) equipeRef.current?.focus();
     else if (erros.servicos) servicosRef.current?.focus();
@@ -100,16 +92,6 @@ export function FormularioDoDia({
       if (ultimaConsulta.current === nova && tem) setOcupado(nova);
     } catch {
       // Sem resposta, o servidor confere de novo ao salvar.
-    }
-  }
-
-  function abrirData() {
-    const campo = dataRef.current;
-    if (!campo) return;
-    try {
-      campo.showPicker();
-    } catch {
-      campo.focus();
     }
   }
 
@@ -163,38 +145,13 @@ export function FormularioDoDia({
         <fieldset className="pilha" disabled={enviando}>
           <legend className="so-leitor">Dia do diário</legend>
 
-          <div className="campo">
-            <button
-              ref={botaoDaData}
-              type="button"
-              className="botao botao--secundario"
-              onClick={abrirData}
-              aria-describedby={erros.data ? 'dia-erro-data' : undefined}
-            >
-              <IconeCalendario />
-              <span>
-                <span className="so-leitor">Data: </span>
-                {rotuloLongoDoDia(data, hoje)}
-              </span>
-              <span className="botao__trocar">trocar</span>
-            </button>
-            <input
-              ref={dataRef}
-              className="so-leitor"
-              type="date"
-              name="data"
-              value={data}
-              max={hoje}
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(e) => void trocarData(e.currentTarget.value || hoje)}
-            />
-            {erros.data && (
-              <p id="dia-erro-data" className="campo__erro">
-                {erros.data}
-              </p>
-            )}
-          </div>
+          <CampoDaData
+            data={data}
+            hoje={hoje}
+            erro={erros.data}
+            aoTrocar={(nova) => void trocarData(nova)}
+            entradaRef={dataRef}
+          />
 
           {diaOcupado && (
             <div className="aviso aviso--alerta" role="alert">

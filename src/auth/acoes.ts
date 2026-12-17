@@ -5,6 +5,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { dados } from '@/infra/dados';
 import { limparFalhasDeLogin, podeTentarLogin, registrarFalhaDeLogin } from './limite';
+import { ipDoCliente } from './ip';
 import { conferirSenha, gerarHashDeSenha, hashParaEmailInexistente } from './senha';
 import { criarSessao, encerrarSessao } from './sessao';
 import { cadastroSchema, entrarSchema } from './validacao';
@@ -77,8 +78,5 @@ export async function sair(): Promise<void> {
 }
 
 async function ipDaRequisicao(): Promise<string> {
-  // Na Vercel, o IP real do cliente vem no primeiro item de x-forwarded-for.
-  // Numa VPS atrás de nginx, conferir que o proxy sobrescreve esse cabeçalho.
-  const h = await headers();
-  return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'desconhecido';
+  return ipDoCliente(await headers());
 }

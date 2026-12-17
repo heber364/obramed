@@ -224,3 +224,51 @@ export interface ContextoEmpresa {
   empresaId: string;
   usuarioId: string;
 }
+
+/**
+ * Link do dono da obra (#15). O banco guarda só o hash do token; o token
+ * aparece uma vez, logo depois de gerar.
+ */
+export interface LinkDoDono {
+  id: string;
+  obraId: string;
+  valeAte: Date;
+  criadoEm: Date;
+  criadoPorNome: string | null;
+}
+
+/** Um dia do diário como o dono vê: sem quem registrou. */
+export interface DiaDoLink {
+  /** AAAA-MM-DD */
+  data: string;
+  clima: Clima;
+  equipe: number;
+  servicos: string;
+  /** Ids das fotos enviadas nesse dia, da mais antiga para a mais nova. */
+  fotos: string[];
+}
+
+/**
+ * O que a página pública mostra. Lista fechada, montada no banco: nunca
+ * lançamentos, endereço, valor previsto ou nomes de quem registrou.
+ */
+export interface ObraDoLink {
+  obra: string;
+  empresa: string;
+  /** AAAA-MM-DD */
+  inicio: string | null;
+  /** null quando a obra não tem etapas. */
+  percentual: number | null;
+  totalGastoCentavos: number;
+  atualizadoEm: Date | null;
+  /** 10 dias por vez, do mais novo para o mais antigo. */
+  dias: DiaDoLink[];
+  maisDias: boolean;
+}
+
+export interface FotoDoLink {
+  chave: string;
+  tipo: TipoDeImagem;
+  chaveMiniatura: string;
+  tipoMiniatura: TipoDeImagem;
+}

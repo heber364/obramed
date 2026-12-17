@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { CABECALHOS_DO_LINK } from './src/dominio/regras/link-do-dono';
 
 // Cabeçalhos de segurança aplicados a todas as respostas.
 // A CSP ainda permite scripts inline porque o Next.js precisa deles sem nonce.
@@ -31,7 +32,15 @@ const nextConfig: NextConfig = {
   // lê as fontes padrão do próprio pacote (relatório em PDF, #12).
   serverExternalPackages: ['@node-rs/argon2', 'pdfkit'],
   async headers() {
-    return [{ source: '/:path*', headers: cabecalhosDeSeguranca }];
+    return [
+      { source: '/:path*', headers: cabecalhosDeSeguranca },
+      // Página do dono da obra (#15): o token está na URL. Vem depois, então
+      // vale sobre o Referrer-Policy geral.
+      {
+        source: '/d/:path*',
+        headers: Object.entries(CABECALHOS_DO_LINK).map(([key, value]) => ({ key, value })),
+      },
+    ];
   },
 };
 

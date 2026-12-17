@@ -7,6 +7,8 @@ import type {
   Etapa,
   EtapaNaLista,
   FiltroDeLancamentos,
+  FotoDoLink,
+  LinkDoDono,
   Lancamento,
   MudancaDeAndamento,
   NovaObra,
@@ -14,6 +16,7 @@ import type {
   NovoLancamento,
   NovoRegistroDoDiario,
   Obra,
+  ObraDoLink,
   PaginaDoDiario,
   RegistroDoDiario,
   ResultadoDoAndamento,
@@ -52,6 +55,12 @@ export interface TentativasLoginRepositorio {
   contarDesde(chaves: string[], desde: Date): Promise<Record<string, number>>;
   registrar(chaves: string[]): Promise<void>;
   limpar(chave: string): Promise<void>;
+  /**
+   * Grava uma tentativa da chave, apaga as dela de antes de `desde` e devolve
+   * quantas houve desde `desde`, contando esta. Tudo junto, para a tabela não
+   * crescer com quem só visita (link do dono).
+   */
+  registrarEContar(chave: string, desde: Date): Promise<number>;
 }
 
 export interface ObrasRepositorio {
@@ -152,6 +161,31 @@ export interface ArquivosRepositorio {
   espacoUsado(): Promise<number>;
 }
 
+/** Link do dono da obra (#15): um link ativo por obra. */
+export interface LinksDoDonoRepositorio {
+  /** O link não revogado da obra, vencido ou não. Obra de outra empresa volta como undefined. */
+  atual(obraId: string): Promise<LinkDoDono | undefined>;
+  /**
+   * Revoga o link atual (se houver) e grava o novo, juntos. undefined se a
+   * obra não existe, é de outra empresa ou está arquivada; aí nada muda.
+   */
+  gerar(obraId: string, tokenHash: Uint8Array, valeAte: Date): Promise<LinkDoDono | undefined>;
+  /** true se revogou agora; false se não havia link ativo ou a obra é de outra empresa. */
+  revogar(obraId: string): Promise<boolean>;
+}
+
+/**
+ * A única leitura sem sessão: a página do dono. Recebe só o hash do token.
+ * Todo link que não vale (errado, vencido, revogado, obra arquivada) dá a
+ * mesma resposta: undefined.
+ */
+export interface LeituraPublica {
+  /** `diasAntes` (AAAA-MM-DD): a próxima página do diário, dias antes desta data. */
+  obraDoLink(tokenHash: Uint8Array, diasAntes?: string): Promise<ObraDoLink | undefined>;
+  /** Só foto não excluída da obra do link. */
+  fotoDoLink(tokenHash: Uint8Array, arquivoId: string): Promise<FotoDoLink | undefined>;
+}
+
 /** Repositórios que só existem dentro de uma empresa. */
 export interface RepositoriosDaEmpresa {
   obras: ObrasRepositorio;
@@ -159,6 +193,7 @@ export interface RepositoriosDaEmpresa {
   etapas: EtapasRepositorio;
   diario: DiarioRepositorio;
   arquivos: ArquivosRepositorio;
+  linksDoDono: LinksDoDonoRepositorio;
 }
 
 export interface NovaConta {
@@ -174,6 +209,7 @@ export interface Dados {
   usuarios: UsuariosRepositorio;
   sessoes: SessoesRepositorio;
   tentativasLogin: TentativasLoginRepositorio;
+  publico: LeituraPublica;
 
   /** Cria usuário, empresa e filiação como dono, tudo ou nada. */
   criarConta(conta: NovaConta): Promise<'criada' | 'email_em_uso'>;

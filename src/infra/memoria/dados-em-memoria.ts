@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { percentualDaObra } from '@/dominio/regras/etapas';
+import { hojeEmSaoPaulo } from '@/lib/datas';
 import type {
   Arquivo,
+  DiaDoLink,
   Etapa,
   FiltroDeLancamentos,
   Lancamento,
@@ -29,17 +32,32 @@ export function criarDadosEmMemoria(): Dados {
   const sessoes = new Map<string, Sessao>();
   const tentativas: { chave: string; em: Date }[] = [];
   const membros: { empresaId: string; usuarioId: string; em: number }[] = [];
-  const empresas = new Set<string>();
+  const empresas = new Map<string, string>();
   const obras: Obra[] = [];
   const lancamentos: (Lancamento & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
   const etapas: (Etapa & { arquivadaEm: Date | null; criadoEm: Date })[] = [];
   const historico: (MudancaDeAndamento & { empresaId: string })[] = [];
   const diario: RegistroDoDiario[] = [];
   const arquivos: (Arquivo & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
+  const links: {
+    id: string;
+    empresaId: string;
+    obraId: string;
+    tokenHash: string;
+    valeAte: Date;
+    criadoPor: string | null;
+    criadoEm: Date;
+    revogadoEm: Date | null;
+  }[] = [];
   let relogio = 0;
   // Relógio que só anda para frente: duas coisas criadas no mesmo
   // milissegundo ainda ficam em ordem.
   const agora = () => new Date(Date.now() + relogio++);
+  const hex = (hash: Uint8Array) => Buffer.from(hash).toString('hex');
+  const linkQueVale = (hash: Uint8Array) =>
+    hash.length === 32
+      ? links.find((l) => l.tokenHash === hex(hash) && l.revogadoEm === null && l.valeAte > new Date())
+      : undefined;
 
   return {
     usuarios: {
@@ -72,11 +90,93 @@ export function criarDadosEmMemoria(): Dados {
         for (let i = tentativas.length - 1; i >= 0; i--)
           if (tentativas[i]?.chave === chave) tentativas.splice(i, 1);
       },
+      async registrarEContar(chave, desde) {
+        for (let i = tentativas.length - 1; i >= 0; i--) {
+          const t = tentativas[i];
+          if (t?.chave === chave && t.em <= desde) tentativas.splice(i, 1);
+        }
+        tentativas.push({ chave, em: new Date() });
+        return tentativas.filter((t) => t.chave === chave && t.em > desde).length;
+      },
+    },
+    publico: {
+      // A mesma regra das funções obra_do_link e foto_do_link (migração 0007).
+      async obraDoLink(tokenHash, diasAntes) {
+        const link = linkQueVale(tokenHash);
+        if (!link || (diasAntes !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(diasAntes))) return undefined;
+        const obra = obras.find((o) => o.id === link.obraId && o.empresaId === link.empresaId);
+        if (!obra || obra.arquivadaEm !== null) return undefined;
+        const daObra = <T extends { empresaId: string; obraId: string }>(x: T) =>
+          x.empresaId === link.empresaId && x.obraId === link.obraId;
+
+        const lancamentosAtivos = lancamentos.filter((l) => daObra(l) && l.excluidoEm === null);
+        const etapasAtivas = etapas.filter((e) => daObra(e) && e.arquivadaEm === null);
+        const registros = diario.filter(daObra);
+        const fotos = arquivos.filter((a) => daObra(a) && a.excluidoEm === null);
+        const momentos = [
+          ...lancamentosAtivos.map((l) => l.alteradoEm ?? l.criadoEm),
+          ...registros.map((d) => d.alteradoEm ?? d.criadoEm),
+          ...etapasAtivas.map((e) => e.alteradoEm ?? e.criadoEm),
+          ...fotos.map((a) => a.criadoEm),
+        ].map((d) => d.getTime());
+
+        const hoje = hojeEmSaoPaulo();
+        const amanha = new Date(Date.parse(`${hoje}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+        const antes = diasAntes === undefined || diasAntes > amanha ? amanha : diasAntes;
+        const pagina =
+          antes <= '2000-01-01'
+            ? []
+            : registros
+                .filter((d) => d.data < antes)
+                .sort((a, b) => (a.data < b.data ? 1 : -1))
+                .slice(0, 11);
+        const dias: DiaDoLink[] = pagina.slice(0, 10).map((d) => ({
+          data: d.data,
+          clima: d.clima,
+          equipe: d.equipe,
+          servicos: d.servicos,
+          fotos: fotos
+            .filter((a) => hojeEmSaoPaulo(a.criadoEm) === d.data)
+            .sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime())
+            .map((a) => a.id),
+        }));
+        return {
+          obra: obra.nome,
+          empresa: empresas.get(link.empresaId) ?? '',
+          inicio: obra.inicio,
+          percentual: percentualDaObra(etapasAtivas),
+          totalGastoCentavos: lancamentosAtivos
+            .filter((l) => l.tipo === 'despesa')
+            .reduce((s, l) => s + l.valorCentavos, 0),
+          atualizadoEm: momentos.length > 0 ? new Date(Math.max(...momentos)) : null,
+          dias,
+          maisDias: pagina.length > 10,
+        };
+      },
+      async fotoDoLink(tokenHash, arquivoId) {
+        const link = linkQueVale(tokenHash);
+        if (!link) return undefined;
+        const obra = obras.find((o) => o.id === link.obraId && o.empresaId === link.empresaId);
+        const a = arquivos.find(
+          (x) =>
+            x.id === arquivoId &&
+            x.empresaId === link.empresaId &&
+            x.obraId === link.obraId &&
+            x.excluidoEm === null,
+        );
+        if (!obra || obra.arquivadaEm !== null || !a) return undefined;
+        return {
+          chave: a.chave,
+          tipo: a.tipo,
+          chaveMiniatura: a.chaveMiniatura,
+          tipoMiniatura: a.tipoMiniatura,
+        };
+      },
     },
     async criarConta(c) {
       if ([...usuarios.values()].some((u) => u.email === c.email)) return 'email_em_uso';
       usuarios.set(c.usuarioId, { id: c.usuarioId, email: c.email, nome: c.nome, senhaHash: c.senhaHash });
-      empresas.add(c.empresaId);
+      empresas.set(c.empresaId, c.nomeEmpresa);
       membros.push({ empresaId: c.empresaId, usuarioId: c.usuarioId, em: relogio++ });
       return 'criada';
     },
@@ -347,7 +447,52 @@ export function criarDadosEmMemoria(): Dados {
         },
       };
 
+      const linkAtual = (obraId: string) =>
+        links.find((l) => l.empresaId === empresaId && l.obraId === obraId && l.revogadoEm === null);
+      const revogarLink = (obraId: string) => {
+        const l = linkAtual(obraId);
+        if (l) l.revogadoEm = new Date();
+        return l !== undefined;
+      };
+      const copiaDoLink = (l: (typeof links)[number]) => ({
+        id: l.id,
+        obraId: l.obraId,
+        valeAte: l.valeAte,
+        criadoEm: l.criadoEm,
+        criadoPorNome: nomeDe(l.criadoPor),
+      });
+
       return fn({
+        linksDoDono: {
+          async atual(obraId) {
+            const l = linkAtual(obraId);
+            return l && copiaDoLink(l);
+          },
+          async gerar(obraId, tokenHash, valeAte) {
+            const o = daEmpresa(obraId);
+            if (!o || o.arquivadaEm !== null || tokenHash.length !== 32) return undefined;
+            const criadoEm = agora();
+            if (valeAte <= criadoEm || valeAte.getTime() > criadoEm.getTime() + 366 * 86_400_000)
+              throw new Error('validade fora da regra');
+            if (links.some((l) => l.tokenHash === hex(tokenHash))) throw new Error('token repetido');
+            revogarLink(obraId);
+            const l = {
+              id: randomUUID(),
+              empresaId,
+              obraId,
+              tokenHash: hex(tokenHash),
+              valeAte,
+              criadoPor: usuarioId ?? null,
+              criadoEm,
+              revogadoEm: null,
+            };
+            links.push(l);
+            return copiaDoLink(l);
+          },
+          async revogar(obraId) {
+            return revogarLink(obraId);
+          },
+        },
         etapas: repoDeEtapas,
         diario: repoDoDiario,
         arquivos: repoDeArquivos,

@@ -28,8 +28,9 @@
    e prazo de retenção de backups e logs.
 6. **Logs e monitoramento** sem dados pessoais (nada de e-mail, CPF ou senha em
    log), com alerta de erro.
-7. **IP real atrás do proxy:** confirmar qual cabeçalho o provedor de hospedagem
-   garante antes de confiar no limite por IP.
+7. **IP real atrás do proxy:** feito. O limite por IP lê só `x-vercel-forwarded-for`
+   e `x-real-ip`, que a Vercel preenche (`src/auth/ip.ts`). Numa VPS, o nginx
+   precisa gravar `x-real-ip` com `$remote_addr`.
 8. **Proteção da branch `main`:** o plano grátis do GitHub não protege branch
    em repositório privado. Hoje o merge automático
    (`.github/workflows/merge-automatico.yml`) só entra com CI verde e segura

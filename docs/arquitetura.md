@@ -129,7 +129,8 @@ nenhum código muda:
 
 O app saindo da Vercel para a VPS também não muda código: é um `next build` e
 `next start` atrás de um nginx com HTTPS. Conferir só o cabeçalho de IP do
-limite de login (`x-forwarded-for`), que o nginx precisa sobrescrever.
+limite de login: o nginx precisa gravar `x-real-ip` com `$remote_addr`
+(`src/auth/ip.ts`).
 
 **Postgres para outro motor de banco.** Aqui as interfaces protegem: escreve-se
 um adaptador novo em `src/infra/<banco>/` que passe nos testes de contrato, e

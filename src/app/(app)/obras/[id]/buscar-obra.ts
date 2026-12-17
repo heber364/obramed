@@ -18,19 +18,20 @@ export async function buscarObraAtiva(id: string): Promise<Obra> {
 }
 
 /**
- * A obra ativa, o que entrou, saiu e sobrou desde o começo e as etapas do
- * avanço, numa transação só.
+ * A obra ativa, o que entrou, saiu e sobrou desde o começo, as etapas do
+ * avanço e quantas fotos tem, numa transação só.
  */
 export async function buscarObraAtivaComResumo(
   id: string,
-): Promise<{ obra: Obra; resumo: Resumo; etapas: Etapa[] }> {
+): Promise<{ obra: Obra; resumo: Resumo; etapas: Etapa[]; fotos: number }> {
   const sessao = await exigirSessao();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(id);
     if (!obra || obra.arquivadaEm) return undefined;
     const totais = await repos.lancamentos.totaisPorCategoria({ obraId: obra.id });
     const etapas = await repos.etapas.listar(obra.id);
-    return { obra, resumo: resumirTotais(totais), etapas };
+    const fotos = (await repos.arquivos.listar(obra.id)).length;
+    return { obra, resumo: resumirTotais(totais), etapas, fotos };
   });
   if (!achado) notFound();
   return achado;

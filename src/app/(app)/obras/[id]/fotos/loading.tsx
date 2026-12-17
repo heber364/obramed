@@ -1,0 +1,22 @@
+export default function CarregandoFotos() {
+  return (
+    <main aria-busy="true">
+      <header className="cabecalho-tela">
+        <h1>Fotos</h1>
+      </header>
+      <div className="pilha">
+        <p className="so-leitor" role="status">
+          Carregando fotos…
+        </p>
+        <span className="esqueleto esqueleto--rotulo" aria-hidden="true" />
+        <ul className="fotos-grade" aria-hidden="true">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+            <li key={n}>
+              <span className="foto-miniatura esqueleto" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
+  );
+}

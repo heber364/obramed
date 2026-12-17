@@ -69,8 +69,11 @@
 }
 
 /* ---------- Campo ---------- */
+/* minmax(0, 1fr): um texto longo sem quebra (como o link do dono) encolhe
+   com reticências em vez de alargar a tela (bug #55). */
 .campo {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espaco-1);
 }
 
@@ -457,6 +460,7 @@ body:has(.barra-inferior) {
 
 .pilha {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espaco-4);
 }
 

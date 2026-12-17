@@ -32,8 +32,11 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
 
     # Senhas descartáveis de um banco que só existe durante este job.
+    # As migrações rodam com obramed_dono, um dono SEM superusuário, igual ao
+    # neondb_owner do Neon. Com o superusuário (obramed_admin), a CI deixava
+    # passar coisas que o Neon recusa, como gravar app.* no SET de uma função.
     env:
-      MIGRATION_DATABASE_URL: postgres://obramed_admin:senha-somente-ci@localhost:5432/obramed_teste
+      MIGRATION_DATABASE_URL: postgres://obramed_dono:senha-dono-somente-ci@localhost:5432/obramed_teste
       DATABASE_URL: postgres://obramed_app_user:senha-app-somente-ci@localhost:5432/obramed_teste
       DB_APP_LOGIN: obramed_app_user
       PGPASSWORD: senha-somente-ci
@@ -58,8 +61,17 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
 
-      - name: Criar o login da aplicação no banco de teste
-        run: psql -h localhost -U obramed_admin -d obramed_teste -c "create role obramed_app_user login password 'senha-app-somente-ci'"
+      # Como no Neon: o superusuário só cria o dono (createrole, createdb e
+      # bypassrls, sem superusuário) e passa o banco para ele. O login da app é
+      # criado pelo dono, como o Héber fez em produção.
+      - name: Criar o dono e o login da aplicação no banco de teste
+        run: |
+          psql -h localhost -U obramed_admin -d obramed_teste -v ON_ERROR_STOP=1 \
+            -c "create role obramed_dono login password 'senha-dono-somente-ci' nosuperuser createrole createdb bypassrls" \
+            -c "alter database obramed_teste owner to obramed_dono"
+          PGPASSWORD=senha-dono-somente-ci psql -h localhost -U obramed_dono -d obramed_teste -v ON_ERROR_STOP=1 \
+            -c "create role obramed_app_user login password 'senha-app-somente-ci'"
+          test "$(psql -h localhost -U obramed_admin -d obramed_teste -Atc "select rolsuper from pg_roles where rolname = 'obramed_dono'")" = f
 
       - name: Migrações
         run: npm run db:migrar

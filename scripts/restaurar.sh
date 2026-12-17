@@ -26,4 +26,12 @@ if [[ "$tabelas" != "0" ]]; then
 fi
 
 pg_restore --no-owner --exit-on-error --dbname="$RESTORE_DATABASE_URL" "$arquivo"
+# --no-owner deixa as funções do link do dono com quem restaurou. Elas precisam
+# voltar para obramed_link, o papel sem BYPASSRLS (migração 0007).
+psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
+grant create on schema public to obramed_link;
+alter function obra_do_link(bytea, date) owner to obramed_link;
+alter function foto_do_link(bytea, uuid) owner to obramed_link;
+revoke create on schema public from obramed_link;
+SQL
 echo "restaurado em banco novo; confira antes de apontar a aplicação para ele"

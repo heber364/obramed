@@ -72,10 +72,26 @@ docs/              arquitetura, segurança, deploy, backup e restauração
 
 ## Deploy
 
-Passo a passo em [docs/deploy.md](docs/deploy.md). Antes de cada deploy:
-migração compatível com o código anterior, `npm run db:migrar` com o host
-direto e `npm run db:verificar` com o login da app. O login dono das tabelas
-nunca vai para a Vercel.
+Passo a passo em [docs/deploy.md](docs/deploy.md). A migração de produção é
+automática: quando a Vercel termina o build de um commit da main, o workflow
+`.github/workflows/migrar-producao.yml` roda `npm run db:migrar` (host direto,
+login dono) e `npm run db:verificar` (login da app), e a Vercel só põe a versão
+no ar se esse passo passar. O login dono das tabelas fica só no ambiente
+`producao` do GitHub e nunca vai para a Vercel.
+
+**Toda migração precisa funcionar com o código anterior (expandir antes de
+contrair).** A migração roda antes da troca de versão, então por um instante o
+código velho usa o banco novo, e se a publicação falhar o código velho continua
+no ar com o banco já migrado. Na prática:
+
+1. **Expandir:** acrescente tabela, coluna opcional (ou com `default`), índice
+   ou função. Nada que o código atual use pode sumir ou mudar de nome ou tipo.
+2. **Usar:** num PR seguinte, o código passa a ler e escrever o que é novo.
+3. **Contrair:** só depois que nenhuma versão no ar usa o antigo, outra
+   migração remove o que sobrou, com plano de backup no PR (regra 9).
+
+Renomear coluna, trocar tipo ou criar `not null` sem `default` numa tabela
+com dados são sempre dois ou três PRs, nunca um.
 
 ## Regras de segurança (inegociáveis)
 
@@ -147,7 +163,8 @@ empresa no adaptador vira a única proteção. Detalhes em
 5. O **merge é automático** quando a CI do PR fica verde (decisão do Héber em
    16/12/2026, para acelerar o começo). O workflow
    `.github/workflows/merge-automatico.yml` faz o squash na main e apaga a
-   branch, e a Vercel publica em produção.
+   branch. A Vercel constrói a versão, o workflow de migração aplica as
+   migrações e só então a versão vai ao ar.
 6. **Partes sensíveis esperam o Héber.** PR que mexe em migração
    (`db/migracoes/`), login e sessões (`src/auth/`), isolamento entre empresas
    (`src/infra/`, `tests/integracao/`, `tests/contrato/`), scripts de banco,
@@ -156,6 +173,11 @@ empresa no adaptador vira a única proteção. Detalhes em
    rótulo `precisa-heber` e só entra com o merge dele. O mesmo rótulo, posto à
    mão, segura qualquer PR. Deploy em produção com dados reais e qualquer uso
    de dados reais são decisões só dele.
+7. **CI vermelha vira issue.** Quando a CI de um PR, a CI da main ou a migração
+   de produção falha, o workflow `aviso-ci.yml` abre uma issue com o rótulo
+   `ci-falhou` (ou comenta na que já existe) e a fecha quando voltar a passar.
+   Erro do código do PR é de quem abriu o PR; erro da CI, do merge automático
+   ou da migração é do arquiteto.
 
 Nenhum agente faz merge à mão, deploy em produção, muda configuração do
 repositório ou recebe chaves de produção.

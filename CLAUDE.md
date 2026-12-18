@@ -73,15 +73,15 @@ docs/              arquitetura, segurança, deploy, backup e restauração
 ## Deploy
 
 Passo a passo em [docs/deploy.md](docs/deploy.md). A migração de produção é
-automática: quando a Vercel termina o build de um commit da main, o workflow
-`.github/workflows/migrar-producao.yml` roda `npm run db:migrar` (host direto,
-login dono) e `npm run db:verificar` (login da app), e a Vercel só põe a versão
-no ar se esse passo passar. O login dono das tabelas fica só no ambiente
-`producao` do GitHub e nunca vai para a Vercel.
+automática: o merge de um PR que muda `db/migracoes/` (sempre feito pelo Héber,
+por causa do rótulo `precisa-heber`) dispara `.github/workflows/migrar-producao.yml`,
+que roda `npm run db:migrar` (host direto, login dono) e `npm run db:verificar`
+(login da app), enquanto a Vercel publica o mesmo commit. O login dono das
+tabelas fica só no ambiente `producao` do GitHub e nunca vai para a Vercel.
 
 **Toda migração precisa funcionar com o código anterior (expandir antes de
-contrair).** A migração roda antes da troca de versão, então por um instante o
-código velho usa o banco novo, e se a publicação falhar o código velho continua
+contrair).** A migração roda junto com a troca de versão, então por um instante
+o código velho usa o banco novo, e se a publicação falhar o código velho continua
 no ar com o banco já migrado. Na prática:
 
 1. **Expandir:** acrescente tabela, coluna opcional (ou com `default`), índice

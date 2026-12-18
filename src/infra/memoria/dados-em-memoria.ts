@@ -6,9 +6,12 @@ import type {
   DiaDoLink,
   Etapa,
   FiltroDeLancamentos,
+  FuncaoDoDia,
   Lancamento,
   MudancaDeAndamento,
   Obra,
+  PessoaDaEquipe,
+  PresencaDoDia,
   RegistroDoDiario,
   Sessao,
   TotalPorCategoria,
@@ -18,6 +21,7 @@ import type {
   ArquivosRepositorio,
   Dados,
   DiarioRepositorio,
+  EquipeRepositorio,
   EtapasRepositorio,
 } from '@/dominio/repositorios';
 
@@ -38,6 +42,8 @@ export function criarDadosEmMemoria(): Dados {
   const etapas: (Etapa & { arquivadaEm: Date | null; criadoEm: Date })[] = [];
   const historico: (MudancaDeAndamento & { empresaId: string })[] = [];
   const diario: RegistroDoDiario[] = [];
+  const pessoas: (PessoaDaEquipe & { empresaId: string })[] = [];
+  const presencas: (PresencaDoDia & { empresaId: string; registroId: string })[] = [];
   const arquivos: (Arquivo & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
   const links: {
     id: string;
@@ -135,6 +141,7 @@ export function criarDadosEmMemoria(): Dados {
           clima: d.clima,
           equipe: d.equipe,
           servicos: d.servicos,
+          funcoes: funcoesDoDia(presencas.filter((p) => p.registroId === d.id)),
           fotos: fotos
             .filter((a) => a.dataDoDiario === d.data)
             .sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime())
@@ -392,6 +399,97 @@ export function criarDadosEmMemoria(): Dados {
         },
       };
 
+      const pessoaDaEmpresa = (id: string) => pessoas.find((p) => p.id === id && p.empresaId === empresaId);
+      const copiaPessoa = (p: (typeof pessoas)[number]): PessoaDaEquipe => ({
+        id: p.id,
+        nome: p.nome,
+        funcao: p.funcao,
+        criadoEm: p.criadoEm,
+        arquivadaEm: p.arquivadaEm,
+      });
+      const porNome = (a: { nome: string; id: string }, b: { nome: string; id: string }) => {
+        const x = a.nome.toLowerCase();
+        const y = b.nome.toLowerCase();
+        return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : 1;
+      };
+      const presencasDe = (registroId: string): PresencaDoDia[] =>
+        presencas
+          .filter((p) => p.empresaId === empresaId && p.registroId === registroId)
+          .map((p) => ({ p, pessoa: pessoaDaEmpresa(p.pessoaId)! }))
+          .sort((a, b) => porNome(a.pessoa, b.pessoa))
+          .map(({ p }) => ({ pessoaId: p.pessoaId, funcao: p.funcao }));
+      const repoDaEquipe: EquipeRepositorio = {
+        async listar(opcoes = {}) {
+          return pessoas
+            .filter((p) => p.empresaId === empresaId && (opcoes.comArquivadas || p.arquivadaEm === null))
+            .sort(porNome)
+            .map(copiaPessoa);
+        },
+        async buscar(id) {
+          const p = pessoaDaEmpresa(id);
+          return p && copiaPessoa(p);
+        },
+        async criar(dados) {
+          const p = {
+            id: randomUUID(),
+            empresaId,
+            nome: dados.nome,
+            funcao: dados.funcao,
+            criadoEm: agora(),
+            arquivadaEm: null,
+          };
+          pessoas.push(p);
+          return copiaPessoa(p);
+        },
+        async alterar(id, dados) {
+          const p = pessoaDaEmpresa(id);
+          if (!p || p.arquivadaEm !== null) return undefined;
+          if (dados.nome !== undefined) p.nome = dados.nome;
+          if (dados.funcao !== undefined) p.funcao = dados.funcao;
+          return copiaPessoa(p);
+        },
+        async arquivar(id) {
+          const p = pessoaDaEmpresa(id);
+          if (!p || p.arquivadaEm !== null) return false;
+          p.arquivadaEm = agora();
+          return true;
+        },
+        async presencasDoRegistro(registroId) {
+          return presencasDe(registroId);
+        },
+        async salvarPresencas(registroId, pessoaIds) {
+          const registro = diario.find((d) => d.id === registroId && d.empresaId === empresaId);
+          const ids = [...new Set(pessoaIds)];
+          if (!registro || !ids.every((id) => pessoaDaEmpresa(id))) return false;
+          for (let i = presencas.length - 1; i >= 0; i--) {
+            const p = presencas[i]!;
+            if (p.empresaId === empresaId && p.registroId === registroId && !ids.includes(p.pessoaId))
+              presencas.splice(i, 1);
+          }
+          for (const id of ids) {
+            const ja = presencas.some(
+              (p) => p.empresaId === empresaId && p.registroId === registroId && p.pessoaId === id,
+            );
+            if (!ja)
+              presencas.push({ empresaId, registroId, pessoaId: id, funcao: pessoaDaEmpresa(id)!.funcao });
+          }
+          return true;
+        },
+        async presencasAnteriores(obraId, data) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return [];
+          const anterior = diario
+            .filter(
+              (d) =>
+                d.empresaId === empresaId &&
+                d.obraId === obraId &&
+                d.data < data &&
+                presencas.some((p) => p.empresaId === empresaId && p.registroId === d.id),
+            )
+            .sort((a, b) => (a.data < b.data ? 1 : -1))[0];
+          return anterior ? presencasDe(anterior.id).map((p) => p.pessoaId) : [];
+        },
+      };
+
       const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       const arquivoVisivel = (a: (typeof arquivos)[number]) =>
         a.empresaId === empresaId && a.excluidoEm === null;
@@ -510,6 +608,7 @@ export function criarDadosEmMemoria(): Dados {
         },
         etapas: repoDeEtapas,
         diario: repoDoDiario,
+        equipe: repoDaEquipe,
         arquivos: repoDeArquivos,
         obras: {
           async listar() {
@@ -641,4 +740,13 @@ export function criarDadosEmMemoria(): Dados {
       });
     },
   };
+}
+
+/** O mesmo agrupamento da função obra_do_link (migração 0009): mais numerosa primeiro, empate por nome. */
+function funcoesDoDia(presencas: readonly PresencaDoDia[]): FuncaoDoDia[] {
+  const contagem = new Map<string, number>();
+  for (const p of presencas) contagem.set(p.funcao, (contagem.get(p.funcao) ?? 0) + 1);
+  return [...contagem]
+    .map(([funcao, quantidade]) => ({ funcao, quantidade }))
+    .sort((a, b) => b.quantidade - a.quantidade || (a.funcao < b.funcao ? -1 : 1));
 }

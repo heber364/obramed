@@ -181,6 +181,39 @@ export interface PaginaDoDiario {
   limite?: number;
 }
 
+/**
+ * Uma pessoa da equipe da conta (#73), que serve para todas as obras. O nome
+ * é dado pessoal: só aparece dentro da app. O link do dono e o PDF mostram só
+ * a função.
+ */
+export interface PessoaDaEquipe {
+  id: string;
+  /** Até 80 letras. */
+  nome: string;
+  /** Até 60 letras. */
+  funcao: string;
+  criadoEm: Date;
+  /** "Tirar da equipe" arquiva; os dias antigos em que a pessoa aparece continuam iguais. */
+  arquivadaEm: Date | null;
+}
+
+export interface NovaPessoaDaEquipe {
+  nome: string;
+  funcao: string;
+}
+
+/** Quem veio num dia do diário, com a função que tinha naquele dia. */
+export interface PresencaDoDia {
+  pessoaId: string;
+  funcao: string;
+}
+
+/** Uma linha de "2 pedreiros, 1 servente" no link do dono. */
+export interface FuncaoDoDia {
+  funcao: string;
+  quantidade: number;
+}
+
 export type TipoDeImagem = 'image/jpeg' | 'image/png' | 'image/webp';
 
 /**
@@ -248,6 +281,12 @@ export interface DiaDoLink {
   clima: Clima;
   equipe: number;
   servicos: string;
+  /**
+   * Funções de quem foi marcado no dia, com quantas pessoas em cada uma, da
+   * mais numerosa para a menos (#73). Nunca nomes. Quem veio sem cadastro
+   * entra só em `equipe`.
+   */
+  funcoes: FuncaoDoDia[];
   /** Ids das fotos ligadas a esse dia do diário, da mais antiga para a mais nova. */
   fotos: string[];
 }

@@ -72,3 +72,35 @@ export function resumoDosErros(erros: ErrosDoDia): string {
   const n = Object.keys(erros).length;
   return n > 1 ? `Faltam ${n} campos.` : (Object.values(erros)[0] ?? 'Confira os dados.');
 }
+
+// "Quem veio hoje" (#73, tela D2-dia-form): uma caixa marcada por pessoa da
+// equipe (campo "veio", com o id) e o contador "Outros sem cadastro"
+// ("avulsos"). A regra confere se cada id é da equipe da empresa.
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const quemVeioSchema = z
+  .object({
+    pessoaIds: z.array(z.string().regex(ID, MENSAGENS_DO_DIARIO.equipe)),
+    avulsos: z
+      .string()
+      .trim()
+      .regex(/^\d{1,3}$/, MENSAGENS_DO_DIARIO.equipe)
+      .transform(Number),
+  })
+  .refine((v) => new Set(v.pessoaIds).size + v.avulsos <= EQUIPE_MAXIMA, MENSAGENS_DO_DIARIO.equipe)
+  .transform((v) => ({ pessoaIds: [...new Set(v.pessoaIds)], avulsos: v.avulsos }));
+
+export function lerQuemVeio(
+  form: FormData,
+): { ok: true; quem: { pessoaIds: string[]; avulsos: number } } | { ok: false; erro: string } {
+  const avulsos = form.get('avulsos');
+  const r = quemVeioSchema.safeParse({
+    pessoaIds: form.getAll('veio').map((v) => (typeof v === 'string' ? v : '')),
+    // Sem número, o contador começa em 0.
+    avulsos: typeof avulsos === 'string' && avulsos.trim() !== '' ? avulsos : '0',
+  });
+  return r.success
+    ? { ok: true, quem: r.data }
+    : { ok: false, erro: r.error.issues[0]?.message ?? MENSAGENS_DO_DIARIO.equipe };
+}

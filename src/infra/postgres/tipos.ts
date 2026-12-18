@@ -120,6 +120,24 @@ export interface TabelaDiarioRegistros {
   alterado_em: ColumnType<Date | null, never, Date>;
 }
 
+export interface TabelaEquipePessoas {
+  id: Generated<string>;
+  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  empresa_id: Generated<string>;
+  nome: string;
+  funcao: string;
+  criado_em: Generated<Date>;
+  arquivada_em: ColumnType<Date | null, never, Date>;
+}
+
+export interface TabelaDiarioPresencas {
+  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  empresa_id: Generated<string>;
+  registro_id: string;
+  pessoa_id: string;
+  funcao: string;
+}
+
 export interface TabelaArquivos {
   id: Generated<string>;
   // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
@@ -179,6 +197,8 @@ export interface BancoObramed {
   etapas: TabelaEtapas;
   etapas_historico: TabelaEtapasHistorico;
   diario_registros: TabelaDiarioRegistros;
+  equipe_pessoas: TabelaEquipePessoas;
+  diario_presencas: TabelaDiarioPresencas;
   arquivos: TabelaArquivos;
   links_do_dono: TabelaLinksDoDono;
 }

@@ -734,6 +734,140 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
       });
     });
 
+    describe('equipe e quem veio no dia (#73)', () => {
+      async function cenario(d: Dados) {
+        const a = novaConta();
+        const b = novaConta();
+        await d.criarConta(a);
+        await d.criarConta(b);
+        const ctxA = { empresaId: a.empresaId, usuarioId: a.usuarioId };
+        const ctxB = { empresaId: b.empresaId, usuarioId: b.usuarioId };
+        const obra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Obra da A' }));
+        const registro = async (data: string) => {
+          const r = await d.naEmpresa(ctxA, (repos) =>
+            repos.diario.criar({ obraId: obra.id, data, clima: 'sol', equipe: 3, servicos: 'Reboco' }),
+          );
+          if (r?.situacao !== 'salvo') throw new Error('registro não salvo');
+          return r.registro.id;
+        };
+        return { ctxA, ctxB, obra, registro };
+      }
+
+      it('cadastra, lista por nome, edita e tira da equipe sem apagar', async () => {
+        const d = criar();
+        const { ctxA } = await cenario(d);
+        const ze = await d.naEmpresa(ctxA, (r) => r.equipe.criar({ nome: 'Ze', funcao: 'Pedreiro' }));
+        const ana = await d.naEmpresa(ctxA, (r) => r.equipe.criar({ nome: 'Ana', funcao: 'Servente' }));
+        expect(ze).toMatchObject({ nome: 'Ze', funcao: 'Pedreiro', arquivadaEm: null });
+        expect(ze.criadoEm).toBeInstanceOf(Date);
+        expect((await d.naEmpresa(ctxA, (r) => r.equipe.listar())).map((p) => p.nome)).toEqual(['Ana', 'Ze']);
+        expect(
+          await d.naEmpresa(ctxA, (r) => r.equipe.alterar(ze.id, { funcao: 'Mestre de obras' })),
+        ).toMatchObject({
+          nome: 'Ze',
+          funcao: 'Mestre de obras',
+        });
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.arquivar(ana.id))).toBe(true);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.arquivar(ana.id))).toBe(false);
+        expect((await d.naEmpresa(ctxA, (r) => r.equipe.listar())).map((p) => p.nome)).toEqual(['Ze']);
+        const todas = await d.naEmpresa(ctxA, (r) => r.equipe.listar({ comArquivadas: true }));
+        expect(todas.map((p) => p.nome)).toEqual(['Ana', 'Ze']);
+        expect(todas[0]?.arquivadaEm).toBeInstanceOf(Date);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.alterar(ana.id, { nome: 'Outra' }))).toBeUndefined();
+        expect((await d.naEmpresa(ctxA, (r) => r.equipe.buscar(ana.id)))?.nome).toBe('Ana');
+      });
+
+      it('troca quem veio; quem fica guarda a função do dia, quem entra leva a de hoje', async () => {
+        const d = criar();
+        const { ctxA, obra, registro } = await cenario(d);
+        const id = await registro('2026-12-15');
+        const ze = await d.naEmpresa(ctxA, (r) => r.equipe.criar({ nome: 'Ze', funcao: 'Pedreiro' }));
+        const ana = await d.naEmpresa(ctxA, (r) => r.equipe.criar({ nome: 'Ana', funcao: 'Servente' }));
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasDoRegistro(id))).toEqual([]);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.salvarPresencas(id, [ze.id, ze.id]))).toBe(true);
+        await d.naEmpresa(ctxA, (r) => r.equipe.alterar(ze.id, { funcao: 'Mestre de obras' }));
+        await d.naEmpresa(ctxA, (r) => r.equipe.salvarPresencas(id, [ze.id, ana.id]));
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasDoRegistro(id))).toEqual([
+          { pessoaId: ana.id, funcao: 'Servente' },
+          { pessoaId: ze.id, funcao: 'Pedreiro' },
+        ]);
+        await d.naEmpresa(ctxA, (r) => r.equipe.salvarPresencas(id, [ana.id]));
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasDoRegistro(id))).toEqual([
+          { pessoaId: ana.id, funcao: 'Servente' },
+        ]);
+        // O número da equipe é da regra; o repositório não mexe.
+        expect(await d.naEmpresa(ctxA, (r) => r.diario.buscarPorData(obra.id, '2026-12-15'))).toMatchObject({
+          equipe: 3,
+        });
+        await d.naEmpresa(ctxA, (r) => r.equipe.salvarPresencas(id, []));
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasDoRegistro(id))).toEqual([]);
+      });
+
+      it('quem veio antes vem do último dia anterior com alguém marcado', async () => {
+        const d = criar();
+        const { ctxA, obra, registro } = await cenario(d);
+        const ids = [
+          await registro('2026-12-10'),
+          await registro('2026-12-12'),
+          await registro('2026-12-13'),
+        ];
+        const ze = await d.naEmpresa(ctxA, (r) => r.equipe.criar({ nome: 'Ze', funcao: 'Pedreiro' }));
+        const ana = await d.naEmpresa(ctxA, (r) => r.equipe.criar({ nome: 'Ana', funcao: 'Servente' }));
+        await d.naEmpresa(ctxA, async (r) => {
+          await r.equipe.salvarPresencas(ids[0]!, [ze.id]);
+          await r.equipe.salvarPresencas(ids[1]!, [ze.id, ana.id]);
+        });
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasAnteriores(obra.id, '2026-12-14'))).toEqual([
+          ana.id,
+          ze.id,
+        ]);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasAnteriores(obra.id, '2026-12-12'))).toEqual([
+          ze.id,
+        ]);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasAnteriores(obra.id, '2026-12-10'))).toEqual(
+          [],
+        );
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasAnteriores('x', '2026-12-14'))).toEqual([]);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasAnteriores(obra.id, 'ontem'))).toEqual([]);
+      });
+
+      it('outra empresa não vê, não muda, não tira e não marca a equipe', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra, registro } = await cenario(d);
+        const id = await registro('2026-12-15');
+        const ze = await d.naEmpresa(ctxA, (r) => r.equipe.criar({ nome: 'Ze', funcao: 'Pedreiro' }));
+        await d.naEmpresa(ctxA, (r) => r.equipe.salvarPresencas(id, [ze.id]));
+        expect(await d.naEmpresa(ctxB, (r) => r.equipe.listar({ comArquivadas: true }))).toEqual([]);
+        expect(await d.naEmpresa(ctxB, (r) => r.equipe.buscar(ze.id))).toBeUndefined();
+        expect(await d.naEmpresa(ctxB, (r) => r.equipe.alterar(ze.id, { nome: 'B' }))).toBeUndefined();
+        expect(await d.naEmpresa(ctxB, (r) => r.equipe.arquivar(ze.id))).toBe(false);
+        expect(await d.naEmpresa(ctxB, (r) => r.equipe.presencasDoRegistro(id))).toEqual([]);
+        expect(await d.naEmpresa(ctxB, (r) => r.equipe.salvarPresencas(id, []))).toBe(false);
+        expect(await d.naEmpresa(ctxB, (r) => r.equipe.presencasAnteriores(obra.id, '2026-12-16'))).toEqual(
+          [],
+        );
+        // A B cadastra a própria pessoa, mas não consegue marcá-la no dia da A.
+        const daB = await d.naEmpresa(ctxB, (r) => r.equipe.criar({ nome: 'Bia', funcao: 'Pintor' }));
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.salvarPresencas(id, [ze.id, daB.id]))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasDoRegistro(id))).toEqual([
+          { pessoaId: ze.id, funcao: 'Pedreiro' },
+        ]);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.buscar(ze.id))).toMatchObject({ nome: 'Ze' });
+      });
+
+      it('ids inválidos voltam vazios sem erro', async () => {
+        const d = criar();
+        const { ctxA, registro } = await cenario(d);
+        const id = await registro('2026-12-15');
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.buscar('1 or 1=1'))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.alterar('x', { nome: 'A' }))).toBeUndefined();
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.arquivar('x'))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.presencasDoRegistro('x'))).toEqual([]);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.salvarPresencas('x', []))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.salvarPresencas(id, ["x' or '1'='1"]))).toBe(false);
+      });
+    });
+
     describe('fotos', () => {
       async function obraComDuasEmpresas(d: Dados) {
         const a = novaConta();
@@ -997,6 +1131,19 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
             ])) ?? [];
           await r.etapas.atualizarAndamento(fundacao!.id, 100);
           for (let n = 0; n < 11; n++) await r.diario.criar(dia(obra.id, diaAtras(n)));
+          // Quem veio (#73): o link mostra só a função e quantos, nunca o nome.
+          const hoje = await r.diario.buscarPorData(obra.id, diaAtras(0));
+          const equipe = await Promise.all(
+            [
+              { nome: 'Joaquim Secreto', funcao: 'Pedreiro' },
+              { nome: 'Rita Secreta', funcao: 'Servente' },
+              { nome: 'Davi Secreto', funcao: 'Pedreiro' },
+            ].map((p) => r.equipe.criar(p)),
+          );
+          await r.equipe.salvarPresencas(
+            hoje!.id,
+            equipe.map((p) => p.id),
+          );
           // Foto de ontem enviada hoje (#72): aparece no dia de ontem, não no de hoje.
           fotoDeOntem = await r.arquivos.criar(foto(obra.id, diaAtras(1)));
           return r.arquivos.criar(foto(obra.id));
@@ -1019,11 +1166,16 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
           clima: 'sol',
           equipe: 6,
           servicos: 'Concretagem da laje do 2º andar',
+          funcoes: [
+            { funcao: 'Pedreiro', quantidade: 2 },
+            { funcao: 'Servente', quantidade: 1 },
+          ],
           fotos: [fotoDeHoje!.id],
         });
         expect(pagina?.dias[1]?.fotos).toEqual([fotoDeOntem!.id]);
+        expect(pagina?.dias[1]?.funcoes).toEqual([]);
         const json = JSON.stringify(pagina);
-        for (const segredo of ['Rua Secreta', 'Cimento', a.nome, a.usuarioId, obra.id])
+        for (const segredo of ['Rua Secreta', 'Cimento', 'Secret', a.nome, a.usuarioId, obra.id])
           expect(json).not.toContain(segredo);
 
         const seguinte = await d.publico.obraDoLink(token, pagina!.dias[9]!.data);

@@ -132,7 +132,14 @@ type RespostaDoLink = {
   percentual: number | null;
   totalGastoCentavos: number;
   atualizadoEm: string | null;
-  dias: { data: string; clima: string; equipe: number; servicos: string; fotos: string[] }[];
+  dias: {
+    data: string;
+    clima: string;
+    equipe: number;
+    servicos: string;
+    funcoes: { funcao: string; quantidade: number }[];
+    fotos: string[];
+  }[];
   maisDias: boolean;
 } | null;
 
@@ -240,6 +247,27 @@ beforeAll(async () => {
           equipe: 9,
           servicos: 'Diário do galpão',
         })
+        .execute();
+
+      // Quem veio ontem (#73): 2 pedreiros e 1 servente, com nomes fáceis de achar se vazarem.
+      const ontem = await trx
+        .selectFrom('diario_registros')
+        .select('id')
+        .where('obra_id', '=', obraA)
+        .where(sql<boolean>`data = ${diaAtras(1)}::date`)
+        .executeTakeFirstOrThrow();
+      const equipe = await trx
+        .insertInto('equipe_pessoas')
+        .values([
+          { nome: 'Nome Secreto Um', funcao: 'Servente' },
+          { nome: 'Nome Secreto Dois', funcao: 'Pedreiro' },
+          { nome: 'Nome Secreto Tres', funcao: 'Pedreiro' },
+        ])
+        .returning(['id', 'funcao'])
+        .execute();
+      await trx
+        .insertInto('diario_presencas')
+        .values(equipe.map((p) => ({ registro_id: ontem.id, pessoa_id: p.id, funcao: p.funcao })))
         .execute();
 
       fotoA = await criarFoto(trx, obraA, tardeDe(diaAtras(1)));
@@ -361,7 +389,14 @@ describe('obra_do_link: o que o dono vê', () => {
     );
     expect(r).toMatchObject({ obra: 'Casa da Rua 7', empresa: 'Lima Construções', inicio: '2026-09-02' });
     expect(r?.atualizadoEm).toEqual(expect.any(String));
-    expect(r && Object.keys(r.dias[0]!).sort()).toEqual(['clima', 'data', 'equipe', 'fotos', 'servicos']);
+    expect(r && Object.keys(r.dias[0]!).sort()).toEqual([
+      'clima',
+      'data',
+      'equipe',
+      'fotos',
+      'funcoes',
+      'servicos',
+    ]);
   });
 
   it('total gasto é só a soma das despesas não excluídas, sem nenhum lançamento', async () => {
@@ -440,6 +475,16 @@ describe('obra_do_link: o que o dono vê', () => {
     const segunda = await obraDoLink(tokenA, primeira!.dias[9]!.data);
     expect(segunda?.dias.map((d) => d.data)).toEqual([diaAtras(10), diaAtras(11)]);
     expect(segunda?.maisDias).toBe(false);
+  });
+
+  it('quem veio aparece só como função e quantidade, nunca o nome (#73)', async () => {
+    const r = await obraDoLink(tokenA);
+    expect(r?.dias[1]?.funcoes).toEqual([
+      { funcao: 'Pedreiro', quantidade: 2 },
+      { funcao: 'Servente', quantidade: 1 },
+    ]);
+    expect(r?.dias[0]?.funcoes).toEqual([]);
+    expect(JSON.stringify(r)).not.toContain('Secreto');
   });
 
   it('a data da página fica limitada: depois de hoje vira hoje, muito antiga não traz nada', async () => {
@@ -532,6 +577,9 @@ describe('as funções não abrem outra porta', () => {
              has_table_privilege('obramed_link', 'usuarios', 'select') as usuarios,
              has_table_privilege('obramed_link', 'membros', 'select') as membros,
              has_table_privilege('obramed_link', 'sessoes', 'select') as sessoes,
+             has_table_privilege('obramed_link', 'equipe_pessoas', 'select') as equipe,
+             has_column_privilege('obramed_link', 'equipe_pessoas', 'nome', 'select') as nome,
+             has_column_privilege('obramed_link', 'diario_presencas', 'pessoa_id', 'select') as pessoa,
              has_schema_privilege('obramed_link', 'public', 'create') as cria`.execute(db);
     expect(Object.values(rows[0]!).every((v) => v === false)).toBe(true);
   });

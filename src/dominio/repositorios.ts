@@ -12,12 +12,15 @@ import type {
   Lancamento,
   MudancaDeAndamento,
   NovaObra,
+  NovaPessoaDaEquipe,
   NovoArquivo,
   NovoLancamento,
   NovoRegistroDoDiario,
   Obra,
   ObraDoLink,
   PaginaDoDiario,
+  PessoaDaEquipe,
+  PresencaDoDia,
   RegistroDoDiario,
   ResultadoDoAndamento,
   ResultadoDoRegistro,
@@ -145,6 +148,36 @@ export interface DiarioRepositorio {
 }
 
 /**
+ * Equipe da conta (#73) e quem veio em cada dia do diário. A pessoa nunca é
+ * apagada: tirar da equipe arquiva.
+ */
+export interface EquipeRepositorio {
+  /** Por nome. Sem `comArquivadas`, só quem está na equipe. */
+  listar(opcoes?: { comArquivadas?: boolean }): Promise<PessoaDaEquipe[]>;
+  /** De outra empresa volta como undefined. Arquivada volta, com arquivadaEm. */
+  buscar(id: string): Promise<PessoaDaEquipe | undefined>;
+  criar(dados: NovaPessoaDaEquipe): Promise<PessoaDaEquipe>;
+  /** Troca nome ou função. undefined se não existe, é de outra empresa ou foi tirada da equipe. */
+  alterar(id: string, dados: Partial<NovaPessoaDaEquipe>): Promise<PessoaDaEquipe | undefined>;
+  /** Tira da equipe. false se não existe, é de outra empresa ou já foi tirada. */
+  arquivar(id: string): Promise<boolean>;
+  /** Quem veio no dia, por nome. Registro de outra empresa volta vazio. */
+  presencasDoRegistro(registroId: string): Promise<PresencaDoDia[]>;
+  /**
+   * Troca a lista de quem veio no dia. Quem continua guarda a função do dia;
+   * quem entra leva a função que tem hoje no cadastro. Não mexe no número
+   * `equipe` do registro: isso é da regra. false, e nada muda, se o registro
+   * ou alguma pessoa não é da empresa.
+   */
+  salvarPresencas(registroId: string, pessoaIds: readonly string[]): Promise<boolean>;
+  /**
+   * Quem veio no último dia antes de `data` que tem alguém marcado, para
+   * "repetir a equipe de ontem". Vazio se nenhum dia anterior tem.
+   */
+  presencasAnteriores(obraId: string, data: string): Promise<string[]>;
+}
+
+/**
  * Fotos da obra. Foto excluída não aparece em nenhuma leitura, mas a linha
  * continua guardada com quem excluiu e quando.
  */
@@ -199,6 +232,7 @@ export interface RepositoriosDaEmpresa {
   lancamentos: LancamentosRepositorio;
   etapas: EtapasRepositorio;
   diario: DiarioRepositorio;
+  equipe: EquipeRepositorio;
   arquivos: ArquivosRepositorio;
   linksDoDono: LinksDoDonoRepositorio;
 }

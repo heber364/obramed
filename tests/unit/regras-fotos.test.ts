@@ -8,6 +8,7 @@ import {
   enviarFoto,
   excluirFoto,
   fotoParaLer,
+  moverFotoParaODia,
   podeEnviarFoto,
   type ImagemConferida,
 } from '@/dominio/regras/fotos';
@@ -42,6 +43,8 @@ const imagem = (tamanho: number, largura = 2048, altura = 1536): ImagemConferida
   largura,
   altura,
 });
+const HOJE = '2026-12-11';
+const DIA = { dataDoDiario: HOJE, hoje: HOJE };
 const novaChave = () => `f/${randomBytes(32).toString('base64url')}`;
 
 async function ler(stream: ReadableStream<Uint8Array>) {
@@ -55,7 +58,7 @@ describe('enviar foto', () => {
       enviarFoto(
         repos,
         loja,
-        { obraId: obra.id, foto: imagem(3000), miniatura: imagem(200, 400, 300) },
+        { obraId: obra.id, ...DIA, foto: imagem(3000), miniatura: imagem(200, 400, 300) },
         novaChave,
       ),
     );
@@ -77,7 +80,12 @@ describe('enviar foto', () => {
     await d.naEmpresa(ctx, (r) => r.obras.arquivar(obra.id));
     for (const obraId of [obra.id, daOutra.id, randomUUID()]) {
       const r = await d.naEmpresa(ctx, (repos) =>
-        enviarFoto(repos, loja, { obraId, foto: imagem(100), miniatura: imagem(10, 100, 75) }, novaChave),
+        enviarFoto(
+          repos,
+          loja,
+          { obraId, ...DIA, foto: imagem(100), miniatura: imagem(10, 100, 75) },
+          novaChave,
+        ),
       );
       expect(r).toEqual({ situacao: 'sem_obra' });
     }
@@ -88,7 +96,12 @@ describe('enviar foto', () => {
     const { d, loja, ctx, obra } = await cenario();
     for (const miniatura of [imagem(10, 600, 400), imagem(10, 400, 513), imagem(10, 400, 300)]) {
       const r = await d.naEmpresa(ctx, (repos) =>
-        enviarFoto(repos, loja, { obraId: obra.id, foto: imagem(100, 320, 240), miniatura }, novaChave),
+        enviarFoto(
+          repos,
+          loja,
+          { obraId: obra.id, ...DIA, foto: imagem(100, 320, 240), miniatura },
+          novaChave,
+        ),
       );
       expect(r).toEqual({ situacao: 'miniatura_invalida' });
     }
@@ -109,6 +122,7 @@ describe('enviar foto', () => {
         tamanhoMiniatura: 0,
         largura: 10,
         altura: 10,
+        dataDoDiario: HOJE,
       }),
     );
     const enviar = (foto: number, mini: number) =>
@@ -116,7 +130,7 @@ describe('enviar foto', () => {
         enviarFoto(
           repos,
           loja,
-          { obraId: obra.id, foto: imagem(foto), miniatura: imagem(mini, 400, 300) },
+          { obraId: obra.id, ...DIA, foto: imagem(foto), miniatura: imagem(mini, 400, 300) },
           novaChave,
         ),
       );
@@ -139,7 +153,7 @@ describe('enviar foto', () => {
         enviarFoto(
           repos,
           lojaQueFalhaNaMiniatura,
-          { obraId: obra.id, foto: imagem(10), miniatura: imagem(5, 400, 300) },
+          { obraId: obra.id, ...DIA, foto: imagem(10), miniatura: imagem(5, 400, 300) },
           novaChave,
         ),
       ),
@@ -165,7 +179,7 @@ describe('enviar foto', () => {
         enviarFoto(
           repos,
           lojaQuebrada,
-          { obraId: obra.id, foto: imagem(10), miniatura: imagem(5, 400, 300) },
+          { obraId: obra.id, ...DIA, foto: imagem(10), miniatura: imagem(5, 400, 300) },
           () => chave,
           (m) => avisos.push(m),
         ),
@@ -185,7 +199,7 @@ describe('ler e excluir foto', () => {
       enviarFoto(
         repos,
         loja,
-        { obraId: obra.id, foto: imagem(10), miniatura: imagem(5, 400, 300) },
+        { obraId: obra.id, ...DIA, foto: imagem(10), miniatura: imagem(5, 400, 300) },
         novaChave,
       ),
     );
@@ -206,7 +220,7 @@ describe('ler e excluir foto', () => {
       enviarFoto(
         repos,
         loja,
-        { obraId: obra.id, foto: imagem(10), miniatura: imagem(5, 400, 300) },
+        { obraId: obra.id, ...DIA, foto: imagem(10), miniatura: imagem(5, 400, 300) },
         novaChave,
       ),
     );
@@ -234,5 +248,61 @@ describe('limite de envios', () => {
     expect(await podeEnviarFoto(d.tentativasLogin, outra)).toBe(true);
     const depois = new Date(Date.now() + JANELA_DE_ENVIOS_MS + 60_000);
     expect(await podeEnviarFoto(d.tentativasLogin, pessoa, depois)).toBe(true);
+  });
+});
+
+describe('foto ligada ao dia do diário (#72)', () => {
+  const envio = (obraId: string, dataDoDiario: string) => ({
+    obraId,
+    dataDoDiario,
+    hoje: HOJE,
+    foto: imagem(10),
+    miniatura: imagem(5, 400, 300),
+  });
+
+  it('grava o dia do diário aberto, não o de hoje', async () => {
+    const { d, loja, ctx, obra } = await cenario();
+    const r = await d.naEmpresa(ctx, (repos) =>
+      enviarFoto(repos, loja, envio(obra.id, '2026-12-10'), novaChave),
+    );
+    expect(r.situacao === 'enviada' && r.arquivo.dataDoDiario).toBe('2026-12-10');
+  });
+
+  it('recusa dia futuro ou antes de 2000, sem gravar no armazenamento', async () => {
+    const { d, loja, ctx, obra } = await cenario();
+    for (const dia of ['2026-12-12', '1999-12-31']) {
+      const r = await d.naEmpresa(ctx, (repos) => enviarFoto(repos, loja, envio(obra.id, dia), novaChave));
+      expect(r).toEqual({ situacao: 'dia_invalido' });
+    }
+    expect(loja.chaves()).toEqual([]);
+  });
+
+  it('move a foto para outro dia da mesma obra', async () => {
+    const { d, loja, ctx, obra } = await cenario();
+    const r = await d.naEmpresa(ctx, (repos) => enviarFoto(repos, loja, envio(obra.id, HOJE), novaChave));
+    if (r.situacao !== 'enviada') throw new Error('não enviou');
+    const mover = (obraId: string, dia: string) =>
+      d.naEmpresa(ctx, (repos) => moverFotoParaODia(repos, obraId, r.arquivo.id, dia, HOJE));
+    expect(await mover(obra.id, '2026-12-12')).toBe('dia_invalido');
+    expect(await mover(randomUUID(), '2026-12-09')).toBe('sem_foto');
+    expect(await mover(obra.id, '2026-12-09')).toBe('movida');
+    const lida = await d.naEmpresa(ctx, (repos) => repos.arquivos.buscar(r.arquivo.id));
+    expect(lida?.dataDoDiario).toBe('2026-12-09');
+  });
+
+  it('não move foto de obra arquivada nem de outra empresa', async () => {
+    const { d, loja, ctx, obra } = await cenario();
+    const r = await d.naEmpresa(ctx, (repos) => enviarFoto(repos, loja, envio(obra.id, HOJE), novaChave));
+    if (r.situacao !== 'enviada') throw new Error('não enviou');
+    const outra = await conta(d);
+    expect(
+      await d.naEmpresa(outra, (repos) =>
+        moverFotoParaODia(repos, obra.id, r.arquivo.id, '2026-12-09', HOJE),
+      ),
+    ).toBe('sem_foto');
+    await d.naEmpresa(ctx, (repos) => repos.obras.arquivar(obra.id));
+    expect(
+      await d.naEmpresa(ctx, (repos) => moverFotoParaODia(repos, obra.id, r.arquivo.id, '2026-12-09', HOJE)),
+    ).toBe('sem_foto');
   });
 });

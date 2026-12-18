@@ -149,14 +149,21 @@ export interface DiarioRepositorio {
  * continua guardada com quem excluiu e quando.
  */
 export interface ArquivosRepositorio {
-  /** Fotos da obra, da mais nova para a mais antiga. Obra de outra empresa volta vazia. */
+  /**
+   * Fotos da obra, do dia do diário mais novo para o mais antigo e, no mesmo
+   * dia, da enviada por último para a primeira. Obra de outra empresa volta vazia.
+   */
   listar(obraId: string): Promise<Arquivo[]>;
+  /** Fotos de um dia do diário (AAAA-MM-DD), na mesma ordem de `listar`. */
+  listarDoDia(obraId: string, data: string): Promise<Arquivo[]>;
   /** Foto de outra empresa ou excluída volta como undefined. */
   buscar(id: string): Promise<Arquivo | undefined>;
   /** undefined se a obra não existe ou é de outra empresa. */
   criar(dados: NovoArquivo): Promise<Arquivo | undefined>;
   /** Marca como excluída, com quem e quando. false se não existe, é de outra empresa ou já foi excluída. */
   excluir(id: string): Promise<boolean>;
+  /** Liga a foto a outro dia do diário. false se não existe, é de outra empresa ou foi excluída. */
+  moverParaODia(id: string, data: string): Promise<boolean>;
   /** Bytes das fotos não excluídas da empresa (foto e miniatura), para a cota. */
   espacoUsado(): Promise<number>;
 }

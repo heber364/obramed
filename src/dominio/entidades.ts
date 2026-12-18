@@ -205,6 +205,8 @@ export interface Arquivo {
   criadoPor: string | null;
   criadoPorNome: string | null;
   criadoEm: Date;
+  /** AAAA-MM-DD: o dia do diário a que a foto pertence (#72), que pode não ser o do envio. */
+  dataDoDiario: string;
 }
 
 export interface NovoArquivo {
@@ -217,6 +219,8 @@ export interface NovoArquivo {
   tamanhoMiniatura: number;
   largura: number;
   altura: number;
+  /** AAAA-MM-DD. O dia do diário aberto na tela, ou hoje em São Paulo. */
+  dataDoDiario: string;
 }
 
 /** Qual empresa e qual usuário estão ativos numa operação. Vem sempre da sessão. */
@@ -244,7 +248,7 @@ export interface DiaDoLink {
   clima: Clima;
   equipe: number;
   servicos: string;
-  /** Ids das fotos enviadas nesse dia, da mais antiga para a mais nova. */
+  /** Ids das fotos ligadas a esse dia do diário, da mais antiga para a mais nova. */
   fotos: string[];
 }
 

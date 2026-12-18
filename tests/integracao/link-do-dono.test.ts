@@ -8,6 +8,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { percentualDaObra } from '@/dominio/regras/etapas';
+import { hojeEmSaoPaulo } from '@/lib/datas';
 import { criarBanco } from '@/infra/postgres/cliente';
 import { comEmpresa, type Trx } from '@/infra/postgres/contexto';
 
@@ -24,6 +25,7 @@ let obraA = '';
 let outraObraA = '';
 let obraB = '';
 let fotoA = '';
+let fotoAtrasadaA = '';
 let fotoExcluidaA = '';
 let fotoOutraObraA = '';
 let fotoB = '';
@@ -79,7 +81,13 @@ function chaveNova(): string {
   return `f/${randomBytes(32).toString('base64url')}`;
 }
 
-async function criarFoto(trx: Trx, obraId: string, criadoEm: Date): Promise<string> {
+/** `dataDoDiario`: o dia do diário da foto (#72); sem ele, o dia do envio em São Paulo. */
+async function criarFoto(
+  trx: Trx,
+  obraId: string,
+  criadoEm: Date,
+  dataDoDiario = hojeEmSaoPaulo(criadoEm),
+): Promise<string> {
   const chave = chaveNova();
   const foto = await trx
     .insertInto('arquivos')
@@ -94,6 +102,7 @@ async function criarFoto(trx: Trx, obraId: string, criadoEm: Date): Promise<stri
       largura: 800,
       altura: 600,
       criado_em: criadoEm,
+      data_do_diario: dataDoDiario,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -241,6 +250,8 @@ beforeAll(async () => {
         .where('id', '=', fotoExcluidaA)
         .execute();
       fotoOutraObraA = await criarFoto(trx, outraObraA, tardeDe(diaAtras(1)));
+      // Tirada há 3 dias, enviada hoje (#72): o dono vê no dia de 3 dias atrás.
+      fotoAtrasadaA = await criarFoto(trx, obraA, new Date(), diaAtras(3));
 
       await criarLink(trx, obraA, tokenA);
       await criarLink(trx, outraObraA, tokenOutraObraA);
@@ -424,6 +435,7 @@ describe('obra_do_link: o que o dono vê', () => {
     expect(primeira?.maisDias).toBe(true);
     expect(primeira?.dias[1]?.fotos).toEqual([fotoA]);
     expect(primeira?.dias[0]?.fotos).toEqual([]);
+    expect(primeira?.dias[3]?.fotos).toEqual([fotoAtrasadaA]);
 
     const segunda = await obraDoLink(tokenA, primeira!.dias[9]!.data);
     expect(segunda?.dias.map((d) => d.data)).toEqual([diaAtras(10), diaAtras(11)]);

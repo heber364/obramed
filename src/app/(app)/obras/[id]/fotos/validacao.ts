@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TAMANHO_MAXIMO } from '@/dominio/regras/fotos';
+import { ehDataValida } from '@/lib/datas';
 import { limparImagem, type ImagemLimpa, type MotivoDaRecusa } from '@/lib/imagens';
 
 /** Corpo inteiro do envio: a Vercel recusa acima de 4,5 MB. */
@@ -17,6 +18,7 @@ export const MENSAGENS_DAS_FOTOS = {
   cota: 'O espaço de fotos da empresa acabou. Exclua fotos antigas para enviar novas.',
   limite: 'Muitas fotos em pouco tempo. Espere alguns minutos e tente de novo.',
   desligado: 'O envio de fotos ainda não está ligado.',
+  dia: 'Escolha um dia do diário até hoje.',
 } as const;
 
 const arquivo = z
@@ -24,7 +26,13 @@ const arquivo = z
   .refine((f) => f.size > 0, MENSAGENS_DAS_FOTOS.estrutura)
   .refine((f) => f.size <= TAMANHO_MAXIMO, MENSAGENS_DAS_FOTOS.grande);
 
-export const envioSchema = z.object({ foto: arquivo, miniatura: arquivo });
+/** Dia do diário (#72). Sem o campo, a foto vai para hoje, como antes. */
+export const diaDaFotoSchema = z.preprocess(
+  (v) => (v === null || v === '' ? undefined : v),
+  z.string().trim().refine(ehDataValida, MENSAGENS_DAS_FOTOS.dia).optional(),
+);
+
+export const envioSchema = z.object({ foto: arquivo, miniatura: arquivo, dia: diaDaFotoSchema });
 
 const MENSAGEM_DO_MOTIVO: Record<MotivoDaRecusa, string> = {
   tipo: MENSAGENS_DAS_FOTOS.formato,

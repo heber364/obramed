@@ -1,3 +1,4 @@
+import { hojeEmSaoPaulo } from '@/lib/datas';
 import { describe, expect, it } from 'vitest';
 import {
   MOTIVOS_DA_RECUSA,
@@ -13,9 +14,27 @@ import {
   totalDeFotos,
 } from '@/app/(app)/obras/[id]/fotos/textos';
 
-const foto = (id: string, criadoEm: string) => ({ id, criadoEm, criadoPorNome: 'Paulo Lima' });
+const foto = (id: string, criadoEm: string, dataDoDiario = hojeEmSaoPaulo(new Date(criadoEm))) => ({
+  id,
+  criadoEm,
+  criadoPorNome: 'Paulo Lima',
+  dataDoDiario,
+});
 
 describe('textos das telas de fotos', () => {
+  it('agrupa pelo dia do diário, não pelo dia do envio (#72)', () => {
+    const grupos = agruparPorDia(
+      [foto('a', '2026-12-16T12:24:00Z'), foto('b', '2026-12-16T13:00:00Z', '2026-12-15')],
+      '2026-12-16',
+    );
+    expect(grupos.map((g) => [g.rotulo, g.fotos.map((f) => f.id)])).toEqual([
+      ['Hoje · 16/12', ['a']],
+      ['Ontem · 15/12', ['b']],
+    ]);
+    // Enviada no dia 16 para o dia 15: o nome traz o dia do diário, sem a hora do envio.
+    expect(rotuloDaFoto(1, grupos[1]!.fotos[0]!)).toBe('Foto 1 de 15/12');
+  });
+
   it('agrupa por dia em São Paulo, mais nova em cima', () => {
     const grupos = agruparPorDia(
       [

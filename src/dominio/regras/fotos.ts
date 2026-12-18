@@ -20,8 +20,15 @@ export interface ImagemConferida {
   altura: number;
 }
 
+/** O diário não vai antes disto (o mesmo piso do banco e do link do dono). */
+export const PRIMEIRO_DIA_DO_DIARIO = '2000-01-01';
+
 export interface EnvioDeFoto {
   obraId: string;
+  /** AAAA-MM-DD: o dia do diário aberto na tela. Já validado como data. */
+  dataDoDiario: string;
+  /** Hoje em São Paulo, AAAA-MM-DD. Foto não vai para dia futuro. */
+  hoje: string;
   foto: ImagemConferida;
   miniatura: ImagemConferida;
 }
@@ -29,11 +36,17 @@ export interface EnvioDeFoto {
 export type ResultadoDoEnvio =
   | { situacao: 'enviada'; arquivo: Arquivo }
   | { situacao: 'sem_obra' }
+  | { situacao: 'dia_invalido' }
   | { situacao: 'miniatura_invalida' }
   | { situacao: 'grande_demais' }
   | { situacao: 'cota_cheia' };
 
 const obraAtiva = (obra: Obra | undefined): obra is Obra => obra !== undefined && obra.arquivadaEm === null;
+
+/** O dia vale para ligar foto: entre o piso do diário e hoje. */
+export function diaValidoParaFoto(data: string, hoje: string): boolean {
+  return data >= PRIMEIRO_DIA_DO_DIARIO && data <= hoje;
+}
 
 /**
  * Grava uma foto na obra ativa. A ordem importa: confere a obra e a cota no
@@ -58,6 +71,7 @@ export async function enviarFoto(
     return { situacao: 'miniatura_invalida' };
   if (foto.bytes.length > TAMANHO_MAXIMO || miniatura.bytes.length > TAMANHO_MAXIMO)
     return { situacao: 'grande_demais' };
+  if (!diaValidoParaFoto(envio.dataDoDiario, envio.hoje)) return { situacao: 'dia_invalido' };
 
   if (!obraAtiva(await repos.obras.buscar(envio.obraId))) return { situacao: 'sem_obra' };
   const usado = await repos.arquivos.espacoUsado();
@@ -79,6 +93,7 @@ export async function enviarFoto(
       tamanhoMiniatura: miniatura.bytes.length,
       largura: foto.largura,
       altura: foto.altura,
+      dataDoDiario: envio.dataDoDiario,
     });
     if (!arquivo) throw new Error('obra sumiu durante o envio');
     return { situacao: 'enviada', arquivo };
@@ -109,6 +124,25 @@ export async function excluirFoto(
     await armazenamento.apagar(c).catch(() => aviso(`foto excluída ficou no armazenamento: ${c}`));
   }
   return true;
+}
+
+export type ResultadoDaMudancaDeDia = 'movida' | 'sem_foto' | 'dia_invalido';
+
+/**
+ * Liga a foto a outro dia do diário (#72). sem_foto: a foto não existe, é de
+ * outra empresa, de outra obra ou de obra arquivada (a mesma resposta).
+ */
+export async function moverFotoParaODia(
+  repos: RepositoriosDaEmpresa,
+  obraId: string,
+  fotoId: string,
+  data: string,
+  hoje: string,
+): Promise<ResultadoDaMudancaDeDia> {
+  if (!diaValidoParaFoto(data, hoje)) return 'dia_invalido';
+  const arquivo = await repos.arquivos.buscar(fotoId);
+  if (arquivo?.obraId !== obraId || !obraAtiva(await repos.obras.buscar(obraId))) return 'sem_foto';
+  return (await repos.arquivos.moverParaODia(fotoId, data)) ? 'movida' : 'sem_foto';
 }
 
 /**

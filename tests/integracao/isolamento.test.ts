@@ -618,7 +618,21 @@ describe('isolamento das fotos', () => {
     expect(r.numUpdatedRows).toBe(0n);
   });
 
-  it('a aplicação só muda as colunas de exclusão, e não apaga a linha', async () => {
+  it('a empresa A não move a foto da B para outro dia (#72)', async () => {
+    const r = await comEmpresa(
+      ctxA,
+      (trx) =>
+        trx
+          .updateTable('arquivos')
+          .set({ data_do_diario: '2026-01-01' })
+          .where('id', '=', fotoDaB)
+          .executeTakeFirst(),
+      db,
+    );
+    expect(r.numUpdatedRows).toBe(0n);
+  });
+
+  it('a aplicação só muda as colunas de exclusão e o dia do diário, e não apaga a linha', async () => {
     for (const coluna of ['chave', 'obra_id', 'tipo', 'empresa_id', 'tamanho']) {
       await expect(
         comEmpresa(

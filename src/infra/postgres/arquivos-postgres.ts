@@ -8,6 +8,7 @@ import type { Trx } from './contexto';
 // segunda. Foto excluída some de todas as leituras.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
 export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepositorio {
   function selecionar() {
@@ -29,6 +30,7 @@ export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepo
         'arquivos.criado_por',
         'criador.nome as criado_por_nome',
         'arquivos.criado_em',
+        sql<string>`to_char(arquivos.data_do_diario, 'YYYY-MM-DD')`.as('data_do_diario'),
       ])
       .where('arquivos.empresa_id', '=', empresaId)
       .where('arquivos.excluido_em', 'is', null);
@@ -45,6 +47,18 @@ export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepo
       if (!UUID.test(obraId)) return [];
       const linhas = await selecionar()
         .where('arquivos.obra_id', '=', obraId)
+        .orderBy('arquivos.data_do_diario', 'desc')
+        .orderBy('arquivos.criado_em', 'desc')
+        .orderBy('arquivos.id', 'desc')
+        .execute();
+      return linhas.map(paraArquivo);
+    },
+
+    async listarDoDia(obraId, data): Promise<Arquivo[]> {
+      if (!UUID.test(obraId) || !DATA.test(data)) return [];
+      const linhas = await selecionar()
+        .where('arquivos.obra_id', '=', obraId)
+        .where(sql<boolean>`arquivos.data_do_diario = ${data}::date`)
         .orderBy('arquivos.criado_em', 'desc')
         .orderBy('arquivos.id', 'desc')
         .execute();
@@ -77,6 +91,7 @@ export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepo
           tamanho_miniatura: d.tamanhoMiniatura,
           largura: d.largura,
           altura: d.altura,
+          data_do_diario: d.dataDoDiario,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -90,6 +105,18 @@ export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepo
       const r = await trx
         .updateTable('arquivos')
         .set({ excluido_por: sql<string>`usuario_atual()`, excluido_em: sql<Date>`now()` })
+        .where('id', '=', id)
+        .where('empresa_id', '=', empresaId)
+        .where('excluido_em', 'is', null)
+        .executeTakeFirst();
+      return Number(r.numUpdatedRows) > 0;
+    },
+
+    async moverParaODia(id, data): Promise<boolean> {
+      if (!UUID.test(id) || !DATA.test(data)) return false;
+      const r = await trx
+        .updateTable('arquivos')
+        .set({ data_do_diario: data })
         .where('id', '=', id)
         .where('empresa_id', '=', empresaId)
         .where('excluido_em', 'is', null)
@@ -124,6 +151,7 @@ interface LinhaArquivo {
   criado_por: string | null;
   criado_por_nome: string | null;
   criado_em: Date;
+  data_do_diario: string;
 }
 
 function paraArquivo(l: LinhaArquivo): Arquivo {
@@ -142,5 +170,6 @@ function paraArquivo(l: LinhaArquivo): Arquivo {
     criadoPor: l.criado_por,
     criadoPorNome: l.criado_por_nome,
     criadoEm: new Date(l.criado_em),
+    dataDoDiario: l.data_do_diario,
   };
 }

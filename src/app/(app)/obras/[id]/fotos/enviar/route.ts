@@ -4,6 +4,7 @@ import { exigirSessao } from '@/auth/exigir-sessao';
 import { contarEnvioDeFoto, enviarFoto, podeEnviarFoto } from '@/dominio/regras/fotos';
 import { armazenamento } from '@/infra/armazenamento';
 import { dados } from '@/infra/dados';
+import { hojeEmSaoPaulo } from '@/lib/datas';
 import {
   CORPO_MAXIMO,
   MENSAGENS_DAS_FOTOS,
@@ -49,6 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const campos = envioSchema.safeParse({
     foto: formulario.get('foto'),
     miniatura: formulario.get('miniatura'),
+    dia: formulario.get('dia'),
   });
   if (!campos.success) return erro(campos.error.issues[0]?.message ?? MENSAGENS_DAS_FOTOS.estrutura, 400);
 
@@ -60,16 +62,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!miniatura.ok) return erro(MENSAGENS_DAS_FOTOS.miniatura, 400);
 
   const { id } = await params;
+  const hoje = hojeEmSaoPaulo();
+  const envio = {
+    obraId: id,
+    dataDoDiario: campos.data.dia ?? hoje,
+    hoje,
+    foto: foto.imagem,
+    miniatura: miniatura.imagem,
+  };
   const r = await dados().naEmpresa(sessao, (repos) =>
-    enviarFoto(repos, loja, { obraId: id, foto: foto.imagem, miniatura: miniatura.imagem }, novaChave, (m) =>
-      console.warn(m),
-    ),
+    enviarFoto(repos, loja, envio, novaChave, (m) => console.warn(m)),
   );
   switch (r.situacao) {
     case 'enviada':
       return resposta({ id: r.arquivo.id }, 201);
     case 'sem_obra':
       return erro(MENSAGENS_DAS_FOTOS.semObra, 404);
+    case 'dia_invalido':
+      return erro(MENSAGENS_DAS_FOTOS.dia, 400);
     case 'cota_cheia':
       return erro(MENSAGENS_DAS_FOTOS.cota, 507);
     case 'grande_demais':

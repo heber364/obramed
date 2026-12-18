@@ -147,6 +147,9 @@ export interface TabelaArquivos {
   // As únicas colunas que a aplicação pode mudar (grant por coluna).
   excluido_por: ColumnType<string | null, never, string | null>;
   excluido_em: ColumnType<Date | null, never, Date>;
+  // date: lida com to_char(...) como AAAA-MM-DD, para não passar por fuso.
+  // A app também pode mudar (mover a foto para outro dia, #72).
+  data_do_diario: ColumnType<Date, string | undefined, string>;
 }
 
 export interface TabelaLinksDoDono {

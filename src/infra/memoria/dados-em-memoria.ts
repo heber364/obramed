@@ -136,7 +136,7 @@ export function criarDadosEmMemoria(): Dados {
           equipe: d.equipe,
           servicos: d.servicos,
           fotos: fotos
-            .filter((a) => hojeEmSaoPaulo(a.criadoEm) === d.data)
+            .filter((a) => a.dataDoDiario === d.data)
             .sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime())
             .map((a) => a.id),
         }));
@@ -408,6 +408,15 @@ export function criarDadosEmMemoria(): Dados {
         async listar(obraId) {
           return arquivos
             .filter((a) => arquivoVisivel(a) && a.obraId === obraId)
+            .sort(
+              (a, b) =>
+                b.dataDoDiario.localeCompare(a.dataDoDiario) || b.criadoEm.getTime() - a.criadoEm.getTime(),
+            )
+            .map(copiaArquivo);
+        },
+        async listarDoDia(obraId, data) {
+          return arquivos
+            .filter((a) => arquivoVisivel(a) && a.obraId === obraId && a.dataDoDiario === data)
             .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())
             .map(copiaArquivo);
         },
@@ -438,6 +447,12 @@ export function criarDadosEmMemoria(): Dados {
           if (!a) return false;
           a.excluidoEm = agora();
           a.excluidoPor = usuarioId;
+          return true;
+        },
+        async moverParaODia(id, data) {
+          const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
+          if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
+          a.dataDoDiario = data;
           return true;
         },
         async espacoUsado() {

@@ -8,7 +8,7 @@ import { diaDaLinha } from '../textos';
 export default async function DiaDeHoje({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const hoje = hojeEmSaoPaulo();
-  const { obra, registro, equipe } = await carregarFormularioDoDia(id, hoje);
+  const { obra, registro, equipe, fotos } = await carregarFormularioDoDia(id, hoje);
   // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
   await exigirObraEditavel(obra.id);
   return (
@@ -17,6 +17,7 @@ export default async function DiaDeHoje({ params }: { params: Promise<{ id: stri
       obraNome={obra.nome}
       hoje={hoje}
       equipe={equipe}
+      fotos={fotos}
       {...(registro && { edicao: diaDaLinha(registro) })}
     />
   );

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { exigirSessao } from '@/auth/exigir-sessao';
 import { criarObraDentroDoLimite } from '@/dominio/regras/obras';
+import { LimiteDoPlano } from '@/dominio/regras/planos';
 import { arquivarObra as arquivarObraERevogarLink } from '@/dominio/regras/link-do-dono';
 import { dados } from '@/infra/dados';
 import { lerFormularioDeObra, type ErrosDeCampo } from './validacao';
@@ -37,9 +38,14 @@ export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promis
   const lido = lerFormularioDeObra(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const resultado = await dados().naEmpresa(sessao, (repos) =>
-    criarObraDentroDoLimite(repos.obras, lido.obra),
-  );
+  let resultado;
+  try {
+    resultado = await dados().naEmpresa(sessao, (repos) => criarObraDentroDoLimite(repos, lido.obra));
+  } catch (erro) {
+    // Outro pedido criou uma obra no mesmo instante e o banco segurou esta.
+    if (erro instanceof LimiteDoPlano) return { limite: { obraAtiva: undefined } };
+    throw erro;
+  }
   if (!resultado.ok) return { limite: { obraAtiva: resultado.obraAtiva } };
 
   revalidatePath('/obras');

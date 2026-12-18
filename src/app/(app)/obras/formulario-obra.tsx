@@ -8,6 +8,7 @@ import { formatarReais, reaisParaCentavos } from '@/lib/dinheiro';
 import { alterarObra, criarObra, type EstadoDaObra } from './acoes';
 import type { CampoDaObra } from './validacao';
 import { SairDaConta } from '../sair-da-conta';
+import { OBRAS_ATIVAS_NO_FREE } from '@/dominio/regras/planos';
 
 type Valores = Record<CampoDaObra, string>;
 
@@ -165,8 +166,8 @@ export function FormularioDeObra(props: PropsDoFormulario) {
           <div className="aviso aviso--alerta" role="alert">
             <IconeAlerta />
             <div>
-              <p className="aviso__titulo">Seu plano tem uma obra ativa</p>
-              <p>Para criar outra, arquive a {limite.obraAtiva?.nome ?? 'obra atual'} nos dados da obra.</p>
+              <p className="aviso__titulo">O plano Grátis tem até {OBRAS_ATIVAS_NO_FREE} obras ativas</p>
+              <p>Para criar outra, arquive uma delas nos dados da obra.</p>
             </div>
           </div>
         )}
@@ -246,11 +247,8 @@ export function FormularioDeObra(props: PropsDoFormulario) {
 
           <div className="barra-acoes">
             {limite ? (
-              <Link
-                className="botao botao--secundario"
-                href={limite.obraAtiva ? `/obras/${limite.obraAtiva.id}` : '/obras'}
-              >
-                Ir para a obra atual
+              <Link className="botao botao--secundario" href="/obras">
+                Ver as obras
               </Link>
             ) : (
               <button type="submit" className="botao" disabled={enviando} aria-busy={enviando || undefined}>

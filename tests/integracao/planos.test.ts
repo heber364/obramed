@@ -7,7 +7,8 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DIAS_DE_CARENCIA, OBRAS_ATIVAS_NO_FREE } from '@/dominio/regras/planos';
+import { DIAS_DE_CARENCIA, OBRAS_ATIVAS_NO_FREE, planoVigente } from '@/dominio/regras/planos';
+import { repositorioDeAssinaturas } from '@/infra/postgres/assinaturas-postgres';
 import { criarBanco } from '@/infra/postgres/cliente';
 import { comEmpresa, type Trx } from '@/infra/postgres/contexto';
 import { ligarPro, mudarAssinatura } from './plano-de-teste';
@@ -322,5 +323,38 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
     await arquivar(ctx, ids[0]!);
     await renomear(ctx, ids[4]!);
     await lancar(ctx, ids[4]!);
+  });
+
+  it('a regra do domínio e as funções do banco dão o mesmo plano e o mesmo limite', async () => {
+    const DIA = 24 * 60 * 60 * 1000;
+    const casos = [
+      { plano: 'free' as const, situacao: null },
+      { plano: 'pro' as const, situacao: 'teste', teste_ate: new Date(Date.now() + DIA).toISOString() },
+      { plano: 'pro' as const, situacao: 'teste', teste_ate: new Date(Date.now() - DIA).toISOString() },
+      { plano: 'pro' as const, situacao: 'ativa', pago_ate: new Date(Date.now() + 10 * DIA).toISOString() },
+      { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 2 * DIA).toISOString() },
+      { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 4 * DIA).toISOString() },
+    ];
+    for (const caso of casos) {
+      const ctx = await novaEmpresa();
+      await mudarAssinatura(ctx.empresaId, caso);
+      const { doBanco, limite, assinatura } = await comEmpresa(
+        ctx,
+        async (trx) => {
+          const { rows } = await sql<{ plano: string; limite: number | null }>`
+            select plano_vigente(${ctx.empresaId}::uuid)::text as plano, limite_de_obras(${ctx.empresaId}::uuid) as limite
+          `.execute(trx);
+          return {
+            doBanco: rows[0]!.plano,
+            limite: rows[0]!.limite,
+            assinatura: await repositorioDeAssinaturas(trx, ctx.empresaId).daEmpresa(),
+          };
+        },
+        db,
+      );
+      const doDominio = planoVigente(assinatura, new Date());
+      expect(doDominio, JSON.stringify(caso)).toBe(doBanco);
+      expect(limite).toBe(doDominio === 'pro' ? null : OBRAS_ATIVAS_NO_FREE);
+    }
   });
 });

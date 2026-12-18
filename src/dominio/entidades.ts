@@ -315,3 +315,18 @@ export interface FotoDoLink {
   chaveMiniatura: string;
   tipoMiniatura: TipoDeImagem;
 }
+
+/** Situação da assinatura no gateway de cobrança (#75, #79). */
+export type SituacaoDaAssinatura = 'teste' | 'ativa' | 'atrasada' | 'cancelada';
+
+/**
+ * Assinatura da empresa (#75). A app só lê: quem muda é a cobrança. Toda
+ * empresa tem uma, que nasce no Grátis. Qual plano vale agora sai de
+ * `planoVigente` (src/dominio/regras/planos.ts), não do campo `plano` sozinho.
+ */
+export interface Assinatura {
+  plano: 'free' | 'pro';
+  situacao: SituacaoDaAssinatura | null;
+  testeAte: Date | null;
+  pagoAte: Date | null;
+}

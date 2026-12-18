@@ -1,3 +1,5 @@
+import type { Assinatura } from '../entidades';
+
 // Planos Grátis e Pro (#75). Os números ficam aqui, num lugar só, e o banco
 // espelha os que ele também confere (migração 0010: limite_de_obras e a
 // carência em plano_vigente). Um teste de integração confere os dois lados.
@@ -7,5 +9,71 @@ export type Plano = 'free' | 'pro';
 /** Obras ativas no Grátis. No Pro, sem limite. Decidido pelo Héber em 18/12. */
 export const OBRAS_ATIVAS_NO_FREE = 3;
 
+/** Fotos por obra no Grátis (design da #75, 18/12). No Pro, só a cota de espaço. */
+export const FOTOS_POR_OBRA_NO_FREE = 30;
+
+/** Dias de teste do Pro (proposta do marketing, 18/12). Quem liga é a cobrança. */
+export const DIAS_DE_TESTE = 14;
+
 /** Dias depois de pago_ate em que o Pro ainda vale (atraso do pagamento). */
 export const DIAS_DE_CARENCIA = 3;
+
+const UM_DIA_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * O plano que vale agora. Pro só com teste em dia, ou com pagamento em dia
+ * mais a carência. O mesmo cálculo de plano_vigente no banco.
+ */
+export function planoVigente(a: Assinatura, agora: Date): Plano {
+  if (a.plano !== 'pro') return 'free';
+  const t = agora.getTime();
+  if (a.situacao === 'teste' && a.testeAte !== null && a.testeAte.getTime() > t) return 'pro';
+  if (a.pagoAte !== null && a.pagoAte.getTime() + DIAS_DE_CARENCIA * UM_DIA_MS > t) return 'pro';
+  return 'free';
+}
+
+/** Obras ativas que o plano permite; `null` é sem limite. */
+export function limiteDeObras(plano: Plano): number | null {
+  return plano === 'pro' ? null : OBRAS_ATIVAS_NO_FREE;
+}
+
+/** Fotos por obra que o plano permite; `null` é sem limite (só a cota). */
+export function limiteDeFotosPorObra(plano: Plano): number | null {
+  return plano === 'pro' ? null : FOTOS_POR_OBRA_NO_FREE;
+}
+
+/**
+ * Obras que ficam só para consulta: as ativas além do limite, pela ordem de
+ * criação (a mais antiga continua editável). Só acontece quando o Pro acaba,
+ * e nada é apagado. O mesmo cálculo de obra_so_consulta no banco.
+ */
+export function obrasSoConsulta(
+  ativas: readonly { id: string; criadoEm: Date }[],
+  limite: number | null,
+): Set<string> {
+  if (limite === null) return new Set();
+  const emOrdem = [...ativas].sort(
+    (a, b) => a.criadoEm.getTime() - b.criadoEm.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  return new Set(emOrdem.slice(limite).map((o) => o.id));
+}
+
+/**
+ * O banco recusou criar ou desarquivar uma obra além do limite do plano
+ * (erro OB001). Acontece quando dois pedidos correm juntos: a conta do
+ * servidor deixou os dois passarem, a trava do banco deixou só um.
+ */
+export class LimiteDoPlano extends Error {
+  constructor() {
+    super('limite de obras do plano');
+    this.name = 'LimiteDoPlano';
+  }
+}
+
+/** O banco recusou mudar uma obra que está só para consulta (erro OB002). */
+export class ObraSoConsulta extends Error {
+  constructor() {
+    super('obra só para consulta');
+    this.name = 'ObraSoConsulta';
+  }
+}

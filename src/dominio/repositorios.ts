@@ -1,4 +1,5 @@
 import type {
+  Assinatura,
   AlteracaoDeLancamento,
   AlteracaoDoRegistro,
   Arquivo,
@@ -228,6 +229,12 @@ export interface LeituraPublica {
   fotoDoLink(tokenHash: Uint8Array, arquivoId: string): Promise<FotoDoLink | undefined>;
 }
 
+/** Só leitura: quem muda a assinatura é a cobrança (#79), fora da app. */
+export interface AssinaturasRepositorio {
+  /** A da empresa do contexto. Sem linha (não deveria acontecer): Grátis. */
+  daEmpresa(): Promise<Assinatura>;
+}
+
 /** Repositórios que só existem dentro de uma empresa. */
 export interface RepositoriosDaEmpresa {
   obras: ObrasRepositorio;
@@ -237,6 +244,7 @@ export interface RepositoriosDaEmpresa {
   equipe: EquipeRepositorio;
   arquivos: ArquivosRepositorio;
   linksDoDono: LinksDoDonoRepositorio;
+  assinatura: AssinaturasRepositorio;
 }
 
 export interface NovaConta {

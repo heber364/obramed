@@ -1,8 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { percentualDaObra } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
+import {
+  LimiteDoPlano,
+  ObraSoConsulta,
+  limiteDeObras,
+  obrasSoConsulta,
+  planoVigente,
+} from '@/dominio/regras/planos';
 import type {
   Arquivo,
+  Assinatura,
   DiaDoLink,
   Etapa,
   FiltroDeLancamentos,
@@ -25,18 +33,25 @@ import type {
   EtapasRepositorio,
 } from '@/dominio/repositorios';
 
+/** O adaptador em memória, com o que só os testes usam. */
+export interface DadosEmMemoria extends Dados {
+  /** Faz o papel da cobrança (#79): muda a assinatura de uma empresa. */
+  mudarAssinatura(empresaId: string, assinatura: Assinatura): void;
+}
+
 /**
  * Adaptador em memória das mesmas portas. Serve para testes rápidos e como
  * prova de que as interfaces não dependem do Postgres: ele passa nos mesmos
  * testes de contrato. Não tem RLS, então o isolamento vem só do filtro por
  * empresaId, como teria de ser em qualquer banco sem RLS.
  */
-export function criarDadosEmMemoria(): Dados {
+export function criarDadosEmMemoria(): DadosEmMemoria {
   const usuarios = new Map<string, Usuario>();
   const sessoes = new Map<string, Sessao>();
   const tentativas: { chave: string; em: Date }[] = [];
   const membros: { empresaId: string; usuarioId: string; em: number }[] = [];
   const empresas = new Map<string, string>();
+  const assinaturas = new Map<string, Assinatura>();
   const obras: Obra[] = [];
   const lancamentos: (Lancamento & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
   const etapas: (Etapa & { arquivadaEm: Date | null; criadoEm: Date })[] = [];
@@ -184,8 +199,13 @@ export function criarDadosEmMemoria(): Dados {
       if ([...usuarios.values()].some((u) => u.email === c.email)) return 'email_em_uso';
       usuarios.set(c.usuarioId, { id: c.usuarioId, email: c.email, nome: c.nome, senhaHash: c.senhaHash });
       empresas.set(c.empresaId, c.nomeEmpresa);
+      assinaturas.set(c.empresaId, { plano: 'free', situacao: null, testeAte: null, pagoAte: null });
       membros.push({ empresaId: c.empresaId, usuarioId: c.usuarioId, em: relogio++ });
       return 'criada';
+    },
+    mudarAssinatura(empresaId, assinatura) {
+      if (!empresas.has(empresaId)) throw new Error('empresa não existe');
+      assinaturas.set(empresaId, { ...assinatura });
     },
     async empresasDoUsuario(usuarioId) {
       return membros
@@ -196,6 +216,17 @@ export function criarDadosEmMemoria(): Dados {
     async naEmpresa(ctx, fn) {
       const { empresaId, usuarioId } = ctx;
       const daEmpresa = (id: string) => obras.find((o) => o.id === id && o.empresaId === empresaId);
+
+      // Espelho dos gatilhos do plano (migração 0010): criar além do limite dá
+      // LimiteDoPlano (OB001); mudar obra só consulta, ou algo dela, dá
+      // ObraSoConsulta (OB002). Arquivar e ler continuam livres.
+      const assinaturaDaEmpresa = (): Assinatura =>
+        assinaturas.get(empresaId) ?? { plano: 'free', situacao: null, testeAte: null, pagoAte: null };
+      const limiteAgora = () => limiteDeObras(planoVigente(assinaturaDaEmpresa(), new Date()));
+      const ativasDaEmpresa = () => obras.filter((o) => o.empresaId === empresaId && o.arquivadaEm === null);
+      const exigirEditavel = (obraId: string) => {
+        if (obrasSoConsulta(ativasDaEmpresa(), limiteAgora()).has(obraId)) throw new ObraSoConsulta();
+      };
       const nomeDe = (id: string | null) => (id ? (usuarios.get(id)?.nome ?? null) : null);
       const copia = (o: Obra): Obra => ({ ...o, criadaPorNome: nomeDe(o.criadaPor) });
       const maisNovaPrimeiro = (a: Obra, b: Obra) => b.criadoEm.getTime() - a.criadoEm.getTime();
@@ -260,6 +291,7 @@ export function criarDadosEmMemoria(): Dados {
         },
         async salvarLista(obraId, lista) {
           if (!daEmpresa(obraId)) return undefined;
+          exigirEditavel(obraId);
           const atuais = etapas.filter(
             (e) => e.empresaId === empresaId && e.obraId === obraId && e.arquivadaEm === null,
           );
@@ -299,6 +331,7 @@ export function criarDadosEmMemoria(): Dados {
         async atualizarAndamento(id, percentual, esperado) {
           const e = etapaAtiva(id);
           if (!e) return undefined;
+          exigirEditavel(e.obraId);
           const de = e.percentualConcluido;
           if (esperado !== undefined && esperado !== de)
             return { situacao: 'mudou_antes', etapa: copiaEtapa(e) };
@@ -363,6 +396,7 @@ export function criarDadosEmMemoria(): Dados {
         },
         async criar(d) {
           if (!daEmpresa(d.obraId)) return undefined;
+          exigirEditavel(d.obraId);
           if (registroDoDia(d.obraId, d.data)) return { situacao: 'dia_ja_registrado' };
           const r: RegistroDoDiario = {
             id: randomUUID(),
@@ -387,6 +421,7 @@ export function criarDadosEmMemoria(): Dados {
           if (!r) return undefined;
           const mudancas = Object.entries(d).filter(([, v]) => v !== undefined);
           if (mudancas.length === 0) return { situacao: 'salvo', registro: copiaRegistro(r) };
+          exigirEditavel(r.obraId);
           if (d.data !== undefined && d.data !== r.data && registroDoDia(r.obraId, d.data))
             return { situacao: 'dia_ja_registrado' };
           if (d.data !== undefined) r.data = d.data;
@@ -530,6 +565,7 @@ export function criarDadosEmMemoria(): Dados {
         },
         async criar(d) {
           if (!UUID.test(d.obraId) || !daEmpresa(d.obraId)) return undefined;
+          exigirEditavel(d.obraId);
           // Como a restrição única do banco: chave repetida é erro, não resultado.
           if (arquivos.some((a) => a.chave === d.chave || a.chaveMiniatura === d.chaveMiniatura))
             throw new Error('chave de arquivo repetida');
@@ -549,6 +585,7 @@ export function criarDadosEmMemoria(): Dados {
         async excluir(id) {
           const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
           if (!a) return false;
+          exigirEditavel(a.obraId);
           a.excluidoEm = agora();
           a.excluidoPor = usuarioId;
           return true;
@@ -556,6 +593,7 @@ export function criarDadosEmMemoria(): Dados {
         async moverParaODia(id, data) {
           const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
           if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
+          exigirEditavel(a.obraId);
           a.dataDoDiario = data;
           return true;
         },
@@ -612,6 +650,11 @@ export function criarDadosEmMemoria(): Dados {
             return revogarLink(obraId);
           },
         },
+        assinatura: {
+          async daEmpresa() {
+            return { ...assinaturaDaEmpresa() };
+          },
+        },
         etapas: repoDeEtapas,
         diario: repoDoDiario,
         equipe: repoDaEquipe,
@@ -637,6 +680,8 @@ export function criarDadosEmMemoria(): Dados {
             return o && copia(o);
           },
           async criar(d) {
+            const limite = limiteAgora();
+            if (limite !== null && ativasDaEmpresa().length >= limite) throw new LimiteDoPlano();
             const obra: Obra = {
               id: randomUUID(),
               empresaId,
@@ -655,6 +700,7 @@ export function criarDadosEmMemoria(): Dados {
           async alterar(id, d) {
             const o = daEmpresa(id);
             if (!o) return undefined;
+            if (o.arquivadaEm === null) exigirEditavel(o.id);
             if (d.nome !== undefined) o.nome = d.nome;
             if (d.endereco !== undefined) o.endereco = d.endereco;
             if (d.inicio !== undefined) o.inicio = d.inicio;
@@ -682,6 +728,7 @@ export function criarDadosEmMemoria(): Dados {
           },
           async criar(d) {
             if (!daEmpresa(d.obraId)) return undefined;
+            exigirEditavel(d.obraId);
             const l: (typeof lancamentos)[number] = {
               id: randomUUID(),
               empresaId,
@@ -706,6 +753,7 @@ export function criarDadosEmMemoria(): Dados {
           async alterar(id, d) {
             const l = lancamentoAtivo(id);
             if (!l) return undefined;
+            exigirEditavel(l.obraId);
             if (d.tipo !== undefined) l.tipo = d.tipo;
             if (d.categoria !== undefined) l.categoria = d.categoria;
             if (d.valorCentavos !== undefined) l.valorCentavos = d.valorCentavos;
@@ -720,6 +768,7 @@ export function criarDadosEmMemoria(): Dados {
           async excluir(id) {
             const l = lancamentoAtivo(id);
             if (!l) return false;
+            exigirEditavel(l.obraId);
             l.excluidoEm = new Date();
             l.excluidoPor = usuarioId;
             return true;

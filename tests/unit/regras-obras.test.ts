@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { criarObraDentroDoLimite, limiteDeObrasAtivas, podeCriarObra } from '@/dominio/regras/obras';
+import { criarObraDentroDoLimite, planoDaEmpresa, podeCriarObra } from '@/dominio/regras/obras';
+import { OBRAS_ATIVAS_NO_FREE } from '@/dominio/regras/planos';
 import { criarDadosEmMemoria } from '@/infra/memoria/dados-em-memoria';
+
+const DIA = 24 * 60 * 60 * 1000;
 
 async function empresaDeTeste() {
   const d = criarDadosEmMemoria();
@@ -15,37 +18,83 @@ async function empresaDeTeste() {
     senhaHash: 'hash-de-teste',
     nomeEmpresa: 'Empresa de teste',
   });
-  return { d, ctx: { empresaId, usuarioId } };
+  return { d, empresaId, ctx: { empresaId, usuarioId } };
 }
 
 describe('regras de obras', () => {
-  it('o plano Essencial permite uma obra ativa', () => {
-    expect(limiteDeObrasAtivas('essencial')).toBe(1);
-    expect(podeCriarObra(0)).toBe(true);
-    expect(podeCriarObra(1)).toBe(false);
+  it('o Grátis permite 3 obras ativas e o Pro não tem limite', () => {
+    expect(OBRAS_ATIVAS_NO_FREE).toBe(3);
+    expect(podeCriarObra(2, 'free')).toBe(true);
+    expect(podeCriarObra(3, 'free')).toBe(false);
+    expect(podeCriarObra(50, 'pro')).toBe(true);
   });
 
-  it('cria a primeira obra e barra a segunda, dizendo qual está ativa', async () => {
+  it('no Grátis cria 3 obras e barra a 4ª', async () => {
     const { d, ctx } = await empresaDeTeste();
-    const primeira = await d.naEmpresa(ctx, (r) => criarObraDentroDoLimite(r.obras, { nome: 'Casa Teste' }));
-    expect(primeira.ok).toBe(true);
+    for (const nome of ['Casa 1', 'Casa 2', 'Casa 3']) {
+      const r = await d.naEmpresa(ctx, (repos) => criarObraDentroDoLimite(repos, { nome }));
+      expect(r.ok).toBe(true);
+    }
+    const quarta = await d.naEmpresa(ctx, (repos) => criarObraDentroDoLimite(repos, { nome: 'Casa 4' }));
+    expect(quarta).toMatchObject({ ok: false, motivo: 'limite_do_plano' });
+    expect(await d.naEmpresa(ctx, (r) => r.obras.contarAtivas())).toBe(3);
+  });
 
-    const segunda = await d.naEmpresa(ctx, (r) => criarObraDentroDoLimite(r.obras, { nome: 'Outra' }));
-    expect(segunda).toEqual({
-      ok: false,
-      motivo: 'limite_do_plano',
-      obraAtiva: { id: primeira.ok ? primeira.obra.id : '', nome: 'Casa Teste' },
+  it('depois de arquivar uma obra, libera criar outra', async () => {
+    const { d, ctx } = await empresaDeTeste();
+    const ids: string[] = [];
+    for (const nome of ['Casa 1', 'Casa 2', 'Casa 3']) {
+      const r = await d.naEmpresa(ctx, (repos) => criarObraDentroDoLimite(repos, { nome }));
+      if (r.ok) ids.push(r.obra.id);
+    }
+    await d.naEmpresa(ctx, (r) => r.obras.arquivar(ids[0]!));
+    const outra = await d.naEmpresa(ctx, (repos) => criarObraDentroDoLimite(repos, { nome: 'Outra' }));
+    expect(outra.ok).toBe(true);
+  });
+
+  it('no Pro cria a 4ª obra', async () => {
+    const { d, ctx, empresaId } = await empresaDeTeste();
+    d.mudarAssinatura(empresaId, {
+      plano: 'pro',
+      situacao: 'ativa',
+      testeAte: null,
+      pagoAte: new Date(Date.now() + 30 * DIA),
     });
-    expect(await d.naEmpresa(ctx, (r) => r.obras.contarAtivas())).toBe(1);
+    for (const nome of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4']) {
+      const r = await d.naEmpresa(ctx, (repos) => criarObraDentroDoLimite(repos, { nome }));
+      expect(r.ok).toBe(true);
+    }
   });
 
-  it('depois de arquivar a obra ativa, libera criar outra', async () => {
-    const { d, ctx } = await empresaDeTeste();
-    const primeira = await d.naEmpresa(ctx, (r) => criarObraDentroDoLimite(r.obras, { nome: 'Casa Teste' }));
-    if (!primeira.ok) throw new Error('a primeira obra deveria ser criada');
-    await d.naEmpresa(ctx, (r) => r.obras.arquivar(primeira.obra.id));
+  it('quando o Pro acaba, as obras além da 3ª ficam só para consulta', async () => {
+    const { d, ctx, empresaId } = await empresaDeTeste();
+    d.mudarAssinatura(empresaId, {
+      plano: 'pro',
+      situacao: 'ativa',
+      testeAte: null,
+      pagoAte: new Date(Date.now() + DIA),
+    });
+    const ids: string[] = [];
+    for (const nome of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4', 'Casa 5']) {
+      const r = await d.naEmpresa(ctx, (repos) => criarObraDentroDoLimite(repos, { nome }));
+      if (r.ok) ids.push(r.obra.id);
+    }
+    expect(await d.naEmpresa(ctx, (r) => planoDaEmpresa(r))).toEqual({
+      plano: 'pro',
+      limiteDeObras: null,
+      soConsulta: new Set(),
+    });
 
-    const segunda = await d.naEmpresa(ctx, (r) => criarObraDentroDoLimite(r.obras, { nome: 'Outra' }));
-    expect(segunda.ok).toBe(true);
+    d.mudarAssinatura(empresaId, {
+      plano: 'pro',
+      situacao: 'cancelada',
+      testeAte: null,
+      pagoAte: new Date(Date.now() - 10 * DIA),
+    });
+    expect(await d.naEmpresa(ctx, (r) => planoDaEmpresa(r))).toEqual({
+      plano: 'free',
+      limiteDeObras: 3,
+      soConsulta: new Set([ids[3], ids[4]]),
+    });
   });
 });

@@ -13,6 +13,13 @@
   valor previsto) e `null` igual para todo link que não vale. Depois de um
   `pg_restore --no-owner`, o dono das funções volta para `obramed_link`
   (`scripts/restaurar.sh` já faz isso).
+- Planos (#75, migração 0010): a aplicação só lê a assinatura da própria
+  empresa. Quem cria e muda assinatura é o papel `obramed_cobranca`, sem
+  BYPASSRLS, usado só pelas funções do banco (a da cobrança vem no #79). O
+  limite de 3 obras ativas no free e o modo só consulta valem no banco, por
+  gatilho (erros `OB001` e `OB002`), e não apagam nada. Depois de um
+  `pg_restore --no-owner`, o dono dessas funções volta para `obramed_cobranca`
+  (`scripts/restaurar.sh`).
 - Validação de toda entrada com zod.
 - Cabeçalhos de segurança (`next.config.ts`): `X-Frame-Options`, `nosniff`,
   `Referrer-Policy`, `Permissions-Policy`, HSTS e uma CSP básica.

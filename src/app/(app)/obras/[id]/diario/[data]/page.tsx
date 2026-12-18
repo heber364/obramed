@@ -3,12 +3,13 @@ import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icones';
 import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
 import { rotuloCurtoDoDia } from '@/lib/datas';
 import { carregarDiaAberto } from '../carregar';
+import { FotosDoDiaAberto } from '../fotos-do-dia-aberto';
 import { IconeDoClima } from '../icone-do-clima';
 import { rodapeDoDia, semCadastro } from '../textos';
 
 export default async function DiaDoDiario({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;
-  const { obra, registro, quem } = await carregarDiaAberto(id, data);
+  const { obra, registro, quem, fotos } = await carregarDiaAberto(id, data);
   const avulsos = Math.max(0, registro.equipe - quem.length);
 
   return (
@@ -62,6 +63,8 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
             </ul>
           </section>
         )}
+
+        {fotos.length > 0 && <FotosDoDiaAberto obraId={obra.id} fotos={fotos} />}
 
         <section className="pilha pilha--estreita" aria-labelledby="dia-feito">
           <h2 id="dia-feito" className="grupo-dia__titulo">

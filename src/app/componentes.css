@@ -2972,3 +2972,129 @@ body:has(.pagina-publica) {
   margin: 0;
   color: var(--cor-texto-suave);
 }
+
+/* Cobrança do Pro (#79). */
+
+/* Texto só para leitor de tela. */
+.visualmente-escondido {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.texto-suave {
+  margin: 0;
+  color: var(--cor-texto-suave);
+}
+
+/* Link de texto forte, com alvo de toque inteiro. */
+.link-forte {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--alvo-de-toque);
+  color: var(--cor-texto);
+  font-weight: var(--fonte-peso-forte);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* Anual ou mensal: opções de 72 px. */
+.escolha-radio--alta {
+  min-height: calc(var(--alvo-de-toque) + var(--espaco-5));
+}
+
+.escolha-do-ciclo__texto {
+  display: grid;
+  gap: var(--espaco-1);
+}
+
+.escolha-do-ciclo__rotulo {
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-grande);
+  font-weight: var(--fonte-peso-titulo);
+}
+
+/* Barra do fim da tela com botão principal e o secundário embaixo. */
+.barra-acoes--empilhada {
+  grid-auto-flow: row;
+}
+
+/* Resumo do teste no cartão escuro. */
+.resumo-da-cobranca dl {
+  display: grid;
+  gap: var(--espaco-2);
+  margin: var(--espaco-3) 0 0;
+}
+
+.resumo-da-cobranca dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  padding-bottom: var(--espaco-2);
+  border-bottom: var(--borda-fina) solid var(--cor-texto-suave);
+}
+
+.resumo-da-cobranca dl > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.resumo-da-cobranca dt {
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.resumo-da-cobranca dd {
+  margin: 0;
+  font-weight: var(--fonte-peso-forte);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Faixa de cobrança recusada: branca com a borda vermelha à esquerda. */
+.faixa-do-plano--erro {
+  background: var(--cor-superficie);
+  border-left: var(--espaco-2) solid var(--cor-erro);
+}
+
+.faixa-do-plano--erro > .icone {
+  color: var(--cor-erro);
+}
+
+.faixa-do-plano__botao {
+  flex: none;
+  align-self: center;
+}
+
+.aviso__corpo {
+  display: grid;
+  gap: var(--espaco-1);
+}
+
+/* Pix: QR code e copia e cola. */
+.pix__qr {
+  justify-self: center;
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  padding: var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+}
+
+.pix__codigo {
+  margin: 0;
+  padding: var(--espaco-3);
+  border: var(--borda-grossa) dashed var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  font-family: var(--fonte-base);
+  font-size: var(--fonte-tamanho-pequeno);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

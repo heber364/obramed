@@ -89,6 +89,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
           dueDate: '2027-01-01',
           deleted: false,
           creditCard: { creditCardNumber: '4242', creditCardBrand: 'VISA' },
+          invoiceUrl: 'https://sandbox.asaas.com/i/pay1',
         },
       },
     });
@@ -110,6 +111,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
       situacao: 'paga',
       vencimento: '2027-01-01',
       finalDoCartao: '4242',
+      linkDaFatura: 'https://sandbox.asaas.com/i/pay1',
       removida: false,
     });
   });
@@ -145,7 +147,9 @@ describe('gateway do Asaas sandbox (#79)', () => {
       'GET /payments/pay_1/pixQrCode': {
         corpo: { encodedImage: 'iVBOR', payload: '00020126', expirationDate: '2027-01-01 23:59:59' },
       },
-      'GET /payments/pay_2': { corpo: { id: 'pay_2', status: 'RECEIVED', ...base } },
+      'GET /payments/pay_2': {
+        corpo: { id: 'pay_2', status: 'RECEIVED', invoiceUrl: 'https://exemplo.invalid/fatura', ...base },
+      },
     });
     const g = criarGatewayAsaas(CHAVE, buscar);
     expect(await g.pixDaCobranca('pay_1')).toEqual({
@@ -154,6 +158,8 @@ describe('gateway do Asaas sandbox (#79)', () => {
       expiraEm: new Date('2027-01-02T02:59:59Z'),
     });
     expect(await g.pixDaCobranca('pay_2')).toBeNull();
+    // Link de fatura fora do domínio do Asaas não passa.
+    expect((await g.buscarCobranca('pay_2'))?.linkDaFatura).toBeNull();
   });
 
   it('cancelar remove a assinatura; se ela já não existe, tudo bem', async () => {

@@ -3,13 +3,14 @@ import { exigirSessao } from '@/auth/exigir-sessao';
 import { dados } from '@/infra/dados';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { planoDaTela } from '@/app/planos/carregar';
+import { lerVolta } from '@/app/planos/faixa-da-cobranca';
 import { FormularioDeObra } from './formulario-obra';
 
 // /obras: com obra ativa, vai direto para ela; sem obra ativa, abre "Nova obra".
 export default async function PaginaObras({
   searchParams,
 }: {
-  searchParams: Promise<{ arquivada?: string }>;
+  searchParams: Promise<{ arquivada?: string; plano?: string }>;
 }) {
   const sessao = await exigirSessao();
   // A página só conhece a interface. Quem garante que vêm só obras da empresa
@@ -18,10 +19,11 @@ export default async function PaginaObras({
     ativas: await repos.obras.listarAtivas(),
     plano: await planoDaTela(repos),
   }));
+  const { arquivada, plano: volta } = await searchParams;
   const [ativa] = ativas;
-  if (ativa) redirect(`/obras/${ativa.id}`);
+  // A volta do Asaas (#79) segue para o Início da obra, que mostra o aviso.
+  if (ativa) redirect(`/obras/${ativa.id}${lerVolta(volta) ? `?plano=${volta}` : ''}`);
 
-  const { arquivada } = await searchParams;
   return (
     <FormularioDeObra
       modo="criar"

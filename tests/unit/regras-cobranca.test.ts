@@ -79,6 +79,7 @@ function cobrancaNoGateway(assinaturaId: string, c: Partial<CobrancaNoGateway> =
     situacao: 'paga',
     vencimento: hoje,
     finalDoCartao: '4242',
+    linkDaFatura: null,
     removida: false,
     ...c,
   };

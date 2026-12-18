@@ -66,6 +66,8 @@ export interface CobrancaNoGateway {
   /** AAAA-MM-DD. */
   vencimento: string;
   finalDoCartao: string | null;
+  /** Página do gateway para pagar esta cobrança (Pix ou cartão), no domínio dele. */
+  linkDaFatura: string | null;
   removida: boolean;
 }
 

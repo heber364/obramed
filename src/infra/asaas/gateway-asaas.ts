@@ -46,16 +46,14 @@ const dia = z
   .regex(DATA)
   .transform((v) => v.slice(0, 10));
 
-const checkoutCriado = z.object({
-  id: texto,
-  link: z
-    .string()
-    .url()
-    .refine((v) => {
-      const u = new URL(v);
-      return u.protocol === 'https:' && (u.hostname === 'asaas.com' || u.hostname.endsWith('.asaas.com'));
-    }, 'link fora do domínio do Asaas'),
-});
+function noAsaas(v: string): boolean {
+  const u = new URL(v);
+  return u.protocol === 'https:' && (u.hostname === 'asaas.com' || u.hostname.endsWith('.asaas.com'));
+}
+
+const linkDoAsaas = z.string().url().refine(noAsaas, 'link fora do domínio do Asaas');
+
+const checkoutCriado = z.object({ id: texto, link: linkDoAsaas });
 
 const assinatura = z.object({
   id: texto,
@@ -81,6 +79,7 @@ const cobranca = z.object({
   dueDate: dia,
   deleted: z.boolean().nullish(),
   creditCard: z.object({ creditCardNumber: z.string().nullish() }).nullish(),
+  invoiceUrl: z.string().nullish(),
 });
 
 const pix = z.object({
@@ -140,6 +139,7 @@ export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): Gatewa
       situacao: situacaoDaCobranca(c.status),
       vencimento: c.dueDate,
       finalDoCartao: final && /^\d{4}$/.test(final) ? final : null,
+      linkDaFatura: c.invoiceUrl && linkDoAsaas.safeParse(c.invoiceUrl).success ? c.invoiceUrl : null,
       removida: c.deleted === true,
     };
   }

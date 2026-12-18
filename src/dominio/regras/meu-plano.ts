@@ -1,4 +1,4 @@
-import type { Assinatura, Papel } from '../entidades';
+import type { Assinatura, DadosDaCobranca, Papel } from '../entidades';
 import { formatarData, hojeEmSaoPaulo } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
 import { COTA_POR_EMPRESA } from './fotos';
@@ -92,20 +92,30 @@ export function situacaoDoMeuPlano(a: Assinatura, agora: Date): SituacaoDoMeuPla
   return 'pro';
 }
 
-function fraseDoTopo(s: SituacaoDoMeuPlano, a: Assinatura, agora: Date): string {
-  const preco = `R$ ${formatarReais(PRECO_DO_PRO_CENTAVOS)}`;
+/** Ciclo e forma de pagamento: mudam o preço e o texto do Pix (#79). */
+export type CobrancaDoMeuPlano = Pick<DadosDaCobranca, 'ciclo' | 'formaDePagamento'>;
+
+const SEM_COBRANCA: CobrancaDoMeuPlano = { ciclo: null, formaDePagamento: null };
+
+function fraseDoTopo(s: SituacaoDoMeuPlano, a: Assinatura, agora: Date, c: CobrancaDoMeuPlano): string {
+  const preco = c.ciclo === 'anual' ? 'R$ 799' : `R$ ${formatarReais(PRECO_DO_PRO_CENTAVOS)}`;
+  const pix = c.formaDePagamento === 'pix';
   switch (s) {
     case 'gratis':
       return 'Você está no plano grátis.';
     case 'teste': {
       const fim = a.testeAte as Date;
-      const cobranca = `A primeira cobrança de ${preco} é em ${dataEmSaoPaulo(fim)}.`;
+      const cobranca = pix
+        ? `Em ${dataEmSaoPaulo(fim)} aparece aqui o Pix de ${preco} para continuar no Pro.`
+        : `A primeira cobrança de ${preco} é em ${dataEmSaoPaulo(fim)}.`;
       const dias = diasAte(fim, agora);
       if (dias <= 0) return `O teste do Pro termina hoje. ${cobranca}`;
       return `Teste do Pro: ${dias === 1 ? 'falta 1 dia' : `faltam ${dias} dias`}. ${cobranca}`;
     }
     case 'pro':
-      return `Você está no Pro. Próxima cobrança de ${preco} em ${dataEmSaoPaulo(a.pagoAte as Date)}.`;
+      return pix
+        ? `Você está no Pro. Em ${dataEmSaoPaulo(a.pagoAte as Date)} aparece aqui o Pix de ${preco} da próxima cobrança.`
+        : `Você está no Pro. Próxima cobrança de ${preco} em ${dataEmSaoPaulo(a.pagoAte as Date)}.`;
     case 'atrasado': {
       const limite = new Date((a.pagoAte as Date).getTime() + DIAS_DE_CARENCIA * UM_DIA_MS);
       return `Não conseguimos receber o pagamento do Pro. Pague até ${dataEmSaoPaulo(limite)} para continuar no Pro.`;
@@ -138,13 +148,19 @@ function megas(bytes: number): string {
 }
 
 /** Tudo o que a tela Meu plano mostra, já com os textos. */
-export function meuPlano(a: Assinatura, uso: UsoDaConta, papel: Papel | undefined, agora: Date): MeuPlano {
+export function meuPlano(
+  a: Assinatura,
+  uso: UsoDaConta,
+  papel: Papel | undefined,
+  agora: Date,
+  cobranca: CobrancaDoMeuPlano = SEM_COBRANCA,
+): MeuPlano {
   const situacao = situacaoDoMeuPlano(a, agora);
   const noPro = situacao !== 'gratis';
   return {
     situacao,
     etiqueta: ETIQUETAS[situacao],
-    frase: fraseDoTopo(situacao, a, agora),
+    frase: fraseDoTopo(situacao, a, agora, cobranca),
     botao: podeMudarOPlano(papel) ? botaoDaSituacao(situacao, a.testeAte !== null) : null,
     uso: [
       {

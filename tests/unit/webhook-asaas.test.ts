@@ -91,6 +91,7 @@ describe('webhook do Asaas (#79)', () => {
       situacao: 'paga',
       vencimento: '2026-12-18',
       finalDoCartao: '4242',
+      linkDaFatura: null,
       removida: false,
     });
     const r = await POST(

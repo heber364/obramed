@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TAMANHO_MAXIMO } from '@/dominio/regras/fotos';
 import { ehDataValida } from '@/lib/datas';
+import { MENSAGEM_DE_FOTOS_DO_PLANO } from '@/app/planos/textos';
 import { limparImagem, type ImagemLimpa, type MotivoDaRecusa } from '@/lib/imagens';
 
 /** Corpo inteiro do envio: a Vercel recusa acima de 4,5 MB. */
@@ -15,11 +16,11 @@ export const MENSAGENS_DAS_FOTOS = {
   dimensoes: 'A foto passou de 4096 pixels. Tente de novo pelo app.',
   miniatura: 'A foto veio incompleta. Tente de novo.',
   semObra: 'Essa obra não está mais aqui.',
-  cota: 'O espaço de fotos da empresa acabou. Exclua fotos antigas para enviar novas.',
+  cota: 'O espaço de fotos da sua conta acabou. Apague fotos que não precisa mais para liberar espaço.',
   limite: 'Muitas fotos em pouco tempo. Espere alguns minutos e tente de novo.',
   desligado: 'O envio de fotos ainda não está ligado.',
   dia: 'Escolha um dia do diário até hoje.',
-  planoDasFotos: 'A obra chegou ao limite de fotos do plano Grátis. As fotos que já estão continuam.',
+  planoDasFotos: MENSAGEM_DE_FOTOS_DO_PLANO,
 } as const;
 
 const arquivo = z

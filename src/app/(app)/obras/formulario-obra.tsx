@@ -8,7 +8,8 @@ import { formatarReais, reaisParaCentavos } from '@/lib/dinheiro';
 import { alterarObra, criarObra, type EstadoDaObra } from './acoes';
 import type { CampoDaObra } from './validacao';
 import { SairDaConta } from '../sair-da-conta';
-import { OBRAS_ATIVAS_NO_FREE } from '@/dominio/regras/planos';
+import { ConviteDoPro } from '@/app/planos/convite-do-pro';
+import { CONVITES } from '@/app/planos/textos';
 
 type Valores = Record<CampoDaObra, string>;
 
@@ -30,8 +31,14 @@ function valoresDoFormulario(form: FormData): Valores {
   };
 }
 
+/** Para o convite do Pro, quando o plano não deixa criar mais uma obra. */
+export interface PlanoDoFormulario {
+  testeUsado: boolean;
+  podeAssinar: boolean;
+}
+
 export type PropsDoFormulario =
-  | { modo: 'criar'; valoresIniciais: Valores; avisoArquivada?: boolean }
+  | { modo: 'criar'; valoresIniciais: Valores; avisoArquivada?: boolean; plano: PlanoDoFormulario }
   | { modo: 'editar'; valoresIniciais: Valores; obraId: string };
 
 const TEXTOS = {
@@ -78,6 +85,9 @@ export function FormularioDeObra(props: PropsDoFormulario) {
   const valores = estado.valores ?? props.valoresIniciais;
   const erros = estado.erros ?? {};
   const limite = estado.limite;
+  // O convite abre a cada envio recusado pelo limite; fechar vale só para esse envio.
+  const [conviteFechadoNa, setConviteFechadoNa] = useState(0);
+  const conviteAberto = props.modo === 'criar' && !!limite && conviteFechadoNa !== estado.tentativa;
 
   // Foco no primeiro campo com erro, ou no aviso de falha.
   useEffect(() => {
@@ -166,8 +176,8 @@ export function FormularioDeObra(props: PropsDoFormulario) {
           <div className="aviso aviso--alerta" role="alert">
             <IconeAlerta />
             <div>
-              <p className="aviso__titulo">O plano Grátis tem até {OBRAS_ATIVAS_NO_FREE} obras ativas</p>
-              <p>Para criar outra, arquive uma delas nos dados da obra.</p>
+              <p className="aviso__titulo">{CONVITES.obras.titulo}</p>
+              <p>{CONVITES.obras.texto}</p>
             </div>
           </div>
         )}
@@ -258,6 +268,16 @@ export function FormularioDeObra(props: PropsDoFormulario) {
           </div>
         </form>
       </div>
+
+      {conviteAberto && (
+        <ConviteDoPro
+          motivo="obras"
+          testeUsado={props.plano.testeUsado}
+          podeAssinar={props.plano.podeAssinar}
+          secundario={{ rotulo: 'Arquivar uma obra', href: '/obras' }}
+          onFechar={() => setConviteFechadoNa(estado.tentativa)}
+        />
+      )}
 
       {props.modo === 'editar' && (
         <dialog ref={descartarRef} className="dialogo" aria-labelledby="descartar-titulo">

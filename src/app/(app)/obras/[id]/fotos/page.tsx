@@ -7,7 +7,7 @@ import { FotosDaObra } from './fotos-da-obra';
 
 export default async function Fotos({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { obra, fotos } = await carregarFotos(id);
+  const { obra, fotos, plano } = await carregarFotos(id);
 
   return (
     <main>
@@ -21,7 +21,16 @@ export default async function Fotos({ params }: { params: Promise<{ id: string }
         </div>
       </header>
 
-      <FotosDaObra obraId={obra.id} hoje={hojeEmSaoPaulo()} fotos={fotos} />
+      <FotosDaObra
+        obraId={obra.id}
+        hoje={hojeEmSaoPaulo()}
+        fotos={fotos}
+        plano={{
+          limiteDeFotos: plano.limiteDeFotos,
+          testeUsado: plano.testeUsado,
+          podeAssinar: plano.podeAssinar,
+        }}
+      />
 
       <BarraDaObra obraId={obra.id} atual="inicio" />
     </main>

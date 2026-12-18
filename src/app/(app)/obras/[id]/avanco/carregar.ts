@@ -6,6 +6,7 @@ import type { Etapa, MudancaDeAndamento, Obra } from '@/dominio/entidades';
 import { percentualDaObra, percentualNoInicioDoDia, variacaoDoDia } from '@/dominio/regras/etapas';
 import { dados } from '@/infra/dados';
 import { inicioDoDiaEmSaoPaulo } from '@/lib/datas';
+import { planoDaTela, type PlanoDaTela } from '@/app/planos/carregar';
 
 const idSchema = z.uuid();
 
@@ -26,6 +27,8 @@ export interface TelaDoAvanco {
   atualizada: Etapa | undefined;
   /** "Subiu de 62% hoje", só logo depois de salvar. */
   variacao: string | null;
+  /** Criar etapas e mudar pesos é do Pro (#75). */
+  plano: PlanoDaTela;
 }
 
 /** Tudo o que a tela de avanço mostra, numa transação só e da empresa da sessão. */
@@ -59,6 +62,7 @@ export async function carregarAvanco(
       aberta: etapas.find((e) => e.id === abertaId),
       atualizada,
       variacao,
+      plano: await planoDaTela(repos, obra.id),
     };
   });
   if (!tela) notFound();

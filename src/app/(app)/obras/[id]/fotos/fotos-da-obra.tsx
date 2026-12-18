@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type PointerEvent } from 'react';
 import {
@@ -12,6 +13,14 @@ import {
   IconeOk,
   IconeVoltar,
 } from '@/app/icones';
+import { ConviteDoPro } from '@/app/planos/convite-do-pro';
+import {
+  avisoDeFotosQueFaltam,
+  fotosQueFaltamParaAvisar,
+  MENSAGEM_DE_FOTOS_DO_PLANO,
+  ROTA_DO_PLANO,
+  vagasDeFotos,
+} from '@/app/planos/textos';
 import { rotuloDoDia } from '@/lib/datas';
 import { apagarFoto } from './acoes';
 import {
@@ -87,7 +96,24 @@ function faixaDoItem(item: ItemDaFila): string {
   }
 }
 
-export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: string; fotos: FotoDaTela[] }) {
+/** O que o plano diz das fotos desta obra (#75). */
+export interface PlanoDasFotos {
+  limiteDeFotos: number | null;
+  testeUsado: boolean;
+  podeAssinar: boolean;
+}
+
+export function FotosDaObra({
+  obraId,
+  hoje,
+  fotos,
+  plano,
+}: {
+  obraId: string;
+  hoje: string;
+  fotos: FotoDaTela[];
+  plano: PlanoDasFotos;
+}) {
   const router = useRouter();
   const [, atualizarGrade] = useTransition();
   const [fila] = useState(() =>
@@ -115,6 +141,8 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
   const [apagando, iniciarApagar] = useTransition();
   const [falhaAoApagar, setFalhaAoApagar] = useState(false);
   const [apagada, setApagada] = useState(false);
+  const [conviteAberto, setConviteAberto] = useState(false);
+  const [avisoDispensado, setAvisoDispensado] = useState(false);
 
   // Sair da página no meio do envio perde as fotos que faltam: o navegador avisa.
   const enviando = envio.itens.length > 0;
@@ -129,13 +157,29 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
     if (!lista || lista.length === 0) return;
     const aceitos: { nome: string; arquivo: Blob; previa: string }[] = [];
     const recusados: { nome: string; motivo: string }[] = [];
+    let vagas = vagasDeFotos(plano.limiteDeFotos, fotos.length, envio.itens.length);
+    let passou = false;
     for (const arquivo of Array.from(lista)) {
       const motivo = motivoDaRecusa(arquivo);
       if (motivo) recusados.push({ nome: arquivo.name, motivo });
-      else aceitos.push({ nome: arquivo.name, arquivo, previa: URL.createObjectURL(arquivo) });
+      else if (vagas === 0) {
+        recusados.push({ nome: arquivo.name, motivo: MENSAGEM_DE_FOTOS_DO_PLANO });
+        passou = true;
+      } else {
+        aceitos.push({ nome: arquivo.name, arquivo, previa: URL.createObjectURL(arquivo) });
+        if (vagas !== null) vagas -= 1;
+      }
     }
     setApagada(false);
     fila.adicionar(aceitos, recusados);
+    // Escolheu mais fotos do que cabem no Grátis: o convite explica por quê.
+    if (passou) setConviteAberto(true);
+  }
+
+  /** Sem vaga no plano, tocar em "Tirar foto" ou "Galeria" abre o convite do Pro. */
+  function escolherPor(entrada: React.RefObject<HTMLInputElement | null>) {
+    if (vagasDeFotos(plano.limiteDeFotos, fotos.length, envio.itens.length) === 0) setConviteAberto(true);
+    else entrada.current?.click();
   }
 
   function abrir(indice: number) {
@@ -191,6 +235,7 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
   const falhas = envio.itens.filter((i) => i.estado === 'falhou');
   const vazia = fotos.length === 0 && envio.itens.length === 0;
   const recusa = textoDasRecusas(envio.recusadas.length, envio.total);
+  const faltam = avisoDispensado ? null : fotosQueFaltamParaAvisar(plano.limiteDeFotos, fotos.length);
 
   // As fotos que estão subindo entram no topo do grupo de hoje.
   const pendentes = envio.itens.map((item) => (
@@ -213,6 +258,24 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
 
   return (
     <div className="pilha">
+      {faltam !== null && (
+        <div className="faixa-do-plano faixa-do-plano--cartao" role="status">
+          <IconeCamera />
+          <div className="faixa-do-plano__texto">
+            <p>{avisoDeFotosQueFaltam(faltam)}</p>
+            <Link href={ROTA_DO_PLANO}>Ver o Pro</Link>
+          </div>
+          <button
+            type="button"
+            className="botao-icone"
+            aria-label="Fechar o aviso"
+            onClick={() => setAvisoDispensado(true)}
+          >
+            <IconeFechar />
+          </button>
+        </div>
+      )}
+
       {apagada && (
         <div className="aviso aviso--sucesso" role="status">
           <IconeOk />
@@ -344,11 +407,11 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
         }}
       />
       <div className="barra-acoes barra-acoes--sobre-barra-inferior barra-acoes--dupla">
-        <button type="button" className="botao" onClick={() => camera.current?.click()}>
+        <button type="button" className="botao" onClick={() => escolherPor(camera)}>
           <IconeCamera />
           Tirar foto
         </button>
-        <button type="button" className="botao botao--secundario" onClick={() => galeria.current?.click()}>
+        <button type="button" className="botao botao--secundario" onClick={() => escolherPor(galeria)}>
           <IconeGaleria />
           Galeria
         </button>
@@ -491,6 +554,14 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
           </div>
         </dialog>
       </dialog>
+      {conviteAberto && (
+        <ConviteDoPro
+          motivo="fotos"
+          testeUsado={plano.testeUsado}
+          podeAssinar={plano.podeAssinar}
+          onFechar={() => setConviteAberto(false)}
+        />
+      )}
     </div>
   );
 }

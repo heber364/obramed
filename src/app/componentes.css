@@ -2815,3 +2815,91 @@ body:has(.pagina-publica) {
   color: var(--cor-texto-suave);
   text-align: right;
 }
+
+/* Planos (#75). Selo PRO: tinta com amarelo como texto. É a única vez que o
+   amarelo vira texto, pedido do design: 11,2:1 sobre a tinta. */
+.selo-pro {
+  display: inline-block;
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 2px;
+  background: var(--cor-tinta);
+  color: var(--cor-destaque-sobre-tinta);
+  font-family: var(--fonte-titulo);
+  font-size: 0.75rem;
+  font-weight: var(--fonte-peso-titulo);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.convite-do-pro__titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.convite-do-pro p {
+  margin: 0;
+}
+
+.convite-do-pro__pedir {
+  font-weight: var(--fonte-peso-forte);
+}
+
+.convite-do-pro .botao--secundario {
+  box-shadow: none;
+}
+
+/* Recurso do Pro mostrado no Grátis: botão tracejado com o selo. */
+.botao--do-pro {
+  border-style: dashed;
+  box-shadow: none;
+  gap: var(--espaco-2);
+}
+
+.botoes-do-pro {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-2);
+}
+
+/* Faixa leve dos planos: só consulta (embaixo do cabeçalho) e fotos acabando. */
+.faixa-do-plano {
+  display: flex;
+  gap: var(--espaco-3);
+  align-items: flex-start;
+  padding: var(--espaco-2) var(--espaco-3) var(--espaco-2) var(--espaco-4);
+  border-bottom: var(--borda-grossa) solid var(--cor-borda-forte);
+  background: var(--cor-destaque-suave);
+  color: var(--cor-texto);
+}
+
+.faixa-do-plano--cartao {
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+}
+
+.faixa-do-plano > .icone {
+  flex: none;
+  margin-top: 2px;
+}
+
+.faixa-do-plano__texto {
+  display: grid;
+  flex: 1;
+  gap: var(--espaco-1);
+}
+
+.faixa-do-plano__texto p {
+  margin: 0;
+  font-weight: var(--fonte-peso-forte);
+}
+
+.faixa-do-plano__texto a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-de-toque);
+  color: var(--cor-texto);
+  font-weight: var(--fonte-peso-titulo);
+}

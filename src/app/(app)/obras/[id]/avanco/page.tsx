@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icones';
+import { BotaoDoPro } from '@/app/planos/botao-do-pro';
 import { textoDasProntas } from '@/dominio/regras/etapas';
 import { BarraDaObra } from '../barra-da-obra';
 import { carregarAvanco, idDaUrl } from './carregar';
@@ -18,7 +19,7 @@ export default async function Avanco({
 }) {
   const { id } = await params;
   const busca = await searchParams;
-  const { obra, etapas, percentual, aberta, atualizada, variacao } = await carregarAvanco(
+  const { obra, etapas, percentual, aberta, atualizada, variacao, plano } = await carregarAvanco(
     id,
     idDaUrl(busca.etapa),
     idDaUrl(busca.atualizada),
@@ -33,7 +34,11 @@ export default async function Avanco({
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
         {etapas.length > 0 && (
-          <Link className="botao-icone" href={`${base}/etapas`} aria-label="Editar etapas">
+          <Link
+            className="botao-icone"
+            href={`${base}/etapas`}
+            aria-label={plano.plano === 'pro' ? 'Editar etapas' : 'Ver etapas'}
+          >
             <IconeEditar />
           </Link>
         )}
@@ -67,14 +72,25 @@ export default async function Avanco({
             <p className="vazio__titulo">Ainda sem etapas</p>
             <p>O % da obra sai das etapas: cada uma tem um peso, e você diz quanto dela já foi feito.</p>
             <p>
-              Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos. Dá para mudar tudo depois.
+              {plano.plano === 'pro'
+                ? 'Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos. Dá para mudar tudo depois.'
+                : 'Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos.'}
             </p>
             <Link className="botao" href={`${base}/modelo`}>
               Usar modelo de casa térrea
             </Link>
-            <Link className="botao botao--secundario" href={`${base}/etapas`}>
-              Criar do zero
-            </Link>
+            {plano.plano === 'pro' ? (
+              <Link className="botao botao--secundario" href={`${base}/etapas`}>
+                Criar do zero
+              </Link>
+            ) : (
+              <BotaoDoPro
+                motivo="etapas"
+                rotulo="Criar do zero"
+                testeUsado={plano.testeUsado}
+                podeAssinar={plano.podeAssinar}
+              />
+            )}
           </div>
         ) : (
           <>

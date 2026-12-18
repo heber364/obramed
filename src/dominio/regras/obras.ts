@@ -41,6 +41,8 @@ export interface PlanoDaEmpresa {
   limiteDeObras: number | null;
   /** Obras ativas além do limite: só consulta, até assinar ou arquivar outra. */
   soConsulta: Set<string>;
+  /** A empresa já teve o teste do Pro: o convite oferece assinar, não testar. */
+  testeUsado: boolean;
 }
 
 /** O plano que vale agora e quais obras estão só para consulta, para as telas. */
@@ -48,9 +50,10 @@ export async function planoDaEmpresa(
   repos: Pick<RepositoriosDaEmpresa, 'obras' | 'assinatura'>,
   agora: Date = new Date(),
 ): Promise<PlanoDaEmpresa> {
-  const plano = planoVigente(await repos.assinatura.daEmpresa(), agora);
+  const assinatura = await repos.assinatura.daEmpresa();
+  const plano = planoVigente(assinatura, agora);
   const limite = limiteDeObras(plano);
   const soConsulta =
     limite === null ? new Set<string>() : obrasSoConsulta(await repos.obras.listarAtivas(), limite);
-  return { plano, limiteDeObras: limite, soConsulta };
+  return { plano, limiteDeObras: limite, soConsulta, testeUsado: assinatura.testeAte !== null };
 }

@@ -454,6 +454,12 @@ export function criarDadosEmMemoria(): Dados {
           p.arquivadaEm = agora();
           return true;
         },
+        async porDeVolta(id) {
+          const p = pessoaDaEmpresa(id);
+          if (!p || p.arquivadaEm === null) return false;
+          p.arquivadaEm = null;
+          return true;
+        },
         async presencasDoRegistro(registroId) {
           return presencasDe(registroId);
         },

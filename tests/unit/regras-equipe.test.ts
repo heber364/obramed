@@ -11,6 +11,7 @@ import {
   PESSOAS_NA_EQUIPE_MAXIMO,
   quemVeioNoDia,
   salvarQuemVeio,
+  porDeVoltaNaEquipe,
   tirarDaEquipe,
 } from '@/dominio/regras/equipe';
 import { criarDadosEmMemoria } from '@/infra/memoria/dados-em-memoria';
@@ -91,6 +92,8 @@ describe('cadastro da equipe (#73)', () => {
       situacao: 'sem_pessoa',
     });
     expect(await c.naEmpresa((r) => tirarDaEquipe(r, ze.id))).toBe(false);
+    expect(await c.naEmpresa((r) => porDeVoltaNaEquipe(r, ze.id))).toBe('voltou');
+    expect(await c.naEmpresa((r) => porDeVoltaNaEquipe(r, ze.id))).toBe('sem_pessoa');
   });
 
   it(`a equipe vai até ${PESSOAS_NA_EQUIPE_MAXIMO} pessoas na equipe`, async () => {
@@ -102,6 +105,13 @@ describe('cadastro da equipe (#73)', () => {
     expect(await c.naEmpresa((r) => cadastrarNaEquipe(r, { nome: 'Mais um', funcao: 'Servente' }))).toEqual({
       situacao: 'equipe_cheia',
     });
+    const fora = await c.naEmpresa(async (r) => {
+      const [primeira] = await r.equipe.listar();
+      await r.equipe.arquivar(primeira!.id);
+      await r.equipe.criar({ nome: 'Entrou no lugar', funcao: 'Servente' });
+      return primeira!;
+    });
+    expect(await c.naEmpresa((r) => porDeVoltaNaEquipe(r, fora.id))).toBe('equipe_cheia');
   });
 });
 

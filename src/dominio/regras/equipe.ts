@@ -66,6 +66,17 @@ export async function tirarDaEquipe(repos: RepositoriosDaEmpresa, id: string): P
   return repos.equipe.arquivar(id);
 }
 
+export type ResultadoDaVolta = 'voltou' | 'sem_pessoa' | 'equipe_cheia';
+
+/** Põe de volta quem foi tirada ("Fora da equipe"), dentro do limite do cadastro. */
+export async function porDeVoltaNaEquipe(
+  repos: RepositoriosDaEmpresa,
+  id: string,
+): Promise<ResultadoDaVolta> {
+  if ((await repos.equipe.listar()).length >= PESSOAS_NA_EQUIPE_MAXIMO) return 'equipe_cheia';
+  return (await repos.equipe.porDeVolta(id)) ? 'voltou' : 'sem_pessoa';
+}
+
 export interface QuemVeio {
   /** Quem foi marcado, com a função do dia. */
   pessoas: PresencaDoDia[];

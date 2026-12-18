@@ -116,6 +116,18 @@ export function repositorioDaEquipe(trx: Trx, empresaId: string): EquipeReposito
       return r.numUpdatedRows > 0n;
     },
 
+    async porDeVolta(id): Promise<boolean> {
+      if (!UUID.test(id)) return false;
+      const r = await trx
+        .updateTable('equipe_pessoas')
+        .set({ arquivada_em: null })
+        .where('id', '=', id)
+        .where('empresa_id', '=', empresaId)
+        .where('arquivada_em', 'is not', null)
+        .executeTakeFirst();
+      return r.numUpdatedRows > 0n;
+    },
+
     presencasDoRegistro,
 
     async salvarPresencas(registroId, pessoaIds): Promise<boolean> {

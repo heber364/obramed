@@ -161,6 +161,8 @@ export interface EquipeRepositorio {
   alterar(id: string, dados: Partial<NovaPessoaDaEquipe>): Promise<PessoaDaEquipe | undefined>;
   /** Tira da equipe. false se não existe, é de outra empresa ou já foi tirada. */
   arquivar(id: string): Promise<boolean>;
+  /** Põe de volta quem foi tirada. false se não existe, é de outra empresa ou já está na equipe. */
+  porDeVolta(id: string): Promise<boolean>;
   /** Quem veio no dia, por nome. Registro de outra empresa volta vazio. */
   presencasDoRegistro(registroId: string): Promise<PresencaDoDia[]>;
   /**

@@ -775,6 +775,11 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         expect(todas[0]?.arquivadaEm).toBeInstanceOf(Date);
         expect(await d.naEmpresa(ctxA, (r) => r.equipe.alterar(ana.id, { nome: 'Outra' }))).toBeUndefined();
         expect((await d.naEmpresa(ctxA, (r) => r.equipe.buscar(ana.id)))?.nome).toBe('Ana');
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.porDeVolta(ze.id))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.porDeVolta(ana.id))).toBe(true);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.porDeVolta(ana.id))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.equipe.porDeVolta('x'))).toBe(false);
+        expect((await d.naEmpresa(ctxA, (r) => r.equipe.listar())).map((p) => p.nome)).toEqual(['Ana', 'Ze']);
       });
 
       it('troca quem veio; quem fica guarda a função do dia, quem entra leva a de hoje', async () => {
@@ -841,6 +846,9 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         expect(await d.naEmpresa(ctxB, (r) => r.equipe.buscar(ze.id))).toBeUndefined();
         expect(await d.naEmpresa(ctxB, (r) => r.equipe.alterar(ze.id, { nome: 'B' }))).toBeUndefined();
         expect(await d.naEmpresa(ctxB, (r) => r.equipe.arquivar(ze.id))).toBe(false);
+        await d.naEmpresa(ctxA, (r) => r.equipe.arquivar(ze.id));
+        expect(await d.naEmpresa(ctxB, (r) => r.equipe.porDeVolta(ze.id))).toBe(false);
+        await d.naEmpresa(ctxA, (r) => r.equipe.porDeVolta(ze.id));
         expect(await d.naEmpresa(ctxB, (r) => r.equipe.presencasDoRegistro(id))).toEqual([]);
         expect(await d.naEmpresa(ctxB, (r) => r.equipe.salvarPresencas(id, []))).toBe(false);
         expect(await d.naEmpresa(ctxB, (r) => r.equipe.presencasAnteriores(obra.id, '2026-12-16'))).toEqual(

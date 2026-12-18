@@ -127,7 +127,7 @@ export interface TabelaEquipePessoas {
   nome: string;
   funcao: string;
   criado_em: Generated<Date>;
-  arquivada_em: ColumnType<Date | null, never, Date>;
+  arquivada_em: ColumnType<Date | null, never, Date | null>;
 }
 
 export interface TabelaDiarioPresencas {

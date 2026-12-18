@@ -176,3 +176,26 @@ export async function podeEnviarFoto(
 export async function contarEnvioDeFoto(repo: TentativasLoginRepositorio, usuarioId: string): Promise<void> {
   await repo.registrar([chaveDoLimite(usuarioId)]);
 }
+
+/** Fotos que o formulário do dia aceita (#72). A galeria não tem esse limite. */
+export const FOTOS_POR_DIA = 10;
+
+/**
+ * Ao salvar o dia (#72): as fotos mostradas no formulário vão para o dia
+ * salvo, também quando a pessoa trocou a data. Foto apagada no meio do
+ * caminho, de outra obra ou de outra empresa é pulada. Devolve quantas mudaram
+ * de dia ou já estavam nele.
+ */
+export async function ligarFotosAoDia(
+  repos: RepositoriosDaEmpresa,
+  obraId: string,
+  fotoIds: readonly string[],
+  data: string,
+  hoje: string,
+): Promise<number> {
+  let ligadas = 0;
+  for (const id of new Set(fotoIds)) {
+    if ((await moverFotoParaODia(repos, obraId, id, data, hoje)) === 'movida') ligadas++;
+  }
+  return ligadas;
+}

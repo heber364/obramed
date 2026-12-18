@@ -2815,3 +2815,36 @@ body:has(.pagina-publica) {
   color: var(--cor-texto-suave);
   text-align: right;
 }
+
+/* ---------- Fotos do dia no formulário do diário (#72) ---------- */
+/* Quadrado tracejado na grade, do tamanho de uma miniatura. */
+.foto-acrescentar {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--espaco-1);
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: var(--alvo-de-toque);
+  padding: var(--espaco-1);
+  border: var(--borda-grossa) dashed var(--cor-tinta);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  box-shadow: none;
+  color: var(--cor-tinta);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.foto-acrescentar .icone {
+  width: 32px;
+  height: 32px;
+}
+
+.foto-acrescentar--suave {
+  border-color: var(--cor-borda);
+}
+
+.foto-acrescentar:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--borda-grossa);
+}

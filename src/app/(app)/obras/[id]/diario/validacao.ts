@@ -104,3 +104,17 @@ export function lerQuemVeio(
     ? { ok: true, quem: r.data }
     : { ok: false, erro: r.error.issues[0]?.message ?? MENSAGENS_DO_DIARIO.equipe };
 }
+
+/** Teto de ids aceitos do formulário: o dia mostra até 10, a galeria pode ter posto mais. */
+const FOTOS_MAXIMAS_NO_FORMULARIO = 100;
+const fotosDoDiaSchema = z.array(z.uuid()).max(FOTOS_MAXIMAS_NO_FORMULARIO);
+
+/**
+ * As fotos mostradas no "Fotos do dia" (#72), para irem com o dia salvo. Um id
+ * que não é uuid ou uma lista grande demais: nenhuma foto muda de dia (as fotos
+ * continuam no dia em que foram enviadas, sem perder nada).
+ */
+export function lerFotosDoDia(form: FormData): string[] {
+  const r = fotosDoDiaSchema.safeParse(form.getAll('foto').map((v) => (typeof v === 'string' ? v : '')));
+  return r.success ? [...new Set(r.data)] : [];
+}

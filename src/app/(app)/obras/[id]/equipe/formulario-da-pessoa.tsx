@@ -211,7 +211,7 @@ export function FormularioDaPessoa({
           )}
         </fieldset>
 
-        <div className="barra-acoes barra-acoes--empilhada">
+        <div className={`barra-acoes barra-acoes--empilhada${pessoa ? ' barra-acoes--antes-do-fim' : ''}`}>
           <button
             type="submit"
             name="depois"

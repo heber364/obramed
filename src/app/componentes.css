@@ -450,6 +450,17 @@ body:has(.barra-inferior) {
   min-height: var(--alvo-principal);
 }
 
+/* Barra que não é a última coisa da tela (Editar pessoa, issue 101). A margem
+   negativa de baixo só serve para a barra encostar no fim da tela; com algo
+   depois dela, a barra cobria o topo desse algo. */
+.barra-acoes--antes-do-fim {
+  margin-bottom: 0;
+}
+
+.depois-da-barra {
+  margin-top: var(--espaco-4);
+}
+
 /* Separador antes dos campos opcionais. */
 .separador {
   display: grid;

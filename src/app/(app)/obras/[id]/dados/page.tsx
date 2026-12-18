@@ -5,6 +5,7 @@ import { formatarReais } from '@/lib/dinheiro';
 import { buscarObraAtiva } from '../buscar-obra';
 import { SairDaConta } from '../../../sair-da-conta';
 import { ArquivarObra } from './arquivar-obra';
+import { reabrirPrimeirosPassos } from '../../../primeiros-passos/acoes';
 
 export default async function DadosDaObra({
   params,
@@ -69,6 +70,13 @@ export default async function DadosDaObra({
           <IconeCompartilhar />
           Link do dono
         </Link>
+
+        <form action={reabrirPrimeirosPassos}>
+          <input type="hidden" name="obraId" value={obra.id} />
+          <button type="submit" className="card__link botao-texto">
+            Primeiros passos
+          </button>
+        </form>
 
         <Link className="botao botao--secundario" href={`/obras/${obra.id}/dados/editar`}>
           Editar dados

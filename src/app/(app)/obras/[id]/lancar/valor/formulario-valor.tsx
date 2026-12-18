@@ -9,6 +9,7 @@ import { formatarReais } from '@/lib/dinheiro';
 import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../dinheiro/acoes';
 import { IconeDaCategoria } from '../../icone-da-categoria';
 import { aplicarTecla, ehTecla, type Tecla } from '../teclado';
+import { CampoDaEtapa, type PropsDoCampoDaEtapa } from './campo-da-etapa';
 import { DataDoLancamento } from './data-do-lancamento';
 
 interface Estado extends EstadoDoLancamento {
@@ -47,6 +48,7 @@ export function FormularioDeValor({
   rotuloDaCategoria,
   hoje,
   edicao,
+  etapa,
 }: {
   obraId: string;
   tipo: TipoDeLancamento;
@@ -54,6 +56,8 @@ export function FormularioDeValor({
   rotuloDaCategoria: string;
   hoje: string;
   edicao?: Edicao;
+  /** Campo Etapa (issue 105): só na despesa. */
+  etapa?: PropsDoCampoDaEtapa;
 }) {
   const [centavos, setCentavos] = useState(edicao?.valorCentavos ?? 0);
   const [data, setData] = useState(edicao?.data ?? hoje);
@@ -90,7 +94,13 @@ export function FormularioDeValor({
   useEffect(() => {
     function aoTeclar(evento: KeyboardEvent) {
       const alvo = evento.target as HTMLElement | null;
-      if (alvo?.closest('input, textarea, select') || evento.ctrlKey || evento.metaKey || evento.altKey)
+      // Dentro de uma folha (a escolha da etapa), as teclas são da folha.
+      if (
+        alvo?.closest('input, textarea, select, dialog') ||
+        evento.ctrlKey ||
+        evento.metaKey ||
+        evento.altKey
+      )
         return;
       if (enviando) return;
       if (evento.key === 'Backspace') {
@@ -175,6 +185,12 @@ export function FormularioDeValor({
           <div className="opcionais">
             <DataDoLancamento data={data} hoje={hoje} aoTrocar={setData} />
           </div>
+          {tipo === 'despesa' && etapa && <CampoDaEtapa {...etapa} />}
+          {estado.erros?.etapaId && (
+            <p className="campo__erro" role="alert">
+              {estado.erros.etapaId}
+            </p>
+          )}
           <div className="campo">
             <label className="campo__rotulo" htmlFor="lancamento-descricao">
               Descrição (opcional)

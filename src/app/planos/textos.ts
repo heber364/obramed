@@ -4,7 +4,7 @@ import { DIAS_DE_TESTE, FOTOS_POR_OBRA_NO_FREE, OBRAS_ATIVAS_NO_FREE } from '@/d
 // Textos do convite do Pro (marketing nas issues #76 e #79, telas na #75).
 // Os números vêm das constantes do domínio, para mudarem num lugar só.
 
-export type MotivoDoConvite = 'obras' | 'fotos' | 'etapas' | 'pesos' | 'pdf';
+export type MotivoDoConvite = 'obras' | 'fotos' | 'etapas' | 'pesos' | 'pdf' | 'despesa-por-etapa';
 
 export interface TextoDoConvite {
   titulo: string;
@@ -36,6 +36,13 @@ export const CONVITES: Record<MotivoDoConvite, TextoDoConvite> = {
     titulo: 'Defina o peso de cada etapa no Pro',
     texto:
       'No plano grátis o % da obra usa os pesos do modelo padrão. No Pro você decide quanto cada etapa vale no % da obra, para ele mostrar o andamento como você mede.',
+    semPermissao: PECA_AO_RESPONSAVEL,
+  },
+  // Issue 105: título do marketing, texto do design, os dois aprovados pelo Héber em 18/12.
+  'despesa-por-etapa': {
+    titulo: 'Saiba quanto você investiu em cada etapa com o Pro',
+    texto:
+      'No plano grátis a despesa fica só com a categoria. No Pro você liga cada despesa a uma etapa da obra e vê no relatório quanto foi gasto em cada uma.',
     semPermissao: PECA_AO_RESPONSAVEL,
   },
   // Texto provisório do dev (#74): o marketing ainda vai escrever o deste convite.

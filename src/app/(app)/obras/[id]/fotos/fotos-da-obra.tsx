@@ -101,6 +101,8 @@ export interface PlanoDasFotos {
   limiteDeFotos: number | null;
   testeUsado: boolean;
   podeAssinar: boolean;
+  /** Obra só para consulta: vê as fotos, não sobe nem apaga. */
+  soConsulta: boolean;
 }
 
 export function FotosDaObra({
@@ -258,7 +260,7 @@ export function FotosDaObra({
 
   return (
     <div className="pilha">
-      {faltam !== null && (
+      {faltam !== null && !plano.soConsulta && (
         <div className="faixa-do-plano faixa-do-plano--cartao" role="status">
           <IconeCamera />
           <div className="faixa-do-plano__texto">
@@ -407,11 +409,21 @@ export function FotosDaObra({
         }}
       />
       <div className="barra-acoes barra-acoes--sobre-barra-inferior barra-acoes--dupla">
-        <button type="button" className="botao" onClick={() => escolherPor(camera)}>
+        <button
+          type="button"
+          className="botao"
+          disabled={plano.soConsulta}
+          onClick={() => escolherPor(camera)}
+        >
           <IconeCamera />
           Tirar foto
         </button>
-        <button type="button" className="botao botao--secundario" onClick={() => escolherPor(galeria)}>
+        <button
+          type="button"
+          className="botao botao--secundario"
+          disabled={plano.soConsulta}
+          onClick={() => escolherPor(galeria)}
+        >
           <IconeGaleria />
           Galeria
         </button>
@@ -508,17 +520,19 @@ export function FotosDaObra({
           <div className="visor__rodape">
             <p>{quandoFoiEnviada(atual)}</p>
             {atual.criadoPorNome && <p>Enviada por {atual.criadoPorNome}</p>}
-            <button
-              type="button"
-              className="botao visor__apagar"
-              onClick={() => {
-                setFalhaAoApagar(false);
-                confirmar.current?.showModal();
-                cancelar.current?.focus();
-              }}
-            >
-              Apagar foto
-            </button>
+            {!plano.soConsulta && (
+              <button
+                type="button"
+                className="botao visor__apagar"
+                onClick={() => {
+                  setFalhaAoApagar(false);
+                  confirmar.current?.showModal();
+                  cancelar.current?.focus();
+                }}
+              >
+                Apagar foto
+              </button>
+            )}
           </div>
         )}
 

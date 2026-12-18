@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icones';
 import { formatarData, hojeEmSaoPaulo } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
@@ -16,6 +17,7 @@ export default async function DadosDaObra({
   const { id } = await params;
   const obra = await buscarObraAtiva(id);
   const { salvos } = await searchParams;
+  const soConsulta = await obraEstaSoConsulta(obra.id);
   // criadoEm é um instante em UTC; a data mostrada é a de São Paulo.
   const criadaEm = formatarData(hojeEmSaoPaulo(obra.criadoEm));
 
@@ -29,6 +31,7 @@ export default async function DadosDaObra({
           <h1>Dados da obra</h1>
         </div>
       </header>
+      {soConsulta && <FaixaSoConsulta />}
 
       <div className="pilha">
         {salvos === '1' && (
@@ -70,9 +73,13 @@ export default async function DadosDaObra({
           Link do dono
         </Link>
 
-        <Link className="botao botao--secundario" href={`/obras/${obra.id}/dados/editar`}>
+        <LinkDeEditar
+          soConsulta={soConsulta}
+          className="botao botao--secundario"
+          href={`/obras/${obra.id}/dados/editar`}
+        >
           Editar dados
-        </Link>
+        </LinkDeEditar>
 
         <section className="secao" aria-labelledby="conta-titulo">
           <h2 id="conta-titulo">Sua conta</h2>

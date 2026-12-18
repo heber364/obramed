@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { IconeCamera, IconeCompartilhar, IconeDados, IconeDiario, IconeMais, IconeOk } from '@/app/icones';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
@@ -16,6 +17,7 @@ export default async function InicioDaObra({
   const { id } = await params;
   const { obra, resumo, etapas, fotos } = await buscarObraAtivaComResumo(id);
   const { criada } = await searchParams;
+  const soConsulta = await obraEstaSoConsulta(obra.id);
 
   const subtitulo = subtituloDaObra(obra.inicio, hojeEmSaoPaulo());
   const gasto = totalGasto(resumo.saiuCentavos, obra.valorPrevistoCentavos);
@@ -40,6 +42,7 @@ export default async function InicioDaObra({
           <IconeDados />
         </Link>
       </header>
+      {soConsulta && <FaixaSoConsulta />}
 
       <div className="pilha">
         {criada === '1' && (
@@ -105,14 +108,18 @@ export default async function InicioDaObra({
         </Link>
 
         <div className="barra-acoes barra-acoes--sobre-barra-inferior">
-          <Link className="botao botao--secundario" href={`/obras/${obra.id}/diario/hoje`}>
+          <LinkDeEditar
+            soConsulta={soConsulta}
+            className="botao botao--secundario"
+            href={`/obras/${obra.id}/diario/hoje`}
+          >
             <IconeDiario />
             Diário
-          </Link>
-          <Link className="botao" href={`/obras/${obra.id}/lancar`}>
+          </LinkDeEditar>
+          <LinkDeEditar soConsulta={soConsulta} className="botao" href={`/obras/${obra.id}/lancar`}>
             <IconeMais />
             Lançar
-          </Link>
+          </LinkDeEditar>
         </div>
       </div>
 

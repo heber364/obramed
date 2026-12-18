@@ -1,3 +1,4 @@
+import { exigirObraEditavel } from '@/app/planos/so-consulta';
 import { ehCategoriaDoTipo, ehTipoDeLancamento, rotuloDaCategoria } from '@/dominio/regras/lancamentos';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { FormularioDeValor } from '../../../lancar/valor/formulario-valor';
@@ -17,6 +18,8 @@ export default async function EditarLancamento({
 }) {
   const { id, lancamentoId } = await params;
   const { obra, lancamento } = await carregarLancamento(id, lancamentoId);
+  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
+  await exigirObraEditavel(obra.id);
   const pedido = await searchParams;
   let { tipo, categoria } = lancamento;
   if (ehTipoDeLancamento(pedido.tipo) && ehCategoriaDoTipo(pedido.tipo, pedido.categoria)) {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { IconeOk, IconeVoltar } from '@/app/icones';
 import { rotuloDaCategoria } from '@/dominio/regras/lancamentos';
 import { formatarData, mesDe } from '@/lib/datas';
@@ -20,6 +21,7 @@ export default async function DetalheDoLancamento({
   const { id, lancamentoId } = await params;
   const { obra, lancamento: l } = await carregarLancamento(id, lancamentoId);
   const { salvo } = await searchParams;
+  const soConsulta = await obraEstaSoConsulta(obra.id);
   const categoria = rotuloDaCategoria(l.tipo, l.categoria);
   const tipo = nomeDoTipo(l);
 
@@ -38,6 +40,7 @@ export default async function DetalheDoLancamento({
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
       </header>
+      {soConsulta && <FaixaSoConsulta />}
 
       <div className="pilha">
         {salvo === '1' && (
@@ -79,15 +82,21 @@ export default async function DetalheDoLancamento({
           </div>
         </dl>
 
-        <Link className="botao botao--secundario" href={`/obras/${obra.id}/dinheiro/${l.id}/editar`}>
+        <LinkDeEditar
+          soConsulta={soConsulta}
+          className="botao botao--secundario"
+          href={`/obras/${obra.id}/dinheiro/${l.id}/editar`}
+        >
           Editar
-        </Link>
+        </LinkDeEditar>
 
-        <section className="zona-perigo" aria-labelledby="excluir-titulo">
-          <h2 id="excluir-titulo">Excluir {tipo.toLowerCase()}</h2>
-          <p>O saldo e o total gasto mudam na hora. Fica registrado quem excluiu e quando.</p>
-          <ExcluirLancamento id={l.id} tipo={l.tipo} resumo={resumoDoLancamento(l)} />
-        </section>
+        {!soConsulta && (
+          <section className="zona-perigo" aria-labelledby="excluir-titulo">
+            <h2 id="excluir-titulo">Excluir {tipo.toLowerCase()}</h2>
+            <p>O saldo e o total gasto mudam na hora. Fica registrado quem excluiu e quando.</p>
+            <ExcluirLancamento id={l.id} tipo={l.tipo} resumo={resumoDoLancamento(l)} />
+          </section>
+        )}
       </div>
     </main>
   );

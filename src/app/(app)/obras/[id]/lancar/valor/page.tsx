@@ -1,3 +1,4 @@
+import { exigirObraEditavel } from '@/app/planos/so-consulta';
 import { redirect } from 'next/navigation';
 import { ehCategoriaDoTipo, ehTipoDeLancamento, rotuloDaCategoria } from '@/dominio/regras/lancamentos';
 import { hojeEmSaoPaulo } from '@/lib/datas';
@@ -16,6 +17,8 @@ export default async function ValorDoLancamento({
 }) {
   const { id } = await params;
   const obra = await buscarObraAtiva(id);
+  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
+  await exigirObraEditavel(obra.id);
   const { tipo, categoria } = await searchParams;
   if (!ehTipoDeLancamento(tipo) || !ehCategoriaDoTipo(tipo, categoria)) {
     redirect(`/obras/${obra.id}/lancar${tipo === 'receita' ? '?tipo=receita' : ''}`);

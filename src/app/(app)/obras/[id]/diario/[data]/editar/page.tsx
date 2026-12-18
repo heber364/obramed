@@ -1,3 +1,4 @@
+import { exigirObraEditavel } from '@/app/planos/so-consulta';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { notFound } from 'next/navigation';
 import { carregarFormularioDoDia } from '../../carregar';
@@ -8,6 +9,8 @@ export default async function EditarDia({ params }: { params: Promise<{ id: stri
   const { id, data } = await params;
   const { obra, registro, equipe } = await carregarFormularioDoDia(id, data, { soRegistrado: true });
   if (!registro) notFound();
+  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
+  await exigirObraEditavel(obra.id);
   return (
     <FormularioDoDia
       obraId={obra.id}

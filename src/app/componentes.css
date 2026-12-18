@@ -2903,3 +2903,9 @@ body:has(.pagina-publica) {
   color: var(--cor-texto);
   font-weight: var(--fonte-peso-titulo);
 }
+
+/* Botão de mudar a obra desligado na obra só para consulta. */
+.botao-icone[aria-disabled='true'] {
+  border-style: dashed;
+  opacity: 0.6;
+}

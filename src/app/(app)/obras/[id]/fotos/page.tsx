@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { IconeVoltar } from '@/app/icones';
 import { hojeEmSaoPaulo } from '@/lib/datas';
+import { FaixaSoConsulta } from '@/app/planos/so-consulta';
 import { BarraDaObra } from '../barra-da-obra';
 import { carregarFotos } from './carregar';
 import { FotosDaObra } from './fotos-da-obra';
@@ -20,17 +21,9 @@ export default async function Fotos({ params }: { params: Promise<{ id: string }
           <p className="cabecalho-tela__sub">{obra.nome}</p>
         </div>
       </header>
+      {plano.soConsulta && <FaixaSoConsulta />}
 
-      <FotosDaObra
-        obraId={obra.id}
-        hoje={hojeEmSaoPaulo()}
-        fotos={fotos}
-        plano={{
-          limiteDeFotos: plano.limiteDeFotos,
-          testeUsado: plano.testeUsado,
-          podeAssinar: plano.podeAssinar,
-        }}
-      />
+      <FotosDaObra obraId={obra.id} hoje={hojeEmSaoPaulo()} fotos={fotos} plano={plano} />
 
       <BarraDaObra obraId={obra.id} atual="inicio" />
     </main>

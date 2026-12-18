@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icones';
 import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
 import { rotuloCurtoDoDia } from '@/lib/datas';
@@ -10,6 +11,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
   const { id, data } = await params;
   const { obra, registro, quem } = await carregarDiaAberto(id, data);
   const avulsos = Math.max(0, registro.equipe - quem.length);
+  const soConsulta = await obraEstaSoConsulta(obra.id);
 
   return (
     <main>
@@ -22,6 +24,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
           <p className="cabecalho-tela__sub">{obra.nome}</p>
         </div>
       </header>
+      {soConsulta && <FaixaSoConsulta />}
 
       <div className="pilha">
         <div className="dia-resumo">
@@ -73,10 +76,14 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
         <p className="campo__ajuda">{rodapeDoDia(registro)}</p>
 
         <div className="barra-acoes">
-          <Link className="botao botao--secundario" href={`/obras/${obra.id}/diario/${registro.data}/editar`}>
+          <LinkDeEditar
+            soConsulta={soConsulta}
+            className="botao botao--secundario"
+            href={`/obras/${obra.id}/diario/${registro.data}/editar`}
+          >
             <IconeEditar />
             Editar este dia
-          </Link>
+          </LinkDeEditar>
         </div>
       </div>
     </main>

@@ -4,6 +4,7 @@ import { lerPrimeirosPassos } from '@/dominio/regras/primeiros-passos';
 import { dados } from '@/infra/dados';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { planoDaTela } from '@/app/planos/carregar';
+import { lerVolta } from '@/app/planos/faixa-da-cobranca';
 import { ListaDePrimeirosPassos } from '../primeiros-passos/lista';
 import { rotasDosPassos } from '../primeiros-passos/textos';
 import { SairDaConta } from '../sair-da-conta';
@@ -16,10 +17,10 @@ import { FormularioDeObra } from './formulario-obra';
 export default async function PaginaObras({
   searchParams,
 }: {
-  searchParams: Promise<{ arquivada?: string; nova?: string }>;
+  searchParams: Promise<{ arquivada?: string; nova?: string; plano?: string }>;
 }) {
   const sessao = await exigirSessao();
-  const { arquivada, nova } = await searchParams;
+  const { arquivada, nova, plano: volta } = await searchParams;
   // A página só conhece a interface. Quem garante que vêm só obras da empresa
   // ativa é o adaptador de dados (no Postgres, com RLS e filtro).
   const achado = await dados().naEmpresa(sessao, async (repos) => {
@@ -32,7 +33,11 @@ export default async function PaginaObras({
       plano: await planoDaTela(repos),
     };
   });
-  if (achado.tipo === 'ativa') redirect(`/obras/${achado.obraId}`);
+  // A volta do Asaas (#79) segue para o Início da obra, que mostra o aviso.
+  const voltaDoAsaas = lerVolta(volta);
+  if (achado.tipo === 'ativa') {
+    redirect(`/obras/${achado.obraId}${voltaDoAsaas ? `?plano=${voltaDoAsaas}` : ''}`);
+  }
 
   if (achado.boasVindas) {
     return (

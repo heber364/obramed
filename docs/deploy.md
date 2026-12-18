@@ -164,6 +164,35 @@ Configuração, feita uma vez, nesta ordem:
 Para rodar à mão (por exemplo, depois de trocar uma senha): aba Actions >
 **Migrar banco de produção** > _Run workflow_, na `main`.
 
+### 6. Cobrança do Pro pelo Asaas (sandbox)
+
+Só o sandbox do Asaas: o endereço da API é fixo no código
+(`https://api-sandbox.asaas.com`) e uma chave de produção (`$aact_prod_...`)
+desliga a cobrança. Nada de cobrança real até decidirmos.
+
+1. **Chave da API.** No Asaas sandbox, gere a chave em Integrações > Chaves de
+   API. Na Vercel (Settings > Environment Variables), crie `ASAAS_API_KEY` com
+   a chave, marcada como **Sensitive**, no ambiente Production.
+2. **Token do webhook.** Gere um texto aleatório de 32 caracteres ou mais (por
+   exemplo `openssl rand -hex 32`). Crie `ASAAS_WEBHOOK_TOKEN` na Vercel com
+   ele, também **Sensitive** e em Production.
+3. **Webhook.** No Asaas sandbox, em Integrações > Webhooks, crie um webhook:
+   - URL: `https://<domínio do app>/api/cobranca/asaas`
+   - Token de autenticação: o mesmo valor de `ASAAS_WEBHOOK_TOKEN`
+   - Versão da API: v3; envio sequencial; ativo; fila ligada
+   - Eventos: cobranças (`PAYMENT_CREATED`, `PAYMENT_CONFIRMED`,
+     `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`,
+     `PAYMENT_CREDIT_CARD_CAPTURE_REFUSED`) e assinaturas
+     (`SUBSCRIPTION_CREATED`, `SUBSCRIPTION_UPDATED`,
+     `SUBSCRIPTION_INACTIVATED`, `SUBSCRIPTION_DELETED`)
+4. **Redeploy** de produção, para a app ler as duas variáveis.
+
+O webhook responde 401 sem tocar no banco quando o token não confere, 503
+quando a cobrança não está ligada ou o Asaas não respondeu (o Asaas manda de
+novo), e 200 nos outros casos. Ele nunca confia no corpo do aviso: lê a
+cobrança ou a assinatura na API do Asaas e só então muda o plano, uma vez só
+por evento.
+
 ## Regras para cada deploy
 
 1. **Migração compatível com o código anterior (expandir antes de contrair).**

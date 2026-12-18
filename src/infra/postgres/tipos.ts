@@ -198,6 +198,13 @@ export interface TabelaAssinaturas {
   gateway_cliente_id: ColumnType<string | null, never, never>;
   gateway_assinatura_id: ColumnType<string | null, never, never>;
   atualizado_em: ColumnType<Date, never, never>;
+  // Migração 0011 (#79). A app só lê; quem grava são as funções do banco.
+  ciclo: ColumnType<'mensal' | 'anual' | null, never, never>;
+  forma_de_pagamento: ColumnType<'cartao' | 'pix' | null, never, never>;
+  final_do_cartao: ColumnType<string | null, never, never>;
+  proxima_cobranca: ColumnType<Date | null, never, never>;
+  cobranca_pendente_id: ColumnType<string | null, never, never>;
+  gateway_checkout_id: ColumnType<string | null, never, never>;
 }
 
 export interface BancoObramed {

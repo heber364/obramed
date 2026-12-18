@@ -330,3 +330,53 @@ export interface Assinatura {
   testeAte: Date | null;
   pagoAte: Date | null;
 }
+
+/** Como o Pro é pago (#79). */
+export type CicloDoPro = 'mensal' | 'anual';
+export type FormaDePagamento = 'cartao' | 'pix';
+
+/**
+ * O que a app sabe da cobrança da empresa (#79), além da assinatura. Nunca o
+ * número do cartão: só os 4 últimos dígitos, que o gateway devolve.
+ */
+export interface DadosDaCobranca {
+  ciclo: CicloDoPro | null;
+  formaDePagamento: FormaDePagamento | null;
+  finalDoCartao: string | null;
+  proximaCobranca: Date | null;
+  /** Cobrança em aberto no gateway (Pix a pagar ou pagamento atrasado). */
+  cobrancaPendenteId: string | null;
+  gateway: string | null;
+  gatewayAssinaturaId: string | null;
+}
+
+/**
+ * O que um evento do gateway muda na assinatura (#79). Só as chaves
+ * presentes mudam; `null` limpa o campo. Sai do que a app leu na API do
+ * gateway, nunca do corpo do evento.
+ */
+export interface MudancaDaAssinatura {
+  plano?: 'free' | 'pro';
+  situacao?: SituacaoDaAssinatura | null;
+  testeAte?: Date | null;
+  pagoAte?: Date | null;
+  proximaCobranca?: Date | null;
+  ciclo?: CicloDoPro | null;
+  formaDePagamento?: FormaDePagamento | null;
+  finalDoCartao?: string | null;
+  cobrancaPendenteId?: string | null;
+}
+
+/** Um evento do webhook já conferido na API do gateway (#79). */
+export interface EventoDeCobranca {
+  gateway: string;
+  eventoId: string;
+  tipo: string;
+  /** Por onde achar a empresa: a assinatura já ligada ou o checkout que a criou. */
+  assinaturaId: string | null;
+  checkoutId: string | null;
+  clienteId: string | null;
+  mudanca: MudancaDaAssinatura;
+}
+
+export type ResultadoDoEvento = 'aplicado' | 'repetido' | 'sem_empresa';

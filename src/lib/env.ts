@@ -17,6 +17,17 @@ const esquema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
+  // Cobrança do Pro pelo Asaas sandbox (#79). Opcionais: sem a chave, as telas
+  // dizem que a assinatura ainda não está ligada; sem o token, o webhook
+  // responde 503. O Héber cadastra as duas na Vercel como Sensitive.
+  ASAAS_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  ASAAS_WEBHOOK_TOKEN: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
 });
 
 type Env = z.infer<typeof esquema>;

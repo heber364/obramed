@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { IconeCamera, IconeCompartilhar, IconeDados, IconeDiario, IconeMais, IconeOk } from '@/app/icones';
+import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/planos/faixa-da-cobranca';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
@@ -15,11 +16,12 @@ export default async function InicioDaObra({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ criada?: string; passos?: string }>;
+  searchParams: Promise<{ criada?: string; passos?: string; plano?: string }>;
 }) {
   const { id } = await params;
   const { obra, resumo, etapas, fotos } = await buscarObraAtivaComResumo(id);
-  const { criada, passos: avisoDosPassos } = await searchParams;
+  const { criada, passos: avisoDosPassos, plano } = await searchParams;
+  const volta = lerVolta(plano);
   const soConsulta = await obraEstaSoConsulta(obra.id);
   const passos = await carregarPrimeirosPassos();
 
@@ -46,9 +48,11 @@ export default async function InicioDaObra({
           <IconeDados />
         </Link>
       </header>
-      {soConsulta && <FaixaSoConsulta />}
+      {soConsulta ? <FaixaSoConsulta /> : <FaixaDaCobranca />}
 
       <div className="pilha">
+        {volta && <AvisoDaVoltaDoAsaas volta={volta} />}
+
         {passos && (
           <ListaDePrimeirosPassos passos={passos} rotas={rotasDosPassos(obra.id)} obraId={obra.id} />
         )}

@@ -334,6 +334,16 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
       { plano: 'pro' as const, situacao: 'ativa', pago_ate: new Date(Date.now() + 10 * DIA).toISOString() },
       { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 2 * DIA).toISOString() },
       { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 4 * DIA).toISOString() },
+      // Migração 0011: cancelado vale até pago_ate, sem carência.
+      { plano: 'pro' as const, situacao: 'cancelada', pago_ate: new Date(Date.now() + DIA).toISOString() },
+      { plano: 'pro' as const, situacao: 'cancelada', pago_ate: new Date(Date.now() - DIA).toISOString() },
+      // Teste com Pix vencido: os 3 dias de carência são o prazo do 1º Pix.
+      {
+        plano: 'pro' as const,
+        situacao: 'teste',
+        teste_ate: new Date(Date.now() - DIA).toISOString(),
+        pago_ate: new Date(Date.now() - DIA).toISOString(),
+      },
     ];
     for (const caso of casos) {
       const ctx = await novaEmpresa();

@@ -16,6 +16,15 @@ export function nomeDoTipo(l: Pick<Lancamento, 'tipo'>): string {
   return l.tipo === 'receita' ? 'Receita' : 'Despesa';
 }
 
+/**
+ * O aviso depois de salvar (texto aprovado na issue 105): "Despesa de
+ * R$ 1.480,00 lançada em Alvenaria." Sem etapa, "Despesa de R$ 1.480,00 lançada."
+ */
+export function textoDoLancado(l: Pick<Lancamento, 'tipo' | 'valorCentavos' | 'etapaNome'>): string {
+  const emEtapa = l.tipo === 'despesa' && l.etapaNome ? ` em ${l.etapaNome}` : '';
+  return `${nomeDoTipo(l)} de R$ ${formatarReais(l.valorCentavos)} lançada${emEtapa}.`;
+}
+
 /** "R$ 1.480,00 · Material · 10/12/2026 · Cimento" (sem descrição, só os três primeiros). */
 export function resumoDoLancamento(
   l: Pick<Lancamento, 'tipo' | 'categoria' | 'valorCentavos' | 'data' | 'descricao'>,

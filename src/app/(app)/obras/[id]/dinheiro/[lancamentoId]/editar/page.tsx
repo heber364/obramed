@@ -1,6 +1,7 @@
 import { exigirObraEditavel } from '@/app/planos/so-consulta';
 import { ehCategoriaDoTipo, ehTipoDeLancamento, rotuloDaCategoria } from '@/dominio/regras/lancamentos';
 import { hojeEmSaoPaulo } from '@/lib/datas';
+import { carregarCampoDaEtapa } from '../../../lancar/valor/carregar-etapa';
 import { FormularioDeValor } from '../../../lancar/valor/formulario-valor';
 import { carregarLancamento } from '../../carregar';
 
@@ -34,6 +35,7 @@ export default async function EditarLancamento({
       categoria={categoria}
       rotuloDaCategoria={rotuloDaCategoria(tipo, categoria)}
       hoje={hojeEmSaoPaulo()}
+      etapa={tipo === 'despesa' ? await carregarCampoDaEtapa(obra.id, lancamento) : undefined}
       edicao={{
         id: lancamento.id,
         valorCentavos: lancamento.valorCentavos,

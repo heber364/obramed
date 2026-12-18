@@ -16,7 +16,7 @@ import { formatarReais } from '@/lib/dinheiro';
 import { BarraDaObra } from '../barra-da-obra';
 import { AvisoDeLancado } from './aviso-de-lancado';
 import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './carregar';
-import { valorComSinal } from './textos';
+import { textoDoLancado, valorComSinal } from './textos';
 
 // Lista do mês (Dinheiro), especificação na issue #12. Os chips e as setas
 // do mês são links (mudam a URL), então o chip escolhido usa aria-current, e
@@ -92,9 +92,7 @@ export default async function Dinheiro({
         {tela.lancado && (
           <AvisoDeLancado
             id={tela.lancado.id}
-            texto={`${tela.lancado.tipo === 'receita' ? 'Receita' : 'Despesa'} de R$ ${formatarReais(
-              tela.lancado.valorCentavos,
-            )} lançada.`}
+            texto={textoDoLancado(tela.lancado)}
             urlSemAviso={url(mes, filtro)}
           />
         )}

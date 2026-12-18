@@ -8,7 +8,7 @@ import {
   ordemDosTotaisPorEtapa,
 } from '@/dominio/regras/despesa-por-etapa';
 import { alterarLancamentoDeObraAtiva, lancarNaObraAtiva } from '@/dominio/regras/lancamentos';
-import { relatorioDaObra } from '@/dominio/regras/relatorio';
+import { relatorioDaObra, resumoDasDespesas } from '@/dominio/regras/relatorio';
 import { criarDadosEmMemoria } from '@/infra/memoria/dados-em-memoria';
 
 // Despesa ligada a uma etapa (issue 105): só no Pro, com a regra no servidor.
@@ -375,5 +375,55 @@ describe('relatório financeiro por etapa', () => {
     if (!gratis || 'erro' in gratis) throw new Error('relatório não saiu');
     expect(gratis.relatorio.despesasPorEtapa).toBeNull();
     expect(gratis.relatorio.lancamentos.every((l) => l.etapa === null)).toBe(true);
+  });
+});
+
+describe('resumo das despesas na tela do relatório', () => {
+  it('por categoria para todos; por etapa só no Pro', async () => {
+    const { d, ctx, obra, alvenaria, mudarPlano } = await obraComEtapas();
+    await d.naEmpresa(ctx, (r) =>
+      lancarNaObraAtiva(r, despesa(obra.id, { etapaId: alvenaria.id, valorCentavos: 300 }), AGORA),
+    );
+    const pedir = () =>
+      d.naEmpresa(ctx, (r) =>
+        resumoDasDespesas(
+          r,
+          obra.id,
+          { escolha: 'datas', de: '2026-12-01', ate: '2026-12-31' },
+          '2026-12-18',
+          AGORA,
+        ),
+      );
+    const pro = await pedir();
+    if (!pro || 'erro' in pro) throw new Error('resumo não saiu');
+    expect(pro).toMatchObject({ quantidade: 1, totalCentavos: 300 });
+    expect(pro.porCategoria.find((l) => l.valor === 'material')?.totalCentavos).toBe(300);
+    expect(pro.porEtapa?.find((l) => l.etapaId === alvenaria.id)?.totalCentavos).toBe(300);
+
+    mudarPlano(GRATIS);
+    const gratis = await pedir();
+    if (!gratis || 'erro' in gratis) throw new Error('resumo não saiu');
+    expect(gratis.porCategoria.find((l) => l.valor === 'material')?.totalCentavos).toBe(300);
+    expect(gratis.porEtapa).toBeNull();
+  });
+
+  it('obra que não existe e período impossível', async () => {
+    const { d, ctx, obra } = await obraComEtapas();
+    expect(
+      await d.naEmpresa(ctx, (r) =>
+        resumoDasDespesas(r, randomUUID(), { escolha: 'mes' }, '2026-12-18', AGORA),
+      ),
+    ).toBeUndefined();
+    expect(
+      await d.naEmpresa(ctx, (r) =>
+        resumoDasDespesas(
+          r,
+          obra.id,
+          { escolha: 'datas', de: '2026-12-10', ate: '2026-12-01' },
+          '2026-12-18',
+          AGORA,
+        ),
+      ),
+    ).toEqual({ erro: 'datas-invertidas' });
   });
 });

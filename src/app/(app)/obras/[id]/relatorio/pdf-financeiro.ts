@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { coresDoPdf as cor } from '@/app/tema';
+import type { LinhaPorEtapa } from '@/dominio/regras/despesa-por-etapa';
 import type { LinhaDoRelatorio, Relatorio } from '@/dominio/regras/relatorio';
 import { formatarReais } from '@/lib/dinheiro';
 
@@ -23,6 +24,7 @@ const CORPO = 12;
 const LISTA = 10;
 const FONTE = 'Helvetica';
 const NEGRITO = 'Helvetica-Bold';
+const ITALICO = 'Helvetica-Oblique';
 
 /** Sinal de despesa: "–" (U+2013) existe na Helvetica; "−" (U+2212) não. */
 export const MENOS = '\u2013';
@@ -129,9 +131,15 @@ function linhaDeTabela(
   doc: Doc,
   colunas: readonly Coluna[],
   celulas: readonly string[],
-  opcoes: { tamanho: number; negrito?: boolean; fundo?: string; corDe?: (i: number) => string },
+  opcoes: {
+    tamanho: number;
+    negrito?: boolean;
+    italico?: boolean;
+    fundo?: string;
+    corDe?: (i: number) => string;
+  },
 ): void {
-  doc.font(opcoes.negrito ? NEGRITO : FONTE).fontSize(opcoes.tamanho);
+  doc.font(opcoes.negrito ? NEGRITO : opcoes.italico ? ITALICO : FONTE).fontSize(opcoes.tamanho);
   const folga = 4;
   const alturas = colunas.map((c, i) =>
     doc.heightOfString(celulas[i] ?? '', { width: c.largura - 2 * folga }),
@@ -225,6 +233,70 @@ function tabelaPorCategoria(
   doc.moveDown(1.2);
 }
 
+const COLUNAS_POR_ETAPA: Coluna[] = [
+  { ...COLUNAS_POR_CATEGORIA[0]!, titulo: 'Etapa' },
+  ...COLUNAS_POR_CATEGORIA.slice(1),
+];
+
+/** "Fundação", "Reboco (arquivada)" ou "Sem etapa". */
+function nomeNoPdf(l: LinhaPorEtapa): string {
+  return paraWinAnsi(l.arquivada ? `${l.nome} (arquivada)` : l.nome);
+}
+
+/**
+ * Seção "Investimento por etapa", só no Pro (issue 105, E-pdf-1): todas as
+ * etapas ativas na ordem do Avanço, as arquivadas com gasto e "Sem etapa" no
+ * fim, separada por uma linha forte e em itálico.
+ */
+function tabelaPorEtapa(doc: Doc, linhas: readonly LinhaPorEtapa[]): void {
+  titulo(doc, 'Investimento por etapa');
+  linhaDeTabela(
+    doc,
+    COLUNAS_POR_ETAPA,
+    COLUNAS_POR_ETAPA.map((c) => c.titulo),
+    { tamanho: CORPO, negrito: true, fundo: cor.fundoDoCabecalho },
+  );
+  const total = { quantidade: 0, totalCentavos: 0 };
+  for (const l of linhas) {
+    caber(doc, 24);
+    const semEtapa = l.etapaId === null;
+    if (semEtapa)
+      doc
+        .lineWidth(1.5)
+        .strokeColor(cor.tinta)
+        .moveTo(MARGEM, doc.y)
+        .lineTo(MARGEM + LARGURA_UTIL, doc.y)
+        .stroke();
+    linhaDeTabela(
+      doc,
+      COLUNAS_POR_ETAPA,
+      [nomeNoPdf(l), String(l.quantidade), reais(l.totalCentavos), percentual(l.decimosDePercentual)],
+      { tamanho: CORPO, italico: semEtapa },
+    );
+    total.quantidade += l.quantidade;
+    total.totalCentavos += l.totalCentavos;
+  }
+  caber(doc, 24);
+  doc
+    .lineWidth(1.5)
+    .strokeColor(cor.tinta)
+    .moveTo(MARGEM, doc.y)
+    .lineTo(MARGEM + LARGURA_UTIL, doc.y)
+    .stroke();
+  linhaDeTabela(
+    doc,
+    COLUNAS_POR_ETAPA,
+    [
+      'Total',
+      String(total.quantidade),
+      reais(total.totalCentavos),
+      total.totalCentavos > 0 ? '100,0%' : '0,0%',
+    ],
+    { tamanho: CORPO, negrito: true },
+  );
+  doc.moveDown(1.2);
+}
+
 const COLUNAS_DA_LISTA: Coluna[] = [
   { titulo: 'Data', largura: 62 },
   { titulo: 'Tipo', largura: 52 },
@@ -234,16 +306,29 @@ const COLUNAS_DA_LISTA: Coluna[] = [
   { titulo: 'Valor', largura: 92, alinhar: 'right' },
 ];
 
-function cabecalhoDaLista(doc: Doc): void {
+/** No Pro, a lista ganha a coluna Etapa, depois da Categoria (issue 105, E-pdf-2). */
+const COLUNAS_DA_LISTA_COM_ETAPA: Coluna[] = [
+  { titulo: 'Data', largura: 56 },
+  { titulo: 'Tipo', largura: 46 },
+  { titulo: 'Categoria', largura: 70 },
+  { titulo: 'Etapa', largura: 72 },
+  { titulo: 'Descrição', largura: LARGURA_UTIL - 56 - 46 - 70 - 72 - 70 - 84 },
+  { titulo: 'Lançado por', largura: 70 },
+  { titulo: 'Valor', largura: 84, alinhar: 'right' },
+];
+
+function cabecalhoDaLista(doc: Doc, colunas: readonly Coluna[]): void {
   linhaDeTabela(
     doc,
-    COLUNAS_DA_LISTA,
-    COLUNAS_DA_LISTA.map((c) => c.titulo),
+    colunas,
+    colunas.map((c) => c.titulo),
     { tamanho: LISTA, negrito: true, fundo: cor.fundoDoCabecalho },
   );
 }
 
 function listaDoPeriodo(doc: Doc, r: Relatorio): void {
+  const comEtapa = r.despesasPorEtapa !== null;
+  const colunas = comEtapa ? COLUNAS_DA_LISTA_COM_ETAPA : COLUNAS_DA_LISTA;
   titulo(doc, 'Lançamentos do período');
   if (r.lancamentos.length === 0) {
     doc
@@ -253,21 +338,23 @@ function listaDoPeriodo(doc: Doc, r: Relatorio): void {
       .text('Nenhum lançamento neste período.', MARGEM);
     return;
   }
-  cabecalhoDaLista(doc);
+  cabecalhoDaLista(doc, colunas);
+  const colunaDoValor = colunas.length - 1;
   for (const l of r.lancamentos) {
     const celulas = [
       l.data,
       l.tipo,
       l.categoria,
+      ...(comEtapa ? [paraWinAnsi(l.etapa ?? '')] : []),
       paraWinAnsi(l.descricao),
       paraWinAnsi(l.lancadoPor),
       reais(l.valorComSinalCentavos, true),
     ];
     // O cabeçalho da tabela se repete em cada página nova.
-    if (caber(doc, alturaDaLinha(doc, COLUNAS_DA_LISTA, celulas, LISTA))) cabecalhoDaLista(doc);
-    linhaDeTabela(doc, COLUNAS_DA_LISTA, celulas, {
+    if (caber(doc, alturaDaLinha(doc, colunas, celulas, LISTA))) cabecalhoDaLista(doc, colunas);
+    linhaDeTabela(doc, colunas, celulas, {
       tamanho: LISTA,
-      corDe: (i) => (i === 5 && l.valorComSinalCentavos > 0 ? cor.sucesso : cor.texto),
+      corDe: (i) => (i === colunaDoValor && l.valorComSinalCentavos > 0 ? cor.sucesso : cor.texto),
     });
   }
 }
@@ -318,6 +405,17 @@ export function gerarPdfFinanceiro(r: Relatorio, opcoes: { comprimir?: boolean }
   cabecalhoDaPrimeiraPagina(doc, r);
   caixasDeTotais(doc, r);
   tabelaPorCategoria(doc, 'Despesas por categoria', r.despesas, r.totalDespesas);
+  if (r.despesasPorEtapa) {
+    // No Pro, a primeira página fica com as despesas; receitas e a lista
+    // seguem na página seguinte (issue 105, E-pdf-1 e E-pdf-2).
+    tabelaPorEtapa(doc, r.despesasPorEtapa);
+    doc
+      .fillColor(cor.textoSuave)
+      .font(FONTE)
+      .fontSize(CORPO)
+      .text('Receitas e lançamentos do período continuam na próxima página.', MARGEM);
+    doc.addPage();
+  }
   tabelaPorCategoria(doc, 'Receitas por categoria', r.receitas, r.totalReceitas);
   listaDoPeriodo(doc, r);
   const paginas = doc.bufferedPageRange().count;

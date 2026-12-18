@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { IconeErro, IconeOk } from '@/app/icones';
 import type { EscolhaDePeriodo } from '@/dominio/regras/relatorio';
+import { ResumoDoPeriodo, type PlanoDoResumo } from './resumo-do-periodo';
+import { textoDoPdf } from './textos-do-resumo';
 
 // Escolha do período e o PDF pronto para compartilhar ou baixar (issue #12).
 // O PDF vem da rota ./pdf; aqui o navegador só recebe o arquivo.
@@ -43,10 +45,13 @@ export function GerarRelatorio({
   obraId,
   opcoes,
   hoje,
+  plano,
 }: {
   obraId: string;
   opcoes: OpcaoDePeriodo[];
   hoje: string;
+  /** Issue 105: a aba Por etapa e o texto do PDF dependem do plano. */
+  plano: PlanoDoResumo;
 }) {
   const [escolha, setEscolha] = useState<EscolhaDePeriodo>('mes');
   const [de, setDe] = useState('');
@@ -54,6 +59,14 @@ export function GerarRelatorio({
   const [erroDasDatas, setErroDasDatas] = useState<string>();
   const [estado, setEstado] = useState<Estado>({ tipo: 'parado' });
   const gerando = estado.tipo === 'gerando';
+  const noAvisoDaEscolha = opcoes.find((o) => o.valor === escolha)?.noAviso ?? 'do período';
+  // O resumo só carrega com as duas datas certas; enquanto isso, fica escondido.
+  const buscaDoResumo =
+    escolha !== 'datas'
+      ? new URLSearchParams({ periodo: escolha }).toString()
+      : de && ate && de <= ate
+        ? new URLSearchParams({ periodo: escolha, de, ate }).toString()
+        : null;
 
   function escolher(valor: EscolhaDePeriodo) {
     setEscolha(valor);
@@ -160,7 +173,14 @@ export function GerarRelatorio({
         )}
       </fieldset>
 
-      <p className="campo__ajuda">O PDF traz os totais por categoria e a lista de lançamentos do período.</p>
+      <ResumoDoPeriodo
+        obraId={obraId}
+        busca={buscaDoResumo}
+        titulo={`Despesas ${noAvisoDaEscolha}`}
+        plano={plano}
+      />
+
+      <p className="campo__ajuda">{textoDoPdf(plano.pro)}</p>
 
       {estado.tipo === 'pronto' ? (
         <>

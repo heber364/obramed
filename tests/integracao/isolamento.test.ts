@@ -393,6 +393,167 @@ describe('isolamento das etapas e do histórico do andamento', () => {
   });
 });
 
+describe('despesa ligada a uma etapa (#105)', () => {
+  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  let etapaDaA = '';
+  let etapaDeOutraObraDaA = '';
+  let etapaDaB = '';
+  let despesaDaA = '';
+
+  function etapaNaObra(obraId: string, nome: string) {
+    return { obra_id: obraId, nome, ordem: 0, peso: 10 };
+  }
+
+  beforeAll(async () => {
+    ({ etapaDaA, etapaDeOutraObraDaA, despesaDaA } = await comEmpresa(
+      ctxA,
+      async (trx) => {
+        const etapa = await trx
+          .insertInto('etapas')
+          .values(etapaNaObra(obraDaA, 'Alvenaria'))
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        const outraObra = await trx
+          .insertInto('obras')
+          .values({ nome: 'Outra obra da A' })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        const etapaDaOutra = await trx
+          .insertInto('etapas')
+          .values(etapaNaObra(outraObra.id, 'Cobertura'))
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        const despesa = await trx
+          .insertInto('lancamentos')
+          .values(lancamentoDeTeste(obraDaA))
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return { etapaDaA: etapa.id, etapaDeOutraObraDaA: etapaDaOutra.id, despesaDaA: despesa.id };
+      },
+      db,
+    ));
+    etapaDaB = (
+      await comEmpresa(
+        ctxB,
+        (trx) =>
+          trx
+            .insertInto('etapas')
+            .values(etapaNaObra(obraDaB, 'Fundação'))
+            .returning('id')
+            .executeTakeFirstOrThrow(),
+        db,
+      )
+    ).id;
+  });
+
+  it('a despesa aceita uma etapa da mesma obra, ou nenhuma', async () => {
+    const gravadas = await comEmpresa(
+      ctxA,
+      async (trx) => {
+        const comEtapa = await trx
+          .insertInto('lancamentos')
+          .values({ ...lancamentoDeTeste(obraDaA), etapa_id: etapaDaA })
+          .returning('etapa_id')
+          .executeTakeFirstOrThrow();
+        const semEtapa = await trx
+          .insertInto('lancamentos')
+          .values(lancamentoDeTeste(obraDaA))
+          .returning('etapa_id')
+          .executeTakeFirstOrThrow();
+        return [comEtapa.etapa_id, semEtapa.etapa_id];
+      },
+      db,
+    );
+    expect(gravadas).toEqual([etapaDaA, null]);
+  });
+
+  it('a despesa da A não aponta para a etapa da B, nem ao lançar nem ao editar', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('lancamentos')
+            .values({ ...lancamentoDeTeste(obraDaA), etapa_id: etapaDaB })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/lancamentos_etapa_da_obra/);
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx.updateTable('lancamentos').set({ etapa_id: etapaDaB }).where('id', '=', despesaDaA).execute(),
+        db,
+      ),
+    ).rejects.toThrow(/lancamentos_etapa_da_obra/);
+  });
+
+  it('a despesa não aponta para a etapa de outra obra da mesma empresa', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('lancamentos')
+            .values({ ...lancamentoDeTeste(obraDaA), etapa_id: etapaDeOutraObraDaA })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/lancamentos_etapa_da_obra/);
+  });
+
+  it('receita com etapa é recusada pelo banco', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('lancamentos')
+            .values({
+              ...lancamentoDeTeste(obraDaA),
+              tipo: 'receita',
+              categoria: 'parcela_caixa',
+              etapa_id: etapaDaA,
+            })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/lancamentos_etapa_so_em_despesa/);
+  });
+
+  it('arquivar a etapa não tira a etapa das despesas que ela já tem', async () => {
+    const etapaDaDespesa = await comEmpresa(
+      ctxA,
+      async (trx) => {
+        const etapa = await trx
+          .insertInto('etapas')
+          .values(etapaNaObra(obraDaA, 'Reboco'))
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        const despesa = await trx
+          .insertInto('lancamentos')
+          .values({ ...lancamentoDeTeste(obraDaA), etapa_id: etapa.id })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await trx
+          .updateTable('etapas')
+          .set({ arquivada_em: sql<Date>`now()` })
+          .where('id', '=', etapa.id)
+          .execute();
+        const lida = await trx
+          .selectFrom('lancamentos')
+          .select('etapa_id')
+          .where('id', '=', despesa.id)
+          .executeTakeFirstOrThrow();
+        return { esperada: etapa.id, lida: lida.etapa_id };
+      },
+      db,
+    );
+    expect(etapaDaDespesa.lida).toBe(etapaDaDespesa.esperada);
+  });
+});
+
 describe('isolamento do diário de obra', () => {
   const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
   let registroDaB = '';

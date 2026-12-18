@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { exigirSessao } from '@/auth/exigir-sessao';
 import type { Obra, RegistroDoDiario } from '@/dominio/entidades';
 import { linhaDoTempo, type PaginaDaLinhaDoTempo } from '@/dominio/regras/diario';
+import { equipeParaRepetir } from '@/dominio/regras/equipe';
+import type { RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { dados } from '@/infra/dados';
 import { ehDataValida } from '@/lib/datas';
 
@@ -46,4 +48,81 @@ export async function carregarDiaRegistrado(
   const { obra, registro } = await carregarDia(obraId, data);
   if (!registro) notFound();
   return { obra, registro };
+}
+
+/** Alguém da equipe na lista do "Quem veio hoje". */
+export interface PessoaNoDia {
+  id: string;
+  nome: string;
+  funcao: string;
+}
+
+/** O que o "Quem veio hoje" precisa para abrir (#73). */
+export interface EquipeDoFormulario {
+  /** Quem está na equipe, mais quem foi tirada mas veio neste dia. */
+  pessoas: PessoaNoDia[];
+  marcados: string[];
+  avulsos: number;
+  /** Quem veio no último dia anterior com alguém marcado, só quem ainda está na equipe. */
+  ontem: string[];
+}
+
+async function equipeDoFormulario(
+  repos: RepositoriosDaEmpresa,
+  obraId: string,
+  data: string,
+  registro: RegistroDoDiario | undefined,
+): Promise<EquipeDoFormulario> {
+  const todas = await repos.equipe.listar({ comArquivadas: true });
+  const presencas = registro ? await repos.equipe.presencasDoRegistro(registro.id) : [];
+  const funcaoNoDia = new Map(presencas.map((p) => [p.pessoaId, p.funcao]));
+  const pessoas = todas
+    .filter((p) => p.arquivadaEm === null || funcaoNoDia.has(p.id))
+    .map((p) => ({ id: p.id, nome: p.nome, funcao: funcaoNoDia.get(p.id) ?? p.funcao }));
+  return {
+    pessoas,
+    marcados: presencas.map((p) => p.pessoaId),
+    avulsos: registro ? Math.max(0, registro.equipe - presencas.length) : 0,
+    ontem: await equipeParaRepetir(repos, obraId, data),
+  };
+}
+
+/** Para o formulário do dia: a obra ativa, o registro (se tiver) e a equipe. */
+export async function carregarFormularioDoDia(
+  obraId: string,
+  data: string,
+  { soRegistrado = false }: { soRegistrado?: boolean } = {},
+): Promise<{ obra: Obra; registro: RegistroDoDiario | undefined; equipe: EquipeDoFormulario }> {
+  if (!ehDataValida(data)) notFound();
+  const sessao = await exigirSessao();
+  const achado = await dados().naEmpresa(sessao, async (repos) => {
+    const obra = await repos.obras.buscar(obraId);
+    if (!obra || obra.arquivadaEm) return undefined;
+    const registro = await repos.diario.buscarPorData(obra.id, data);
+    if (soRegistrado && !registro) return undefined;
+    return { obra, registro, equipe: await equipeDoFormulario(repos, obra.id, data, registro) };
+  });
+  if (!achado) notFound();
+  return achado;
+}
+
+/** Quem esteve na obra no dia aberto, com a função do dia. */
+export async function carregarDiaAberto(
+  obraId: string,
+  data: string,
+): Promise<{ obra: Obra; registro: RegistroDoDiario; quem: { nome: string; funcao: string }[] }> {
+  if (!ehDataValida(data)) notFound();
+  const sessao = await exigirSessao();
+  const achado = await dados().naEmpresa(sessao, async (repos) => {
+    const obra = await repos.obras.buscar(obraId);
+    if (!obra || obra.arquivadaEm) return undefined;
+    const registro = await repos.diario.buscarPorData(obra.id, data);
+    if (!registro) return undefined;
+    const presencas = await repos.equipe.presencasDoRegistro(registro.id);
+    const nomes = new Map((await repos.equipe.listar({ comArquivadas: true })).map((p) => [p.id, p.nome]));
+    const quem = presencas.map((p) => ({ nome: nomes.get(p.pessoaId) ?? '', funcao: p.funcao }));
+    return { obra, registro, quem };
+  });
+  if (!achado) notFound();
+  return achado;
 }

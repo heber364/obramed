@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { IconeVoltar } from '@/app/icones';
+import { planoDaTela } from '@/app/planos/carregar';
+import { exigirSessao } from '@/auth/exigir-sessao';
+import { dados } from '@/infra/dados';
 import { deslocarMes, hojeEmSaoPaulo, mesDe, nomeDoMes, nomeDoMesMinusculo } from '@/lib/datas';
 import { buscarObraAtiva } from '../buscar-obra';
 import { GerarRelatorio, type OpcaoDePeriodo } from './gerar-relatorio';
@@ -10,6 +13,8 @@ import { GerarRelatorio, type OpcaoDePeriodo } from './gerar-relatorio';
 export default async function Relatorio({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const obra = await buscarObraAtiva(id);
+  const sessao = await exigirSessao();
+  const plano = await dados().naEmpresa(sessao, (repos) => planoDaTela(repos, obra.id));
   const hoje = hojeEmSaoPaulo();
   const mes = mesDe(hoje);
   const anterior = deslocarMes(mes, -1);
@@ -31,7 +36,12 @@ export default async function Relatorio({ params }: { params: Promise<{ id: stri
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
       </header>
-      <GerarRelatorio obraId={obra.id} opcoes={opcoes} hoje={hoje} />
+      <GerarRelatorio
+        obraId={obra.id}
+        opcoes={opcoes}
+        hoje={hoje}
+        plano={{ pro: plano.plano === 'pro', testeUsado: plano.testeUsado, podeAssinar: plano.podeAssinar }}
+      />
     </main>
   );
 }

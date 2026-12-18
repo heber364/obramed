@@ -113,3 +113,71 @@ describe('PDF do relatório financeiro', () => {
     expect(comprimido.bytes.length).toBeLessThan(solto.bytes.length);
   });
 });
+
+describe('PDF financeiro com despesa por etapa (issue 105)', () => {
+  function relatorioDoPro() {
+    const comEtapa = lancamentos(5).map((l, i) =>
+      l.tipo === 'despesa'
+        ? { ...l, etapaId: i === 1 ? null : 'e1', etapaNome: i === 1 ? null : 'Alvenaria' }
+        : l,
+    );
+    return montarRelatorio({
+      obra: { nome: 'Casa Teste' },
+      periodo: { rotulo: 'Dezembro 2026' },
+      totais: [{ tipo: 'despesa', categoria: 'material', quantidade: 4, totalCentavos: 40010 }],
+      lancamentos: comEtapa,
+      geradoEm: new Date('2026-12-17T00:40:00Z'),
+      despesasPorEtapa: [
+        {
+          etapaId: 'e1',
+          nome: 'Alvenaria',
+          arquivada: false,
+          quantidade: 3,
+          totalCentavos: 30009,
+          decimosDePercentual: 750,
+        },
+        {
+          etapaId: 'e0',
+          nome: 'Reboco',
+          arquivada: true,
+          quantidade: 0,
+          totalCentavos: 0,
+          decimosDePercentual: 0,
+        },
+        {
+          etapaId: null,
+          nome: 'Sem etapa',
+          arquivada: false,
+          quantidade: 1,
+          totalCentavos: 10001,
+          decimosDePercentual: 250,
+        },
+      ],
+    });
+  }
+
+  it('no Pro, traz "Investimento por etapa" na página 1 e a coluna Etapa na lista da página 2', async () => {
+    const pdf = await gerarPdfFinanceiro(relatorioDoPro(), { comprimir: false });
+    expect(pdf.paginas).toBe(2);
+    const textos = textosDoPdf(pdf.bytes);
+    for (const esperado of [
+      'Investimento por etapa',
+      'Alvenaria',
+      'Reboco (arquivada)',
+      'Sem etapa',
+      '75,0%',
+      'Receitas e lançamentos do período continuam na próxima página.',
+      'Etapa',
+      '—',
+      'Página 2 de 2',
+    ]) {
+      expect(textos, esperado).toContain(esperado);
+    }
+  });
+
+  it('no Grátis, sai como antes: sem a seção e sem a coluna', async () => {
+    const textos = textosDoPdf((await gerarPdfFinanceiro(relatorio(3), { comprimir: false })).bytes);
+    expect(textos).not.toContain('Investimento por etapa');
+    expect(textos).not.toContain('Etapa');
+  });
+});

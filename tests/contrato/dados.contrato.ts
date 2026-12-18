@@ -1280,6 +1280,15 @@ export function testarContratoDeDados(
         });
       });
 
+      it('quem criou a conta é o dono, e não tem papel em outra empresa', async () => {
+        const d = criar();
+        const a = await empresa(d);
+        const b = await empresa(d);
+        expect(await d.naEmpresa(a.ctx, (r) => r.membros.meuPapel())).toBe('dono');
+        const naOutra = { empresaId: b.conta.empresaId, usuarioId: a.conta.usuarioId };
+        expect(await d.naEmpresa(naOutra, (r) => r.membros.meuPapel())).toBeUndefined();
+      });
+
       it('no Grátis, a 4ª obra ativa é recusada com LimiteDoPlano', async () => {
         const d = criar();
         const { ctx } = await empresa(d);

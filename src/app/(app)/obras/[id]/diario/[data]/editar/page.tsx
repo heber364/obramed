@@ -7,7 +7,7 @@ import { diaDaLinha } from '../../textos';
 
 export default async function EditarDia({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;
-  const { obra, registro, equipe } = await carregarFormularioDoDia(id, data, { soRegistrado: true });
+  const { obra, registro, equipe, fotos } = await carregarFormularioDoDia(id, data, { soRegistrado: true });
   if (!registro) notFound();
   // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
   await exigirObraEditavel(obra.id);
@@ -18,6 +18,7 @@ export default async function EditarDia({ params }: { params: Promise<{ id: stri
       hoje={hojeEmSaoPaulo()}
       edicao={diaDaLinha(registro)}
       equipe={equipe}
+      fotos={fotos}
     />
   );
 }

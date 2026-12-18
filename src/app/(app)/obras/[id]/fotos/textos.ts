@@ -1,4 +1,6 @@
+import { FOTOS_POR_DIA } from '@/dominio/regras/fotos';
 import { horaEmSaoPaulo, hojeEmSaoPaulo, rotuloDoDia, semanaEDia } from '@/lib/datas';
+import type { ItemDaFila } from './fila-de-envio';
 
 // Textos e contas pequenas das telas de fotos (#13). Sem React, para testar.
 
@@ -122,4 +124,37 @@ export function textoDasRecusas(recusadas: number, aceitas: number): { titulo: s
   const detalhe =
     aceitas === 1 ? 'A outra foto está sendo enviada.' : `As outras ${aceitas} fotos estão sendo enviadas.`;
   return { titulo, detalhe };
+}
+
+/** O que os campos de arquivo oferecem: o navegador ainda confere pelo tipo, e o servidor pelos bytes. */
+export const TIPOS_ACEITOS = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
+
+/** Faixa sobre a miniatura enquanto a foto sobe. */
+export function faixaDoItem(item: ItemDaFila): string {
+  switch (item.estado) {
+    case 'fila':
+      return 'Na fila';
+    case 'preparando':
+      return 'Preparando…';
+    case 'enviando':
+      return `Enviando ${item.progresso}%`;
+    case 'falhou':
+      return 'Não enviou';
+  }
+}
+
+/** Contador do "Fotos do dia" (#72): "4 de 10". */
+export function contagemDoDia(n: number): string {
+  return `${n} de ${FOTOS_POR_DIA}`;
+}
+
+/** Motivo para as fotos que passaram do limite do dia. */
+export const DIA_CHEIO = `O dia já tem ${FOTOS_POR_DIA} fotos.`;
+
+/**
+ * Das fotos escolhidas, quantas cabem no dia: o limite menos as que já estão
+ * nele e as que ainda estão subindo.
+ */
+export function vagasNoDia(noDia: number, subindo: number): number {
+  return Math.max(0, FOTOS_POR_DIA - noDia - subindo);
 }

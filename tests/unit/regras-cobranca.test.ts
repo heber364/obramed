@@ -130,7 +130,7 @@ describe('pedido da página de pagamento (#79)', () => {
       valorEmCentavos: 7990,
       ciclo: 'mensal',
     });
-    expect(p.voltas.sucesso).toBe('https://obramed.teste/plano/voltar?pagamento=feito');
+    expect(p.voltas.sucesso).toBe('https://obramed.teste/plano/retorno?pagamento=feito');
   });
 
   it('sem teste: cartão ou Pix, cobrança hoje; anual R$ 799', () => {
@@ -144,7 +144,7 @@ describe('pedido da página de pagamento (#79)', () => {
   it('só devolve a pessoa para https (ou localhost em desenvolvimento)', () => {
     expect(() => pedidoDeCheckout('mensal', false, 'http://obramed.teste', agora)).toThrow();
     expect(pedidoDeCheckout('mensal', false, 'http://localhost:3000/x', agora).voltas.cancelado).toBe(
-      'http://localhost:3000/plano/voltar?pagamento=cancelado',
+      'http://localhost:3000/plano/retorno?pagamento=cancelado',
     );
   });
 });

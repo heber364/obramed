@@ -23,9 +23,9 @@ const pedido = {
   formas: ['cartao' as const, 'pix' as const],
   primeiraCobranca: '2026-12-18',
   voltas: {
-    sucesso: 'https://obramed.teste/plano/voltar?pagamento=feito',
-    cancelado: 'https://obramed.teste/plano/voltar?pagamento=cancelado',
-    expirado: 'https://obramed.teste/plano/voltar?pagamento=expirado',
+    sucesso: 'https://obramed.teste/plano/retorno?pagamento=feito',
+    cancelado: 'https://obramed.teste/plano/retorno?pagamento=cancelado',
+    expirado: 'https://obramed.teste/plano/retorno?pagamento=expirado',
   },
 };
 

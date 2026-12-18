@@ -88,9 +88,9 @@ export function pedidoDeCheckout(
     formas: comTeste ? ['cartao'] : ['cartao', 'pix'],
     primeiraCobranca: comTeste ? somarDias(hoje, DIAS_DE_TESTE) : hoje,
     voltas: {
-      sucesso: `${base}/plano/voltar?pagamento=feito`,
-      cancelado: `${base}/plano/voltar?pagamento=cancelado`,
-      expirado: `${base}/plano/voltar?pagamento=expirado`,
+      sucesso: `${base}/plano/retorno?pagamento=feito`,
+      cancelado: `${base}/plano/retorno?pagamento=cancelado`,
+      expirado: `${base}/plano/retorno?pagamento=expirado`,
     },
   };
 }

@@ -6,6 +6,10 @@ import type { Dados } from '@/dominio/repositorios';
 import { criarDadosEmMemoria } from '@/infra/memoria/dados-em-memoria';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 
+/** AAAA-MM-DD do dia anterior, em UTC (a data não tem hora). */
+const diaAnterior = (data: string) =>
+  new Date(Date.parse(`${data}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
 const estado = vi.hoisted(() => ({
   dados: undefined as unknown as Dados,
   sessao: undefined as unknown as { empresaId: string; usuarioId: string },
@@ -151,5 +155,45 @@ describe('cadastrar pessoa na equipe (#73)', () => {
       erros: { nome: 'Escreva o nome.' },
     });
     expect(await estado.dados.naEmpresa(estado.sessao, (r) => r.equipe.listar())).toEqual([]);
+  });
+});
+
+describe('salvar o dia com as fotos do formulário (#72)', () => {
+  const arquivo = (dataDoDiario: string) => ({
+    obraId,
+    chave: `f/${randomUUID()}`,
+    chaveMiniatura: `f/${randomUUID()}-m`,
+    tipo: 'image/jpeg' as const,
+    tipoMiniatura: 'image/jpeg' as const,
+    tamanho: 3000,
+    tamanhoMiniatura: 200,
+    largura: 2048,
+    altura: 1536,
+    dataDoDiario,
+  });
+
+  it('as fotos mostradas vão para o dia salvo, também com a data trocada', async () => {
+    const hoje = hojeEmSaoPaulo();
+    const ontem = diaAnterior(hoje);
+    const foto = await estado.dados.naEmpresa(estado.sessao, (r) => r.arquivos.criar(arquivo(hoje)));
+    await destinoDe(
+      salvarDia(
+        {},
+        formulario({ obraId, data: ontem, clima: 'sol', equipe: '2', servicos: 'Reboco', foto: foto!.id }),
+      ),
+    );
+    const lida = await estado.dados.naEmpresa(estado.sessao, (r) => r.arquivos.buscar(foto!.id));
+    expect(lida?.dataDoDiario).toBe(ontem);
+  });
+
+  it('id que não é de foto não impede salvar o dia', async () => {
+    const hoje = hojeEmSaoPaulo();
+    const destino = await destinoDe(
+      salvarDia(
+        {},
+        formulario({ obraId, data: hoje, clima: 'sol', equipe: '2', servicos: 'Reboco', foto: randomUUID() }),
+      ),
+    );
+    expect(destino).toBe(`/obras/${obraId}/diario?registrado=${hoje}`);
   });
 });

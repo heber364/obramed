@@ -1,32 +1,18 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type PointerEvent } from 'react';
-import {
-  IconeAvancar,
-  IconeCadeado,
-  IconeCamera,
-  IconeErro,
-  IconeFechar,
-  IconeGaleria,
-  IconeOk,
-  IconeVoltar,
-} from '@/app/icones';
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
+import { IconeCadeado, IconeCamera, IconeErro, IconeGaleria, IconeOk } from '@/app/icones';
 import { rotuloDoDia } from '@/lib/datas';
-import { apagarFoto } from './acoes';
-import {
-  FotoRecusada,
-  criarFilaDeEnvio,
-  type ItemDaFila,
-  type Preparada,
-  type RetratoDaFila,
-} from './fila-de-envio';
+import { criarFilaDeEnvio, type RetratoDaFila } from './fila-de-envio';
 import { reduzirFoto } from './reduzir';
+import { subirPara } from './subir';
+import { VisorDeFotos, type ControleDoVisor } from './visor-de-fotos';
 import {
+  TIPOS_ACEITOS,
   agruparPorDia,
-  descricaoParaApagar,
+  faixaDoItem,
   motivoDaRecusa,
-  quandoFoiEnviada,
   rotuloDaFoto,
   textoDasFalhas,
   textoDasRecusas,
@@ -35,57 +21,12 @@ import {
   type FotoDaTela,
 } from './textos';
 
-const TIPOS_ACEITOS = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
-
-/** Sobe a foto já reduzida para a rota da app, com o progresso do envio. */
-function subirPara(obraId: string) {
-  return (p: Preparada, aoProgredir: (percentual: number) => void) =>
-    new Promise<void>((ok, falha) => {
-      const corpo = new FormData();
-      corpo.append('foto', p.foto, 'foto.jpg');
-      corpo.append('miniatura', p.miniatura, 'miniatura.jpg');
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `/obras/${obraId}/fotos/enviar`);
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) aoProgredir(Math.round((e.loaded / e.total) * 100));
-      };
-      xhr.onerror = () => falha(new Error('Sem internet.'));
-      xhr.onload = () => {
-        if (xhr.status === 201) return ok();
-        let mensagem: string | undefined;
-        try {
-          const lido: unknown = JSON.parse(xhr.responseText);
-          if (lido && typeof lido === 'object' && 'erro' in lido && typeof lido.erro === 'string')
-            mensagem = lido.erro;
-        } catch {
-          // Sem JSON: provavelmente a sessão venceu e veio a tela de entrar.
-        }
-        if (xhr.status === 400) return falha(new FotoRecusada(mensagem ?? 'Não deu para ler essa foto.'));
-        falha(new Error(mensagem ?? 'Entre de novo para enviar.'));
-      };
-      xhr.send(corpo);
-    });
-}
-
 const SEM_FILA: RetratoDaFila = {
   itens: [],
   recusadas: [],
   total: 0,
   feitas: 0,
 };
-
-function faixaDoItem(item: ItemDaFila): string {
-  switch (item.estado) {
-    case 'fila':
-      return 'Na fila';
-    case 'preparando':
-      return 'Preparando…';
-    case 'enviando':
-      return `Enviando ${item.progresso}%`;
-    case 'falhou':
-      return 'Não enviou';
-  }
-}
 
 export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: string; fotos: FotoDaTela[] }) {
   const router = useRouter();
@@ -102,18 +43,8 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
 
   const camera = useRef<HTMLInputElement>(null);
   const galeria = useRef<HTMLInputElement>(null);
-  const visor = useRef<HTMLDialogElement>(null);
-  const confirmar = useRef<HTMLDialogElement>(null);
-  const cancelar = useRef<HTMLButtonElement>(null);
-  const fecharVisor = useRef<HTMLButtonElement>(null);
+  const visor = useRef<ControleDoVisor>(null);
   const miniaturas = useRef(new Map<string, HTMLButtonElement>());
-  const toqueInicial = useRef<number | undefined>(undefined);
-
-  const [aberta, setAberta] = useState<number>();
-  const [tentativaDaImagem, setTentativaDaImagem] = useState(0);
-  const [imagemFalhou, setImagemFalhou] = useState(false);
-  const [apagando, iniciarApagar] = useTransition();
-  const [falhaAoApagar, setFalhaAoApagar] = useState(false);
   const [apagada, setApagada] = useState(false);
 
   // Sair da página no meio do envio perde as fotos que faltam: o navegador avisa.
@@ -139,55 +70,12 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
   }
 
   function abrir(indice: number) {
-    setAberta(indice);
-    setTentativaDaImagem(0);
-    setImagemFalhou(false);
     setApagada(false);
-    visor.current?.showModal();
-    fecharVisor.current?.focus();
-  }
-
-  function trocar(passo: 1 | -1) {
-    if (aberta === undefined || fotos.length === 0) return;
-    setAberta((aberta + passo + fotos.length) % fotos.length);
-    setTentativaDaImagem(0);
-    setImagemFalhou(false);
-  }
-
-  function aoFecharVisor() {
-    const foto = aberta === undefined ? undefined : fotos[aberta];
-    setAberta(undefined);
-    if (foto) miniaturas.current.get(foto.id)?.focus();
-  }
-
-  function aoSoltar(e: PointerEvent) {
-    const inicio = toqueInicial.current;
-    toqueInicial.current = undefined;
-    if (inicio === undefined) return;
-    const dx = e.clientX - inicio;
-    if (Math.abs(dx) > 50) trocar(dx < 0 ? 1 : -1);
-  }
-
-  function confirmarApagar() {
-    const foto = aberta === undefined ? undefined : fotos[aberta];
-    if (!foto) return;
-    setFalhaAoApagar(false);
-    iniciarApagar(async () => {
-      try {
-        const r = await apagarFoto(obraId, foto.id);
-        if (!r.ok) return setFalhaAoApagar(true);
-        confirmar.current?.close();
-        visor.current?.close();
-        setApagada(true);
-      } catch {
-        setFalhaAoApagar(true);
-      }
-    });
+    visor.current?.abrir(indice);
   }
 
   const grupos = agruparPorDia(fotos, hoje);
   const indicePorId = new Map(fotos.map((f, i) => [f.id, i]));
-  const atual = aberta === undefined ? undefined : fotos[aberta];
   const falhas = envio.itens.filter((i) => i.estado === 'falhou');
   const vazia = fotos.length === 0 && envio.itens.length === 0;
   const recusa = textoDasRecusas(envio.recusadas.length, envio.total);
@@ -354,143 +242,13 @@ export function FotosDaObra({ obraId, hoje, fotos }: { obraId: string; hoje: str
         </button>
       </div>
 
-      <dialog
+      <VisorDeFotos
         ref={visor}
-        className="visor"
-        aria-label={atual ? `Foto ${(aberta ?? 0) + 1} de ${fotos.length}` : 'Foto'}
-        onClose={aoFecharVisor}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowRight') trocar(1);
-          else if (e.key === 'ArrowLeft') trocar(-1);
-        }}
-      >
-        <div className="visor__topo">
-          <button
-            ref={fecharVisor}
-            type="button"
-            className="botao-icone"
-            aria-label="Fechar"
-            onClick={() => visor.current?.close()}
-          >
-            <IconeFechar />
-          </button>
-          <p className="visor__contador">
-            {(aberta ?? 0) + 1} de {fotos.length}
-          </p>
-        </div>
-
-        <div
-          className="visor__palco"
-          onPointerDown={(e) => {
-            toqueInicial.current = e.clientX;
-          }}
-          onPointerUp={aoSoltar}
-          onPointerCancel={() => {
-            toqueInicial.current = undefined;
-          }}
-        >
-          {fotos.length > 1 && (
-            <button
-              type="button"
-              className="botao-icone visor__seta"
-              aria-label="Anterior"
-              onClick={() => trocar(-1)}
-            >
-              <IconeVoltar />
-            </button>
-          )}
-          {atual &&
-            (imagemFalhou ? (
-              <div className="visor__falhou">
-                <p className="aviso__titulo">Não deu para abrir a foto</p>
-                <p>Pode ser a internet. Toque para abrir de novo.</p>
-                <button
-                  type="button"
-                  className="botao botao--secundario"
-                  onClick={() => {
-                    setImagemFalhou(false);
-                    setTentativaDaImagem((t) => t + 1);
-                  }}
-                >
-                  Abrir de novo
-                </button>
-              </div>
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element -- rota da app com sessão, sem otimização
-              <img
-                key={`${atual.id}-${tentativaDaImagem}`}
-                className="visor__foto"
-                src={`/fotos/${atual.id}${tentativaDaImagem > 0 ? `?de-novo=${tentativaDaImagem}` : ''}`}
-                alt={quandoFoiEnviada(atual)}
-                onError={() => {
-                  // Tenta de novo uma vez sozinho antes de mostrar a falha.
-                  if (tentativaDaImagem === 0) setTentativaDaImagem(1);
-                  else setImagemFalhou(true);
-                }}
-              />
-            ))}
-          {fotos.length > 1 && (
-            <button
-              type="button"
-              className="botao-icone visor__seta"
-              aria-label="Próxima"
-              onClick={() => trocar(1)}
-            >
-              <IconeAvancar />
-            </button>
-          )}
-        </div>
-
-        {atual && (
-          <div className="visor__rodape">
-            <p>{quandoFoiEnviada(atual)}</p>
-            {atual.criadoPorNome && <p>Enviada por {atual.criadoPorNome}</p>}
-            <button
-              type="button"
-              className="botao visor__apagar"
-              onClick={() => {
-                setFalhaAoApagar(false);
-                confirmar.current?.showModal();
-                cancelar.current?.focus();
-              }}
-            >
-              Apagar foto
-            </button>
-          </div>
-        )}
-
-        <dialog ref={confirmar} className="dialogo" aria-labelledby="apagar-foto-titulo">
-          <div className="pilha">
-            <h2 id="apagar-foto-titulo">Apagar esta foto?</h2>
-            {atual && <p>{descricaoParaApagar(atual)}</p>}
-            <p>Ela sai da obra, do diário e do link do dono. Não dá para desfazer.</p>
-            {falhaAoApagar && (
-              <div className="aviso aviso--erro" role="alert">
-                <IconeErro />
-                <p>Não deu para apagar. Tente de novo.</p>
-              </div>
-            )}
-            <button
-              type="button"
-              className="botao botao--perigo"
-              disabled={apagando}
-              aria-busy={apagando || undefined}
-              onClick={confirmarApagar}
-            >
-              {apagando ? 'Apagando…' : 'Apagar foto'}
-            </button>
-            <button
-              ref={cancelar}
-              type="button"
-              className="botao botao--secundario"
-              disabled={apagando}
-              onClick={() => confirmar.current?.close()}
-            >
-              Cancelar
-            </button>
-          </div>
-        </dialog>
-      </dialog>
+        obraId={obraId}
+        fotos={fotos}
+        aoFechar={(foto) => foto && miniaturas.current.get(foto.id)?.focus()}
+        aoApagar={() => setApagada(true)}
+      />
     </div>
   );
 }

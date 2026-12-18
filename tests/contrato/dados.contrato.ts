@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import type {
+  Arquivo,
   NovoArquivo,
   NovoLancamento,
   NovoRegistroDoDiario,
@@ -747,7 +748,7 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         return { a, ctxA, ctxB, obra, outra, obraDaB };
       }
 
-      const foto = (obraId: string, tamanho = 1000): NovoArquivo => {
+      const foto = (obraId: string, tamanho = 1000, dataDoDiario = hojeEmSaoPaulo()): NovoArquivo => {
         const chave = `f/${randomBytes(32).toString('base64url')}`;
         return {
           obraId,
@@ -759,6 +760,7 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
           tamanhoMiniatura: 100,
           largura: 1600,
           altura: 1200,
+          dataDoDiario,
         };
       };
 
@@ -784,6 +786,39 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(outra.id)));
         const lista = await d.naEmpresa(ctxA, (r) => r.arquivos.listar(obra.id));
         expect(lista.map((f) => f.id)).toEqual([segunda!.id, primeira!.id]);
+      });
+
+      it('guarda o dia do diário da foto e lista as fotos de um dia (#72)', async () => {
+        const d = criar();
+        const { ctxA, obra, outra } = await obraComDuasEmpresas(d);
+        const deOntem = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obra.id, 1000, '2026-12-10')));
+        const deHoje = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obra.id, 1000, '2026-12-11')));
+        const outraDeOntem = await d.naEmpresa(ctxA, (r) =>
+          r.arquivos.criar(foto(obra.id, 1000, '2026-12-10')),
+        );
+        await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(outra.id, 1000, '2026-12-10')));
+        expect(deOntem?.dataDoDiario).toBe('2026-12-10');
+        const doDia = await d.naEmpresa(ctxA, (r) => r.arquivos.listarDoDia(obra.id, '2026-12-10'));
+        expect(doDia.map((f) => f.id)).toEqual([outraDeOntem!.id, deOntem!.id]);
+        // A lista da obra vai do dia do diário mais novo para o mais antigo,
+        // mesmo que a foto de ontem tenha sido enviada depois.
+        const lista = await d.naEmpresa(ctxA, (r) => r.arquivos.listar(obra.id));
+        expect(lista.map((f) => f.id)).toEqual([deHoje!.id, outraDeOntem!.id, deOntem!.id]);
+      });
+
+      it('move a foto para outro dia, e outra empresa não move (#72)', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra } = await obraComDuasEmpresas(d);
+        const f = await d.naEmpresa(ctxA, (r) => r.arquivos.criar(foto(obra.id, 1000, '2026-12-11')));
+        expect(await d.naEmpresa(ctxB, (r) => r.arquivos.moverParaODia(f!.id, '2026-12-01'))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.moverParaODia(f!.id, '2026-12-10'))).toBe(true);
+        expect((await d.naEmpresa(ctxA, (r) => r.arquivos.buscar(f!.id)))?.dataDoDiario).toBe('2026-12-10');
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.listarDoDia(obra.id, '2026-12-11'))).toEqual([]);
+        expect(await d.naEmpresa(ctxB, (r) => r.arquivos.listarDoDia(obra.id, '2026-12-10'))).toEqual([]);
+        await d.naEmpresa(ctxA, (r) => r.arquivos.excluir(f!.id));
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.moverParaODia(f!.id, '2026-12-09'))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.moverParaODia('x', '2026-12-09'))).toBe(false);
+        expect(await d.naEmpresa(ctxA, (r) => r.arquivos.listarDoDia(obra.id, "x' or '1'='1"))).toEqual([]);
       });
 
       it('foto excluída some da lista e da busca, e não exclui duas vezes', async () => {
@@ -865,7 +900,7 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         equipe: 6,
         servicos: 'Concretagem da laje do 2º andar',
       });
-      const foto = (obraId: string): NovoArquivo => {
+      const foto = (obraId: string, dataDoDiario = hojeEmSaoPaulo()): NovoArquivo => {
         const chave = `f/${randomBytes(32).toString('base64url')}`;
         return {
           obraId,
@@ -877,6 +912,7 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
           tamanhoMiniatura: 100,
           largura: 1600,
           altura: 1200,
+          dataDoDiario,
         };
       };
 
@@ -943,6 +979,7 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         const d = criar();
         const { a, ctxA, obra } = await cenario(d);
         const token = hash();
+        let fotoDeOntem: Arquivo | undefined;
         const fotoDeHoje = await d.naEmpresa(ctxA, async (r) => {
           await r.lancamentos.criar(despesa(obra.id, { valorCentavos: 100_00 }));
           const excluir = await r.lancamentos.criar(despesa(obra.id, { valorCentavos: 50_00 }));
@@ -960,6 +997,8 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
             ])) ?? [];
           await r.etapas.atualizarAndamento(fundacao!.id, 100);
           for (let n = 0; n < 11; n++) await r.diario.criar(dia(obra.id, diaAtras(n)));
+          // Foto de ontem enviada hoje (#72): aparece no dia de ontem, não no de hoje.
+          fotoDeOntem = await r.arquivos.criar(foto(obra.id, diaAtras(1)));
           return r.arquivos.criar(foto(obra.id));
         });
         await d.naEmpresa(ctxA, (r) => r.linksDoDono.gerar(obra.id, token, emDias(90)));
@@ -982,6 +1021,7 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
           servicos: 'Concretagem da laje do 2º andar',
           fotos: [fotoDeHoje!.id],
         });
+        expect(pagina?.dias[1]?.fotos).toEqual([fotoDeOntem!.id]);
         const json = JSON.stringify(pagina);
         for (const segredo of ['Rua Secreta', 'Cimento', a.nome, a.usuarioId, obra.id])
           expect(json).not.toContain(segredo);

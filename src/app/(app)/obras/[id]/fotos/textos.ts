@@ -8,6 +8,8 @@ export interface FotoDaTela {
   /** Instante do envio, ISO. */
   criadoEm: string;
   criadoPorNome: string | null;
+  /** AAAA-MM-DD: o dia do diário a que a foto pertence (#72). */
+  dataDoDiario: string;
 }
 
 export interface GrupoDeFotos {
@@ -17,11 +19,14 @@ export interface GrupoDeFotos {
   fotos: FotoDaTela[];
 }
 
-/** Agrupa por dia do envio em São Paulo, na ordem que veio (mais nova em cima). */
+/**
+ * Agrupa pelo dia do diário de cada foto (#72), na ordem que veio: o
+ * repositório já ordena do dia mais novo para o mais antigo.
+ */
 export function agruparPorDia(fotos: FotoDaTela[], hoje: string): GrupoDeFotos[] {
   const grupos: GrupoDeFotos[] = [];
   for (const foto of fotos) {
-    const data = hojeEmSaoPaulo(new Date(foto.criadoEm));
+    const data = foto.dataDoDiario;
     let grupo = grupos.at(-1);
     if (grupo?.data !== data) {
       grupo = { data, rotulo: rotuloDoDia(data, hoje), fotos: [] };
@@ -36,11 +41,15 @@ export function totalDeFotos(n: number): string {
   return n === 1 ? '1 foto' : `${n} fotos`;
 }
 
-/** Texto alternativo e nome do link: "Foto 3 de 16/12, 09h24". */
+/**
+ * Texto alternativo e nome do link: "Foto 3 de 16/12, 09h24". A data é a do
+ * dia do diário; a hora, a do envio, só quando o envio foi no mesmo dia.
+ */
 export function rotuloDaFoto(posicaoNoDia: number, foto: FotoDaTela): string {
   const instante = new Date(foto.criadoEm);
-  const data = hojeEmSaoPaulo(instante);
-  return `Foto ${posicaoNoDia} de ${data.slice(8, 10)}/${data.slice(5, 7)}, ${horaEmSaoPaulo(instante)}`;
+  const data = foto.dataDoDiario;
+  const dia = `Foto ${posicaoNoDia} de ${data.slice(8, 10)}/${data.slice(5, 7)}`;
+  return hojeEmSaoPaulo(instante) === data ? `${dia}, ${horaEmSaoPaulo(instante)}` : dia;
 }
 
 /** Rodapé do visualizador: "Terça, 16/12 · 09h24". */

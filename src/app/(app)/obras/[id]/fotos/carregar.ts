@@ -6,7 +6,12 @@ import { dados } from '@/infra/dados';
 import type { FotoDaTela } from './textos';
 
 export function fotoDaTela(a: Arquivo): FotoDaTela {
-  return { id: a.id, criadoEm: a.criadoEm.toISOString(), criadoPorNome: a.criadoPorNome };
+  return {
+    id: a.id,
+    criadoEm: a.criadoEm.toISOString(),
+    criadoPorNome: a.criadoPorNome,
+    dataDoDiario: a.dataDoDiario,
+  };
 }
 
 /** A obra ativa e as fotos dela, numa transação só. Obra fora da empresa: não encontrada. */

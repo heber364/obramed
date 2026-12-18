@@ -519,6 +519,195 @@ describe('isolamento do diário de obra', () => {
   });
 });
 
+describe('isolamento da equipe e de quem veio no dia (#73)', () => {
+  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  let pessoaDaA = '';
+  let pessoaDaB = '';
+  let registroDaA = '';
+  let registroDaB = '';
+
+  async function registro(ctx: typeof ctxA, obraId: string): Promise<string> {
+    return (
+      await comEmpresa(
+        ctx,
+        (trx) =>
+          trx
+            .insertInto('diario_registros')
+            .values({ obra_id: obraId, data: '2026-11-20', clima: 'sol', equipe: 1, servicos: 'Reboco' })
+            .returning('id')
+            .executeTakeFirstOrThrow(),
+        db,
+      )
+    ).id;
+  }
+
+  async function pessoa(ctx: typeof ctxA, nome: string): Promise<string> {
+    return (
+      await comEmpresa(
+        ctx,
+        (trx) =>
+          trx
+            .insertInto('equipe_pessoas')
+            .values({ nome, funcao: 'Pedreiro' })
+            .returning('id')
+            .executeTakeFirstOrThrow(),
+        db,
+      )
+    ).id;
+  }
+
+  beforeAll(async () => {
+    pessoaDaA = await pessoa(ctxA, 'Pessoa da A');
+    pessoaDaB = await pessoa(ctxB, 'Pessoa da B');
+    registroDaA = await registro(ctxA, obraDaA);
+    registroDaB = await registro(ctxB, obraDaB);
+    await comEmpresa(
+      ctxB,
+      (trx) =>
+        trx
+          .insertInto('diario_presencas')
+          .values({ registro_id: registroDaB, pessoa_id: pessoaDaB, funcao: 'Pedreiro' })
+          .execute(),
+      db,
+    );
+  });
+
+  it('sem empresa definida, não aparece ninguém', async () => {
+    expect(await db.selectFrom('equipe_pessoas').selectAll().execute()).toHaveLength(0);
+    expect(await db.selectFrom('diario_presencas').selectAll().execute()).toHaveLength(0);
+  });
+
+  it('a empresa A não vê a equipe nem quem veio na B, mesmo sem WHERE e pelo id', async () => {
+    const vistos = await comEmpresa(
+      ctxA,
+      async (trx) => ({
+        pessoas: await trx.selectFrom('equipe_pessoas').selectAll().execute(),
+        presencas: await trx.selectFrom('diario_presencas').selectAll().execute(),
+      }),
+      db,
+    );
+    expect(vistos.pessoas.every((p) => p.empresa_id === empresaA)).toBe(true);
+    expect(vistos.pessoas.some((p) => p.id === pessoaDaB)).toBe(false);
+    expect(vistos.presencas.some((p) => p.registro_id === registroDaB)).toBe(false);
+  });
+
+  it('a empresa A não cadastra em nome da B, nem marca a pessoa da B ou no dia da B', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx.insertInto('equipe_pessoas').values({ nome: 'X', funcao: 'Y', empresa_id: empresaB }).execute(),
+        db,
+      ),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('diario_presencas')
+            .values({ registro_id: registroDaA, pessoa_id: pessoaDaB, funcao: 'Pedreiro' })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/diario_presencas_pessoa_da_empresa/);
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('diario_presencas')
+            .values({ registro_id: registroDaB, pessoa_id: pessoaDaA, funcao: 'Pedreiro' })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/diario_presencas_registro_da_empresa/);
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .insertInto('diario_presencas')
+            .values({
+              registro_id: registroDaB,
+              pessoa_id: pessoaDaB,
+              funcao: 'Pedreiro',
+              empresa_id: empresaB,
+            })
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it('a empresa A não altera, não tira da equipe e não apaga quem veio na B', async () => {
+    const r = await comEmpresa(
+      ctxA,
+      async (trx) => ({
+        alterou: await trx
+          .updateTable('equipe_pessoas')
+          .set({ nome: 'Trocado', arquivada_em: new Date() })
+          .where('id', '=', pessoaDaB)
+          .executeTakeFirst(),
+        apagou: await trx
+          .deleteFrom('diario_presencas')
+          .where('registro_id', '=', registroDaB)
+          .executeTakeFirst(),
+      }),
+      db,
+    );
+    expect(r.alterou.numUpdatedRows).toBe(0n);
+    expect(r.apagou.numDeletedRows).toBe(0n);
+    const daB = await comEmpresa(
+      ctxB,
+      async (trx) => ({
+        pessoa: await trx
+          .selectFrom('equipe_pessoas')
+          .selectAll()
+          .where('id', '=', pessoaDaB)
+          .executeTakeFirst(),
+        presencas: await trx.selectFrom('diario_presencas').selectAll().execute(),
+      }),
+      db,
+    );
+    expect(daB.pessoa).toMatchObject({ nome: 'Pessoa da B', arquivada_em: null });
+    expect(daB.presencas).toHaveLength(1);
+  });
+
+  it('a empresa A não move a própria pessoa para a B', async () => {
+    await expect(
+      comEmpresa(
+        ctxA,
+        (trx) =>
+          trx
+            .updateTable('equipe_pessoas')
+            .set({ empresa_id: empresaB } as never)
+            .execute(),
+        db,
+      ),
+    ).rejects.toThrow(/permission denied|row-level security/);
+  });
+
+  it('a aplicação não apaga pessoa da equipe, nem a própria: tirar da equipe é arquivar', async () => {
+    await expect(
+      comEmpresa(ctxB, (trx) => trx.deleteFrom('equipe_pessoas').where('id', '=', pessoaDaB).execute(), db),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('nome e função vazios ou longos são recusados pelo banco', async () => {
+    for (const valores of [
+      { nome: '', funcao: 'Pedreiro' },
+      { nome: '   ', funcao: 'Pedreiro' },
+      { nome: 'a'.repeat(81), funcao: 'Pedreiro' },
+      { nome: 'Ana', funcao: '' },
+      { nome: 'Ana', funcao: 'f'.repeat(61) },
+    ])
+      await expect(
+        comEmpresa(ctxA, (trx) => trx.insertInto('equipe_pessoas').values(valores).execute(), db),
+      ).rejects.toThrow(/check constraint/);
+  });
+});
+
 describe('regras do banco que protegem features futuras', () => {
   it('o login da aplicação não é superusuário, não tem BYPASSRLS e não é dono de tabelas', async () => {
     const papel = await sql<{ rolsuper: boolean; rolbypassrls: boolean }>`

@@ -85,6 +85,9 @@ const diaSchema = z.object({
   clima: z.enum(['sol', 'nublado', 'chuva', 'chuva_forte']),
   equipe: z.number().int().min(0),
   servicos: z.string(),
+  // Só função e quantidade (#73). Sem default: se faltar, a função do banco
+  // está velha e a página não deve sair pela metade.
+  funcoes: z.array(z.object({ funcao: z.string(), quantidade: z.number().int().min(1) })),
   fotos: z.array(z.string().regex(UUID)),
 });
 

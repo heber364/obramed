@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { IconeEquipe } from '@/app/icones';
 import { IconeDoClima } from '@/app/(app)/obras/[id]/diario/icone-do-clima';
 import type { DiaDoLink } from '@/dominio/entidades';
+import { textoDasFuncoes } from '@/dominio/regras/funcoes-do-dia';
 import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
@@ -136,6 +137,9 @@ function DiaPublico({ dia, hoje, base }: { dia: DiaDoLink; hoje: string; base: s
           {dia.equipe === 0 ? 'Ninguém na obra' : `${textoDaEquipe(dia.equipe)} na obra`}
         </span>
       </p>
+      {dia.funcoes.length > 0 && (
+        <p className="dia-publico__funcoes">{textoDasFuncoes(dia.funcoes, dia.equipe)}</p>
+      )}
       <p className="dia-publico__servicos">{dia.servicos}</p>
       {dia.fotos.length > 0 && (
         <ul className="dia-publico__fotos lista-limpa">

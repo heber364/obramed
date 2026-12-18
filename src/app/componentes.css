@@ -2243,6 +2243,12 @@ body:has(.pagina-publica) {
   gap: var(--espaco-1);
 }
 
+.dia-publico__funcoes {
+  margin: 0;
+  font-size: var(--fonte-tamanho-pequeno);
+  color: var(--cor-texto-suave);
+}
+
 .dia-publico__servicos {
   margin: 0;
   white-space: pre-line;
@@ -2693,4 +2699,119 @@ body:has(.pagina-publica) {
 /* Dois botões um embaixo do outro: "Salvar pessoa" e "Salvar e adicionar outra". */
 .barra-acoes--empilhada {
   grid-auto-flow: row;
+}
+
+/* "Quem veio hoje" no formulário do dia (#73). */
+.quem-veio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-2);
+}
+
+.quem-veio__topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--espaco-3);
+}
+
+.quem-veio__topo h2 {
+  margin: 0;
+}
+
+.quem-veio__total {
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-grande);
+  font-weight: var(--fonte-peso-titulo);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+
+.quem-veio__ontem {
+  justify-content: flex-start;
+  box-shadow: none;
+}
+
+.quem-veio__lista {
+  display: grid;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quem-veio__pessoa {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-principal);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  cursor: pointer;
+}
+
+.quem-veio__pessoa:has(input:checked) {
+  background: var(--cor-destaque-suave);
+}
+
+.quem-veio__pessoa input {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--cor-tinta);
+}
+
+.quem-veio__avulsos {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3);
+  border: var(--borda-grossa) dashed var(--cor-borda);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+}
+
+.quem-veio__avulsos p {
+  margin: 0;
+}
+
+.quem-veio__convite {
+  display: grid;
+  gap: var(--espaco-3);
+}
+
+.quem-veio__convite p {
+  margin: 0;
+}
+
+.quem-veio__editar {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-de-toque);
+  color: var(--cor-texto);
+  font-weight: var(--fonte-peso-forte);
+}
+
+/* "Quem esteve na obra" no dia aberto. */
+.quem-esteve {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--borda-grossa) solid var(--cor-borda-forte);
+}
+
+.quem-esteve li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  padding-block: var(--espaco-2);
+  border-bottom: var(--borda-fina) solid var(--cor-divisoria);
+}
+
+.quem-esteve span {
+  color: var(--cor-texto-suave);
+  text-align: right;
 }

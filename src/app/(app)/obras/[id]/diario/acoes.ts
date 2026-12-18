@@ -10,10 +10,17 @@ import {
   registrarNoDiario,
   registroDaObraAtiva,
 } from '@/dominio/regras/diario';
+import { salvarQuemVeio } from '@/dominio/regras/equipe';
 import { dados } from '@/infra/dados';
 import { diaEMes, ehDataValida, hojeEmSaoPaulo } from '@/lib/datas';
 import { diaDaLinha, type DiaDaLinha } from './textos';
-import { lerFormularioDoDia, MENSAGENS_DO_DIARIO, resumoDosErros, type ErrosDoDia } from './validacao';
+import {
+  lerFormularioDoDia,
+  lerQuemVeio,
+  MENSAGENS_DO_DIARIO,
+  resumoDosErros,
+  type ErrosDoDia,
+} from './validacao';
 
 // Ações do diário de obra (#14). Mesmo padrão das outras features:
 // 1. exigirSessao()  2. validar com zod  3. ler/gravar só por
@@ -30,6 +37,11 @@ export interface EstadoDoDia {
 }
 
 const idSchema = z.uuid();
+
+/** Alguém marcado saiu da equipe enquanto a tela estava aberta: desfaz o dia todo. */
+class QuemVeioMudou extends Error {}
+
+const QUEM_VEIO_MUDOU = 'A equipe mudou enquanto você preenchia. Confira quem veio e salve de novo.';
 const SEM_OBRA = 'Essa obra não está mais aqui.';
 
 function avisoDeDiaRegistrado(data: string): EstadoDoDia {
@@ -50,13 +62,29 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
   if (dataOriginal !== undefined && !ehDataValida(dataOriginal)) return { erro: SEM_OBRA };
   const lido = lerFormularioDoDia(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
+  // Com o "Quem veio hoje" (#73), o número da equipe é marcados + avulsos.
+  const quem = form.get('quem_veio') === '1' ? lerQuemVeio(form) : undefined;
+  if (quem && !quem.ok) return { erro: quem.erro, erros: { equipe: quem.erro } };
+  const dia = quem ? { ...lido.dia, equipe: quem.quem.pessoaIds.length + quem.quem.avulsos } : lido.dia;
 
   const hoje = hojeEmSaoPaulo();
-  const resultado = await dados().naEmpresa(sessao, (repos) =>
-    dataOriginal === undefined
-      ? registrarNoDiario(repos, { obraId: obraId.data, ...lido.dia }, hoje)
-      : editarNoDiario(repos, obraId.data, dataOriginal, lido.dia, hoje),
-  );
+  let resultado;
+  try {
+    resultado = await dados().naEmpresa(sessao, async (repos) => {
+      const salvo =
+        dataOriginal === undefined
+          ? await registrarNoDiario(repos, { obraId: obraId.data, ...dia }, hoje)
+          : await editarNoDiario(repos, obraId.data, dataOriginal, dia, hoje);
+      if (salvo.situacao === 'salvo' && quem) {
+        const r = await salvarQuemVeio(repos, obraId.data, salvo.registro.data, quem.quem);
+        if (r !== 'salva') throw new QuemVeioMudou();
+      }
+      return salvo;
+    });
+  } catch (erro) {
+    if (erro instanceof QuemVeioMudou) return { erro: QUEM_VEIO_MUDOU, erros: { equipe: QUEM_VEIO_MUDOU } };
+    throw erro;
+  }
 
   switch (resultado.situacao) {
     case 'sem_obra':

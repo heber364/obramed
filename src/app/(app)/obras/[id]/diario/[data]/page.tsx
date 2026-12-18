@@ -2,13 +2,14 @@ import Link from 'next/link';
 import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icones';
 import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
 import { rotuloCurtoDoDia } from '@/lib/datas';
-import { carregarDiaRegistrado } from '../carregar';
+import { carregarDiaAberto } from '../carregar';
 import { IconeDoClima } from '../icone-do-clima';
-import { rodapeDoDia } from '../textos';
+import { rodapeDoDia, semCadastro } from '../textos';
 
 export default async function DiaDoDiario({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;
-  const { obra, registro } = await carregarDiaRegistrado(id, data);
+  const { obra, registro, quem } = await carregarDiaAberto(id, data);
+  const avulsos = Math.max(0, registro.equipe - quem.length);
 
   return (
     <main>
@@ -39,6 +40,28 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
             </p>
           </section>
         </div>
+
+        {quem.length > 0 && (
+          <section className="pilha pilha--estreita" aria-labelledby="dia-quem">
+            <h2 id="dia-quem" className="grupo-dia__titulo">
+              Quem esteve na obra
+            </h2>
+            <ul className="quem-esteve">
+              {quem.map((p, i) => (
+                <li key={i}>
+                  <strong>{p.nome}</strong>
+                  <span>{p.funcao}</span>
+                </li>
+              ))}
+              {avulsos > 0 && (
+                <li>
+                  <strong>{semCadastro(avulsos)}</strong>
+                  <span>{avulsos === 1 ? 'avulso' : 'avulsos'}</span>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
 
         <section className="pilha pilha--estreita" aria-labelledby="dia-feito">
           <h2 id="dia-feito" className="grupo-dia__titulo">

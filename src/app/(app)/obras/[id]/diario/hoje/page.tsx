@@ -1,5 +1,5 @@
 import { hojeEmSaoPaulo } from '@/lib/datas';
-import { carregarDia } from '../carregar';
+import { carregarFormularioDoDia } from '../carregar';
 import { FormularioDoDia } from '../formulario-do-dia';
 import { diaDaLinha } from '../textos';
 
@@ -7,12 +7,13 @@ import { diaDaLinha } from '../textos';
 export default async function DiaDeHoje({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const hoje = hojeEmSaoPaulo();
-  const { obra, registro } = await carregarDia(id, hoje);
+  const { obra, registro, equipe } = await carregarFormularioDoDia(id, hoje);
   return (
     <FormularioDoDia
       obraId={obra.id}
       obraNome={obra.nome}
       hoje={hoje}
+      equipe={equipe}
       {...(registro && { edicao: diaDaLinha(registro) })}
     />
   );

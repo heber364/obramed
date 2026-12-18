@@ -96,3 +96,21 @@ export function avisoDeLetras(texto: string): string {
 export function palavraDaEquipe(texto: string): string {
   return texto === '1' ? 'pessoa' : 'pessoas';
 }
+
+/** "6 na obra" no topo do "Quem veio hoje". */
+export function totalNaObra(total: number): string {
+  return `${total} na obra`;
+}
+
+/**
+ * Total do dia: marcados + avulsos, sem passar de 999. Vazio nos avulsos
+ * conta 0 enquanto digita.
+ */
+export function totalDoDia(marcados: number, avulsos: string): number {
+  return Math.min(marcados + Number(equipeDigitada(avulsos) || '0'), EQUIPE_MAXIMA);
+}
+
+/** "1 sem cadastro" na lista de quem esteve na obra. */
+export function semCadastro(n: number): string {
+  return `${n} sem cadastro`;
+}

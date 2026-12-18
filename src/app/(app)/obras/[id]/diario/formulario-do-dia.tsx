@@ -3,22 +3,16 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { IconeAlerta, IconeErro, IconeFechar, IconeMais, IconeMenos, IconeVoltar } from '@/app/icones';
+import { IconeAlerta, IconeErro, IconeFechar, IconeVoltar } from '@/app/icones';
 import type { Clima } from '@/dominio/entidades';
 import { CLIMAS, SERVICOS_MAXIMO } from '@/dominio/regras/diario';
 import { diaEMes } from '@/lib/datas';
 import { diaTemRegistro, salvarDia, type EstadoDoDia } from './acoes';
 import { CampoDaData } from './campo-da-data';
+import type { EquipeDoFormulario } from './carregar';
 import { IconeDoClima } from './icone-do-clima';
-import {
-  avisoDeLetras,
-  climaPelaTecla,
-  contagemDeLetras,
-  equipeDigitada,
-  equipeMaisUm,
-  palavraDaEquipe,
-  type DiaDaLinha,
-} from './textos';
+import { QuemVeioHoje } from './quem-veio-hoje';
+import { avisoDeLetras, climaPelaTecla, contagemDeLetras, type DiaDaLinha } from './textos';
 
 interface Estado extends EstadoDoDia {
   /** Não chegou ao servidor ou o servidor falhou. O que foi digitado continua. */
@@ -30,7 +24,7 @@ const FALHA = 'Não deu para salvar. Nada se perdeu. Tente de novo.';
 
 /**
  * Formulário do dia (#14). Sem `edicao`, registra um dia novo; com ela, edita
- * o registro daquele dia. Todos os campos guardam o valor no estado, para nada
+ * o registro daquele dia. A equipe do dia é o "Quem veio hoje" (#73). Todos os campos guardam o valor no estado, para nada
  * se perder se o envio falhar.
  */
 export function FormularioDoDia({
@@ -38,16 +32,17 @@ export function FormularioDoDia({
   obraNome,
   hoje,
   edicao,
+  equipe,
 }: {
   obraId: string;
   obraNome: string;
   hoje: string;
   edicao?: DiaDaLinha;
+  /** Quem está na equipe e quem veio, para o "Quem veio hoje" (#73). */
+  equipe: EquipeDoFormulario;
 }) {
   const [data, setData] = useState(edicao?.data ?? hoje);
   const [clima, setClima] = useState<Clima | undefined>(edicao?.clima);
-  const [equipe, setEquipe] = useState(String(edicao?.equipe ?? 0));
-  const [anuncioDaEquipe, setAnuncioDaEquipe] = useState('');
   const [servicos, setServicos] = useState(edicao?.servicos ?? '');
   const [ocupado, setOcupado] = useState<string>();
 
@@ -101,12 +96,6 @@ export function FormularioDoDia({
     evento.preventDefault();
     setClima(proximo);
     climaRefs.current[CLIMAS.findIndex((c) => c.valor === proximo)]?.focus();
-  }
-
-  function mudarEquipe(passo: 1 | -1) {
-    const nova = equipeMaisUm(equipe, passo);
-    setEquipe(nova);
-    setAnuncioDaEquipe(`${nova} ${palavraDaEquipe(nova)}`);
   }
 
   const diaOcupado = (ocupado ?? estado.diaJaRegistrado) === data && data !== edicao?.data ? data : undefined;
@@ -207,57 +196,13 @@ export function FormularioDoDia({
             )}
           </div>
 
-          <div className="campo">
-            <label className="campo__rotulo" htmlFor="dia-equipe">
-              Equipe na obra
-            </label>
-            <div className="contador">
-              <button
-                type="button"
-                className="contador__botao"
-                aria-label="Uma pessoa a menos"
-                onClick={() => mudarEquipe(-1)}
-                disabled={equipe === '0' || equipe === ''}
-              >
-                <IconeMenos />
-              </button>
-              <span className="contador__valor">
-                <input
-                  ref={equipeRef}
-                  id="dia-equipe"
-                  name="equipe"
-                  className="contador__numero"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  autoComplete="off"
-                  enterKeyHint="next"
-                  value={equipe}
-                  aria-invalid={erros.equipe ? true : undefined}
-                  aria-describedby={`dia-equipe-palavra${erros.equipe ? ' dia-erro-equipe' : ''}`}
-                  onChange={(e) => setEquipe(equipeDigitada(e.currentTarget.value))}
-                  onBlur={() => setEquipe((v) => (v === '' ? '0' : v))}
-                />
-                <span id="dia-equipe-palavra">{palavraDaEquipe(equipe)}</span>
-              </span>
-              <button
-                type="button"
-                className="contador__botao"
-                aria-label="Uma pessoa a mais"
-                onClick={() => mudarEquipe(1)}
-                disabled={equipe === '999'}
-              >
-                <IconeMais />
-              </button>
-            </div>
-            <output className="so-leitor" aria-live="polite">
-              {anuncioDaEquipe}
-            </output>
-            {erros.equipe && (
-              <p id="dia-erro-equipe" className="campo__erro">
-                {erros.equipe}
-              </p>
-            )}
-          </div>
+          <QuemVeioHoje
+            obraId={obraId}
+            origem={edicao?.data ?? 'hoje'}
+            equipe={equipe}
+            avulsosRef={equipeRef}
+            {...(erros.equipe && { erro: erros.equipe })}
+          />
 
           <div className="campo">
             <div className="campo__topo">

@@ -4,6 +4,9 @@ import type { DiaNoPdf, DiarioEmPdf, FotoParaOPdf } from '@/dominio/regras/diari
 import { rotuloDoClima } from '@/dominio/regras/diario';
 import { rotuloCurtoDoDia } from '@/lib/datas';
 import { paraWinAnsi, type PdfGerado } from '../../relatorio/pdf-financeiro';
+import { diasRegistrados } from './textos';
+
+export { diasRegistrados };
 
 // Desenha o diário de obra em PDF A4, no servidor (#74, board D2-pdf): faixa
 // tinta com o filete amarelo, um bloco por dia com clima, equipe por função,
@@ -41,10 +44,6 @@ export function resumoDoDia(dia: Pick<DiaNoPdf, 'clima' | 'equipe'>): string {
 }
 
 /** "12 dias registrados", "1 dia registrado". */
-export function diasRegistrados(n: number): string {
-  return n === 1 ? '1 dia registrado' : `${n} dias registrados`;
-}
-
 function cabecalho(doc: Doc, d: DiarioEmPdf): void {
   const altura = 34;
   doc.rect(0, 0, LARGURA_A4, altura).fill(cor.tinta);

@@ -2909,3 +2909,101 @@ body:has(.pagina-publica) {
   border-style: dashed;
   opacity: 0.6;
 }
+
+/* Folha "Compartilhar o diário" (#74, D2-compartilhar): cada opção é a linha inteira. */
+.opcao-de-compartilhar {
+  display: flex;
+  gap: var(--espaco-3);
+  align-items: center;
+  width: 100%;
+  min-height: var(--alvo-de-toque);
+  padding: var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.opcao-de-compartilhar:focus-visible,
+button.opcao-de-compartilhar:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--contorno-foco);
+}
+
+.opcao-de-compartilhar--sem-link {
+  cursor: auto;
+}
+
+.opcao-de-compartilhar--do-pro {
+  border-style: dashed;
+}
+
+.opcao-de-compartilhar__icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--alvo-de-toque);
+  height: var(--alvo-de-toque);
+  border-radius: var(--raio-medio);
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
+}
+
+.opcao-de-compartilhar--do-pro .opcao-de-compartilhar__icone {
+  border: var(--borda-grossa) dashed var(--cor-borda);
+  background: transparent;
+  color: var(--cor-texto-suave);
+}
+
+.opcao-de-compartilhar__texto {
+  display: grid;
+  flex: 1;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.opcao-de-compartilhar__nota {
+  color: var(--cor-texto-suave);
+}
+
+/* Tela do PDF do diário (#74, D2-pdf-periodo e D2-pdf-pronto). */
+.escolha-radio__texto {
+  display: grid;
+  gap: 2px;
+}
+
+.escolha-radio__detalhe {
+  color: var(--cor-texto-suave);
+  font-weight: var(--fonte-peso-normal);
+}
+
+.datas-do-pdf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-2);
+}
+
+.arquivo-pronto {
+  display: flex;
+  gap: var(--espaco-3);
+  align-items: center;
+  padding: var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+}
+
+.arquivo-pronto__texto {
+  display: grid;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.arquivo-pronto__nome {
+  overflow-wrap: anywhere;
+  font-weight: var(--fonte-peso-forte);
+}

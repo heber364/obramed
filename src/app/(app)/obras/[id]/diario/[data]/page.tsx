@@ -2,14 +2,15 @@ import Link from 'next/link';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icones';
 import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
-import { rotuloCurtoDoDia } from '@/lib/datas';
+import { diaEMes, rotuloCurtoDoDia } from '@/lib/datas';
 import { carregarDiaAberto } from '../carregar';
+import { CompartilharODiario } from '../compartilhar-o-diario';
 import { IconeDoClima } from '../icone-do-clima';
 import { rodapeDoDia, semCadastro } from '../textos';
 
 export default async function DiaDoDiario({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;
-  const { obra, registro, quem } = await carregarDiaAberto(id, data);
+  const { obra, registro, quem, compartilhar } = await carregarDiaAberto(id, data);
   const avulsos = Math.max(0, registro.equipe - quem.length);
   const soConsulta = await obraEstaSoConsulta(obra.id);
 
@@ -23,6 +24,12 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
           <h1>{rotuloCurtoDoDia(registro.data)}</h1>
           <p className="cabecalho-tela__sub">{obra.nome}</p>
         </div>
+        <CompartilharODiario
+          obraId={obra.id}
+          data={registro.data}
+          diaCurto={diaEMes(registro.data)}
+          {...compartilhar}
+        />
       </header>
       {soConsulta && <FaixaSoConsulta />}
 

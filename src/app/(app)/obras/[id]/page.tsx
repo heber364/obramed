@@ -7,19 +7,23 @@ import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
 import { BarraDaObra } from './barra-da-obra';
 import { buscarObraAtivaComResumo } from './buscar-obra';
+import { carregarPrimeirosPassos } from '../../primeiros-passos/carregar';
+import { ListaDePrimeirosPassos } from '../../primeiros-passos/lista';
+import { rotasDosPassos, TEXTOS_DOS_PASSOS } from '../../primeiros-passos/textos';
 
 export default async function InicioDaObra({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ criada?: string; plano?: string }>;
+  searchParams: Promise<{ criada?: string; passos?: string; plano?: string }>;
 }) {
   const { id } = await params;
   const { obra, resumo, etapas, fotos } = await buscarObraAtivaComResumo(id);
-  const { criada, plano } = await searchParams;
+  const { criada, passos: avisoDosPassos, plano } = await searchParams;
   const volta = lerVolta(plano);
   const soConsulta = await obraEstaSoConsulta(obra.id);
+  const passos = await carregarPrimeirosPassos();
 
   const subtitulo = subtituloDaObra(obra.inicio, hojeEmSaoPaulo());
   const gasto = totalGasto(resumo.saiuCentavos, obra.valorPrevistoCentavos);
@@ -48,6 +52,23 @@ export default async function InicioDaObra({
 
       <div className="pilha">
         {volta && <AvisoDaVoltaDoAsaas volta={volta} />}
+
+        {passos && (
+          <ListaDePrimeirosPassos passos={passos} rotas={rotasDosPassos(obra.id)} obraId={obra.id} />
+        )}
+
+        {!passos && avisoDosPassos === 'fechada' && (
+          <div className="aviso" role="status">
+            <IconeOk />
+            <div>
+              <p>
+                <strong>{TEXTOS_DOS_PASSOS.fechada}</strong>
+              </p>
+              <p>{TEXTOS_DOS_PASSOS.ondeVer}</p>
+            </div>
+          </div>
+        )}
+
         {criada === '1' && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />

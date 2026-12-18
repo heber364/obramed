@@ -43,7 +43,6 @@ export function resumoDoDia(dia: Pick<DiaNoPdf, 'clima' | 'equipe'>): string {
   return `${rotuloDoClima(dia.clima)} · ${gente}`;
 }
 
-/** "12 dias registrados", "1 dia registrado". */
 function cabecalho(doc: Doc, d: DiarioEmPdf): void {
   const altura = 34;
   doc.rect(0, 0, LARGURA_A4, altura).fill(cor.tinta);

@@ -28,9 +28,11 @@ export default defineConfig([
                 '@/infra/postgres/*',
                 '@/infra/memoria/*',
                 '@/infra/vercel-blob/*',
+                '@/infra/asaas/*',
                 '**/infra/postgres/*',
                 '**/infra/memoria/*',
                 '**/infra/vercel-blob/*',
+                '**/infra/asaas/*',
               ],
               message:
                 'Dependa das interfaces de @/dominio e de dados() em @/infra/dados, não de um adaptador.',

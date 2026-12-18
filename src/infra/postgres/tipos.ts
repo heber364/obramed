@@ -186,6 +186,20 @@ export interface TabelaLinksDoDono {
   revogado_em: ColumnType<Date | null, never, Date>;
 }
 
+// A aplicação só lê a assinatura (select). Quem muda é a cobrança (#79), com o
+// papel obramed_cobranca; a linha nasce no banco junto com a empresa.
+export interface TabelaAssinaturas {
+  empresa_id: ColumnType<string, never, never>;
+  plano: ColumnType<'free' | 'pro', never, never>;
+  situacao: ColumnType<'teste' | 'ativa' | 'atrasada' | 'cancelada', never, never>;
+  teste_ate: ColumnType<Date | null, never, never>;
+  pago_ate: ColumnType<Date | null, never, never>;
+  gateway: ColumnType<string | null, never, never>;
+  gateway_cliente_id: ColumnType<string | null, never, never>;
+  gateway_assinatura_id: ColumnType<string | null, never, never>;
+  atualizado_em: ColumnType<Date, never, never>;
+}
+
 export interface BancoObramed {
   usuarios: TabelaUsuarios;
   sessoes: TabelaSessoes;
@@ -201,4 +215,5 @@ export interface BancoObramed {
   diario_presencas: TabelaDiarioPresencas;
   arquivos: TabelaArquivos;
   links_do_dono: TabelaLinksDoDono;
+  assinaturas: TabelaAssinaturas;
 }

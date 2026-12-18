@@ -11,6 +11,7 @@ import { percentualDaObra } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { criarBanco } from '@/infra/postgres/cliente';
 import { comEmpresa, type Trx } from '@/infra/postgres/contexto';
+import { ligarPro } from './plano-de-teste';
 
 const db = criarBanco(process.env.DATABASE_URL!);
 
@@ -66,6 +67,8 @@ async function criarEmpresa(empresaId: string, usuarioId: string, nome: string):
     },
     db,
   );
+  // Os testes criam várias obras na mesma empresa: mais que as 3 do free (#75).
+  await ligarPro(empresaId);
 }
 
 async function criarObra(trx: Trx, nome: string): Promise<string> {

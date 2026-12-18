@@ -33,5 +33,10 @@ grant create on schema public to obramed_link;
 alter function obra_do_link(bytea, date) owner to obramed_link;
 alter function foto_do_link(bytea, uuid) owner to obramed_link;
 revoke create on schema public from obramed_link;
+-- As funções do plano voltam para obramed_cobranca (migração 0010).
+grant create on schema public to obramed_cobranca;
+alter function criar_assinatura_da_empresa() owner to obramed_cobranca;
+alter function conferir_limite_de_obras() owner to obramed_cobranca;
+revoke create on schema public from obramed_cobranca;
 SQL
 echo "restaurado em banco novo; confira antes de apontar a aplicação para ele"

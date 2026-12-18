@@ -21,6 +21,7 @@ export async function verificarLoginDaApp(url: string): Promise<string[]> {
       ignora_rls: boolean;
       tem_papel_app: boolean;
       tem_papel_link: boolean;
+      tem_papel_cobranca: boolean;
       dono_de_tabela: boolean;
     }>(`select
           current_user as login,
@@ -31,8 +32,10 @@ export async function verificarLoginDaApp(url: string): Promise<string[]> {
           pg_has_role(current_user, 'obramed_app', 'member') as tem_papel_app,
           coalesce((select pg_has_role(current_user, r.oid, 'member')
                       from pg_roles r where r.rolname = 'obramed_link'), false) as tem_papel_link,
+          coalesce((select pg_has_role(current_user, r.oid, 'member')
+                      from pg_roles r where r.rolname = 'obramed_cobranca'), false) as tem_papel_cobranca,
           exists (select 1 from pg_class c
-                   where c.relname in ('empresas', 'membros', 'obras', 'lancamentos', 'etapas', 'etapas_historico', 'diario_registros', 'arquivos', 'links_do_dono')
+                   where c.relname in ('empresas', 'membros', 'obras', 'lancamentos', 'etapas', 'etapas_historico', 'diario_registros', 'arquivos', 'links_do_dono', 'equipe_pessoas', 'diario_presencas', 'assinaturas', 'eventos_de_cobranca')
                      and pg_has_role(current_user, c.relowner, 'member')) as dono_de_tabela`);
     const r = rows[0];
     if (!r) throw new Error('consulta sem resultado');
@@ -43,6 +46,9 @@ export async function verificarLoginDaApp(url: string): Promise<string[]> {
     // obramed_link lê o link de qualquer empresa: só as funções do link do dono
     // podem rodar com ele.
     if (r.tem_papel_link) problemas.push(`${r.login} é (ou herda) o papel obramed_link`);
+    // obramed_cobranca muda a assinatura de qualquer empresa: só as funções do
+    // plano e da cobrança podem rodar com ele.
+    if (r.tem_papel_cobranca) problemas.push(`${r.login} é (ou herda) o papel obramed_cobranca`);
 
     // Prova prática: sem empresa no contexto, o login não pode ver nenhuma obra.
     if (problemas.length === 0) {

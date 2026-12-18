@@ -39,7 +39,7 @@ export function TirarDaEquipe({
   }
 
   return (
-    <div className="pilha">
+    <div className="pilha depois-da-barra">
       <button type="button" className="botao botao--perigo" onClick={abrir}>
         Tirar da equipe
       </button>

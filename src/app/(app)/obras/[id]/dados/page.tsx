@@ -6,6 +6,7 @@ import { formatarReais } from '@/lib/dinheiro';
 import { buscarObraAtiva } from '../buscar-obra';
 import { SairDaConta } from '../../../sair-da-conta';
 import { ArquivarObra } from './arquivar-obra';
+import { reabrirPrimeirosPassos } from '../../../primeiros-passos/acoes';
 
 export default async function DadosDaObra({
   params,
@@ -17,8 +18,8 @@ export default async function DadosDaObra({
   const { id } = await params;
   const obra = await buscarObraAtiva(id);
   const { salvos } = await searchParams;
-  const soConsulta = await obraEstaSoConsulta(obra.id);
   // criadoEm é um instante em UTC; a data mostrada é a de São Paulo.
+  const soConsulta = await obraEstaSoConsulta(obra.id);
   const criadaEm = formatarData(hojeEmSaoPaulo(obra.criadoEm));
 
   return (
@@ -72,6 +73,13 @@ export default async function DadosDaObra({
           <IconeCompartilhar />
           Link do dono
         </Link>
+
+        <form action={reabrirPrimeirosPassos}>
+          <input type="hidden" name="obraId" value={obra.id} />
+          <button type="submit" className="card__link botao-texto">
+            Primeiros passos
+          </button>
+        </form>
 
         <LinkDeEditar
           soConsulta={soConsulta}

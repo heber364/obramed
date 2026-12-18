@@ -19,6 +19,7 @@ export const MENSAGENS_DAS_FOTOS = {
   limite: 'Muitas fotos em pouco tempo. Espere alguns minutos e tente de novo.',
   desligado: 'O envio de fotos ainda não está ligado.',
   dia: 'Escolha um dia do diário até hoje.',
+  planoDasFotos: 'A obra chegou ao limite de fotos do plano Grátis. As fotos que já estão continuam.',
 } as const;
 
 const arquivo = z

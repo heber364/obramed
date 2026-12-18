@@ -19,7 +19,9 @@ import {
 } from '@/dominio/regras/etapas';
 import { criarDadosEmMemoria } from '@/infra/memoria/dados-em-memoria';
 
-async function empresaComObra() {
+// Listas próprias de etapas são do Pro (#75): estes testes ligam o Pro, a não
+// ser quando pedem o Grátis.
+async function empresaComObra(plano: 'free' | 'pro' = 'pro') {
   const d = criarDadosEmMemoria();
   const usuarioId = randomUUID();
   const empresaId = randomUUID();
@@ -31,6 +33,13 @@ async function empresaComObra() {
     senhaHash: 'hash-de-teste',
     nomeEmpresa: 'Empresa de teste',
   });
+  if (plano === 'pro')
+    d.mudarAssinatura(empresaId, {
+      plano: 'pro',
+      situacao: 'ativa',
+      testeAte: null,
+      pagoAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
   const ctx = { empresaId, usuarioId };
   const obra = await d.naEmpresa(ctx, (r) => r.obras.criar({ nome: 'Casa Teste', inicio: '2026-12-01' }));
   return { d, ctx, obra };
@@ -122,6 +131,19 @@ describe('soma dos pesos', () => {
 });
 
 describe('regras de etapas com os dados', () => {
+  it('no Grátis, usa o modelo e atualiza o %, mas não grava lista própria', async () => {
+    const { d, ctx, obra } = await empresaComObra('free');
+    const propria = await d.naEmpresa(ctx, (repos) =>
+      salvarEtapasDaObraAtiva(repos, obra.id, [{ nome: 'Tudo', peso: 100 }]),
+    );
+    expect(propria).toEqual({ ok: false, motivo: 'so_no_pro' });
+    const modelo = await d.naEmpresa(ctx, (repos) => criarEtapasDoModelo(repos, obra.id));
+    expect(modelo.ok).toBe(true);
+    const [primeira] = modelo.ok ? modelo.etapas : [];
+    const r = await d.naEmpresa(ctx, (repos) => atualizarAndamentoDaEtapa(repos, primeira!.id, 50, 0));
+    expect(r).toMatchObject({ situacao: 'salvo' });
+  });
+
   it('cria as etapas do modelo com 0%, uma vez só', async () => {
     const { d, ctx, obra } = await empresaComObra();
     const r = await d.naEmpresa(ctx, (repos) => criarEtapasDoModelo(repos, obra.id));

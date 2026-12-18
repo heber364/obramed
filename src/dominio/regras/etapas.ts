@@ -1,5 +1,6 @@
 import type { Etapa, EtapaNaLista, MudancaDeAndamento, Obra, ResultadoDoAndamento } from '../entidades';
 import type { RepositoriosDaEmpresa } from '../repositorios';
+import { planoVigente } from './planos';
 
 // Regras do avanço físico da obra (issue #16). O banco confere de novo cada
 // peso e percentual entre 0 e 100 (migração 0004); a soma dos pesos igual a 100
@@ -119,14 +120,27 @@ const obraAtiva = (obra: Obra | undefined): obra is Obra => obra !== undefined &
 export type ResultadoDaLista =
   | { ok: true; etapas: Etapa[] }
   | { ok: false; motivo: 'sem_obra' | 'mudou' | 'ja_tem_etapas' }
+  /** Criar etapas e mudar pesos é do Pro (#75). O Grátis usa o modelo. */
+  | { ok: false; motivo: 'so_no_pro' }
   | { ok: false; motivo: 'lista'; aviso: string };
 
 /**
  * Grava a lista de etapas da obra ativa. Recusa soma diferente de 100. Se
  * alguma etapa da lista sumiu (outra pessoa tirou), nada muda e volta 'mudou'.
- * Roda dentro de `naEmpresa`.
+ * Roda dentro de `naEmpresa`. Só no Pro: no Grátis, a obra usa o modelo.
  */
 export async function salvarEtapasDaObraAtiva(
+  repos: RepositoriosDaEmpresa,
+  obraId: string,
+  lista: readonly EtapaNaLista[],
+  agora: Date = new Date(),
+): Promise<ResultadoDaLista> {
+  if (planoVigente(await repos.assinatura.daEmpresa(), agora) !== 'pro')
+    return { ok: false, motivo: 'so_no_pro' };
+  return gravarLista(repos, obraId, lista);
+}
+
+async function gravarLista(
   repos: RepositoriosDaEmpresa,
   obraId: string,
   lista: readonly EtapaNaLista[],
@@ -149,7 +163,8 @@ export async function criarEtapasDoModelo(
 ): Promise<ResultadoDaLista> {
   if (!obraAtiva(await repos.obras.buscar(obraId))) return { ok: false, motivo: 'sem_obra' };
   if ((await repos.etapas.listar(obraId)).length > 0) return { ok: false, motivo: 'ja_tem_etapas' };
-  return salvarEtapasDaObraAtiva(repos, obraId, MODELO_CASA_TERREA);
+  // O modelo vale nos dois planos.
+  return gravarLista(repos, obraId, MODELO_CASA_TERREA);
 }
 
 export interface AndamentoAtualizado extends ResultadoDoAndamento {

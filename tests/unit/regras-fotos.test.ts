@@ -12,6 +12,7 @@ import {
   podeEnviarFoto,
   type ImagemConferida,
 } from '@/dominio/regras/fotos';
+import { FOTOS_POR_OBRA_NO_FREE } from '@/dominio/regras/planos';
 import { criarArmazenamentoEmMemoria } from '@/infra/memoria/armazenamento-em-memoria';
 import { criarDadosEmMemoria } from '@/infra/memoria/dados-em-memoria';
 
@@ -52,6 +53,31 @@ async function ler(stream: ReadableStream<Uint8Array>) {
 }
 
 describe('enviar foto', () => {
+  it('no Grátis, para em 30 fotos por obra, sem gravar no armazenamento; no Pro, segue', async () => {
+    const { d, loja, ctx, obra } = await cenario();
+    const enviar = () =>
+      d.naEmpresa(ctx, (repos) =>
+        enviarFoto(
+          repos,
+          loja,
+          { obraId: obra.id, ...DIA, foto: imagem(300), miniatura: imagem(20, 400, 300) },
+          novaChave,
+        ),
+      );
+    for (let i = 0; i < FOTOS_POR_OBRA_NO_FREE; i++) expect((await enviar()).situacao).toBe('enviada');
+    const chavesAntes = loja.chaves().length;
+    expect(await enviar()).toEqual({ situacao: 'limite_do_plano', limite: FOTOS_POR_OBRA_NO_FREE });
+    expect(loja.chaves()).toHaveLength(chavesAntes);
+
+    d.mudarAssinatura(ctx.empresaId, {
+      plano: 'pro',
+      situacao: 'teste',
+      testeAte: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      pagoAte: null,
+    });
+    expect((await enviar()).situacao).toBe('enviada');
+  });
+
   it('grava foto e miniatura no armazenamento e a linha no banco', async () => {
     const { d, loja, ctx, obra } = await cenario();
     const r = await d.naEmpresa(ctx, (repos) =>

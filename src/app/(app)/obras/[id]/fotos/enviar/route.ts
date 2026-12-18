@@ -86,5 +86,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return erro(MENSAGENS_DAS_FOTOS.grande, 413);
     case 'miniatura_invalida':
       return erro(MENSAGENS_DAS_FOTOS.miniatura, 400);
+    // 400: tentar de novo não adianta; a tela mostra a mensagem e não repete.
+    case 'limite_do_plano':
+      return erro(MENSAGENS_DAS_FOTOS.planoDasFotos, 400);
   }
 }

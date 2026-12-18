@@ -4,11 +4,13 @@ import { exigirSessao } from '@/auth/exigir-sessao';
 import type { Obra, RegistroDoDiario } from '@/dominio/entidades';
 import { linhaDoTempo, type PaginaDaLinhaDoTempo } from '@/dominio/regras/diario';
 import { equipeParaRepetir } from '@/dominio/regras/equipe';
+import { linkVenceu } from '@/dominio/regras/link-do-dono';
 import type { RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { dados } from '@/infra/dados';
+import { planoDaTela } from '@/app/planos/carregar';
 import { fotoDaTela } from '../fotos/carregar';
 import type { FotoDaTela } from '../fotos/textos';
-import { ehDataValida } from '@/lib/datas';
+import { ehDataValida, formatarData, hojeEmSaoPaulo } from '@/lib/datas';
 
 // Leituras das telas do diário (#14). Obra arquivada, de outra empresa ou que
 // não existe dá a mesma tela "Essa obra não está mais aqui".
@@ -123,7 +125,16 @@ export async function carregarFormularioDoDia(
   return achado;
 }
 
-/** Quem esteve na obra no dia aberto, com a função do dia, e as fotos do dia. */
+/** O que a folha "Compartilhar o diário" precisa (#74). */
+export interface CompartilharDoDia {
+  /** "16/03/2027" se a obra tem link do dono ativo e não vencido; null se não tem. */
+  linkValeAte: string | null;
+  pro: boolean;
+  testeUsado: boolean;
+  podeAssinar: boolean;
+}
+
+/** Quem esteve na obra no dia aberto, com a função do dia, as fotos do dia e o que o Compartilhar precisa. */
 export async function carregarDiaAberto(
   obraId: string,
   data: string,
@@ -131,6 +142,7 @@ export async function carregarDiaAberto(
   obra: Obra;
   registro: RegistroDoDiario;
   quem: { nome: string; funcao: string }[];
+  compartilhar: CompartilharDoDia;
   fotos: FotoDaTela[];
 }> {
   if (!ehDataValida(data)) notFound();
@@ -143,7 +155,15 @@ export async function carregarDiaAberto(
     const presencas = await repos.equipe.presencasDoRegistro(registro.id);
     const nomes = new Map((await repos.equipe.listar({ comArquivadas: true })).map((p) => [p.id, p.nome]));
     const quem = presencas.map((p) => ({ nome: nomes.get(p.pessoaId) ?? '', funcao: p.funcao }));
-    return { obra, registro, quem, fotos: await fotosDoDia(repos, obra.id, registro.data) };
+    const link = await repos.linksDoDono.atual(obra.id);
+    const plano = await planoDaTela(repos, obra.id);
+    const compartilhar: CompartilharDoDia = {
+      linkValeAte: link && !linkVenceu(link) ? formatarData(hojeEmSaoPaulo(link.valeAte)) : null,
+      pro: plano.plano === 'pro',
+      testeUsado: plano.testeUsado,
+      podeAssinar: plano.podeAssinar,
+    };
+    return { obra, registro, quem, fotos: await fotosDoDia(repos, obra.id, registro.data), compartilhar };
   });
   if (!achado) notFound();
   return achado;

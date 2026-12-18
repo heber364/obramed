@@ -220,3 +220,39 @@ export async function relatorioDaObra(
     periodo,
   };
 }
+
+/** O card "Despesas de [mês]" da tela do relatório (issue 105). */
+export interface ResumoDasDespesas {
+  quantidade: number;
+  totalCentavos: number;
+  /** Aba "Por categoria", para todos os planos. */
+  porCategoria: LinhaDoRelatorio[];
+  /** Aba "Por etapa", só no Pro. null no Grátis: a soma por etapa não sai do servidor. */
+  porEtapa: LinhaPorEtapa[] | null;
+}
+
+/**
+ * Lê o resumo das despesas do período de uma obra ativa da empresa, dentro de
+ * `naEmpresa`. Obra de outra empresa, arquivada ou que não existe dão
+ * undefined; período impossível dá o erro.
+ */
+export async function resumoDasDespesas(
+  repos: RepositoriosDaEmpresa,
+  obraId: string,
+  pedido: PedidoDePeriodo,
+  hoje: string,
+  agora: Date,
+): Promise<ResumoDasDespesas | { erro: ErroDePeriodo } | undefined> {
+  const obra = await repos.obras.buscar(obraId);
+  if (!obra || obra.arquivadaEm) return undefined;
+  const periodo = resolverPeriodo(pedido, hoje, obra);
+  if ('erro' in periodo) return periodo;
+  const filtro = { obraId: obra.id, de: periodo.de, ate: periodo.ate };
+  const despesas = linhasDoTipo(await repos.lancamentos.totaisPorCategoria(filtro), 'despesa');
+  return {
+    quantidade: despesas.total.quantidade,
+    totalCentavos: despesas.total.totalCentavos,
+    porCategoria: despesas.linhas,
+    porEtapa: await despesasPorEtapa(repos, filtro, agora),
+  };
+}

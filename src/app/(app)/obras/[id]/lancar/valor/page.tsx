@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { ehCategoriaDoTipo, ehTipoDeLancamento, rotuloDaCategoria } from '@/dominio/regras/lancamentos';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { buscarObraAtiva } from '../../buscar-obra';
+import { carregarCampoDaEtapa } from './carregar-etapa';
 import { FormularioDeValor } from './formulario-valor';
 
 // Toque 3: o valor. Tipo e categoria vêm da URL e são conferidos aqui e de
@@ -31,6 +32,7 @@ export default async function ValorDoLancamento({
       categoria={categoria}
       rotuloDaCategoria={rotuloDaCategoria(tipo, categoria)}
       hoje={hojeEmSaoPaulo()}
+      etapa={tipo === 'despesa' ? await carregarCampoDaEtapa(obra.id) : undefined}
     />
   );
 }

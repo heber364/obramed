@@ -425,7 +425,7 @@ body:has(.barra-inferior) {
   color: var(--cor-texto-sobre-tinta);
 }
 
-/* Folha ou diálogo aberto de dentro do cabeçalho (bug #100): o <dialog> segue
+/* Folha ou diálogo aberto de dentro do cabeçalho (issue 100): o <dialog> segue
    dentro do <header> no HTML, e a regra acima deixava o X da cor do fundo da
    folha. Aqui o botão volta à cor do texto da folha. */
 .cabecalho-tela dialog .botao-icone {

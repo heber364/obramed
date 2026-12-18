@@ -11,11 +11,13 @@ import {
   registroDaObraAtiva,
 } from '@/dominio/regras/diario';
 import { salvarQuemVeio } from '@/dominio/regras/equipe';
+import { ligarFotosAoDia } from '@/dominio/regras/fotos';
 import { dados } from '@/infra/dados';
 import { diaEMes, ehDataValida, hojeEmSaoPaulo } from '@/lib/datas';
 import { diaDaLinha, type DiaDaLinha } from './textos';
 import {
   lerFormularioDoDia,
+  lerFotosDoDia,
   lerQuemVeio,
   MENSAGENS_DO_DIARIO,
   resumoDosErros,
@@ -66,6 +68,7 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
   const quem = form.get('quem_veio') === '1' ? lerQuemVeio(form) : undefined;
   if (quem && !quem.ok) return { erro: quem.erro, erros: { equipe: quem.erro } };
   const dia = quem ? { ...lido.dia, equipe: quem.quem.pessoaIds.length + quem.quem.avulsos } : lido.dia;
+  const fotos = lerFotosDoDia(form);
 
   const hoje = hojeEmSaoPaulo();
   let resultado;
@@ -79,6 +82,9 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
         const r = await salvarQuemVeio(repos, obraId.data, salvo.registro.data, quem.quem);
         if (r !== 'salva') throw new QuemVeioMudou();
       }
+      // As fotos mostradas no formulário vão com o dia, também se a data mudou (#72).
+      if (salvo.situacao === 'salvo' && fotos.length > 0)
+        await ligarFotosAoDia(repos, obraId.data, fotos, salvo.registro.data, hoje);
       return salvo;
     });
   } catch (erro) {

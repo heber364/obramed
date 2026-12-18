@@ -6,6 +6,8 @@ import { linhaDoTempo, type PaginaDaLinhaDoTempo } from '@/dominio/regras/diario
 import { equipeParaRepetir } from '@/dominio/regras/equipe';
 import type { RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { dados } from '@/infra/dados';
+import { fotoDaTela } from '../fotos/carregar';
+import type { FotoDaTela } from '../fotos/textos';
 import { ehDataValida } from '@/lib/datas';
 
 // Leituras das telas do diário (#14). Obra arquivada, de outra empresa ou que
@@ -87,12 +89,22 @@ async function equipeDoFormulario(
   };
 }
 
-/** Para o formulário do dia: a obra ativa, o registro (se tiver) e a equipe. */
+/** Fotos ligadas a um dia do diário (#72), na ordem da galeria. */
+async function fotosDoDia(repos: RepositoriosDaEmpresa, obraId: string, data: string): Promise<FotoDaTela[]> {
+  return (await repos.arquivos.listarDoDia(obraId, data)).map(fotoDaTela);
+}
+
+/** Para o formulário do dia: a obra ativa, o registro (se tiver), a equipe e as fotos do dia. */
 export async function carregarFormularioDoDia(
   obraId: string,
   data: string,
   { soRegistrado = false }: { soRegistrado?: boolean } = {},
-): Promise<{ obra: Obra; registro: RegistroDoDiario | undefined; equipe: EquipeDoFormulario }> {
+): Promise<{
+  obra: Obra;
+  registro: RegistroDoDiario | undefined;
+  equipe: EquipeDoFormulario;
+  fotos: FotoDaTela[];
+}> {
   if (!ehDataValida(data)) notFound();
   const sessao = await exigirSessao();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
@@ -100,17 +112,27 @@ export async function carregarFormularioDoDia(
     if (!obra || obra.arquivadaEm) return undefined;
     const registro = await repos.diario.buscarPorData(obra.id, data);
     if (soRegistrado && !registro) return undefined;
-    return { obra, registro, equipe: await equipeDoFormulario(repos, obra.id, data, registro) };
+    return {
+      obra,
+      registro,
+      equipe: await equipeDoFormulario(repos, obra.id, data, registro),
+      fotos: await fotosDoDia(repos, obra.id, data),
+    };
   });
   if (!achado) notFound();
   return achado;
 }
 
-/** Quem esteve na obra no dia aberto, com a função do dia. */
+/** Quem esteve na obra no dia aberto, com a função do dia, e as fotos do dia. */
 export async function carregarDiaAberto(
   obraId: string,
   data: string,
-): Promise<{ obra: Obra; registro: RegistroDoDiario; quem: { nome: string; funcao: string }[] }> {
+): Promise<{
+  obra: Obra;
+  registro: RegistroDoDiario;
+  quem: { nome: string; funcao: string }[];
+  fotos: FotoDaTela[];
+}> {
   if (!ehDataValida(data)) notFound();
   const sessao = await exigirSessao();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
@@ -121,7 +143,7 @@ export async function carregarDiaAberto(
     const presencas = await repos.equipe.presencasDoRegistro(registro.id);
     const nomes = new Map((await repos.equipe.listar({ comArquivadas: true })).map((p) => [p.id, p.nome]));
     const quem = presencas.map((p) => ({ nome: nomes.get(p.pessoaId) ?? '', funcao: p.funcao }));
-    return { obra, registro, quem };
+    return { obra, registro, quem, fotos: await fotosDoDia(repos, obra.id, registro.data) };
   });
   if (!achado) notFound();
   return achado;

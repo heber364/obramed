@@ -2903,3 +2903,152 @@ body:has(.pagina-publica) {
   color: var(--cor-texto);
   font-weight: var(--fonte-peso-titulo);
 }
+
+/* ---------- Fotos do dia no formulário do diário (#72) ---------- */
+/* Quadrado tracejado na grade, do tamanho de uma miniatura. */
+.foto-acrescentar {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--espaco-1);
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: var(--alvo-de-toque);
+  padding: var(--espaco-1);
+  border: var(--borda-grossa) dashed var(--cor-tinta);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  box-shadow: none;
+  color: var(--cor-tinta);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.foto-acrescentar .icone {
+  width: 32px;
+  height: 32px;
+}
+
+.foto-acrescentar--suave {
+  border-color: var(--cor-borda);
+}
+
+.foto-acrescentar:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: var(--borda-grossa);
+}
+
+/* Primeiros passos (#77, P-inicio e P-concluido): cartão no topo do Início. */
+.primeiros-passos {
+  border-width: var(--borda-erro);
+  gap: var(--espaco-3);
+}
+
+.primeiros-passos--pronto {
+  border-color: var(--cor-sucesso);
+}
+
+.primeiros-passos__topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+}
+
+.primeiros-passos--pronto .primeiros-passos__topo {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.primeiros-passos__titulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-grande);
+  line-height: var(--altura-linha-titulo);
+  text-transform: uppercase;
+}
+
+.primeiros-passos__sub,
+.primeiros-passos p {
+  margin: 0;
+}
+
+.primeiros-passos .progresso {
+  display: block;
+}
+
+.primeiros-passos__lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: var(--borda-grossa) solid var(--cor-borda-forte);
+  list-style: none;
+}
+
+.primeiros-passos__passo {
+  display: flex;
+  gap: var(--espaco-3);
+  align-items: center;
+  min-height: calc(var(--alvo-de-toque) + var(--espaco-4));
+  padding: var(--espaco-2) 0;
+  border-bottom: var(--borda-fina) solid var(--cor-borda);
+}
+
+.primeiros-passos__passo--proximo {
+  margin: 0 calc(var(--espaco-2) * -1);
+  padding: var(--espaco-2);
+  background: var(--cor-destaque-suave);
+}
+
+.primeiros-passos__marca {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--espaco-8);
+  height: var(--espaco-8);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  font-family: var(--fonte-titulo);
+  font-weight: var(--fonte-peso-titulo);
+}
+
+.primeiros-passos__passo--proximo .primeiros-passos__marca {
+  background: var(--cor-primaria);
+}
+
+.primeiros-passos__marca--feito {
+  border-color: var(--cor-sucesso);
+  background: var(--cor-sucesso);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.primeiros-passos__texto {
+  flex: 1;
+  min-width: 0;
+  line-height: var(--altura-linha-texto-curto);
+}
+
+.primeiros-passos__texto s {
+  color: var(--cor-texto-suave);
+}
+
+.primeiros-passos__botao {
+  width: auto;
+  min-height: var(--alvo-de-toque);
+  padding: var(--espaco-2) var(--espaco-3);
+  white-space: nowrap;
+}
+
+.primeiros-passos__botao.botao--secundario {
+  box-shadow: none;
+}
+
+/* Botão com cara de link de texto (ex.: "Primeiros passos" em Dados da obra). */
+.botao-texto {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--fonte-peso-forte);
+  cursor: pointer;
+}

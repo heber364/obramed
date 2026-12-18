@@ -1,25 +1,31 @@
 name: Migrar banco de produção
 
-# Aplica as migrações no banco de produção antes de a versão nova ir ao ar.
+# Aplica as migrações no banco de produção quando elas entram na main.
 #
-# Como funciona:
-# 1. Um merge na main (pelo merge automático ou pelo Héber) faz a Vercel
-#    construir a versão de produção daquele commit.
-# 2. Quando o build fica pronto, a Vercel manda um evento repository_dispatch
-#    para este repositório com o commit construído.
-# 3. Este workflow aplica as migrações daquele commit, confere o login da app e
-#    marca o commit com o status "migrar-producao".
-# 4. Com a "Deployment Check" ligada na Vercel, a versão nova só vai para o
-#    endereço de produção quando esse status fica verde. Se a migração falhar, o
-#    status fica vermelho e a versão anterior continua no ar.
+# Como dispara:
+# 1. Push na main que muda db/migracoes/ (o merge de um PR com migração). Todo
+#    PR com migração ganha o rótulo precisa-heber e é o Héber quem faz o merge,
+#    com a conta dele, e merge feito por pessoa dispara workflow de push. O
+#    merge automático usa o GITHUB_TOKEN, que não dispara push, mas ele nunca
+#    faz merge de PR com migração. Um teste (tests/unit/migracao-no-merge)
+#    confere que as duas regras continuam combinando.
+# 2. repository_dispatch da Vercel quando o build de produção fica pronto. Esse
+#    evento ainda não chega (falta ligar na Vercel); fica aqui para quando
+#    chegar.
+# 3. À mão (aba Actions > Run workflow), para o último commit da main.
 #
-# Por que repository_dispatch e não "push na main": merge feito pelo
-# GITHUB_TOKEN (o do merge automático) não dispara workflow de push. O evento da
-# Vercel chega do mesmo jeito para merge automático, merge manual ou push.
+# O que faz: aplica as migrações que faltam (db:migrar, cada uma uma vez só),
+# confere o login da app (db:verificar) e marca o commit com o status
+# "migrar-producao". Se falhar, aviso-ci.yml abre uma issue ci-falhou.
 #
-# Também dá para rodar à mão (aba Actions > Run workflow), para o último commit
-# da main.
+# A Vercel publica o mesmo commit ao mesmo tempo. Sem a "Deployment Check" ligada
+# na Vercel, a versão nova pode ir ao ar um pouco antes da migração terminar; por
+# isso toda migração precisa funcionar com o código anterior (expandir antes de
+# contrair, docs/deploy.md).
 on:
+  push:
+    branches: [main]
+    paths: ['db/migracoes/**']
   repository_dispatch:
     types: [vercel.deployment.ready, vercel.deployment.success]
   workflow_dispatch:
@@ -41,6 +47,7 @@ jobs:
     # Só produção deste projeto e da main. Preview de PR nunca migra nada.
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event.client_payload.environment == 'production' &&
        github.event.client_payload.git.ref == 'main' &&
        github.event.client_payload.project.id == 'prj_cbvchlEz8TXfTjLB4gKw8sHeGljS')

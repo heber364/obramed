@@ -128,21 +128,32 @@ liga a migração automática a cada merge na main.
 
 ### 5. Migração automática a cada merge
 
-Cada merge na main segue este caminho, sem ninguém rodar nada:
+Quando um PR com migração entra na main, a migração roda sozinha:
 
-1. A Vercel constrói a versão de produção do commit.
-2. Com o build pronto, a Vercel avisa o GitHub (evento `repository_dispatch`).
-3. O workflow **Migrar banco de produção** aplica as migrações daquele commit
-   (`db:migrar`), confere o login da app (`db:verificar`) e marca o commit com o
-   status `migrar-producao`.
-4. A Vercel só põe a versão no endereço de produção quando esse status fica
-   verde (Deployment Check). Se a migração falhar, a versão anterior continua no
-   ar e o workflow `aviso-ci.yml` abre uma issue `ci-falhou`.
+1. Todo PR que muda `db/migracoes/` ganha o rótulo `precisa-heber` e o merge é
+   do Héber.
+2. O merge dele é um push na main que muda `db/migracoes/`, e isso dispara o
+   workflow **Migrar banco de produção**.
+3. O workflow aplica as migrações que faltam (`db:migrar`), confere o login da
+   app (`db:verificar`) e marca o commit com o status `migrar-producao`. Se
+   falhar, o workflow `aviso-ci.yml` abre uma issue `ci-falhou`.
 
-Por que assim: o merge automático usa o `GITHUB_TOKEN`, e merge feito por ele
-não dispara workflow de push. O evento da Vercel chega igual para merge
-automático, merge manual ou push. E a trava fica no próprio commit que vai ao
-ar, sem desligar o deploy da Vercel nem criar uma chave da Vercel no GitHub.
+Por que push e não só o merge automático: merge feito com o `GITHUB_TOKEN` (o do
+merge automático) não dispara workflow de push. Isso não atrapalha, porque o
+merge automático nunca faz merge de PR com migração. O teste
+`tests/unit/migracao-no-merge.test.ts` confere que as duas regras continuam
+combinando.
+
+A Vercel publica o mesmo commit ao mesmo tempo, então a versão nova pode ir ao ar
+um pouco antes de a migração terminar. Por isso toda migração precisa funcionar
+com o código anterior (veja "Regras para cada deploy", abaixo).
+
+O workflow também escuta o evento `repository_dispatch` que a Vercel manda
+quando o build fica pronto. Esse evento ainda não chega; quando chegar, dá para
+ligar a Deployment Check (passo 4 abaixo) e a versão nova só vai ao ar depois da
+migração. Antes disso, não ligue a Deployment Check: os commits do merge
+automático ficam sem o status `migrar-producao` e a Vercel seguraria o deploy
+deles.
 
 Configuração, feita uma vez, nesta ordem:
 
@@ -153,11 +164,12 @@ Configuração, feita uma vez, nesta ordem:
    - em **Deployment branches and tags**, só a `main`;
    - revisor obrigatório: se você se marcar, cada deploy espera o seu ok no
      GitHub antes de migrar. Sem revisor, é automático.
-2. **Merge do PR** que trouxe este workflow. O primeiro build depois dele já
+2. **Merge do PR** que trouxe este workflow. O próximo merge com migração já
    dispara a migração e aplica as que estiverem faltando.
 3. Confira na aba Actions que **Migrar banco de produção** ficou verde.
-4. **Vercel, Deployment Checks** (Settings > Build and Deployment > Deployment
-   Checks > Add Checks > GitHub): escolha `migrar-producao`. A partir daí,
+4. **Vercel, Deployment Checks**, só quando o `repository_dispatch` chegar
+   (Settings > Build and Deployment > Deployment Checks > Add Checks > GitHub):
+   escolha `migrar-producao`. A partir daí,
    nenhuma versão vai ao ar sem a migração passar. O status só aparece na lista
    depois de rodar uma vez, por isso este passo vem depois do 3.
 
@@ -196,8 +208,8 @@ por evento.
 ## Regras para cada deploy
 
 1. **Migração compatível com o código anterior (expandir antes de contrair).**
-   A migração roda antes da troca de versão, e se a publicação falhar o código
-   velho fica no ar com o banco novo. Primeiro acrescente (tabela, coluna
+   A migração e a troca de versão acontecem quase juntas, e se a publicação
+   falhar o código velho fica no ar com o banco novo. Primeiro acrescente (tabela, coluna
    opcional), depois o código passa a usar, e só num PR seguinte remova o que
    sobrou. Detalhes no `CLAUDE.md`, seção Deploy.
 2. **Migração aplicada nunca é editada.** Para mudar, crie um arquivo novo.

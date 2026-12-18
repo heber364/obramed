@@ -7,13 +7,14 @@ import { diaDaLinha } from '../textos';
 export default async function DiaDeHoje({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const hoje = hojeEmSaoPaulo();
-  const { obra, registro, equipe } = await carregarFormularioDoDia(id, hoje);
+  const { obra, registro, equipe, fotos } = await carregarFormularioDoDia(id, hoje);
   return (
     <FormularioDoDia
       obraId={obra.id}
       obraNome={obra.nome}
       hoje={hoje}
       equipe={equipe}
+      fotos={fotos}
       {...(registro && { edicao: diaDaLinha(registro) })}
     />
   );

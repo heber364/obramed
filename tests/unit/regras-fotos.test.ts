@@ -8,6 +8,7 @@ import {
   enviarFoto,
   excluirFoto,
   fotoParaLer,
+  ligarFotosAoDia,
   moverFotoParaODia,
   podeEnviarFoto,
   type ImagemConferida,
@@ -330,5 +331,50 @@ describe('foto ligada ao dia do diário (#72)', () => {
     expect(
       await d.naEmpresa(ctx, (repos) => moverFotoParaODia(repos, obra.id, r.arquivo.id, '2026-12-09', HOJE)),
     ).toBe('sem_foto');
+  });
+});
+
+describe('ligar as fotos do formulário ao dia salvo (#72)', () => {
+  const envio = (obraId: string, dataDoDiario: string) => ({
+    obraId,
+    dataDoDiario,
+    hoje: HOJE,
+    foto: imagem(3000),
+    miniatura: imagem(200, 400, 300),
+  });
+
+  it('leva as fotos para o dia salvo, sem contar repetidas nem as que não existem', async () => {
+    const { d, loja, ctx, obra } = await cenario();
+    const ids = await d.naEmpresa(ctx, async (repos) => {
+      const ids: string[] = [];
+      for (const dia of [HOJE, '2026-12-10']) {
+        const r = await enviarFoto(repos, loja, envio(obra.id, dia), novaChave);
+        if (r.situacao !== 'enviada') throw new Error('não enviou');
+        ids.push(r.arquivo.id);
+      }
+      return ids;
+    });
+    const ligadas = await d.naEmpresa(ctx, (repos) =>
+      ligarFotosAoDia(repos, obra.id, [...ids, ids[0]!, randomUUID()], '2026-12-09', HOJE),
+    );
+    expect(ligadas).toBe(2);
+    const dias = await d.naEmpresa(ctx, async (repos) =>
+      Promise.all(ids.map(async (id) => (await repos.arquivos.buscar(id))?.dataDoDiario)),
+    );
+    expect(dias).toEqual(['2026-12-09', '2026-12-09']);
+  });
+
+  it('não mexe em foto de outra obra nem leva para dia futuro', async () => {
+    const { d, loja, ctx, obra } = await cenario();
+    const outra = await d.naEmpresa(ctx, (r) => r.obras.criar({ nome: 'Outra obra' }));
+    const r = await d.naEmpresa(ctx, (repos) => enviarFoto(repos, loja, envio(outra.id, HOJE), novaChave));
+    if (r.situacao !== 'enviada') throw new Error('não enviou');
+    expect(
+      await d.naEmpresa(ctx, (repos) => ligarFotosAoDia(repos, obra.id, [r.arquivo.id], HOJE, HOJE)),
+    ).toBe(0);
+    expect(
+      await d.naEmpresa(ctx, (repos) => ligarFotosAoDia(repos, outra.id, [r.arquivo.id], '2026-12-12', HOJE)),
+    ).toBe(0);
+    expect((await d.naEmpresa(ctx, (repos) => repos.arquivos.buscar(r.arquivo.id)))?.dataDoDiario).toBe(HOJE);
   });
 });

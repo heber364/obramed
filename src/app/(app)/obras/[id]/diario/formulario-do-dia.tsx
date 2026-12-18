@@ -9,7 +9,9 @@ import { CLIMAS, SERVICOS_MAXIMO } from '@/dominio/regras/diario';
 import { diaEMes } from '@/lib/datas';
 import { diaTemRegistro, salvarDia, type EstadoDoDia } from './acoes';
 import { CampoDaData } from './campo-da-data';
+import type { FotoDaTela } from '../fotos/textos';
 import type { EquipeDoFormulario } from './carregar';
+import { FotosDoDia } from './fotos-do-dia';
 import { IconeDoClima } from './icone-do-clima';
 import { QuemVeioHoje } from './quem-veio-hoje';
 import { avisoDeLetras, climaPelaTecla, contagemDeLetras, type DiaDaLinha } from './textos';
@@ -24,8 +26,9 @@ const FALHA = 'Não deu para salvar. Nada se perdeu. Tente de novo.';
 
 /**
  * Formulário do dia (#14). Sem `edicao`, registra um dia novo; com ela, edita
- * o registro daquele dia. A equipe do dia é o "Quem veio hoje" (#73). Todos os campos guardam o valor no estado, para nada
- * se perder se o envio falhar.
+ * o registro daquele dia. A equipe do dia é o "Quem veio hoje" (#73) e as
+ * fotos sobem na hora pelo "Fotos do dia" (#72). Todos os campos guardam o
+ * valor no estado, para nada se perder se o envio falhar.
  */
 export function FormularioDoDia({
   obraId,
@@ -33,6 +36,7 @@ export function FormularioDoDia({
   hoje,
   edicao,
   equipe,
+  fotos,
 }: {
   obraId: string;
   obraNome: string;
@@ -40,11 +44,14 @@ export function FormularioDoDia({
   edicao?: DiaDaLinha;
   /** Quem está na equipe e quem veio, para o "Quem veio hoje" (#73). */
   equipe: EquipeDoFormulario;
+  /** Fotos que o dia já tem (#72). */
+  fotos: FotoDaTela[];
 }) {
   const [data, setData] = useState(edicao?.data ?? hoje);
   const [clima, setClima] = useState<Clima | undefined>(edicao?.clima);
   const [servicos, setServicos] = useState(edicao?.servicos ?? '');
   const [ocupado, setOcupado] = useState<string>();
+  const [fotoSubindo, setFotoSubindo] = useState(false);
 
   const dataRef = useRef<HTMLInputElement>(null);
   const climaRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -238,14 +245,23 @@ export function FormularioDoDia({
           </div>
         </fieldset>
 
+        {/* Fora do fieldset: a foto que está subindo continua enquanto o dia salva. */}
+        <FotosDoDia obraId={obraId} data={data} fotos={fotos} aoMudarEnvio={setFotoSubindo} />
+
         <div className="barra-acoes">
           <button
             type="submit"
             className="botao"
-            disabled={enviando || diaOcupado !== undefined}
+            disabled={enviando || fotoSubindo || diaOcupado !== undefined}
             aria-busy={enviando || undefined}
           >
-            {enviando ? 'Salvando…' : estado.falha ? 'Tentar de novo' : 'Salvar o dia'}
+            {enviando
+              ? 'Salvando…'
+              : fotoSubindo
+                ? 'Enviando fotos…'
+                : estado.falha
+                  ? 'Tentar de novo'
+                  : 'Salvar o dia'}
           </button>
         </div>
       </form>

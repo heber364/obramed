@@ -5,6 +5,8 @@ import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeAlerta, IconeErro, IconeFechar, IconeHistorico } from '@/app/icones';
 import {
+  andarUmPasso,
+  lerPercentualDigitado,
   PASSO_DO_ANDAMENTO,
   percentualDaObra,
   percentualDaObraCom,
@@ -38,6 +40,10 @@ export function FolhaDaEtapa({
   const dialogoRef = useRef<HTMLDialogElement>(null);
   const [esperado, setEsperado] = useState(etapa.percentualConcluido);
   const [valor, setValor] = useState(etapa.percentualConcluido);
+  // O que está no campo de digitar. Pode estar no meio da digitação ("" ou
+  // "120"); o valor só muda quando o texto é um inteiro de 0 a 100.
+  const [digitado, setDigitado] = useState(String(etapa.percentualConcluido));
+  const digitadoValido = lerPercentualDigitado(digitado) !== null;
 
   const [estado, enviar, salvando] = useActionState(
     async (_anterior: EstadoDoAndamento, form: FormData): Promise<EstadoDoAndamento> => {
@@ -47,6 +53,7 @@ export function FolhaDaEtapa({
         if (resposta.mudouAntes) {
           setEsperado(resposta.mudouAntes.percentual);
           setValor(resposta.mudouAntes.percentual);
+          setDigitado(String(resposta.mudouAntes.percentual));
         }
         return resposta;
       } catch (erro) {
@@ -68,13 +75,24 @@ export function FolhaDaEtapa({
     document.getElementById(`etapa-${etapa.id}`)?.focus();
   }
 
-  const mudar = (novo: number) => setValor(Math.max(0, Math.min(100, novo)));
+  const mudar = (novo: number) => {
+    const limitado = Math.max(0, Math.min(100, novo));
+    setValor(limitado);
+    setDigitado(String(limitado));
+  };
+  const digitar = (texto: string) => {
+    const so = texto.replace(/\D/g, '').slice(0, 3);
+    setDigitado(so);
+    const lido = lerPercentualDigitado(so);
+    if (lido !== null) setValor(lido);
+  };
   const comEsperado = etapas.map((e) => (e.id === etapa.id ? { ...e, percentualConcluido: esperado } : e));
   const efeito = efeitoNaObra(
     percentualDaObra(comEsperado),
     percentualDaObraCom(comEsperado, etapa.id, valor),
   );
   const semMudanca = valor === esperado;
+  const erroDoDigitado = digitadoValido ? undefined : 'Digite um número de 0 a 100.';
 
   let erro: string | undefined;
   if (estado.falhou) erro = `Não deu para salvar. A etapa continua em ${esperado}%. Tente de novo.`;
@@ -91,6 +109,9 @@ export function FolhaDaEtapa({
       <form action={enviar} className="pilha">
         <input type="hidden" name="etapaId" value={etapa.id} />
         <input type="hidden" name="esperado" value={esperado} />
+        {/* O valor vai por aqui, não pelo deslizante: com passo 5, o navegador
+            arredondaria um 37 digitado para 35 ao enviar. */}
+        <input type="hidden" name="percentual" value={valor} />
 
         <div className="folha__topo">
           <div>
@@ -124,7 +145,7 @@ export function FolhaDaEtapa({
             className="passo"
             aria-label={`Menos ${PASSO_DO_ANDAMENTO}%`}
             disabled={salvando || valor <= 0}
-            onClick={() => mudar(valor - PASSO_DO_ANDAMENTO)}
+            onClick={() => mudar(andarUmPasso(valor, -1))}
           >
             −{PASSO_DO_ANDAMENTO}
           </button>
@@ -136,7 +157,7 @@ export function FolhaDaEtapa({
             className="passo"
             aria-label={`Mais ${PASSO_DO_ANDAMENTO}%`}
             disabled={salvando || valor >= 100}
-            onClick={() => mudar(valor + PASSO_DO_ANDAMENTO)}
+            onClick={() => mudar(andarUmPasso(valor, 1))}
           >
             +{PASSO_DO_ANDAMENTO}
           </button>
@@ -146,7 +167,6 @@ export function FolhaDaEtapa({
           <input
             id="folha-deslizante"
             type="range"
-            name="percentual"
             min={0}
             max={100}
             step={PASSO_DO_ANDAMENTO}
@@ -162,6 +182,34 @@ export function FolhaDaEtapa({
               <span key={m}>{m}</span>
             ))}
           </div>
+        </div>
+
+        <div className="campo folha__digitar">
+          <label className="campo__rotulo" htmlFor="folha-digitado">
+            Ou digite o valor
+          </label>
+          <div className="folha__digitar-linha">
+            <input
+              id="folha-digitado"
+              className="campo__entrada campo__entrada--valor"
+              value={digitado}
+              inputMode="numeric"
+              pattern="[0-9]{1,3}"
+              maxLength={3}
+              autoComplete="off"
+              enterKeyHint="done"
+              disabled={salvando}
+              aria-invalid={!digitadoValido || undefined}
+              aria-describedby={erroDoDigitado ? 'folha-digitado-erro' : undefined}
+              onChange={(ev) => digitar(ev.target.value)}
+            />
+            <span aria-hidden="true">%</span>
+          </div>
+          {erroDoDigitado && (
+            <p id="folha-digitado-erro" className="campo__erro">
+              {erroDoDigitado}
+            </p>
+          )}
         </div>
 
         {efeito && (
@@ -180,7 +228,7 @@ export function FolhaDaEtapa({
         <button
           type="submit"
           className="botao"
-          disabled={salvando || semMudanca}
+          disabled={salvando || semMudanca || !digitadoValido}
           aria-busy={salvando || undefined}
         >
           {salvando ? 'Salvando…' : `Salvar ${valor}%`}

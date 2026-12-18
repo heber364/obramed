@@ -9,12 +9,15 @@ import { describe, expect, it } from 'vitest';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import type {
   Arquivo,
+  Assinatura,
   NovoArquivo,
   NovoLancamento,
   NovoRegistroDoDiario,
+  Obra,
   TotalPorCategoria,
 } from '@/dominio/entidades';
 import type { Dados, NovaConta } from '@/dominio/repositorios';
+import { LimiteDoPlano, ObraSoConsulta } from '@/dominio/regras/planos';
 
 function novaConta(): NovaConta {
   const usuarioId = randomUUID();
@@ -28,7 +31,14 @@ function novaConta(): NovaConta {
   };
 }
 
-export function testarContratoDeDados(nome: string, criar: () => Dados): void {
+/** Faz o papel da cobrança nos testes: a app não muda assinatura. */
+export type MudarAssinatura = (d: Dados, empresaId: string, a: Assinatura) => Promise<void>;
+
+export function testarContratoDeDados(
+  nome: string,
+  criar: () => Dados,
+  mudarAssinatura: MudarAssinatura,
+): void {
   describe(`contrato de dados: ${nome}`, () => {
     it('cria conta e acha o usuário pelo e-mail', async () => {
       const d = criar();
@@ -1235,6 +1245,103 @@ export function testarContratoDeDados(nome: string, criar: () => Dados): void {
         // Janela que começa agora: as anteriores saem da conta e da tabela.
         expect(await d.tentativasLogin.registrarEContar(chave, new Date(Date.now() + 1000))).toBe(0);
         expect((await d.tentativasLogin.contarDesde([chave], new Date(0)))[chave]).toBe(1);
+      });
+    });
+
+    describe('plano', () => {
+      const DIA = 24 * 60 * 60 * 1000;
+      const proAte = (dias: number): Assinatura => ({
+        plano: 'pro',
+        situacao: dias > 0 ? 'ativa' : 'cancelada',
+        testeAte: null,
+        pagoAte: new Date(Date.now() + dias * DIA),
+      });
+
+      async function empresa(d: Dados) {
+        const c = novaConta();
+        await d.criarConta(c);
+        return { conta: c, ctx: { empresaId: c.empresaId, usuarioId: c.usuarioId } };
+      }
+
+      it('a empresa nova começa no Grátis e não vê a assinatura de outra', async () => {
+        const d = criar();
+        const a = await empresa(d);
+        const b = await empresa(d);
+        await mudarAssinatura(d, b.conta.empresaId, proAte(30));
+        expect(await d.naEmpresa(a.ctx, (r) => r.assinatura.daEmpresa())).toEqual({
+          plano: 'free',
+          situacao: null,
+          testeAte: null,
+          pagoAte: null,
+        });
+        expect(await d.naEmpresa(b.ctx, (r) => r.assinatura.daEmpresa())).toMatchObject({
+          plano: 'pro',
+          situacao: 'ativa',
+        });
+      });
+
+      it('no Grátis, a 4ª obra ativa é recusada com LimiteDoPlano', async () => {
+        const d = criar();
+        const { ctx } = await empresa(d);
+        for (const nome of ['Casa 1', 'Casa 2', 'Casa 3'])
+          await d.naEmpresa(ctx, (r) => r.obras.criar({ nome }));
+        await expect(d.naEmpresa(ctx, (r) => r.obras.criar({ nome: 'Casa 4' }))).rejects.toBeInstanceOf(
+          LimiteDoPlano,
+        );
+        expect(await d.naEmpresa(ctx, (r) => r.obras.contarAtivas())).toBe(3);
+      });
+
+      it('quando o Pro acaba, obra além da 3ª fica só consulta, e arquivar continua livre', async () => {
+        const d = criar();
+        const { conta, ctx } = await empresa(d);
+        await mudarAssinatura(d, conta.empresaId, proAte(30));
+        const obras: Obra[] = [];
+        for (const nome of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4'])
+          obras.push(await d.naEmpresa(ctx, (r) => r.obras.criar({ nome })));
+        const quarta = obras[3]!;
+        const lancamento = await d.naEmpresa(ctx, (r) =>
+          r.lancamentos.criar({
+            obraId: quarta.id,
+            tipo: 'despesa',
+            categoria: 'material',
+            valorCentavos: 1000,
+            data: '2026-12-01',
+          }),
+        );
+
+        await mudarAssinatura(d, conta.empresaId, proAte(-10));
+        await expect(
+          d.naEmpresa(ctx, (r) => r.obras.alterar(quarta.id, { nome: 'Outro nome' })),
+        ).rejects.toBeInstanceOf(ObraSoConsulta);
+        await expect(
+          d.naEmpresa(ctx, (r) => r.lancamentos.alterar(lancamento!.id, { valorCentavos: 2000 })),
+        ).rejects.toBeInstanceOf(ObraSoConsulta);
+        await expect(
+          d.naEmpresa(ctx, (r) =>
+            r.lancamentos.criar({
+              obraId: quarta.id,
+              tipo: 'receita',
+              categoria: 'outros',
+              valorCentavos: 500,
+              data: '2026-12-02',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(ObraSoConsulta);
+        // As três mais antigas continuam editáveis, e nada foi apagado.
+        expect(
+          await d.naEmpresa(ctx, (r) => r.obras.alterar(obras[0]!.id, { nome: 'Casa 1b' })),
+        ).toMatchObject({
+          nome: 'Casa 1b',
+        });
+        expect(await d.naEmpresa(ctx, (r) => r.lancamentos.buscar(lancamento!.id))).toMatchObject({
+          valorCentavos: 1000,
+        });
+
+        // Arquivar a 1ª libera a 4ª.
+        expect(await d.naEmpresa(ctx, (r) => r.obras.arquivar(obras[0]!.id))).toBe(true);
+        expect(await d.naEmpresa(ctx, (r) => r.obras.alterar(quarta.id, { nome: 'Casa 4b' }))).toMatchObject({
+          nome: 'Casa 4b',
+        });
       });
     });
   });

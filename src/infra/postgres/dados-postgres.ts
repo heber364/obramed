@@ -11,6 +11,7 @@ import type {
 import type { Dados, EtapasRepositorio, NovaConta, RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { comEmpresa, comUsuario, type Trx } from './contexto';
 import { repositorioDeArquivos } from './arquivos-postgres';
+import { errosDoPlano, repositorioDeAssinaturas } from './assinaturas-postgres';
 import { repositorioDoDiario } from './diario-postgres';
 import { repositorioDaEquipe } from './equipe-postgres';
 import { leituraPublica, repositorioDeLinksDoDono } from './links-do-dono-postgres';
@@ -148,8 +149,13 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
       return linhas.map((l) => l.empresa_id);
     },
 
-    naEmpresa(ctx, fn) {
-      return comEmpresa(ctx, (trx) => fn(repositoriosDaEmpresa(trx, ctx.empresaId)), db);
+    async naEmpresa(ctx, fn) {
+      try {
+        return await comEmpresa(ctx, (trx) => fn(repositoriosDaEmpresa(trx, ctx.empresaId)), db);
+      } catch (erro) {
+        // Fora da transação: depois de um erro, o Postgres não aceita mais nada nela.
+        throw errosDoPlano(erro);
+      }
     },
   };
 }
@@ -383,6 +389,7 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
     equipe: repositorioDaEquipe(trx, empresaId),
     arquivos: repositorioDeArquivos(trx, empresaId),
     linksDoDono: repositorioDeLinksDoDono(trx, empresaId),
+    assinatura: repositorioDeAssinaturas(trx, empresaId),
   };
 }
 

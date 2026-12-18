@@ -20,6 +20,7 @@ export function VisorDeFotos({
   fotos,
   aoFechar,
   aoApagar,
+  podeApagar = true,
 }: {
   ref: Ref<ControleDoVisor>;
   obraId: string;
@@ -28,6 +29,8 @@ export function VisorDeFotos({
   aoFechar?: (foto: FotoDaTela | undefined) => void;
   /** A foto foi apagada no servidor e o visor já fechou. */
   aoApagar?: (foto: FotoDaTela) => void;
+  /** Obra só para consulta (#75): vê a foto, sem o botão de apagar. */
+  podeApagar?: boolean;
 }) {
   const visor = useRef<HTMLDialogElement>(null);
   const confirmar = useRef<HTMLDialogElement>(null);
@@ -182,17 +185,19 @@ export function VisorDeFotos({
         <div className="visor__rodape">
           <p>{quandoFoiEnviada(atual)}</p>
           {atual.criadoPorNome && <p>Enviada por {atual.criadoPorNome}</p>}
-          <button
-            type="button"
-            className="botao visor__apagar"
-            onClick={() => {
-              setFalhaAoApagar(false);
-              confirmar.current?.showModal();
-              cancelar.current?.focus();
-            }}
-          >
-            Apagar foto
-          </button>
+          {podeApagar && (
+            <button
+              type="button"
+              className="botao visor__apagar"
+              onClick={() => {
+                setFalhaAoApagar(false);
+                confirmar.current?.showModal();
+                cancelar.current?.focus();
+              }}
+            >
+              Apagar foto
+            </button>
+          )}
         </div>
       )}
 

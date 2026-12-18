@@ -1,3 +1,4 @@
+import { exigirObraEditavel } from '@/app/planos/so-consulta';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { IconeVoltar } from '@/app/icones';
@@ -11,6 +12,8 @@ import { UsarModelo } from './usar-modelo';
 export default async function ModeloDeCasaTerrea({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { obra, etapas } = await carregarAvanco(id, undefined, undefined);
+  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
+  await exigirObraEditavel(obra.id);
   const base = `/obras/${obra.id}/avanco`;
   // Obra que já tem etapas não usa o modelo de novo.
   if (etapas.length > 0) redirect(base);

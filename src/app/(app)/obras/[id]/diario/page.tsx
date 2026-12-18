@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icones';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { BarraDaObra } from '../barra-da-obra';
@@ -20,6 +20,7 @@ export default async function Diario({
   const vazio = pagina.registros.length === 0;
   const hojeRegistrado = pagina.registros[0]?.data === hoje;
   const hojeHref = `/obras/${obra.id}/diario/hoje`;
+  const soConsulta = await obraEstaSoConsulta(obra.id);
 
   return (
     <main>
@@ -27,6 +28,7 @@ export default async function Diario({
         <h1>Diário</h1>
         <p className="cabecalho-tela__sub">{obra.nome}</p>
       </header>
+      {soConsulta && <FaixaSoConsulta />}
 
       <div className="pilha">
         {aviso && (
@@ -46,10 +48,10 @@ export default async function Diario({
               Registre o clima, quem trabalhou e o que foi feito. Leva um minuto, e o dono da obra acompanha
               pelo link.
             </p>
-            <Link className="botao" href={hojeHref}>
+            <LinkDeEditar soConsulta={soConsulta} className="botao" href={hojeHref}>
               <IconeMais />
               Registrar hoje
-            </Link>
+            </LinkDeEditar>
           </div>
         ) : (
           <>
@@ -67,15 +69,15 @@ export default async function Diario({
             />
             <div className="barra-acoes barra-acoes--sobre-barra-inferior">
               {hojeRegistrado ? (
-                <Link className="botao botao--secundario" href={hojeHref}>
+                <LinkDeEditar soConsulta={soConsulta} className="botao botao--secundario" href={hojeHref}>
                   <IconeEditar />
                   Editar o dia de hoje
-                </Link>
+                </LinkDeEditar>
               ) : (
-                <Link className="botao" href={hojeHref}>
+                <LinkDeEditar soConsulta={soConsulta} className="botao" href={hojeHref}>
                   <IconeMais />
                   Registrar hoje
-                </Link>
+                </LinkDeEditar>
               )}
             </div>
           </>

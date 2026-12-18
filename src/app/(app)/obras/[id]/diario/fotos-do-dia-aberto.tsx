@@ -5,7 +5,16 @@ import { rotuloDaFoto, type FotoDaTela } from '../fotos/textos';
 import { VisorDeFotos, type ControleDoVisor } from '../fotos/visor-de-fotos';
 
 /** As fotos do dia aberto (#72): grade de 3 colunas; tocar abre o visualizador. */
-export function FotosDoDiaAberto({ obraId, fotos }: { obraId: string; fotos: FotoDaTela[] }) {
+export function FotosDoDiaAberto({
+  obraId,
+  fotos,
+  podeApagar = true,
+}: {
+  obraId: string;
+  fotos: FotoDaTela[];
+  /** Obra só para consulta (#75): sem o botão de apagar no visor. */
+  podeApagar?: boolean;
+}) {
   const visor = useRef<ControleDoVisor>(null);
   const miniaturas = useRef(new Map<string, HTMLButtonElement>());
 
@@ -38,6 +47,7 @@ export function FotosDoDiaAberto({ obraId, fotos }: { obraId: string; fotos: Fot
         obraId={obraId}
         fotos={fotos}
         aoFechar={(foto) => foto && miniaturas.current.get(foto.id)?.focus()}
+        podeApagar={podeApagar}
       />
     </section>
   );

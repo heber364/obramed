@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icones';
+import { BotaoDoPro } from '@/app/planos/botao-do-pro';
+import { FaixaSoConsulta } from '@/app/planos/so-consulta';
 import { textoDasProntas } from '@/dominio/regras/etapas';
 import { BarraDaObra } from '../barra-da-obra';
 import { carregarAvanco, idDaUrl } from './carregar';
@@ -18,7 +20,7 @@ export default async function Avanco({
 }) {
   const { id } = await params;
   const busca = await searchParams;
-  const { obra, etapas, percentual, aberta, atualizada, variacao } = await carregarAvanco(
+  const { obra, etapas, percentual, aberta, atualizada, variacao, plano } = await carregarAvanco(
     id,
     idDaUrl(busca.etapa),
     idDaUrl(busca.atualizada),
@@ -32,12 +34,17 @@ export default async function Avanco({
           <h1>Avanço</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
-        {etapas.length > 0 && (
-          <Link className="botao-icone" href={`${base}/etapas`} aria-label="Editar etapas">
+        {etapas.length > 0 && !plano.soConsulta && (
+          <Link
+            className="botao-icone"
+            href={`${base}/etapas`}
+            aria-label={plano.plano === 'pro' ? 'Editar etapas' : 'Ver etapas'}
+          >
             <IconeEditar />
           </Link>
         )}
       </header>
+      {plano.soConsulta && <FaixaSoConsulta />}
 
       <div className="pilha">
         {busca.criadas && etapas.length > 0 && (
@@ -67,14 +74,27 @@ export default async function Avanco({
             <p className="vazio__titulo">Ainda sem etapas</p>
             <p>O % da obra sai das etapas: cada uma tem um peso, e você diz quanto dela já foi feito.</p>
             <p>
-              Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos. Dá para mudar tudo depois.
+              {plano.plano === 'pro'
+                ? 'Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos. Dá para mudar tudo depois.'
+                : 'Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos.'}
             </p>
-            <Link className="botao" href={`${base}/modelo`}>
-              Usar modelo de casa térrea
-            </Link>
-            <Link className="botao botao--secundario" href={`${base}/etapas`}>
-              Criar do zero
-            </Link>
+            {!plano.soConsulta && (
+              <Link className="botao" href={`${base}/modelo`}>
+                Usar modelo de casa térrea
+              </Link>
+            )}
+            {plano.soConsulta ? null : plano.plano === 'pro' ? (
+              <Link className="botao botao--secundario" href={`${base}/etapas`}>
+                Criar do zero
+              </Link>
+            ) : (
+              <BotaoDoPro
+                motivo="etapas"
+                rotulo="Criar do zero"
+                testeUsado={plano.testeUsado}
+                podeAssinar={plano.podeAssinar}
+              />
+            )}
           </div>
         ) : (
           <>
@@ -103,35 +123,46 @@ export default async function Avanco({
                 const classes = ['etapas__item', e.id === atualizada?.id ? 'etapas__item--destaque' : '']
                   .filter(Boolean)
                   .join(' ');
+                const conteudo = (
+                  <>
+                    <span className="etapas__linha">
+                      <span className="etapas__texto">
+                        <span className="etapas__nome">{e.nome}</span>
+                        <span className="etapas__peso">peso {e.peso}%</span>
+                      </span>
+                      {pronta ? (
+                        <span className="etiqueta etiqueta--sucesso">
+                          <IconeOk />
+                          Pronta
+                        </span>
+                      ) : (
+                        <span className="etapas__valor">{e.percentualConcluido}%</span>
+                      )}
+                    </span>
+                    {!pronta && (
+                      <span className="progresso progresso--fina" aria-hidden="true">
+                        <span className="progresso__barra" style={{ width: `${e.percentualConcluido}%` }} />
+                      </span>
+                    )}
+                  </>
+                );
                 return (
                   <li key={e.id}>
-                    <Link
-                      id={`etapa-${e.id}`}
-                      className={classes}
-                      href={`${base}?etapa=${e.id}`}
-                      scroll={false}
-                      aria-label={rotuloDaEtapa(e.nome, e.percentualConcluido, e.peso)}
-                    >
-                      <span className="etapas__linha">
-                        <span className="etapas__texto">
-                          <span className="etapas__nome">{e.nome}</span>
-                          <span className="etapas__peso">peso {e.peso}%</span>
-                        </span>
-                        {pronta ? (
-                          <span className="etiqueta etiqueta--sucesso">
-                            <IconeOk />
-                            Pronta
-                          </span>
-                        ) : (
-                          <span className="etapas__valor">{e.percentualConcluido}%</span>
-                        )}
-                      </span>
-                      {!pronta && (
-                        <span className="progresso progresso--fina" aria-hidden="true">
-                          <span className="progresso__barra" style={{ width: `${e.percentualConcluido}%` }} />
-                        </span>
-                      )}
-                    </Link>
+                    {plano.soConsulta ? (
+                      <div id={`etapa-${e.id}`} className={classes}>
+                        {conteudo}
+                      </div>
+                    ) : (
+                      <Link
+                        id={`etapa-${e.id}`}
+                        className={classes}
+                        href={`${base}?etapa=${e.id}`}
+                        scroll={false}
+                        aria-label={rotuloDaEtapa(e.nome, e.percentualConcluido, e.peso)}
+                      >
+                        {conteudo}
+                      </Link>
+                    )}
                   </li>
                 );
               })}
@@ -140,7 +171,7 @@ export default async function Avanco({
         )}
       </div>
 
-      {aberta && (
+      {aberta && !plano.soConsulta && (
         <FolhaDaEtapa
           key={`${aberta.id}-${aberta.percentualConcluido}`}
           obraId={obra.id}

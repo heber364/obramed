@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
+import { ROTA_DO_PLANO } from '@/app/planos/textos';
 import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icones';
 import { formatarData, hojeEmSaoPaulo } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
@@ -18,6 +20,7 @@ export default async function DadosDaObra({
   const obra = await buscarObraAtiva(id);
   const { salvos } = await searchParams;
   // criadoEm é um instante em UTC; a data mostrada é a de São Paulo.
+  const soConsulta = await obraEstaSoConsulta(obra.id);
   const criadaEm = formatarData(hojeEmSaoPaulo(obra.criadoEm));
 
   return (
@@ -30,6 +33,7 @@ export default async function DadosDaObra({
           <h1>Dados da obra</h1>
         </div>
       </header>
+      {soConsulta && <FaixaSoConsulta />}
 
       <div className="pilha">
         {salvos === '1' && (
@@ -78,12 +82,19 @@ export default async function DadosDaObra({
           </button>
         </form>
 
-        <Link className="botao botao--secundario" href={`/obras/${obra.id}/dados/editar`}>
+        <LinkDeEditar
+          soConsulta={soConsulta}
+          className="botao botao--secundario"
+          href={`/obras/${obra.id}/dados/editar`}
+        >
           Editar dados
-        </Link>
+        </LinkDeEditar>
 
         <section className="secao" aria-labelledby="conta-titulo">
           <h2 id="conta-titulo">Sua conta</h2>
+          <Link className="botao botao--secundario" href={ROTA_DO_PLANO}>
+            Meu plano
+          </Link>
           <p>Para entrar com outro login ou deixar o aparelho com outra pessoa.</p>
           <SairDaConta />
         </section>

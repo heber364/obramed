@@ -83,6 +83,7 @@ describe('regras de obras', () => {
       plano: 'pro',
       limiteDeObras: null,
       soConsulta: new Set(),
+      testeUsado: false,
     });
 
     d.mudarAssinatura(empresaId, {
@@ -95,6 +96,21 @@ describe('regras de obras', () => {
       plano: 'free',
       limiteDeObras: 3,
       soConsulta: new Set([ids[3], ids[4]]),
+      testeUsado: false,
     });
+  });
+
+  it('marca o teste como usado quando a empresa já teve o teste do Pro', async () => {
+    const { d, ctx, empresaId } = await empresaDeTeste();
+    expect((await d.naEmpresa(ctx, (r) => planoDaEmpresa(r))).testeUsado).toBe(false);
+    d.mudarAssinatura(empresaId, {
+      plano: 'pro',
+      situacao: 'cancelada',
+      testeAte: new Date(Date.now() - 20 * DIA),
+      pagoAte: null,
+    });
+    const plano = await d.naEmpresa(ctx, (r) => planoDaEmpresa(r));
+    expect(plano.plano).toBe('free');
+    expect(plano.testeUsado).toBe(true);
   });
 });

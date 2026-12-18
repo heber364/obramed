@@ -1,3 +1,4 @@
+import { exigirObraEditavel } from '@/app/planos/so-consulta';
 import Link from 'next/link';
 import { IconeFechar } from '@/app/icones';
 import { buscarObraAtiva } from '../buscar-obra';
@@ -20,6 +21,8 @@ export default async function Lancar({
   const { obra, lancamento } = editar
     ? await carregarLancamento(id, editar)
     : { obra: await buscarObraAtiva(id), lancamento: undefined };
+  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
+  await exigirObraEditavel(obra.id);
 
   const fechar = lancamento
     ? `/obras/${obra.id}/dinheiro/${lancamento.id}/editar`

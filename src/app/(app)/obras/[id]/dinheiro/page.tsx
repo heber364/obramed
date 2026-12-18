@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { IconeAvancar, IconeMais, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icones';
 import type { Lancamento } from '@/dominio/entidades';
 import { CATEGORIAS, rotuloDaCategoria } from '@/dominio/regras/lancamentos';
@@ -62,6 +63,7 @@ export default async function Dinheiro({
   const mes = busca.mes && ehMesValido(busca.mes) && busca.mes <= mesAtual ? busca.mes : mesAtual;
   const filtro = lerFiltro(busca.categoria);
   const tela = await carregarDinheiro(id, mes, filtro, busca.lancado);
+  const soConsulta = await obraEstaSoConsulta(id);
   const { obra, resumo, lancamentos } = tela;
 
   const base = `/obras/${obra.id}/dinheiro`;
@@ -84,6 +86,7 @@ export default async function Dinheiro({
           <IconeRelatorio />
         </Link>
       </header>
+      {soConsulta && <FaixaSoConsulta />}
 
       <div className="pilha">
         {tela.lancado && (
@@ -222,10 +225,10 @@ export default async function Dinheiro({
         )}
 
         <div className="barra-acoes barra-acoes--sobre-barra-inferior">
-          <Link className="botao" href={`/obras/${obra.id}/lancar`}>
+          <LinkDeEditar soConsulta={soConsulta} className="botao" href={`/obras/${obra.id}/lancar`}>
             <IconeMais />
             Lançar
-          </Link>
+          </LinkDeEditar>
         </div>
       </div>
 

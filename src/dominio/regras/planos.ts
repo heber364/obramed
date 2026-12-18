@@ -1,4 +1,4 @@
-import type { Assinatura } from '../entidades';
+import type { Assinatura, Papel } from '../entidades';
 
 // Planos Grátis e Pro (#75). Os números ficam aqui, num lugar só, e o banco
 // espelha os que ele também confere (migração 0010: limite_de_obras e a
@@ -30,6 +30,14 @@ export function planoVigente(a: Assinatura, agora: Date): Plano {
   if (a.situacao === 'teste' && a.testeAte !== null && a.testeAte.getTime() > t) return 'pro';
   if (a.pagoAte !== null && a.pagoAte.getTime() + DIAS_DE_CARENCIA * UM_DIA_MS > t) return 'pro';
   return 'free';
+}
+
+/**
+ * Só o dono da conta testa, assina, paga ou cancela o Pro (#76). Quem não é
+ * da empresa (undefined) também não.
+ */
+export function podeMudarOPlano(papel: Papel | undefined): boolean {
+  return papel === 'dono';
 }
 
 /** Obras ativas que o plano permite; `null` é sem limite. */

@@ -340,3 +340,19 @@ export function IconeOlho() {
     </Svg>
   );
 }
+
+export function IconeEstrela() {
+  return (
+    <Svg>
+      <path d="m12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7z" />
+    </Svg>
+  );
+}
+
+export function IconeInfo() {
+  return (
+    <Svg>
+      <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5" />
+    </Svg>
+  );
+}

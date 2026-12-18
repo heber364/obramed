@@ -28,7 +28,9 @@ export function planoVigente(a: Assinatura, agora: Date): Plano {
   if (a.plano !== 'pro') return 'free';
   const t = agora.getTime();
   if (a.situacao === 'teste' && a.testeAte !== null && a.testeAte.getTime() > t) return 'pro';
-  if (a.pagoAte !== null && a.pagoAte.getTime() + DIAS_DE_CARENCIA * UM_DIA_MS > t) return 'pro';
+  // Cancelado vale até o fim do período pago, sem carência (#79).
+  const carencia = a.situacao === 'cancelada' ? 0 : DIAS_DE_CARENCIA * UM_DIA_MS;
+  if (a.pagoAte !== null && a.pagoAte.getTime() + carencia > t) return 'pro';
   return 'free';
 }
 
@@ -83,5 +85,29 @@ export class ObraSoConsulta extends Error {
   constructor() {
     super('obra só para consulta');
     this.name = 'ObraSoConsulta';
+  }
+}
+
+/** Quem mudou o plano não é o dono da conta (erro OB003 do banco). */
+export class SoODonoMudaOPlano extends Error {
+  constructor() {
+    super('só o dono da conta muda o plano');
+    this.name = 'SoODonoMudaOPlano';
+  }
+}
+
+/** A conta já usou o teste do Pro (erro OB004). */
+export class TesteJaUsado extends Error {
+  constructor() {
+    super('o teste do Pro já foi usado');
+    this.name = 'TesteJaUsado';
+  }
+}
+
+/** A assinatura não está numa situação que permita o pedido (erro OB005). */
+export class AssinaturaEmOutraSituacao extends Error {
+  constructor() {
+    super('a assinatura não permite este pedido agora');
+    this.name = 'AssinaturaEmOutraSituacao';
   }
 }

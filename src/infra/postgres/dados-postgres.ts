@@ -11,7 +11,12 @@ import type {
 import type { Dados, EtapasRepositorio, NovaConta, RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { comEmpresa, comUsuario, type Trx } from './contexto';
 import { repositorioDeArquivos } from './arquivos-postgres';
-import { errosDoPlano, repositorioDeAssinaturas, repositorioDeMembros } from './assinaturas-postgres';
+import {
+  errosDoPlano,
+  repositorioDaCobranca,
+  repositorioDeAssinaturas,
+  repositorioDeMembros,
+} from './assinaturas-postgres';
 import { repositorioDoDiario } from './diario-postgres';
 import { repositorioDaEquipe } from './equipe-postgres';
 import { leituraPublica, repositorioDeLinksDoDono } from './links-do-dono-postgres';
@@ -108,6 +113,7 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
       },
     },
     publico: leituraPublica(db),
+    cobranca: repositorioDaCobranca(db),
 
     async criarConta(c: NovaConta) {
       try {

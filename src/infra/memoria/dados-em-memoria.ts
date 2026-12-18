@@ -2,8 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { percentualDaObra } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import {
+  AssinaturaEmOutraSituacao,
+  DIAS_DE_TESTE,
   LimiteDoPlano,
   ObraSoConsulta,
+  SoODonoMudaOPlano,
+  TesteJaUsado,
   limiteDeObras,
   obrasSoConsulta,
   planoVigente,
@@ -11,6 +15,7 @@ import {
 import type {
   Arquivo,
   Assinatura,
+  DadosDaCobranca,
   DiaDoLink,
   Etapa,
   FiltroDeLancamentos,
@@ -53,6 +58,31 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
   const membros: { empresaId: string; usuarioId: string; papel: Papel; em: number }[] = [];
   const empresas = new Map<string, string>();
   const assinaturas = new Map<string, Assinatura>();
+  // Espelho das colunas da cobrança (migração 0011) e dos eventos processados.
+  const cobrancas = new Map<
+    string,
+    DadosDaCobranca & { checkoutId: string | null; clienteId: string | null }
+  >();
+  const eventosProcessados = new Set<string>();
+  const cobrancaVazia = () => ({
+    ciclo: null,
+    formaDePagamento: null,
+    finalDoCartao: null,
+    proximaCobranca: null,
+    cobrancaPendenteId: null,
+    gateway: null,
+    gatewayAssinaturaId: null,
+    checkoutId: null,
+    clienteId: null,
+  });
+  const cobrancaDa = (empresaId: string) => {
+    let c = cobrancas.get(empresaId);
+    if (!c) {
+      c = cobrancaVazia();
+      cobrancas.set(empresaId, c);
+    }
+    return c;
+  };
   const obras: Obra[] = [];
   const lancamentos: (Lancamento & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
   const etapas: (Etapa & { arquivadaEm: Date | null; criadoEm: Date })[] = [];
@@ -82,6 +112,36 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
       : undefined;
 
   return {
+    cobranca: {
+      // Espelho de aplicar_evento_de_cobranca (migração 0011).
+      async aplicarEvento(e) {
+        const chave = `${e.gateway}\u0000${e.eventoId}`;
+        const achar = (campo: 'gatewayAssinaturaId' | 'checkoutId', valor: string | null) =>
+          valor === null
+            ? undefined
+            : [...cobrancas.entries()].find(([, c]) => c.gateway === e.gateway && c[campo] === valor)?.[0];
+        const empresaId = achar('gatewayAssinaturaId', e.assinaturaId) ?? achar('checkoutId', e.checkoutId);
+        if (eventosProcessados.has(chave)) return 'repetido';
+        eventosProcessados.add(chave);
+        if (empresaId === undefined) return 'sem_empresa';
+
+        const m = e.mudanca;
+        const a = assinaturas.get(empresaId)!;
+        const c = cobrancaDa(empresaId);
+        if (e.assinaturaId !== null) c.gatewayAssinaturaId = e.assinaturaId;
+        if (e.clienteId !== null) c.clienteId = e.clienteId;
+        if (m.plano !== undefined) a.plano = m.plano;
+        if (m.situacao !== undefined) a.situacao = m.situacao;
+        if (m.testeAte !== undefined) a.testeAte = m.testeAte;
+        if (m.pagoAte !== undefined) a.pagoAte = m.pagoAte;
+        if (m.proximaCobranca !== undefined) c.proximaCobranca = m.proximaCobranca;
+        if (m.ciclo !== undefined) c.ciclo = m.ciclo;
+        if (m.formaDePagamento !== undefined) c.formaDePagamento = m.formaDePagamento;
+        if (m.finalDoCartao !== undefined) c.finalDoCartao = m.finalDoCartao;
+        if (m.cobrancaPendenteId !== undefined) c.cobrancaPendenteId = m.cobrancaPendenteId;
+        return 'aplicado';
+      },
+    },
     usuarios: {
       async buscarPorEmail(email) {
         return [...usuarios.values()].find((u) => u.email === email);
@@ -224,6 +284,10 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
       const assinaturaDaEmpresa = (): Assinatura =>
         assinaturas.get(empresaId) ?? { plano: 'free', situacao: null, testeAte: null, pagoAte: null };
       const limiteAgora = () => limiteDeObras(planoVigente(assinaturaDaEmpresa(), new Date()));
+      const exigirDono = () => {
+        const m = membros.find((x) => x.empresaId === empresaId && x.usuarioId === usuarioId);
+        if (m?.papel !== 'dono') throw new SoODonoMudaOPlano();
+      };
       const ativasDaEmpresa = () => obras.filter((o) => o.empresaId === empresaId && o.arquivadaEm === null);
       const exigirEditavel = (obraId: string) => {
         if (obrasSoConsulta(ativasDaEmpresa(), limiteAgora()).has(obraId)) throw new ObraSoConsulta();
@@ -654,6 +718,51 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
         assinatura: {
           async daEmpresa() {
             return { ...assinaturaDaEmpresa() };
+          },
+          async cobranca() {
+            const { checkoutId: _c, clienteId: _cl, ...dados } = cobrancaDa(empresaId);
+            void _c;
+            void _cl;
+            return { ...dados };
+          },
+          // Espelhos das funções da migração 0011.
+          async iniciarCheckout(gateway, checkoutId, comTeste) {
+            exigirDono();
+            if (comTeste && assinaturaDaEmpresa().testeAte !== null) throw new TesteJaUsado();
+            const c = cobrancaDa(empresaId);
+            c.gateway = gateway;
+            c.checkoutId = checkoutId;
+          },
+          async iniciarTesteComPix(ciclo) {
+            exigirDono();
+            const a = assinaturaDaEmpresa();
+            if (a.testeAte !== null) throw new TesteJaUsado();
+            if (planoVigente(a, new Date()) === 'pro') throw new AssinaturaEmOutraSituacao();
+            const fim = new Date(Date.now() + DIAS_DE_TESTE * 24 * 60 * 60 * 1000);
+            assinaturas.set(empresaId, { plano: 'pro', situacao: 'teste', testeAte: fim, pagoAte: fim });
+            Object.assign(cobrancaDa(empresaId), {
+              proximaCobranca: fim,
+              ciclo,
+              formaDePagamento: 'pix',
+              finalDoCartao: null,
+              cobrancaPendenteId: null,
+            });
+            return fim;
+          },
+          async cancelar() {
+            exigirDono();
+            const a = assinaturaDaEmpresa();
+            if (a.plano !== 'pro' || a.situacao === null || a.situacao === 'cancelada') {
+              throw new AssinaturaEmOutraSituacao();
+            }
+            const ate = (a.situacao === 'teste' ? a.testeAte : a.pagoAte) as Date;
+            assinaturas.set(empresaId, { ...a, situacao: 'cancelada', pagoAte: ate });
+            Object.assign(cobrancaDa(empresaId), {
+              proximaCobranca: null,
+              cobrancaPendenteId: null,
+              checkoutId: null,
+            });
+            return ate;
           },
         },
         membros: {

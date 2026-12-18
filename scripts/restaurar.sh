@@ -37,6 +37,12 @@ revoke create on schema public from obramed_link;
 grant create on schema public to obramed_cobranca;
 alter function criar_assinatura_da_empresa() owner to obramed_cobranca;
 alter function conferir_limite_de_obras() owner to obramed_cobranca;
+-- E as da cobrança do Pro (migração 0011).
+alter function exigir_dono_da_empresa() owner to obramed_cobranca;
+alter function iniciar_checkout_do_pro(text, text, boolean) owner to obramed_cobranca;
+alter function iniciar_teste_com_pix(text) owner to obramed_cobranca;
+alter function cancelar_o_pro() owner to obramed_cobranca;
+alter function aplicar_evento_de_cobranca(text, text, text, text, text, text, jsonb) owner to obramed_cobranca;
 revoke create on schema public from obramed_cobranca;
 SQL
 echo "restaurado em banco novo; confira antes de apontar a aplicação para ele"

@@ -1,5 +1,9 @@
 import type {
   Assinatura,
+  CicloDoPro,
+  DadosDaCobranca,
+  EventoDeCobranca,
+  ResultadoDoEvento,
   AlteracaoDeLancamento,
   AlteracaoDoRegistro,
   Arquivo,
@@ -230,7 +234,6 @@ export interface LeituraPublica {
   fotoDoLink(tokenHash: Uint8Array, arquivoId: string): Promise<FotoDoLink | undefined>;
 }
 
-/** Só leitura: quem muda a assinatura é a cobrança (#79), fora da app. */
 /** Quem é da empresa (#76). Hoje só se lê o papel de quem está na sessão. */
 export interface MembrosRepositorio {
   /**
@@ -240,9 +243,38 @@ export interface MembrosRepositorio {
   meuPapel(): Promise<Papel | undefined>;
 }
 
+/**
+ * A assinatura da empresa do contexto. A app nunca grava direto: os métodos
+ * que mudam passam por funções do banco que conferem se quem está na sessão é
+ * o dono da conta (#76, #79). O plano só vira Pro pelo teste com Pix ou pelo
+ * webhook do gateway.
+ */
 export interface AssinaturasRepositorio {
   /** A da empresa do contexto. Sem linha (não deveria acontecer): Grátis. */
   daEmpresa(): Promise<Assinatura>;
+  /** Ciclo, forma de pagamento, final do cartão e cobrança em aberto (#79). */
+  cobranca(): Promise<DadosDaCobranca>;
+  /**
+   * O dono foi para a página de pagamento do gateway: guarda o checkout para
+   * o webhook achar a empresa. Não muda o plano. `comTeste` com o teste já
+   * usado dá TesteJaUsado; quem não é dono, SoODonoMudaOPlano.
+   */
+  iniciarCheckout(gateway: string, checkoutId: string, comTeste: boolean): Promise<void>;
+  /** Começa os 14 dias do Pro sem cartão. Devolve o fim do teste. */
+  iniciarTesteComPix(ciclo: CicloDoPro): Promise<Date>;
+  /**
+   * Cancela: o Pro vale até o fim do teste ou do período pago. Chamar depois
+   * que o gateway confirmou o cancelamento. Devolve até quando o Pro vale.
+   */
+  cancelar(): Promise<Date>;
+}
+
+/**
+ * Entrada do webhook do gateway (#79), fora de qualquer sessão. Descarta o
+ * evento repetido e aplica a mudança na empresa da assinatura ou do checkout.
+ */
+export interface CobrancaRepositorio {
+  aplicarEvento(evento: EventoDeCobranca): Promise<ResultadoDoEvento>;
 }
 
 /** Repositórios que só existem dentro de uma empresa. */
@@ -272,6 +304,8 @@ export interface Dados {
   sessoes: SessoesRepositorio;
   tentativasLogin: TentativasLoginRepositorio;
   publico: LeituraPublica;
+  /** Só para o webhook do gateway de cobrança (#79). */
+  cobranca: CobrancaRepositorio;
 
   /** Cria usuário, empresa e filiação como dono, tudo ou nada. */
   criarConta(conta: NovaConta): Promise<'criada' | 'email_em_uso'>;

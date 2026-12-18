@@ -10,6 +10,7 @@ import { hojeEmSaoPaulo } from '@/lib/datas';
 import type {
   Arquivo,
   Assinatura,
+  EventoDeCobranca,
   NovoArquivo,
   NovoLancamento,
   NovoRegistroDoDiario,
@@ -17,7 +18,13 @@ import type {
   TotalPorCategoria,
 } from '@/dominio/entidades';
 import type { Dados, NovaConta } from '@/dominio/repositorios';
-import { LimiteDoPlano, ObraSoConsulta } from '@/dominio/regras/planos';
+import {
+  AssinaturaEmOutraSituacao,
+  LimiteDoPlano,
+  ObraSoConsulta,
+  SoODonoMudaOPlano,
+  TesteJaUsado,
+} from '@/dominio/regras/planos';
 
 function novaConta(): NovaConta {
   const usuarioId = randomUUID();
@@ -1245,6 +1252,182 @@ export function testarContratoDeDados(
         // Janela que começa agora: as anteriores saem da conta e da tabela.
         expect(await d.tentativasLogin.registrarEContar(chave, new Date(Date.now() + 1000))).toBe(0);
         expect((await d.tentativasLogin.contarDesde([chave], new Date(0)))[chave]).toBe(1);
+      });
+    });
+
+    describe('cobrança do Pro (#79)', () => {
+      const DIA = 24 * 60 * 60 * 1000;
+      async function empresa(d: Dados) {
+        const c = novaConta();
+        await d.criarConta(c);
+        return { conta: c, ctx: { empresaId: c.empresaId, usuarioId: c.usuarioId } };
+      }
+      const evento = (e: Partial<EventoDeCobranca>): EventoDeCobranca => ({
+        gateway: 'asaas',
+        eventoId: `evt_${randomUUID()}`,
+        tipo: 'SUBSCRIPTION_CREATED',
+        assinaturaId: null,
+        checkoutId: null,
+        clienteId: null,
+        mudanca: {},
+        ...e,
+      });
+
+      it('empresa nova não tem dados de cobrança', async () => {
+        const d = criar();
+        const { ctx } = await empresa(d);
+        expect(await d.naEmpresa(ctx, (r) => r.assinatura.cobranca())).toEqual({
+          ciclo: null,
+          formaDePagamento: null,
+          finalDoCartao: null,
+          proximaCobranca: null,
+          cobrancaPendenteId: null,
+          gateway: null,
+          gatewayAssinaturaId: null,
+        });
+      });
+
+      it('o webhook acha a empresa pelo checkout, liga a assinatura e o mesmo evento não muda nada de novo', async () => {
+        const d = criar();
+        const a = await empresa(d);
+        const b = await empresa(d);
+        const checkout = `chk_${randomUUID()}`;
+        const assinatura = `sub_${randomUUID()}`;
+        await d.naEmpresa(a.ctx, (r) => r.assinatura.iniciarCheckout('asaas', checkout, true));
+        const fim = new Date(Date.now() + 14 * DIA);
+        const criada = evento({
+          checkoutId: checkout,
+          assinaturaId: assinatura,
+          clienteId: 'cus_teste',
+          mudanca: {
+            plano: 'pro',
+            situacao: 'teste',
+            testeAte: fim,
+            pagoAte: fim,
+            proximaCobranca: fim,
+            ciclo: 'mensal',
+            formaDePagamento: 'cartao',
+            finalDoCartao: '4242',
+          },
+        });
+        expect(await d.cobranca.aplicarEvento(criada)).toBe('aplicado');
+        expect(await d.naEmpresa(a.ctx, (r) => r.assinatura.daEmpresa())).toEqual({
+          plano: 'pro',
+          situacao: 'teste',
+          testeAte: fim,
+          pagoAte: fim,
+        });
+        expect(await d.naEmpresa(a.ctx, (r) => r.assinatura.cobranca())).toMatchObject({
+          ciclo: 'mensal',
+          formaDePagamento: 'cartao',
+          finalDoCartao: '4242',
+          gateway: 'asaas',
+          gatewayAssinaturaId: assinatura,
+        });
+        // A outra empresa não muda.
+        expect(await d.naEmpresa(b.ctx, (r) => r.assinatura.daEmpresa())).toMatchObject({ plano: 'free' });
+
+        // O mesmo evento outra vez (o Asaas entrega "pelo menos uma vez").
+        expect(await d.cobranca.aplicarEvento({ ...criada, mudanca: { situacao: 'cancelada' } })).toBe(
+          'repetido',
+        );
+        expect(await d.naEmpresa(a.ctx, (r) => r.assinatura.daEmpresa())).toMatchObject({
+          situacao: 'teste',
+        });
+
+        // Evento seguinte acha a empresa pela assinatura, sem checkout.
+        const pendente = evento({
+          tipo: 'PAYMENT_OVERDUE',
+          assinaturaId: assinatura,
+          mudanca: { situacao: 'atrasada', cobrancaPendenteId: 'pay_1' },
+        });
+        expect(await d.cobranca.aplicarEvento(pendente)).toBe('aplicado');
+        expect(await d.naEmpresa(a.ctx, (r) => r.assinatura.cobranca())).toMatchObject({
+          cobrancaPendenteId: 'pay_1',
+        });
+        expect(
+          await d.cobranca.aplicarEvento(
+            evento({ assinaturaId: assinatura, mudanca: { cobrancaPendenteId: null } }),
+          ),
+        ).toBe('aplicado');
+        expect(await d.naEmpresa(a.ctx, (r) => r.assinatura.cobranca())).toMatchObject({
+          cobrancaPendenteId: null,
+        });
+      });
+
+      it('evento de assinatura ou checkout desconhecido não muda ninguém', async () => {
+        const d = criar();
+        const a = await empresa(d);
+        const e = evento({
+          assinaturaId: 'sub_que_nao_existe',
+          mudanca: { plano: 'pro', situacao: 'ativa' },
+        });
+        expect(await d.cobranca.aplicarEvento(e)).toBe('sem_empresa');
+        expect(await d.cobranca.aplicarEvento(e)).toBe('repetido');
+        expect(await d.naEmpresa(a.ctx, (r) => r.assinatura.daEmpresa())).toMatchObject({ plano: 'free' });
+      });
+
+      it('teste com Pix: 14 dias de Pro, uma vez só; cancelar vale até o fim do teste', async () => {
+        const d = criar();
+        const { ctx } = await empresa(d);
+        const fim = await d.naEmpresa(ctx, (r) => r.assinatura.iniciarTesteComPix('anual'));
+        expect(Math.round((fim.getTime() - Date.now()) / DIA)).toBe(14);
+        expect(await d.naEmpresa(ctx, (r) => r.assinatura.daEmpresa())).toEqual({
+          plano: 'pro',
+          situacao: 'teste',
+          testeAte: fim,
+          pagoAte: fim,
+        });
+        expect(await d.naEmpresa(ctx, (r) => r.assinatura.cobranca())).toMatchObject({
+          ciclo: 'anual',
+          formaDePagamento: 'pix',
+          proximaCobranca: fim,
+        });
+        await expect(
+          d.naEmpresa(ctx, (r) => r.assinatura.iniciarTesteComPix('mensal')),
+        ).rejects.toBeInstanceOf(TesteJaUsado);
+        await expect(
+          d.naEmpresa(ctx, (r) => r.assinatura.iniciarCheckout('asaas', `chk_${randomUUID()}`, true)),
+        ).rejects.toBeInstanceOf(TesteJaUsado);
+
+        expect(await d.naEmpresa(ctx, (r) => r.assinatura.cancelar())).toEqual(fim);
+        expect(await d.naEmpresa(ctx, (r) => r.assinatura.daEmpresa())).toMatchObject({
+          situacao: 'cancelada',
+          pagoAte: fim,
+        });
+        expect(await d.naEmpresa(ctx, (r) => r.assinatura.cobranca())).toMatchObject({
+          proximaCobranca: null,
+        });
+        await expect(d.naEmpresa(ctx, (r) => r.assinatura.cancelar())).rejects.toBeInstanceOf(
+          AssinaturaEmOutraSituacao,
+        );
+        // Assinar de novo, sem teste, continua possível.
+        await d.naEmpresa(ctx, (r) => r.assinatura.iniciarCheckout('asaas', `chk_${randomUUID()}`, false));
+      });
+
+      it('quem não é o dono da empresa não testa, não vai ao checkout e não cancela', async () => {
+        const d = criar();
+        const a = await empresa(d);
+        const b = await empresa(d);
+        const deFora = { empresaId: a.conta.empresaId, usuarioId: b.conta.usuarioId };
+        await expect(
+          d.naEmpresa(deFora, (r) => r.assinatura.iniciarTesteComPix('mensal')),
+        ).rejects.toBeInstanceOf(SoODonoMudaOPlano);
+        await expect(
+          d.naEmpresa(deFora, (r) => r.assinatura.iniciarCheckout('asaas', `chk_${randomUUID()}`, true)),
+        ).rejects.toBeInstanceOf(SoODonoMudaOPlano);
+        await expect(d.naEmpresa(deFora, (r) => r.assinatura.cancelar())).rejects.toBeInstanceOf(
+          SoODonoMudaOPlano,
+        );
+        expect(await d.naEmpresa(a.ctx, (r) => r.assinatura.daEmpresa())).toMatchObject({ plano: 'free' });
+      });
+
+      it('no Grátis não há o que cancelar', async () => {
+        const d = criar();
+        const { ctx } = await empresa(d);
+        await expect(d.naEmpresa(ctx, (r) => r.assinatura.cancelar())).rejects.toBeInstanceOf(
+          AssinaturaEmOutraSituacao,
+        );
       });
     });
 

@@ -45,6 +45,21 @@ describe('planoVigente', () => {
     );
   });
 
+  it('cancelado vale até pago_ate, sem carência (#79)', () => {
+    expect(planoVigente(assinatura({ plano: 'pro', situacao: 'cancelada', pagoAte: em(1) }), agora)).toBe(
+      'pro',
+    );
+    expect(planoVigente(assinatura({ plano: 'pro', situacao: 'cancelada', pagoAte: em(-1) }), agora)).toBe(
+      'free',
+    );
+  });
+
+  it('teste com Pix vencido: a carência é o prazo do primeiro Pix (#79)', () => {
+    const pix = { plano: 'pro' as const, situacao: 'teste' as const, testeAte: em(-1), pagoAte: em(-1) };
+    expect(planoVigente(assinatura(pix), agora)).toBe('pro');
+    expect(planoVigente(assinatura({ ...pix, testeAte: em(-4), pagoAte: em(-4) }), agora)).toBe('free');
+  });
+
   it('teste vencido não vira Pro pela data de teste em situação ativa', () => {
     expect(planoVigente(assinatura({ plano: 'pro', situacao: 'ativa', testeAte: em(5) }), agora)).toBe(
       'free',

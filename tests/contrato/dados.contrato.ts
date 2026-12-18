@@ -420,6 +420,200 @@ export function testarContratoDeDados(
       expect(await d.tentativasLogin.contarDesde([chave], desde)).toEqual({ [chave]: 0 });
     });
 
+    describe('despesa ligada a uma etapa (issue 105)', () => {
+      async function obraComEtapas(d: Dados) {
+        const a = novaConta();
+        const b = novaConta();
+        await d.criarConta(a);
+        await d.criarConta(b);
+        const ctxA = { empresaId: a.empresaId, usuarioId: a.usuarioId };
+        const ctxB = { empresaId: b.empresaId, usuarioId: b.usuarioId };
+        const obra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Obra da A' }));
+        const outraObra = await d.naEmpresa(ctxA, (r) => r.obras.criar({ nome: 'Outra obra da A' }));
+        const obraDaB = await d.naEmpresa(ctxB, (r) => r.obras.criar({ nome: 'Obra da B' }));
+        const [fundacao, alvenaria] = (await d.naEmpresa(ctxA, (r) =>
+          r.etapas.salvarLista(obra.id, [
+            { nome: 'Fundação', peso: 40 },
+            { nome: 'Alvenaria', peso: 60 },
+          ]),
+        ))!;
+        const [daOutraObra] = (await d.naEmpresa(ctxA, (r) =>
+          r.etapas.salvarLista(outraObra.id, [{ nome: 'Cobertura', peso: 100 }]),
+        ))!;
+        const [daB] = (await d.naEmpresa(ctxB, (r) =>
+          r.etapas.salvarLista(obraDaB.id, [{ nome: 'Fundação', peso: 100 }]),
+        ))!;
+        return {
+          ctxA,
+          ctxB,
+          obra,
+          obraDaB,
+          fundacao: fundacao!,
+          alvenaria: alvenaria!,
+          daOutraObra: daOutraObra!,
+          daB: daB!,
+        };
+      }
+
+      const despesa = (obraId: string, extra: Partial<NovoLancamento> = {}): NovoLancamento => ({
+        obraId,
+        tipo: 'despesa',
+        categoria: 'material',
+        valorCentavos: 1_000_00,
+        data: '2026-12-10',
+        ...extra,
+      });
+
+      it('lança despesa com etapa e sem etapa, com o nome da etapa', async () => {
+        const d = criar();
+        const { ctxA, obra, alvenaria } = await obraComEtapas(d);
+        const comEtapa = await d.naEmpresa(ctxA, (r) =>
+          r.lancamentos.criar(despesa(obra.id, { etapaId: alvenaria.id })),
+        );
+        expect(comEtapa).toMatchObject({ etapaId: alvenaria.id, etapaNome: 'Alvenaria' });
+        expect(await d.naEmpresa(ctxA, (r) => r.lancamentos.buscar(comEtapa!.id))).toEqual(comEtapa);
+        const semEtapa = await d.naEmpresa(ctxA, (r) => r.lancamentos.criar(despesa(obra.id)));
+        expect(semEtapa).toMatchObject({ etapaId: null, etapaNome: null });
+      });
+
+      it('não aceita etapa de outra obra nem de outra empresa, ao lançar e ao alterar', async () => {
+        const d = criar();
+        const { ctxA, obra, daOutraObra, daB } = await obraComEtapas(d);
+        for (const etapaId of [daOutraObra.id, daB.id, 'nao-e-uuid']) {
+          expect(
+            await d.naEmpresa(ctxA, (r) => r.lancamentos.criar(despesa(obra.id, { etapaId }))),
+          ).toBeUndefined();
+        }
+        const lancado = await d.naEmpresa(ctxA, (r) => r.lancamentos.criar(despesa(obra.id)));
+        for (const etapaId of [daOutraObra.id, daB.id]) {
+          expect(
+            await d.naEmpresa(ctxA, (r) => r.lancamentos.alterar(lancado!.id, { etapaId })),
+          ).toBeUndefined();
+        }
+        expect((await d.naEmpresa(ctxA, (r) => r.lancamentos.buscar(lancado!.id)))?.etapaId).toBeNull();
+      });
+
+      it('receita com etapa é recusada', async () => {
+        const d = criar();
+        const { ctxA, obra, fundacao } = await obraComEtapas(d);
+        await expect(
+          d.naEmpresa(ctxA, (r) =>
+            r.lancamentos.criar(
+              despesa(obra.id, { tipo: 'receita', categoria: 'parcela_caixa', etapaId: fundacao.id }),
+            ),
+          ),
+        ).rejects.toThrow(/lancamentos_etapa_so_em_despesa/);
+      });
+
+      it('alterar troca e tira a etapa; sem etapaId, a etapa fica como está', async () => {
+        const d = criar();
+        const { ctxA, obra, fundacao, alvenaria } = await obraComEtapas(d);
+        const l = await d.naEmpresa(ctxA, (r) =>
+          r.lancamentos.criar(despesa(obra.id, { etapaId: fundacao.id })),
+        );
+        const outroCampo = await d.naEmpresa(ctxA, (r) =>
+          r.lancamentos.alterar(l!.id, { descricao: 'Areia' }),
+        );
+        expect(outroCampo).toMatchObject({ descricao: 'Areia', etapaId: fundacao.id });
+        const trocada = await d.naEmpresa(ctxA, (r) =>
+          r.lancamentos.alterar(l!.id, { etapaId: alvenaria.id }),
+        );
+        expect(trocada).toMatchObject({ etapaId: alvenaria.id, etapaNome: 'Alvenaria' });
+        const tirada = await d.naEmpresa(ctxA, (r) => r.lancamentos.alterar(l!.id, { etapaId: null }));
+        expect(tirada).toMatchObject({ etapaId: null, etapaNome: null });
+      });
+
+      it('renomear a etapa muda o nome nas despesas antigas, e arquivar mantém a etapa nelas', async () => {
+        const d = criar();
+        const { ctxA, obra, fundacao, alvenaria } = await obraComEtapas(d);
+        const l = await d.naEmpresa(ctxA, (r) =>
+          r.lancamentos.criar(despesa(obra.id, { etapaId: alvenaria.id })),
+        );
+        await d.naEmpresa(ctxA, (r) =>
+          r.etapas.salvarLista(obra.id, [
+            { id: fundacao.id, nome: 'Fundação', peso: 40 },
+            { id: alvenaria.id, nome: 'Alvenaria e reboco', peso: 60 },
+          ]),
+        );
+        expect((await d.naEmpresa(ctxA, (r) => r.lancamentos.buscar(l!.id)))?.etapaNome).toBe(
+          'Alvenaria e reboco',
+        );
+        // Tira a Alvenaria da lista: ela é arquivada, não apagada.
+        await d.naEmpresa(ctxA, (r) =>
+          r.etapas.salvarLista(obra.id, [{ id: fundacao.id, nome: 'Fundação', peso: 100 }]),
+        );
+        expect(await d.naEmpresa(ctxA, (r) => r.lancamentos.buscar(l!.id))).toMatchObject({
+          etapaId: alvenaria.id,
+          etapaNome: 'Alvenaria e reboco',
+        });
+      });
+
+      it('soma as despesas por etapa: ativas na ordem, arquivadas depois, "Sem etapa" no fim', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra, obraDaB, fundacao, alvenaria, daB } = await obraComEtapas(d);
+        await d.naEmpresa(ctxA, async (r) => {
+          await r.lancamentos.criar(despesa(obra.id, { etapaId: alvenaria.id, valorCentavos: 300 }));
+          await r.lancamentos.criar(despesa(obra.id, { etapaId: alvenaria.id, valorCentavos: 200 }));
+          await r.lancamentos.criar(despesa(obra.id, { etapaId: fundacao.id, valorCentavos: 100 }));
+          await r.lancamentos.criar(despesa(obra.id, { valorCentavos: 50 }));
+          // Fora da soma: receita, excluída e fora do período.
+          await r.lancamentos.criar(despesa(obra.id, { tipo: 'receita', categoria: 'parcela_caixa' }));
+          const excluida = await r.lancamentos.criar(despesa(obra.id, { etapaId: fundacao.id }));
+          await r.lancamentos.excluir(excluida!.id);
+          await r.lancamentos.criar(despesa(obra.id, { etapaId: fundacao.id, data: '2026-11-30' }));
+          // Arquiva a Fundação: continua na soma, depois das ativas.
+          await r.etapas.salvarLista(obra.id, [{ id: alvenaria.id, nome: 'Alvenaria', peso: 100 }]);
+        });
+        await d.naEmpresa(ctxB, (r) => r.lancamentos.criar(despesa(obraDaB.id, { etapaId: daB.id })));
+
+        const filtro = { obraId: obra.id, de: '2026-12-01', ate: '2026-12-31' };
+        expect(await d.naEmpresa(ctxA, (r) => r.lancamentos.totaisPorEtapa(filtro))).toEqual([
+          {
+            etapaId: alvenaria.id,
+            nome: 'Alvenaria',
+            ordem: 0,
+            arquivada: false,
+            quantidade: 2,
+            totalCentavos: 500,
+          },
+          {
+            etapaId: fundacao.id,
+            nome: 'Fundação',
+            ordem: 0,
+            arquivada: true,
+            quantidade: 1,
+            totalCentavos: 100,
+          },
+          { etapaId: null, nome: null, ordem: null, arquivada: false, quantidade: 1, totalCentavos: 50 },
+        ]);
+        // A outra empresa não vê nada da obra da A.
+        expect(await d.naEmpresa(ctxB, (r) => r.lancamentos.totaisPorEtapa(filtro))).toEqual([]);
+      });
+
+      it('a etapa da última despesa, se ainda ativa', async () => {
+        const d = criar();
+        const { ctxA, ctxB, obra, fundacao, alvenaria } = await obraComEtapas(d);
+        expect(await d.naEmpresa(ctxA, (r) => r.lancamentos.etapaDaUltimaDespesa(obra.id))).toBeNull();
+        await d.naEmpresa(ctxA, (r) => r.lancamentos.criar(despesa(obra.id, { etapaId: fundacao.id })));
+        await d.naEmpresa(ctxA, (r) => r.lancamentos.criar(despesa(obra.id, { etapaId: alvenaria.id })));
+        // A receita não conta.
+        await d.naEmpresa(ctxA, (r) =>
+          r.lancamentos.criar(despesa(obra.id, { tipo: 'receita', categoria: 'parcela_caixa' })),
+        );
+        expect(await d.naEmpresa(ctxA, (r) => r.lancamentos.etapaDaUltimaDespesa(obra.id))).toBe(
+          alvenaria.id,
+        );
+        expect(await d.naEmpresa(ctxB, (r) => r.lancamentos.etapaDaUltimaDespesa(obra.id))).toBeNull();
+        // Arquivada a etapa da última, o campo volta a "Sem etapa".
+        await d.naEmpresa(ctxA, (r) =>
+          r.etapas.salvarLista(obra.id, [{ id: fundacao.id, nome: 'Fundação', peso: 100 }]),
+        );
+        expect(await d.naEmpresa(ctxA, (r) => r.lancamentos.etapaDaUltimaDespesa(obra.id))).toBeNull();
+        await d.naEmpresa(ctxA, (r) => r.lancamentos.criar(despesa(obra.id)));
+        expect(await d.naEmpresa(ctxA, (r) => r.lancamentos.etapaDaUltimaDespesa(obra.id))).toBeNull();
+      });
+    });
+
     describe('etapas', () => {
       async function obraComDuasEmpresas(d: Dados) {
         const a = novaConta();

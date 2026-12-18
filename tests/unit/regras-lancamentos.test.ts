@@ -88,12 +88,16 @@ describe('regras de lançamentos', () => {
   it('lança só em obra ativa', async () => {
     const { d, ctx, obra } = await empresaComObra();
     const lancado = await d.naEmpresa(ctx, (r) => lancarNaObraAtiva(r, despesa(obra.id)));
-    expect(lancado).toMatchObject({ obraId: obra.id, valorCentavos: 1_480_00 });
+    expect(lancado).toMatchObject({ ok: true, lancamento: { obraId: obra.id, valorCentavos: 1_480_00 } });
+    const id = lancado.ok ? lancado.lancamento.id : '';
 
     await d.naEmpresa(ctx, (r) => r.obras.arquivar(obra.id));
-    expect(await d.naEmpresa(ctx, (r) => lancarNaObraAtiva(r, despesa(obra.id)))).toBeUndefined();
+    expect(await d.naEmpresa(ctx, (r) => lancarNaObraAtiva(r, despesa(obra.id)))).toEqual({
+      ok: false,
+      motivo: 'sem_obra',
+    });
     // E o lançamento antigo deixa de ser alterável pela tela.
-    expect(await d.naEmpresa(ctx, (r) => lancamentoDeObraAtiva(r, lancado!.id))).toBeUndefined();
+    expect(await d.naEmpresa(ctx, (r) => lancamentoDeObraAtiva(r, id))).toBeUndefined();
   });
 
   it('não lança em obra de outra empresa', async () => {
@@ -111,6 +115,6 @@ describe('regras de lançamentos', () => {
     const tentativa = await d.naEmpresa({ empresaId, usuarioId }, (r) =>
       lancarNaObraAtiva(r, despesa(obra.id)),
     );
-    expect(tentativa).toBeUndefined();
+    expect(tentativa).toEqual({ ok: false, motivo: 'sem_obra' });
   });
 });

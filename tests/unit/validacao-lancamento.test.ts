@@ -66,3 +66,38 @@ describe('formulário de lançamento', () => {
     });
   });
 });
+
+describe('campo Etapa do lançamento (issue 105)', () => {
+  const etapa = '0b8e5f9a-2f43-4c8e-9a3d-6d1f0c2b7e11';
+
+  it('sem o campo, a etapa fica como está; vazio é "Sem etapa"; senão, o id', () => {
+    const semCampo = lerFormularioDeLancamento(formulario(despesa));
+    expect(semCampo.ok && 'etapaId' in semCampo.lancamento).toBe(false);
+    expect(lerFormularioDeLancamento(formulario({ ...despesa, etapaId: '' }))).toMatchObject({
+      ok: true,
+      lancamento: { etapaId: null },
+    });
+    expect(lerFormularioDeLancamento(formulario({ ...despesa, etapaId: etapa }))).toMatchObject({
+      ok: true,
+      lancamento: { etapaId: etapa },
+    });
+  });
+
+  it('recusa etapa que não é um id e receita com etapa', () => {
+    expect(lerFormularioDeLancamento(formulario({ ...despesa, etapaId: "x' or 1=1" }))).toEqual({
+      ok: false,
+      erros: { etapaId: 'Escolha uma etapa da lista.' },
+    });
+    expect(
+      lerFormularioDeLancamento(
+        formulario({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: '100', etapaId: etapa }),
+      ),
+    ).toEqual({ ok: false, erros: { etapaId: 'Receita não tem etapa.' } });
+    // Receita com o campo vazio passa: é "Sem etapa".
+    expect(
+      lerFormularioDeLancamento(
+        formulario({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: '100', etapaId: '' }),
+      ).ok,
+    ).toBe(true);
+  });
+});

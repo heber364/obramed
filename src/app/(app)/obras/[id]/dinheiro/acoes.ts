@@ -4,7 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { exigirSessao } from '@/auth/exigir-sessao';
-import { lancamentoDeObraAtiva, lancarNaObraAtiva } from '@/dominio/regras/lancamentos';
+import {
+  alterarLancamentoDeObraAtiva,
+  lancamentoDeObraAtiva,
+  lancarNaObraAtiva,
+  type ResultadoDoLancamento,
+} from '@/dominio/regras/lancamentos';
 import { dados } from '@/infra/dados';
 import { mesDe } from '@/lib/datas';
 import { lerFormularioDeLancamento, type ErrosDoLancamento } from '../lancar/validacao';
@@ -24,6 +29,18 @@ export interface EstadoDoLancamento {
 const idSchema = z.uuid();
 const SUMIU = 'Esse lançamento não está mais aqui.';
 const SEM_OBRA = 'Essa obra não está mais aqui.';
+const ETAPA_SO_NO_PRO = 'Ligar a despesa a uma etapa é do plano Pro.';
+const ETAPA_INVALIDA = 'Essa etapa não está mais na obra. Escolha outra.';
+
+/** O estado de erro de um lançamento recusado pela regra (issue 105: etapa). */
+function estadoDaRecusa(
+  r: Exclude<ResultadoDoLancamento, { ok: true }>,
+  semNada: string,
+): EstadoDoLancamento {
+  if (r.motivo === 'etapa_so_no_pro') return { erro: ETAPA_SO_NO_PRO, erros: { etapaId: ETAPA_SO_NO_PRO } };
+  if (r.motivo === 'etapa_invalida') return { erro: ETAPA_INVALIDA, erros: { etapaId: ETAPA_INVALIDA } };
+  return { erro: semNada };
+}
 
 function resumoDosErros(erros: ErrosDoLancamento): string {
   return Object.values(erros)[0] ?? 'Confira os dados.';
@@ -40,10 +57,11 @@ export async function lancar(_anterior: EstadoDoLancamento, form: FormData): Pro
   const lido = lerFormularioDeLancamento(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const lancamento = await dados().naEmpresa(sessao, (repos) =>
+  const resultado = await dados().naEmpresa(sessao, (repos) =>
     lancarNaObraAtiva(repos, { obraId: obraId.data, ...lido.lancamento }),
   );
-  if (!lancamento) return { erro: SEM_OBRA };
+  if (!resultado.ok) return estadoDaRecusa(resultado, SEM_OBRA);
+  const { lancamento } = resultado;
 
   atualizarTelas(lancamento.obraId);
   // O aviso "Despesa de R$ … lançada." lê o valor do banco pelo id; a URL
@@ -61,11 +79,11 @@ export async function alterarLancamento(
   const lido = lerFormularioDeLancamento(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const alterado = await dados().naEmpresa(sessao, async (repos) => {
-    if (!(await lancamentoDeObraAtiva(repos, id.data))) return undefined;
-    return repos.lancamentos.alterar(id.data, lido.lancamento);
-  });
-  if (!alterado) return { erro: SUMIU };
+  const resultado = await dados().naEmpresa(sessao, (repos) =>
+    alterarLancamentoDeObraAtiva(repos, id.data, lido.lancamento),
+  );
+  if (!resultado.ok) return estadoDaRecusa(resultado, SUMIU);
+  const alterado = resultado.lancamento;
 
   atualizarTelas(alterado.obraId);
   redirect(`/obras/${alterado.obraId}/dinheiro/${alterado.id}?salvo=1`);

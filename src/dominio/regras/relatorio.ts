@@ -8,6 +8,7 @@ import {
   type LinhaPorCategoria,
   type Resumo,
 } from './lancamentos';
+import { despesasPorEtapa, SEM_ETAPA, type LinhaPorEtapa } from './despesa-por-etapa';
 
 // Relatório financeiro do período (issue #12). Aqui ficam só o período e os
 // números; o desenho do PDF fica junto da rota que o gera.
@@ -83,6 +84,11 @@ export interface LancamentoDoRelatorio {
   tipo: 'Despesa' | 'Receita';
   categoria: string;
   descricao: string;
+  /**
+   * Coluna Etapa, só no Pro (issue 105): o nome da etapa, "Sem etapa", ou "—" na
+   * receita. null no Grátis, que não mostra a coluna.
+   */
+  etapa: string | null;
   lancadoPor: string;
   /** Negativo para despesa, positivo para receita. */
   valorComSinalCentavos: number;
@@ -98,6 +104,8 @@ export interface Relatorio {
   totalDespesas: { quantidade: number; totalCentavos: number };
   receitas: LinhaDoRelatorio[];
   totalReceitas: { quantidade: number; totalCentavos: number };
+  /** Seção "Investimento por etapa", só no Pro (issue 105). null no Grátis. */
+  despesasPorEtapa: LinhaPorEtapa[] | null;
   /** Do mais antigo para o mais novo. */
   lancamentos: LancamentoDoRelatorio[];
 }
@@ -151,7 +159,10 @@ export function montarRelatorio(entrada: {
   totais: readonly TotalPorCategoria[];
   lancamentos: readonly Lancamento[];
   geradoEm: Date;
+  /** As linhas por etapa no Pro; null ou ausente no Grátis. */
+  despesasPorEtapa?: LinhaPorEtapa[] | null;
 }): Relatorio {
+  const porEtapa = entrada.despesasPorEtapa ?? null;
   const despesas = linhasDoTipo(entrada.totais, 'despesa');
   const receitas = linhasDoTipo(entrada.totais, 'receita');
   return {
@@ -163,11 +174,13 @@ export function montarRelatorio(entrada: {
     totalDespesas: despesas.total,
     receitas: receitas.linhas,
     totalReceitas: receitas.total,
+    despesasPorEtapa: porEtapa,
     lancamentos: [...entrada.lancamentos].reverse().map((l) => ({
       data: formatarData(l.data),
       tipo: l.tipo === 'despesa' ? 'Despesa' : 'Receita',
       categoria: rotuloDaCategoria(l.tipo, l.categoria),
       descricao: l.descricao ?? '',
+      etapa: porEtapa === null ? null : l.tipo === 'receita' ? '—' : (l.etapaNome ?? SEM_ETAPA),
       lancadoPor: l.criadoPorNome ?? '',
       valorComSinalCentavos: l.tipo === 'despesa' ? -l.valorCentavos : l.valorCentavos,
     })),
@@ -193,5 +206,17 @@ export async function relatorioDaObra(
   const filtro = { obraId: obra.id, de: periodo.de, ate: periodo.ate };
   const totais = await repos.lancamentos.totaisPorCategoria(filtro);
   const lancamentos = await repos.lancamentos.listar(filtro);
-  return { relatorio: montarRelatorio({ obra, periodo, totais, lancamentos, geradoEm: agora }), periodo };
+  // O total por etapa é do Pro: no Grátis volta null e o PDF sai sem a seção.
+  const porEtapa = await despesasPorEtapa(repos, filtro, agora);
+  return {
+    relatorio: montarRelatorio({
+      obra,
+      periodo,
+      totais,
+      lancamentos,
+      geradoEm: agora,
+      despesasPorEtapa: porEtapa,
+    }),
+    periodo,
+  };
 }

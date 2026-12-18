@@ -47,6 +47,14 @@ export function limiteDeObras(plano: Plano): number | null {
   return plano === 'pro' ? null : OBRAS_ATIVAS_NO_FREE;
 }
 
+/**
+ * Ligar a despesa a uma etapa e ver o total por etapa é do Pro (decisão do
+ * Héber em 18/12, issue 105). A volta ao Grátis mantém os vínculos já gravados.
+ */
+export function temDespesaPorEtapa(plano: Plano): boolean {
+  return plano === 'pro';
+}
+
 /** Fotos por obra que o plano permite; `null` é sem limite (só a cota). */
 export function limiteDeFotosPorObra(plano: Plano): number | null {
   return plano === 'pro' ? null : FOTOS_POR_OBRA_NO_FREE;

@@ -2543,3 +2543,154 @@ body:has(.pagina-publica) {
 .campo-senha:has(.campo__entrada[readonly]) .campo-senha__mostrar {
   background: var(--cor-superficie-desativada);
 }
+
+/* ---------- Equipe da conta (#73) ---------- */
+
+.equipe-vazia {
+  display: grid;
+  justify-items: start;
+  gap: var(--espaco-3);
+  padding-block: var(--espaco-4);
+}
+
+.equipe-vazia p {
+  margin: 0;
+}
+
+.equipe-vazia .vazio__icone {
+  justify-self: start;
+}
+
+.equipe-vazia__titulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-titulo);
+  font-weight: var(--fonte-peso-titulo);
+  line-height: var(--altura-linha-titulo);
+  text-transform: uppercase;
+}
+
+.equipe__topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--espaco-3);
+}
+
+.equipe__topo p {
+  margin: 0;
+}
+
+.equipe__contagem {
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-titulo);
+  color: var(--cor-texto-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.equipe {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--borda-grossa) solid var(--cor-borda-forte);
+}
+
+.equipe__pessoa {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: calc(var(--alvo-de-toque) + var(--espaco-4));
+  padding-block: var(--espaco-2);
+  border-bottom: var(--borda-fina) solid var(--cor-divisoria);
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.equipe__pessoa > .icone {
+  margin-left: auto;
+  color: var(--cor-texto-suave);
+}
+
+.equipe__iniciais {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--raio-medio);
+  background: var(--cor-tinta);
+  color: var(--cor-destaque-sobre-tinta);
+  font-family: var(--fonte-titulo);
+  font-weight: var(--fonte-peso-titulo);
+}
+
+.equipe__texto {
+  display: grid;
+  min-width: 0;
+}
+
+.equipe__texto span {
+  font-size: var(--fonte-tamanho-pequeno);
+  color: var(--cor-texto-suave);
+}
+
+.equipe__fora {
+  display: flex;
+  align-items: center;
+  min-height: var(--alvo-de-toque);
+  color: var(--cor-texto);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.equipe__volta {
+  display: grid;
+  justify-items: end;
+  gap: var(--espaco-1);
+  margin-left: auto;
+}
+
+.botao--compacto {
+  width: auto;
+  min-height: var(--alvo-de-toque);
+  padding-inline: var(--espaco-3);
+  font-size: var(--fonte-tamanho-base);
+  box-shadow: none;
+}
+
+/* Função da pessoa: chips que quebram linha, um só escolhido. */
+.funcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.funcoes__opcao {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-de-toque);
+  padding-inline: var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: var(--fonte-peso-negrito);
+  cursor: pointer;
+}
+
+.funcoes__opcao[aria-checked='true'] {
+  background: var(--cor-tinta);
+  border-color: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.funcoes[aria-invalid='true'] .funcoes__opcao {
+  border-color: var(--cor-erro);
+}
+
+/* Dois botões um embaixo do outro: "Salvar pessoa" e "Salvar e adicionar outra". */
+.barra-acoes--empilhada {
+  grid-auto-flow: row;
+}

@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  andarUmPasso,
   atualizarAndamentoDaEtapa,
   conferirListaDeEtapas,
   criarEtapasDoModelo,
   etapasProntas,
+  lerPercentualDigitado,
   MAXIMO_DE_ETAPAS,
   MODELO_CASA_TERREA,
+  PASSO_DO_ANDAMENTO,
   percentualDaObra,
   percentualDaObraCom,
   salvarEtapasDaObraAtiva,
@@ -225,5 +228,43 @@ describe('regras de etapas com os dados', () => {
       ok: false,
       motivo: 'sem_obra',
     });
+  });
+});
+
+describe('andamento de 5 em 5 ou digitado (issue #71)', () => {
+  it('o passo é 5', () => {
+    expect(PASSO_DO_ANDAMENTO).toBe(5);
+  });
+
+  it('na grade, anda 5 inteiros para cada lado', () => {
+    expect(andarUmPasso(35, 1)).toBe(40);
+    expect(andarUmPasso(35, -1)).toBe(30);
+  });
+
+  it('fora da grade, vai ao múltiplo de 5 mais perto naquela direção', () => {
+    expect(andarUmPasso(37, 1)).toBe(40);
+    expect(andarUmPasso(37, -1)).toBe(35);
+    expect(andarUmPasso(1, -1)).toBe(0);
+    expect(andarUmPasso(99, 1)).toBe(100);
+  });
+
+  it('não passa de 0 nem de 100', () => {
+    expect(andarUmPasso(0, -1)).toBe(0);
+    expect(andarUmPasso(100, 1)).toBe(100);
+    expect(andarUmPasso(95, 1)).toBe(100);
+    expect(andarUmPasso(5, -1)).toBe(0);
+  });
+
+  it('aceita qualquer inteiro digitado de 0 a 100', () => {
+    expect(lerPercentualDigitado('0')).toBe(0);
+    expect(lerPercentualDigitado('37')).toBe(37);
+    expect(lerPercentualDigitado(' 100 ')).toBe(100);
+    expect(lerPercentualDigitado('007')).toBe(7);
+  });
+
+  it('recusa o que não é inteiro de 0 a 100', () => {
+    for (const texto of ['', '101', '120', '-5', '37,5', '3.5', 'abc', '1000']) {
+      expect(lerPercentualDigitado(texto)).toBeNull();
+    }
   });
 });

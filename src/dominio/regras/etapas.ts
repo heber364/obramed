@@ -6,7 +6,8 @@ import type { RepositoriosDaEmpresa } from '../repositorios';
 // é daqui, porque a lista é salva inteira e a soma só fecha no fim.
 
 export const PESO_TOTAL = 100;
-export const PASSO_DO_ANDAMENTO = 10;
+/** Botões e deslizante andam de 5 em 5; digitando, vale qualquer inteiro de 0 a 100 (issue #71). */
+export const PASSO_DO_ANDAMENTO = 5;
 export const MAXIMO_DE_ETAPAS = 40;
 export const NOME_MAXIMO = 60;
 
@@ -28,6 +29,27 @@ export function percentualDaObra(etapas: readonly PesoEAndamento[]): number | nu
   const percentual = Math.min(PESO_TOTAL, Math.floor(soma / PESO_TOTAL));
   if (percentual === PESO_TOTAL && etapas.some((e) => e.percentualConcluido < 100)) return PESO_TOTAL - 1;
   return percentual;
+}
+
+/**
+ * Um toque em −5 ou +5. Fora da grade de 5 (depois de digitar 37), o toque vai
+ * para o múltiplo de 5 mais perto naquela direção: 37 sobe para 40 e desce
+ * para 35. Na grade, anda 5 inteiros. Sempre fica entre 0 e 100.
+ */
+export function andarUmPasso(valor: number, direcao: 1 | -1): number {
+  const novo =
+    direcao === 1
+      ? Math.floor(valor / PASSO_DO_ANDAMENTO) * PASSO_DO_ANDAMENTO + PASSO_DO_ANDAMENTO
+      : Math.ceil(valor / PASSO_DO_ANDAMENTO) * PASSO_DO_ANDAMENTO - PASSO_DO_ANDAMENTO;
+  return Math.max(0, Math.min(100, novo));
+}
+
+/** Lê o que a pessoa digitou: inteiro de 0 a 100, ou null se não for. */
+export function lerPercentualDigitado(texto: string): number | null {
+  const limpo = texto.trim();
+  if (!/^\d{1,3}$/.test(limpo)) return null;
+  const valor = Number(limpo);
+  return valor <= 100 ? valor : null;
 }
 
 /** Quantas etapas estão em 100%. */

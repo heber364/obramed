@@ -1222,7 +1222,19 @@ a.etapas__item:focus-visible {
   text-align: center;
 }
 
-/* −10  60%  +10 */
+/* Campo de digitar o andamento (issue #71): número curto, com % ao lado. */
+.folha__digitar-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.folha__digitar-linha .campo__entrada {
+  width: calc(var(--alvo-de-toque) * 2);
+  text-align: center;
+}
+
+/* −5  60%  +5 */
 .passos {
   display: grid;
   grid-template-columns: auto 1fr auto;

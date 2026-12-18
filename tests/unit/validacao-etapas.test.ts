@@ -97,6 +97,18 @@ describe('formulário de andamento', () => {
     });
   });
 
+  it('aceita valor digitado fora da grade de 5 (issue #71)', () => {
+    const etapaId = randomUUID();
+    expect(lerFormularioDeAndamento(andamento({ etapaId, percentual: '37', esperado: '35' }))).toEqual({
+      etapaId,
+      percentual: 37,
+      esperado: 35,
+    });
+    expect(
+      lerFormularioDeAndamento(andamento({ etapaId, percentual: '37,5', esperado: '35' })),
+    ).toBeUndefined();
+  });
+
   it('recusa valor fora de 0 a 100, sem esperado ou etapa inválida', () => {
     const etapaId = randomUUID();
     expect(

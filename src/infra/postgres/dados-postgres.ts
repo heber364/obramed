@@ -11,7 +11,7 @@ import type {
 import type { Dados, EtapasRepositorio, NovaConta, RepositoriosDaEmpresa } from '@/dominio/repositorios';
 import { comEmpresa, comUsuario, type Trx } from './contexto';
 import { repositorioDeArquivos } from './arquivos-postgres';
-import { errosDoPlano, repositorioDeAssinaturas } from './assinaturas-postgres';
+import { errosDoPlano, repositorioDeAssinaturas, repositorioDeMembros } from './assinaturas-postgres';
 import { repositorioDoDiario } from './diario-postgres';
 import { repositorioDaEquipe } from './equipe-postgres';
 import { leituraPublica, repositorioDeLinksDoDono } from './links-do-dono-postgres';
@@ -151,7 +151,11 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
 
     async naEmpresa(ctx, fn) {
       try {
-        return await comEmpresa(ctx, (trx) => fn(repositoriosDaEmpresa(trx, ctx.empresaId)), db);
+        return await comEmpresa(
+          ctx,
+          (trx) => fn(repositoriosDaEmpresa(trx, ctx.empresaId, ctx.usuarioId)),
+          db,
+        );
       } catch (erro) {
         // Fora da transação: depois de um erro, o Postgres não aceita mais nada nela.
         throw errosDoPlano(erro);
@@ -160,7 +164,7 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
   };
 }
 
-function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpresa {
+function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): RepositoriosDaEmpresa {
   // O filtro por empresa_id aqui é a segunda camada. A primeira é o RLS, que
   // barra mesmo que este WHERE seja esquecido. As duas juntas deixam o
   // adaptador correto até num banco sem RLS.
@@ -390,6 +394,7 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string): RepositoriosDaEmpre
     arquivos: repositorioDeArquivos(trx, empresaId),
     linksDoDono: repositorioDeLinksDoDono(trx, empresaId),
     assinatura: repositorioDeAssinaturas(trx, empresaId),
+    membros: repositorioDeMembros(trx, empresaId, usuarioId),
   };
 }
 

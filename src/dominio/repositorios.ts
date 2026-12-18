@@ -20,6 +20,7 @@ import type {
   Obra,
   ObraDoLink,
   PaginaDoDiario,
+  Papel,
   PessoaDaEquipe,
   PresencaDoDia,
   RegistroDoDiario,
@@ -230,6 +231,15 @@ export interface LeituraPublica {
 }
 
 /** Só leitura: quem muda a assinatura é a cobrança (#79), fora da app. */
+/** Quem é da empresa (#76). Hoje só se lê o papel de quem está na sessão. */
+export interface MembrosRepositorio {
+  /**
+   * Papel de quem está na sessão nesta empresa: só o dono muda o plano.
+   * undefined se essa pessoa não é da empresa.
+   */
+  meuPapel(): Promise<Papel | undefined>;
+}
+
 export interface AssinaturasRepositorio {
   /** A da empresa do contexto. Sem linha (não deveria acontecer): Grátis. */
   daEmpresa(): Promise<Assinatura>;
@@ -245,6 +255,7 @@ export interface RepositoriosDaEmpresa {
   arquivos: ArquivosRepositorio;
   linksDoDono: LinksDoDonoRepositorio;
   assinatura: AssinaturasRepositorio;
+  membros: MembrosRepositorio;
 }
 
 export interface NovaConta {

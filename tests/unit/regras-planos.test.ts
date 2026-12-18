@@ -7,6 +7,7 @@ import {
   limiteDeObras,
   obrasSoConsulta,
   planoVigente,
+  podeMudarOPlano,
 } from '@/dominio/regras/planos';
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -71,5 +72,14 @@ describe('limites', () => {
     expect(obrasSoConsulta(obras, 3)).toEqual(new Set(['d', 'e']));
     expect(obrasSoConsulta(obras, null)).toEqual(new Set());
     expect(obrasSoConsulta(obras.slice(0, 2), 3)).toEqual(new Set());
+  });
+});
+
+describe('podeMudarOPlano', () => {
+  it('só o dono muda o plano', () => {
+    expect(podeMudarOPlano('dono')).toBe(true);
+    expect(podeMudarOPlano('admin')).toBe(false);
+    expect(podeMudarOPlano('membro')).toBe(false);
+    expect(podeMudarOPlano(undefined)).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+import type { AcaoDoPlano } from '@/dominio/regras/meu-plano';
 import { DIAS_DE_TESTE, FOTOS_POR_OBRA_NO_FREE, OBRAS_ATIVAS_NO_FREE } from '@/dominio/regras/planos';
 
 // Textos do convite do Pro (marketing nas issues #76 e #79, telas na #75).
@@ -69,6 +70,11 @@ export const MENSAGEM_DE_FOTOS_DO_PLANO =
 
 /** Meu plano (#76). */
 export const ROTA_DO_PLANO = '/plano';
+
+/** Para onde leva o botão de Meu plano. As telas de cada ação são as da cobrança (#79). */
+export function caminhoDaAcao(acao: AcaoDoPlano): string {
+  return `${ROTA_DO_PLANO}/${acao}`;
+}
 
 /** Quantas fotos ainda cabem na obra; `null` é sem limite. Conta as que estão subindo. */
 export function vagasDeFotos(limite: number | null, guardadas: number, subindo: number): number | null {

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
+import { ROTA_DO_PLANO } from '@/app/planos/textos';
 import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icones';
 import { formatarData, hojeEmSaoPaulo } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
@@ -91,6 +92,9 @@ export default async function DadosDaObra({
 
         <section className="secao" aria-labelledby="conta-titulo">
           <h2 id="conta-titulo">Sua conta</h2>
+          <Link className="botao botao--secundario" href={ROTA_DO_PLANO}>
+            Meu plano
+          </Link>
           <p>Para entrar com outro login ou deixar o aparelho com outra pessoa.</p>
           <SairDaConta />
         </section>

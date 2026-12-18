@@ -18,6 +18,7 @@ import type {
   Lancamento,
   MudancaDeAndamento,
   Obra,
+  Papel,
   PessoaDaEquipe,
   PresencaDoDia,
   RegistroDoDiario,
@@ -49,7 +50,7 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
   const usuarios = new Map<string, Usuario>();
   const sessoes = new Map<string, Sessao>();
   const tentativas: { chave: string; em: Date }[] = [];
-  const membros: { empresaId: string; usuarioId: string; em: number }[] = [];
+  const membros: { empresaId: string; usuarioId: string; papel: Papel; em: number }[] = [];
   const empresas = new Map<string, string>();
   const assinaturas = new Map<string, Assinatura>();
   const obras: Obra[] = [];
@@ -200,7 +201,7 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
       usuarios.set(c.usuarioId, { id: c.usuarioId, email: c.email, nome: c.nome, senhaHash: c.senhaHash });
       empresas.set(c.empresaId, c.nomeEmpresa);
       assinaturas.set(c.empresaId, { plano: 'free', situacao: null, testeAte: null, pagoAte: null });
-      membros.push({ empresaId: c.empresaId, usuarioId: c.usuarioId, em: relogio++ });
+      membros.push({ empresaId: c.empresaId, usuarioId: c.usuarioId, papel: 'dono', em: relogio++ });
       return 'criada';
     },
     mudarAssinatura(empresaId, assinatura) {
@@ -653,6 +654,11 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
         assinatura: {
           async daEmpresa() {
             return { ...assinaturaDaEmpresa() };
+          },
+        },
+        membros: {
+          async meuPapel() {
+            return membros.find((m) => m.empresaId === empresaId && m.usuarioId === usuarioId)?.papel;
           },
         },
         etapas: repoDeEtapas,

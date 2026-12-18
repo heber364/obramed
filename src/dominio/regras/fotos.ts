@@ -1,6 +1,7 @@
 import type { ArmazenamentoDeArquivos } from '../armazenamento';
 import type { Arquivo, Obra, TipoDeImagem } from '../entidades';
 import type { RepositoriosDaEmpresa, TentativasLoginRepositorio } from '../repositorios';
+import { limiteDeFotosPorObra, planoVigente } from './planos';
 
 /** Foto já reduzida no celular. A Vercel recusa corpo acima de 4,5 MB. */
 export const TAMANHO_MAXIMO = 4 * 1024 * 1024;
@@ -39,7 +40,9 @@ export type ResultadoDoEnvio =
   | { situacao: 'dia_invalido' }
   | { situacao: 'miniatura_invalida' }
   | { situacao: 'grande_demais' }
-  | { situacao: 'cota_cheia' };
+  | { situacao: 'cota_cheia' }
+  /** Grátis com a obra no limite de fotos (#75). As que já estão ficam. */
+  | { situacao: 'limite_do_plano'; limite: number };
 
 const obraAtiva = (obra: Obra | undefined): obra is Obra => obra !== undefined && obra.arquivadaEm === null;
 
@@ -60,6 +63,7 @@ export async function enviarFoto(
   envio: EnvioDeFoto,
   novaChave: () => string,
   aviso: (mensagem: string) => void = () => {},
+  agora: Date = new Date(),
 ): Promise<ResultadoDoEnvio> {
   const { foto, miniatura } = envio;
   if (
@@ -74,6 +78,9 @@ export async function enviarFoto(
   if (!diaValidoParaFoto(envio.dataDoDiario, envio.hoje)) return { situacao: 'dia_invalido' };
 
   if (!obraAtiva(await repos.obras.buscar(envio.obraId))) return { situacao: 'sem_obra' };
+  const limite = limiteDeFotosPorObra(planoVigente(await repos.assinatura.daEmpresa(), agora));
+  if (limite !== null && (await repos.arquivos.listar(envio.obraId)).length >= limite)
+    return { situacao: 'limite_do_plano', limite };
   const usado = await repos.arquivos.espacoUsado();
   if (usado + foto.bytes.length + miniatura.bytes.length > COTA_POR_EMPRESA)
     return { situacao: 'cota_cheia' };

@@ -38,6 +38,7 @@ function erroDaLista(r: Exclude<ResultadoDaLista, { ok: true }>): EstadoDasEtapa
   if (r.motivo === 'lista') return { erro: r.aviso };
   if (r.motivo === 'mudou') return { erro: MUDOU };
   if (r.motivo === 'ja_tem_etapas') return { erro: 'Essa obra já tem etapas.' };
+  if (r.motivo === 'so_no_pro') return { erro: 'Criar etapas e mudar pesos é do plano Pro.' };
   return { erro: SEM_OBRA };
 }
 

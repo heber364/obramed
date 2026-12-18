@@ -60,6 +60,10 @@ export interface Lancamento {
   /** Data civil, AAAA-MM-DD. */
   data: string;
   descricao: string | null;
+  /** Etapa da despesa (issue 105, só no Pro). null é "Sem etapa"; receita é sempre null. */
+  etapaId: string | null;
+  /** Nome atual da etapa (renomear muda aqui também), mesmo se ela foi arquivada. */
+  etapaNome: string | null;
   criadoPor: string | null;
   criadoPorNome: string | null;
   criadoEm: Date;
@@ -75,6 +79,8 @@ export interface NovoLancamento {
   valorCentavos: number;
   data: string;
   descricao?: string | null;
+  /** Etapa da mesma obra (issue 105). Ao alterar, undefined mantém a que está. */
+  etapaId?: string | null;
 }
 
 export type AlteracaoDeLancamento = Partial<Omit<NovoLancamento, 'obraId'>>;
@@ -92,6 +98,18 @@ export interface FiltroDeLancamentos {
 export interface TotalPorCategoria {
   tipo: TipoDeLancamento;
   categoria: Categoria;
+  quantidade: number;
+  totalCentavos: number;
+}
+
+/** Soma das despesas de uma etapa (issue 105). etapaId null é "Sem etapa". */
+export interface TotalPorEtapa {
+  etapaId: string | null;
+  /** Nome atual; null só em "Sem etapa". */
+  nome: string | null;
+  /** Posição no Avanço; null só em "Sem etapa". */
+  ordem: number | null;
+  arquivada: boolean;
   quantidade: number;
   totalCentavos: number;
 }

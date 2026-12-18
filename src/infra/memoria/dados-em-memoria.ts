@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ordemDosTotaisPorEtapa } from '@/dominio/regras/despesa-por-etapa';
 import { percentualDaObra } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import {
@@ -29,6 +30,7 @@ import type {
   RegistroDoDiario,
   Sessao,
   TotalPorCategoria,
+  TotalPorEtapa,
   Usuario,
 } from '@/dominio/entidades';
 import type {
@@ -307,6 +309,12 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
         valorCentavos: l.valorCentavos,
         data: l.data,
         descricao: l.descricao,
+        etapaId: l.etapaId,
+        // Nome atual, mesmo de etapa arquivada (issue 105).
+        etapaNome:
+          l.etapaId === null
+            ? null
+            : (etapas.find((e) => e.id === l.etapaId && e.empresaId === empresaId)?.nome ?? null),
         criadoPor: l.criadoPor,
         criadoPorNome: nomeDe(l.criadoPor),
         criadoEm: l.criadoEm,
@@ -328,6 +336,14 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
 
       const etapaAtiva = (id: string) =>
         etapas.find((e) => e.id === id && e.empresaId === empresaId && e.arquivadaEm === null);
+      // A chave composta da 0012: etapa da mesma empresa e da mesma obra, ativa ou não.
+      const etapaEhDaObra = (etapaId: string, obraId: string) =>
+        etapas.some((e) => e.id === etapaId && e.empresaId === empresaId && e.obraId === obraId);
+      // O check lancamentos_etapa_so_em_despesa da 0012.
+      const exigirEtapaSoEmDespesa = (tipo: string, etapaId: string | null) => {
+        if (etapaId !== null && tipo !== 'despesa')
+          throw new Error('violates check constraint "lancamentos_etapa_so_em_despesa"');
+      };
       const copiaEtapa = (e: Etapa): Etapa => ({
         id: e.id,
         empresaId: e.empresaId,
@@ -844,6 +860,9 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
           async criar(d) {
             if (!daEmpresa(d.obraId)) return undefined;
             exigirEditavel(d.obraId);
+            const etapaId = d.etapaId ?? null;
+            if (etapaId !== null && !etapaEhDaObra(etapaId, d.obraId)) return undefined;
+            exigirEtapaSoEmDespesa(d.tipo, etapaId);
             const l: (typeof lancamentos)[number] = {
               id: randomUUID(),
               empresaId,
@@ -853,6 +872,8 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
               valorCentavos: d.valorCentavos,
               data: d.data,
               descricao: d.descricao ?? null,
+              etapaId,
+              etapaNome: null,
               criadoPor: usuarioId,
               criadoPorNome: null,
               criadoEm: agora(),
@@ -869,11 +890,15 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
             const l = lancamentoAtivo(id);
             if (!l) return undefined;
             exigirEditavel(l.obraId);
+            if (d.etapaId !== undefined && d.etapaId !== null && !etapaEhDaObra(d.etapaId, l.obraId))
+              return undefined;
+            exigirEtapaSoEmDespesa(d.tipo ?? l.tipo, d.etapaId === undefined ? l.etapaId : d.etapaId);
             if (d.tipo !== undefined) l.tipo = d.tipo;
             if (d.categoria !== undefined) l.categoria = d.categoria;
             if (d.valorCentavos !== undefined) l.valorCentavos = d.valorCentavos;
             if (d.data !== undefined) l.data = d.data;
             if (d.descricao !== undefined) l.descricao = d.descricao;
+            if (d.etapaId !== undefined) l.etapaId = d.etapaId;
             if (Object.values(d).some((v) => v !== undefined)) {
               l.alteradoPor = usuarioId;
               l.alteradoEm = new Date();
@@ -905,6 +930,40 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
             return [...totais.values()].sort((a, b) =>
               a.tipo === b.tipo ? a.categoria.localeCompare(b.categoria) : a.tipo.localeCompare(b.tipo),
             );
+          },
+          async totaisPorEtapa(filtro) {
+            const totais = new Map<string | null, TotalPorEtapa>();
+            for (const l of filtrados({ ...filtro, tipo: 'despesa' })) {
+              const etapa =
+                l.etapaId === null
+                  ? undefined
+                  : etapas.find((e) => e.id === l.etapaId && e.empresaId === empresaId);
+              const t = totais.get(l.etapaId) ?? {
+                etapaId: l.etapaId,
+                nome: etapa?.nome ?? null,
+                ordem: etapa?.ordem ?? null,
+                arquivada: etapa ? etapa.arquivadaEm !== null : false,
+                quantidade: 0,
+                totalCentavos: 0,
+              };
+              t.quantidade += 1;
+              t.totalCentavos += l.valorCentavos;
+              totais.set(l.etapaId, t);
+            }
+            return [...totais.values()].sort(ordemDosTotaisPorEtapa);
+          },
+          async etapaDaUltimaDespesa(obraId) {
+            const ultima = lancamentos
+              .filter(
+                (l) =>
+                  l.empresaId === empresaId &&
+                  l.obraId === obraId &&
+                  l.tipo === 'despesa' &&
+                  l.excluidoEm === null,
+              )
+              .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())[0];
+            if (!ultima || ultima.etapaId === null) return null;
+            return etapaAtiva(ultima.etapaId) ? ultima.etapaId : null;
           },
         },
       });

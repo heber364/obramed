@@ -21,6 +21,7 @@ import { repositorioDoDiario } from './diario-postgres';
 import { repositorioDaEquipe } from './equipe-postgres';
 import { leituraPublica, repositorioDeLinksDoDono } from './links-do-dono-postgres';
 import type { BancoObramed } from './tipos';
+import { ordemDosTotaisPorEtapa } from '@/dominio/regras/despesa-por-etapa';
 
 // Adaptador Postgres (Kysely) das portas de src/dominio/repositorios.ts.
 // É o único lugar, junto com os outros arquivos desta pasta, que conhece SQL.
@@ -200,34 +201,60 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
   }
 
   function selecionarLancamentos() {
-    return trx
-      .selectFrom('lancamentos')
-      .leftJoin('usuarios as criador', 'criador.id', 'lancamentos.criado_por')
-      .leftJoin('usuarios as alterador', 'alterador.id', 'lancamentos.alterado_por')
-      .select([
-        'lancamentos.id',
-        'lancamentos.empresa_id',
-        'lancamentos.obra_id',
-        'lancamentos.tipo',
-        'lancamentos.categoria',
-        'lancamentos.valor_centavos',
-        sql<string>`to_char(lancamentos.data, 'YYYY-MM-DD')`.as('data'),
-        'lancamentos.descricao',
-        'lancamentos.criado_por',
-        'criador.nome as criado_por_nome',
-        'lancamentos.criado_em',
-        'lancamentos.alterado_por',
-        'alterador.nome as alterado_por_nome',
-        'lancamentos.alterado_em',
-      ])
-      .where('lancamentos.empresa_id', '=', empresaId)
-      .where('lancamentos.excluido_em', 'is', null);
+    return (
+      trx
+        .selectFrom('lancamentos')
+        .leftJoin('usuarios as criador', 'criador.id', 'lancamentos.criado_por')
+        .leftJoin('usuarios as alterador', 'alterador.id', 'lancamentos.alterado_por')
+        // Etapa arquivada continua com nome: a despesa não perde a etapa (issue 105).
+        .leftJoin('etapas as etapa', (j) =>
+          j
+            .onRef('etapa.id', '=', 'lancamentos.etapa_id')
+            .onRef('etapa.empresa_id', '=', 'lancamentos.empresa_id'),
+        )
+        .select([
+          'lancamentos.id',
+          'lancamentos.empresa_id',
+          'lancamentos.obra_id',
+          'lancamentos.tipo',
+          'lancamentos.categoria',
+          'lancamentos.valor_centavos',
+          sql<string>`to_char(lancamentos.data, 'YYYY-MM-DD')`.as('data'),
+          'lancamentos.descricao',
+          'lancamentos.etapa_id',
+          'etapa.nome as etapa_nome',
+          'lancamentos.criado_por',
+          'criador.nome as criado_por_nome',
+          'lancamentos.criado_em',
+          'lancamentos.alterado_por',
+          'alterador.nome as alterado_por_nome',
+          'lancamentos.alterado_em',
+        ])
+        .where('lancamentos.empresa_id', '=', empresaId)
+        .where('lancamentos.excluido_em', 'is', null)
+    );
   }
 
   async function buscarLancamento(id: string): Promise<Lancamento | undefined> {
     if (!UUID.test(id)) return undefined;
     const linha = await selecionarLancamentos().where('lancamentos.id', '=', id).executeTakeFirst();
     return linha && paraLancamento(linha);
+  }
+
+  /**
+   * A etapa é da obra (ativa ou arquivada)? A chave estrangeira composta da
+   * 0012 também barraria, mas o erro derrubaria a transação inteira.
+   */
+  async function etapaEhDaObra(etapaId: string, obraId: string): Promise<boolean> {
+    if (!UUID.test(etapaId)) return false;
+    const etapa = await trx
+      .selectFrom('etapas')
+      .select('id')
+      .where('id', '=', etapaId)
+      .where('obra_id', '=', obraId)
+      .where('empresa_id', '=', empresaId)
+      .executeTakeFirst();
+    return etapa !== undefined;
   }
 
   return {
@@ -323,6 +350,8 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
           .where('empresa_id', '=', empresaId)
           .executeTakeFirst();
         if (!obra) return undefined;
+        const etapaId = d.etapaId ?? null;
+        if (etapaId !== null && !(await etapaEhDaObra(etapaId, d.obraId))) return undefined;
         const { id } = await trx
           .insertInto('lancamentos')
           .values({
@@ -333,6 +362,7 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
             valor_centavos: d.valorCentavos,
             data: d.data,
             descricao: d.descricao ?? null,
+            etapa_id: etapaId,
           })
           .returning('id')
           .executeTakeFirstOrThrow();
@@ -340,12 +370,17 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
       },
       async alterar(id, d): Promise<Lancamento | undefined> {
         if (!UUID.test(id)) return undefined;
+        if (d.etapaId !== undefined && d.etapaId !== null) {
+          const atual = await buscarLancamento(id);
+          if (!atual || !(await etapaEhDaObra(d.etapaId, atual.obraId))) return undefined;
+        }
         const mudancas = {
           ...(d.tipo !== undefined && { tipo: d.tipo }),
           ...(d.categoria !== undefined && { categoria: d.categoria }),
           ...(d.valorCentavos !== undefined && { valor_centavos: d.valorCentavos }),
           ...(d.data !== undefined && { data: d.data }),
           ...(d.descricao !== undefined && { descricao: d.descricao }),
+          ...(d.etapaId !== undefined && { etapa_id: d.etapaId }),
         };
         if (Object.keys(mudancas).length === 0) return buscarLancamento(id);
         const r = await trx
@@ -392,6 +427,59 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
           quantidade: Number(l.quantidade),
           totalCentavos: Number(l.total),
         }));
+      },
+      async totaisPorEtapa(filtro) {
+        if (!UUID.test(filtro.obraId)) return [];
+        const linhas = await trx
+          .selectFrom('lancamentos')
+          .leftJoin('etapas as etapa', (j) =>
+            j
+              .onRef('etapa.id', '=', 'lancamentos.etapa_id')
+              .onRef('etapa.empresa_id', '=', 'lancamentos.empresa_id'),
+          )
+          .select((eb) => [
+            'lancamentos.etapa_id',
+            'etapa.nome',
+            'etapa.ordem',
+            'etapa.arquivada_em',
+            eb.fn.countAll<string>().as('quantidade'),
+            eb.fn.sum<string>('lancamentos.valor_centavos').as('total'),
+          ])
+          .where('lancamentos.empresa_id', '=', empresaId)
+          .where('lancamentos.excluido_em', 'is', null)
+          .where(condicaoDoFiltro({ ...filtro, tipo: 'despesa' }))
+          .groupBy(['lancamentos.etapa_id', 'etapa.nome', 'etapa.ordem', 'etapa.arquivada_em'])
+          .execute();
+        return linhas
+          .map((l) => ({
+            etapaId: l.etapa_id,
+            nome: l.nome,
+            ordem: l.ordem,
+            arquivada: l.arquivada_em !== null,
+            quantidade: Number(l.quantidade),
+            totalCentavos: Number(l.total),
+          }))
+          .sort(ordemDosTotaisPorEtapa);
+      },
+      async etapaDaUltimaDespesa(obraId) {
+        if (!UUID.test(obraId)) return null;
+        const ultima = await trx
+          .selectFrom('lancamentos')
+          .leftJoin('etapas as etapa', (j) =>
+            j
+              .onRef('etapa.id', '=', 'lancamentos.etapa_id')
+              .onRef('etapa.empresa_id', '=', 'lancamentos.empresa_id'),
+          )
+          .select(['lancamentos.etapa_id', 'etapa.arquivada_em'])
+          .where('lancamentos.empresa_id', '=', empresaId)
+          .where('lancamentos.obra_id', '=', obraId)
+          .where('lancamentos.tipo', '=', 'despesa')
+          .where('lancamentos.excluido_em', 'is', null)
+          .orderBy('lancamentos.criado_em', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        if (!ultima || ultima.arquivada_em !== null) return null;
+        return ultima.etapa_id;
       },
     },
     etapas: repositorioDeEtapas(trx, empresaId),
@@ -632,6 +720,8 @@ interface LinhaLancamento {
   valor_centavos: string;
   data: string;
   descricao: string | null;
+  etapa_id: string | null;
+  etapa_nome: string | null;
   criado_por: string | null;
   criado_por_nome: string | null;
   criado_em: Date;
@@ -651,6 +741,8 @@ function paraLancamento(l: LinhaLancamento): Lancamento {
     valorCentavos: Number(l.valor_centavos),
     data: l.data,
     descricao: l.descricao,
+    etapaId: l.etapa_id,
+    etapaNome: l.etapa_id === null ? null : l.etapa_nome,
     criadoPor: l.criado_por,
     criadoPorNome: l.criado_por_nome,
     criadoEm: new Date(l.criado_em),

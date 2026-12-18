@@ -30,6 +30,8 @@ function lancamentos(n: number): Lancamento[] {
     valorCentavos: 10000 + i,
     data: '2026-12-10',
     descricao: i % 2 ? 'Cimento e areia para a laje' : null,
+    etapaId: null,
+    etapaNome: null,
     criadoPor: null,
     criadoPorNome: 'Pessoa de teste',
     criadoEm: new Date('2026-12-10T12:00:00Z'),

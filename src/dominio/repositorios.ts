@@ -32,6 +32,7 @@ import type {
   ResultadoDoRegistro,
   Sessao,
   TotalPorCategoria,
+  TotalPorEtapa,
   Usuario,
 } from './entidades';
 
@@ -96,14 +97,31 @@ export interface LancamentosRepositorio {
   listar(filtro: FiltroDeLancamentos): Promise<Lancamento[]>;
   /** Lançamento de outra empresa ou excluído volta como undefined. */
   buscar(id: string): Promise<Lancamento | undefined>;
-  /** undefined se a obra não existe ou é de outra empresa. */
+  /**
+   * undefined se a obra não existe ou é de outra empresa, ou se etapaId não é
+   * etapa dessa obra. Ativa ou não, quem confere é a regra.
+   */
   criar(dados: NovoLancamento): Promise<Lancamento | undefined>;
-  /** Guarda quem alterou e quando. undefined se não existe, é de outra empresa ou foi excluído. */
+  /**
+   * Guarda quem alterou e quando. undefined se não existe, é de outra empresa,
+   * foi excluído, ou se etapaId não é etapa da obra do lançamento.
+   */
   alterar(id: string, dados: AlteracaoDeLancamento): Promise<Lancamento | undefined>;
   /** Marca como excluído, com quem e quando. false se não existe, é de outra empresa ou já foi excluído. */
   excluir(id: string): Promise<boolean>;
   /** Quantidade e soma por tipo e categoria; só aparecem categorias com lançamento. */
   totaisPorCategoria(filtro: FiltroDeLancamentos): Promise<TotalPorCategoria[]>;
+  /**
+   * Quantidade e soma das despesas por etapa (issue 105), receitas fora. Só
+   * aparecem etapas com despesa, arquivadas também, e "Sem etapa" (etapaId null).
+   */
+  totaisPorEtapa(filtro: FiltroDeLancamentos): Promise<TotalPorEtapa[]>;
+  /**
+   * A etapa da última despesa lançada na obra (pela hora em que foi lançada),
+   * se ela ainda está ativa. null se não há despesa, se a última não tem etapa
+   * ou se a etapa dela foi arquivada.
+   */
+  etapaDaUltimaDespesa(obraId: string): Promise<string | null>;
 }
 
 /** Etapas da obra e o histórico do andamento de cada uma. */

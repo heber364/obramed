@@ -351,7 +351,7 @@ body:has(.barra-inferior) {
 
 /* ---------- Progresso da obra ---------- */
 /* As barras são <span>: sem display: block, a largura em % não vale e a barra
-   aparece vazia (bug #112). */
+   aparece vazia (bug da issue 112). */
 .progresso {
   display: block;
   height: var(--espaco-4);

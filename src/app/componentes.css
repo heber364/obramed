@@ -350,7 +350,10 @@ body:has(.barra-inferior) {
 }
 
 /* ---------- Progresso da obra ---------- */
+/* As barras são <span>: sem display: block, a largura em % não vale e a barra
+   aparece vazia (bug da issue 112). */
 .progresso {
+  display: block;
   height: var(--espaco-4);
   border: var(--borda-grossa) solid var(--cor-borda-forte);
   border-radius: var(--raio-pequeno);
@@ -359,6 +362,7 @@ body:has(.barra-inferior) {
 }
 
 .progresso__barra {
+  display: block;
   height: 100%;
   background: var(--cor-primaria);
   border-right: var(--borda-grossa) solid var(--cor-borda-forte);
@@ -1087,12 +1091,7 @@ button.cabecalho-tela__link:active {
 }
 
 .progresso--fina {
-  display: block;
   height: calc(var(--espaco-2) + var(--borda-grossa));
-}
-
-.progresso--fina .progresso__barra {
-  display: block;
 }
 
 /* Estado vazio com o ícone em bloco amarelo. */
@@ -2992,10 +2991,6 @@ body:has(.pagina-publica) {
 .primeiros-passos__sub,
 .primeiros-passos p {
   margin: 0;
-}
-
-.primeiros-passos .progresso {
-  display: block;
 }
 
 .primeiros-passos__lista {

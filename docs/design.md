@@ -97,6 +97,13 @@ Números de dinheiro usam `font-variant-numeric: tabular-nums` (já está em
   obra não repetem um botão Lançar embaixo; o botão que sobra acima da barra é
   branco (`.botao--secundario`).
 - `.progresso`: trilho branco com borda, barra amarela.
+- `.folha`: folha que sobe do rodapé (`<dialog>` modal), cantos de cima com
+  `--raio-flutuante`. A `.folha--lancar` leva o Lançar e a edição de um
+  lançamento na própria tela: rota interceptada em `obras/[id]/@folha`, com
+  pegador para arrastar, ✕, Esc e toque no fundo para fechar, e o
+  `.aviso-de-descarte` ("Descartar este lançamento?") quando há mudança. No
+  passo do valor fica `.folha--alta`, quase até o topo, e sobe com o teclado
+  (`--teclado-altura`).
 - `.placa` (e `.placa--compacta`): placa preta do login e do cadastro, com a
   `.faixa-zebrada` de 12 px no topo, a marca OBRAMED em texto (`.placa__marca`)
   e as frases. A faixa zebrada fica só nessa faixa fina.

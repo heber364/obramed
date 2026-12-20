@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
+import { redirect, RedirectType } from 'next/navigation';
 import { z } from 'zod';
 import { exigirSessao } from '@/auth/exigir-sessao';
 import {
@@ -66,7 +66,12 @@ export async function lancar(_anterior: EstadoDoLancamento, form: FormData): Pro
   atualizarTelas(lancamento.obraId);
   // O aviso "Despesa de R$ … lançada." lê o valor do banco pelo id; a URL
   // não carrega valor nenhum.
-  redirect(`/obras/${lancamento.obraId}/financeiro?mes=${mesDe(lancamento.data)}&lancado=${lancamento.id}`);
+  // replace: a tela salva entra no lugar do Lançar (página ou folha). Voltar
+  // não reabre um lançamento já salvo.
+  redirect(
+    `/obras/${lancamento.obraId}/financeiro?mes=${mesDe(lancamento.data)}&lancado=${lancamento.id}`,
+    RedirectType.replace,
+  );
 }
 
 export async function alterarLancamento(
@@ -86,7 +91,7 @@ export async function alterarLancamento(
   const alterado = resultado.lancamento;
 
   atualizarTelas(alterado.obraId);
-  redirect(`/obras/${alterado.obraId}/financeiro/${alterado.id}?salvo=1`);
+  redirect(`/obras/${alterado.obraId}/financeiro/${alterado.id}?salvo=1`, RedirectType.replace);
 }
 
 /**

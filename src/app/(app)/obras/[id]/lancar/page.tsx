@@ -1,13 +1,14 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
 import Link from 'next/link';
 import { IconeFechar } from '@/app/icones';
-import { buscarObraAtiva } from '../buscar-obra';
-import { carregarLancamento } from '../financeiro/carregar';
+import { exigirObraEditavel } from '@/app/planos/so-consulta';
+import { carregarEscolha } from './carregar-telas';
 import { EscolhaDeCategoria } from './escolha-de-categoria';
 
 // Toques 1 e 2: tipo e categoria. Tocar na categoria já abre o valor.
 // Com ?editar=<id>, a mesma tela troca a categoria de um lançamento salvo e
 // volta para a edição dele. O lançamento é conferido na empresa da sessão.
+// Esta é a página própria (link salvo, recarregar); tocando no Lançar, a mesma
+// tela abre numa folha (@folha/(.)lancar).
 
 export default async function Lancar({
   params,
@@ -17,19 +18,9 @@ export default async function Lancar({
   searchParams: Promise<{ tipo?: string; editar?: string }>;
 }) {
   const { id } = await params;
-  const { tipo, editar } = await searchParams;
-  const { obra, lancamento } = editar
-    ? await carregarLancamento(id, editar)
-    : { obra: await buscarObraAtiva(id), lancamento: undefined };
+  const { obra, lancamento, destino, fechar, tipoInicial } = await carregarEscolha(id, await searchParams);
   // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
   await exigirObraEditavel(obra.id);
-
-  const fechar = lancamento
-    ? `/obras/${obra.id}/financeiro/${lancamento.id}/editar`
-    : `/obras/${obra.id}/financeiro`;
-  const destino = lancamento
-    ? `/obras/${obra.id}/financeiro/${lancamento.id}/editar`
-    : `/obras/${obra.id}/lancar/valor`;
 
   return (
     <main>
@@ -46,7 +37,7 @@ export default async function Lancar({
           <IconeFechar />
         </Link>
       </header>
-      <EscolhaDeCategoria destino={destino} tipoInicial={tipo === 'receita' ? 'receita' : 'despesa'} />
+      <EscolhaDeCategoria destino={destino} tipoInicial={tipoInicial} />
     </main>
   );
 }

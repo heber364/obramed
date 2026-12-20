@@ -47,7 +47,7 @@ describe('regras de lançamentos', () => {
       'Outros',
     ]);
     expect(CATEGORIAS.receita.map((c) => c.rotulo)).toEqual([
-      'Parcela da Caixa',
+      'Parcela do financiamento',
       'Recurso próprio',
       'Outros',
     ]);
@@ -55,6 +55,12 @@ describe('regras de lançamentos', () => {
     expect(ehCategoriaDoTipo('despesa', 'parcela_caixa')).toBe(false);
     expect(ehCategoriaDoTipo('receita', 'outros')).toBe(true);
     expect(rotuloDaCategoria('despesa', 'mao_de_obra')).toBe('Mão de obra');
+  });
+
+  it('lançamento antigo com parcela_caixa aparece com o nome novo (issue 119)', () => {
+    // Só o rótulo mudou: o código parcela_caixa continua no banco, sem migração.
+    expect(rotuloDaCategoria('receita', 'parcela_caixa')).toBe('Parcela do financiamento');
+    expect(CATEGORIAS.receita.map((c) => c.valor)).toContain('parcela_caixa');
   });
 
   it('resume entrou, saiu e saldo, que pode ficar negativo', () => {

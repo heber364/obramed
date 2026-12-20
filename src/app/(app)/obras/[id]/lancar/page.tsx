@@ -2,7 +2,7 @@ import { exigirObraEditavel } from '@/app/planos/so-consulta';
 import Link from 'next/link';
 import { IconeFechar } from '@/app/icones';
 import { buscarObraAtiva } from '../buscar-obra';
-import { carregarLancamento } from '../dinheiro/carregar';
+import { carregarLancamento } from '../financeiro/carregar';
 import { EscolhaDeCategoria } from './escolha-de-categoria';
 
 // Toques 1 e 2: tipo e categoria. Tocar na categoria já abre o valor.
@@ -25,10 +25,10 @@ export default async function Lancar({
   await exigirObraEditavel(obra.id);
 
   const fechar = lancamento
-    ? `/obras/${obra.id}/dinheiro/${lancamento.id}/editar`
-    : `/obras/${obra.id}/dinheiro`;
+    ? `/obras/${obra.id}/financeiro/${lancamento.id}/editar`
+    : `/obras/${obra.id}/financeiro`;
   const destino = lancamento
-    ? `/obras/${obra.id}/dinheiro/${lancamento.id}/editar`
+    ? `/obras/${obra.id}/financeiro/${lancamento.id}/editar`
     : `/obras/${obra.id}/lancar/valor`;
 
   return (

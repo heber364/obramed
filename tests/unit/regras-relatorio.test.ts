@@ -124,7 +124,11 @@ describe('números do relatório', () => {
       ['Outros', 0, 0, 0],
     ]);
     expect(r.totalDespesas).toEqual({ quantidade: 8, totalCentavos: 2472000 });
-    expect(r.receitas.map((l) => l.rotulo)).toEqual(['Parcela da Caixa', 'Recurso próprio', 'Outros']);
+    expect(r.receitas.map((l) => l.rotulo)).toEqual([
+      'Parcela do financiamento',
+      'Recurso próprio',
+      'Outros',
+    ]);
     expect(r.totalReceitas).toEqual({ quantidade: 1, totalCentavos: 5000000 });
   });
 
@@ -158,7 +162,7 @@ describe('números do relatório', () => {
       {
         data: '12/12/2026',
         tipo: 'Receita',
-        categoria: 'Parcela da Caixa',
+        categoria: 'Parcela do financiamento',
         descricao: '',
         etapa: null,
         lancadoPor: '',

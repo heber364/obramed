@@ -28,7 +28,11 @@ export default async function Relatorio({ params }: { params: Promise<{ id: stri
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}/dinheiro`} aria-label="Voltar para Dinheiro">
+        <Link
+          className="botao-icone"
+          href={`/obras/${obra.id}/financeiro`}
+          aria-label="Voltar para Financeiro"
+        >
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">

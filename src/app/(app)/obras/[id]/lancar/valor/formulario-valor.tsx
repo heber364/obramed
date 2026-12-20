@@ -6,7 +6,7 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeApagar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icones';
 import type { Categoria, TipoDeLancamento } from '@/dominio/entidades';
 import { formatarReais } from '@/lib/dinheiro';
-import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../dinheiro/acoes';
+import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../financeiro/acoes';
 import { IconeDaCategoria } from '../../icone-da-categoria';
 import { aplicarTecla, ehTecla, type Tecla } from '../teclado';
 import { CampoDaEtapa, type PropsDoCampoDaEtapa } from './campo-da-etapa';
@@ -80,12 +80,12 @@ export function FormularioDeValor({
 
   // Na edição, "trocar" leva à escolha de categoria, que volta para esta tela;
   // voltar e fechar levam ao detalhe, sem salvar.
-  const detalhe = edicao && `/obras/${obraId}/dinheiro/${edicao.id}`;
+  const detalhe = edicao && `/obras/${obraId}/financeiro/${edicao.id}`;
   const trocarCategoria = edicao
     ? `/obras/${obraId}/lancar?editar=${edicao.id}&tipo=${tipo}`
     : `/obras/${obraId}/lancar${tipo === 'receita' ? '?tipo=receita' : ''}`;
   const voltarPara = detalhe ?? trocarCategoria;
-  const fecharPara = detalhe ?? `/obras/${obraId}/dinheiro`;
+  const fecharPara = detalhe ?? `/obras/${obraId}/financeiro`;
   const zerado = centavos === 0;
   const sinal = tipo === 'receita' ? '+' : '−';
   const nomeDoTipo = tipo === 'receita' ? 'receita' : 'despesa';

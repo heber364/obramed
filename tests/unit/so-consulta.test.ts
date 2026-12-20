@@ -51,7 +51,7 @@ describe('obra só para consulta', () => {
       'diario/hoje/page.tsx',
       'diario/[data]/editar/page.tsx',
       'dados/editar/page.tsx',
-      'dinheiro/[lancamentoId]/editar/page.tsx',
+      'financeiro/[lancamentoId]/editar/page.tsx',
       'avanco/modelo/page.tsx',
     ];
     for (const tela of telas) {
@@ -64,8 +64,8 @@ describe('obra só para consulta', () => {
   it('as telas da obra mostram a faixa', () => {
     const telas = [
       'page.tsx',
-      'dinheiro/page.tsx',
-      'dinheiro/[lancamentoId]/page.tsx',
+      'financeiro/page.tsx',
+      'financeiro/[lancamentoId]/page.tsx',
       'diario/page.tsx',
       'diario/[data]/page.tsx',
       'avanco/page.tsx',

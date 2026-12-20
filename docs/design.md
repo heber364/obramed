@@ -90,7 +90,7 @@ Números de dinheiro usam `font-variant-numeric: tabular-nums` (já está em
   maiúsculas com contorno.
 - `.cabecalho-tela`: fundo tinta, filete amarelo embaixo, subtítulo em amarelo.
 - `.barra-inferior`: barra flutuante, fundo tinta, afastada das bordas e acima da
-  área segura, cantos de `--raio-flutuante`. Cinco itens: Início, Dinheiro, o
+  área segura, cantos de `--raio-flutuante`. Cinco itens: Início, Financeiro, o
   Lançar amarelo no centro (sobe acima da barra), Diário e Avanço. O item atual
   tem `aria-current="page"`, em amarelo com filete embaixo. Some com o teclado
   aberto (`html[data-teclado='aberto']`). Como o Lançar está na barra, as telas da

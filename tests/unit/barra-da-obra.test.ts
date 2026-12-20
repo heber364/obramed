@@ -12,7 +12,7 @@ const { AbasDaObra } = await import('@/app/(app)/obras/[id]/barra-da-obra');
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 
-function abas(atual: 'inicio' | 'dinheiro' | 'diario' | 'avanco', soConsulta = false): string {
+function abas(atual: 'inicio' | 'financeiro' | 'diario' | 'avanco', soConsulta = false): string {
   return renderToStaticMarkup(createElement(AbasDaObra, { obraId: OBRA, atual, soConsulta }));
 }
 
@@ -29,7 +29,7 @@ describe('barra da obra', () => {
     expect(itens[2]).toContain('aria-label="Lançar despesa ou receita"');
   });
 
-  it.each(['inicio', 'dinheiro', 'diario', 'avanco'] as const)(
+  it.each(['inicio', 'financeiro', 'diario', 'avanco'] as const)(
     'marca só a tela atual (%s) com aria-current',
     (tela) => {
       const html = abas(tela);

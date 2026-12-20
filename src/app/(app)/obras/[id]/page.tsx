@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeCamera, IconeCompartilhar, IconeDados, IconeOk } from '@/app/icones';
+import { IconeAjustes, IconeCamera, IconeCompartilhar, IconeOk } from '@/app/icones';
 import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/planos/faixa-da-cobranca';
 import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
@@ -40,12 +40,12 @@ export default async function InicioDaObra({
         <Link
           className="botao-icone"
           href={`/obras/${obra.id}/link-do-dono`}
-          aria-label="Link do dono da obra"
+          aria-label="Compartilhar com o dono"
         >
           <IconeCompartilhar />
         </Link>
-        <Link className="botao-icone" href={`/obras/${obra.id}/dados`} aria-label="Dados da obra">
-          <IconeDados />
+        <Link className="botao-icone" href={`/obras/${obra.id}/dados`} aria-label="Ficha da obra">
+          <IconeAjustes />
         </Link>
       </header>
       {soConsulta ? <FaixaSoConsulta /> : <FaixaDaCobranca />}

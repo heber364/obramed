@@ -306,6 +306,17 @@ export function IconeCadeado() {
   );
 }
 
+/** Ajustes da obra (página 16 do canvas): duas linhas com um botão redondo em cada. */
+export function IconeAjustes() {
+  return (
+    <Svg>
+      <path d="M3 8h9.5M17.5 8H21M3 16h3.5M11.5 16H21" />
+      <circle cx="15" cy="8" r="2.5" />
+      <circle cx="9" cy="16" r="2.5" />
+    </Svg>
+  );
+}
+
 export function IconeCompartilhar() {
   return (
     <Svg>

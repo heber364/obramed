@@ -499,15 +499,31 @@ html[data-teclado='aberto'] .barra-inferior__esmaecer {
   height: var(--alvo-de-toque);
   min-height: var(--alvo-de-toque);
   padding: 0;
-  border: var(--borda-grossa) solid currentColor;
+  /* Ícone solto, sem caixa (página 16 do canvas): o toque continua numa área
+     invisível de 48 px e o foco por teclado mostra o contorno de 3 px. */
+  border: 0;
   border-radius: var(--raio-medio);
   background: transparent;
   box-shadow: none;
   color: inherit;
 }
 
+.botao-icone:focus-visible {
+  outline: var(--contorno-foco) solid var(--cor-foco);
+  outline-offset: calc(var(--contorno-foco) * -1);
+}
+
 .cabecalho-tela .botao-icone {
   color: var(--cor-texto-sobre-tinta);
+}
+
+/* Sobre a tinta, o contorno do foco é amarelo (a tinta sumiria). */
+.cabecalho-tela .botao-icone:focus-visible {
+  outline-color: var(--cor-destaque-sobre-tinta);
+}
+
+.cabecalho-tela dialog .botao-icone:focus-visible {
+  outline-color: var(--cor-foco);
 }
 
 /* Folha ou diálogo aberto de dentro do cabeçalho (issue 100): o <dialog> segue
@@ -524,7 +540,6 @@ html[data-teclado='aberto'] .barra-inferior__esmaecer {
 .botao-icone:active {
   background: var(--cor-primaria);
   color: var(--cor-texto-sobre-primaria);
-  border-color: var(--cor-primaria);
   transform: none;
 }
 
@@ -3167,7 +3182,6 @@ body:has(.pagina-publica) {
 
 /* Botão de mudar a obra desligado na obra só para consulta. */
 .botao-icone[aria-disabled='true'] {
-  border-style: dashed;
   opacity: 0.6;
 }
 

@@ -8,7 +8,7 @@ export const TEXTOS_DOS_PASSOS = {
   fechar: 'Fechar lista',
   pronto: 'Pronto! Sua obra já está no OBRAMED. Agora é só registrar o dia a dia.',
   fechada: 'Lista fechada',
-  ondeVer: 'Para ver de novo: menu ⋮ › Dados da obra › Primeiros passos.',
+  ondeVer: 'Para ver de novo: ajustes no topo da obra › Primeiros passos.',
   feito: 'feito',
 } as const;
 

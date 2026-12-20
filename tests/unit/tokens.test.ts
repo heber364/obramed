@@ -54,6 +54,10 @@ const PARES_DE_TEXTO: [string, string][] = [
   ['--cor-texto-suave', '--cor-superficie-desativada'],
   ['--cor-texto-sobre-tinta', '--cor-tinta'],
   ['--cor-destaque-sobre-tinta', '--cor-tinta'],
+  ['--cor-superficie', '--cor-tinta'],
+  ['--cor-tinta', '--cor-fundo'],
+  ['--cor-tinta', '--cor-superficie'],
+  ['--cor-tinta', '--cor-primaria'],
   ['--cor-sucesso', '--cor-fundo'],
   ['--cor-sucesso', '--cor-superficie'],
   ['--cor-alerta', '--cor-fundo'],
@@ -66,6 +70,8 @@ const PARES_DE_CONTORNO: [string, string][] = [
   ['--cor-borda', '--cor-superficie'],
   ['--cor-foco', '--cor-fundo'],
   ['--cor-foco', '--cor-primaria'],
+  ['--cor-borda-forte', '--cor-fundo'],
+  ['--cor-borda-forte', '--cor-superficie'],
 ];
 
 describe('tokens de design', () => {
@@ -88,7 +94,7 @@ describe('tokens de design', () => {
   });
 
   it('tokens.css define cor, fonte, espaço e raio', () => {
-    for (const nome of ['--cor-primaria', '--fonte-base', '--espaco-4', '--raio-medio']) {
+    for (const nome of ['--cor-primaria', '--fonte-base', '--espaco-4', '--raio-medio', '--raio-flutuante']) {
       expect(valorDoToken(nome), nome).toBeTruthy();
     }
   });

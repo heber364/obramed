@@ -1,7 +1,7 @@
 # Identidade visual do OBRAMED: Sinalização
 
 Escolhida pelo Héber em 16/12/2026 entre três direções. O app fala a língua da
-placa de obra: amarelo de segurança só no que se toca, tinta preta no resto,
+placa de obra: amarelo de segurança só no que se toca, tinta escura e quente no resto,
 bordas grossas que mostram onde tocar e letra condensada e forte para ler no
 sol. A ideia é fugir da cara de app genérico (gradiente roxo, cards iguais,
 sombra borrada, ícone de emoji).
@@ -13,17 +13,18 @@ Os valores ficam em `src/app/tokens.css` e os componentes em
 ## Cores
 
 - `--cor-primaria` `#FFC20E`: fundo do botão principal, item ativo, barra de progresso.
-- `--cor-texto-sobre-primaria` `#161616`: texto em cima do amarelo (11,2:1).
+- `--cor-texto-sobre-primaria` `#32302C`: texto em cima do amarelo (8,1:1).
 - `--cor-primaria-pressionada` `#E6AB00`: botão amarelo enquanto o dedo está em cima.
 - `--cor-destaque-suave` `#FFF1C2`: item marcado, toque em card, aviso leve.
-- `--cor-tinta` `#161616`: cabeçalho da tela, barra inferior, bordas fortes.
-- `--cor-texto-sobre-tinta` `#F4F2ED`: texto em cima da tinta (16,2:1).
-- `--cor-texto` `#161616`: texto normal (16,2:1 no fundo).
+- `--cor-tinta` `#32302C`: cabeçalho da tela, barra inferior, bordas fortes. Tom quente
+  desde 20/12/2026 (era `#161616`), no lugar do preto puro.
+- `--cor-texto-sobre-tinta` `#F4F2ED`: texto em cima da tinta (11,8:1).
+- `--cor-texto` `#32302C`: texto normal (11,8:1 no fundo).
 - `--cor-texto-suave` `#4A4843`: rótulo, ajuda, data (8,2:1 no fundo).
 - `--cor-fundo` `#F4F2ED`: fundo da tela, off-white quente que cansa menos que o branco.
 - `--cor-superficie` `#FFFFFF`: card e campo.
 - `--cor-borda` `#6B6862`: borda de campo (5,0:1; o mínimo para controle é 3:1).
-- `--cor-borda-forte` `#161616`: borda de botão e card.
+- `--cor-borda-forte` `#32302C`: borda de botão e card.
 - `--cor-sucesso` `#1E7A3C`: entrada de dinheiro, "pago", salvo (4,8:1).
 - `--cor-alerta` `#A8480A`: vence logo, orçamento perto do limite (5,2:1).
 - `--cor-erro` `#C4161C`: erro de campo, atraso, apagar (5,4:1).
@@ -57,6 +58,8 @@ Números de dinheiro usam `font-variant-numeric: tabular-nums` (já está em
 ## Forma
 
 - Raio pequeno: `--raio-medio` 4 px, `--raio-pequeno` 2 px. Nada de pílula.
+- O que flutua sobre a tela (barra flutuante, folha que sobe, botão flutuante) usa
+  `--raio-flutuante` 8 px. O resto continua quase quadrado, como placa.
 - Borda de 2 px (`--borda-grossa`) em botão, campo e card; 3 px no campo com erro.
 - Sombra dura, sem desfoque (`--sombra-media: 0 3px 0` tinta). Ao tocar, a
   sombra some e o elemento desce 2 px: parece um botão de verdade sendo apertado.

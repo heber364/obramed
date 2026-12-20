@@ -1,30 +1,75 @@
 import Link from 'next/link';
-import { IconeAvanco, IconeDiario, IconeDinheiro, IconeInicio } from '@/app/icones';
+import { IconeAvanco, IconeDiario, IconeDinheiro, IconeInicio, IconeMais } from '@/app/icones';
+import { obraEstaSoConsulta } from '@/app/planos/so-consulta';
+import { EsconderComTeclado } from './esconder-com-teclado';
 
-// Barra inferior das telas da obra.
+// Barra flutuante das telas da obra (página 16 do canvas): afastada das
+// bordas, cantos de --raio-flutuante e o Lançar amarelo no centro, onde o
+// polegar alcança com uma mão. Some com o teclado aberto.
 
 export type TelaDaObra = 'inicio' | 'dinheiro' | 'diario' | 'avanco';
 
-export function BarraDaObra({ obraId, atual }: { obraId: string; atual: TelaDaObra }) {
+export async function BarraDaObra({ obraId, atual }: { obraId: string; atual: TelaDaObra }) {
+  const soConsulta = await obraEstaSoConsulta(obraId);
+  return <AbasDaObra obraId={obraId} atual={atual} soConsulta={soConsulta} />;
+}
+
+export function AbasDaObra({
+  obraId,
+  atual,
+  soConsulta,
+}: {
+  obraId: string;
+  atual: TelaDaObra;
+  soConsulta: boolean;
+}) {
   const atualSe = (tela: TelaDaObra) => (atual === tela ? 'page' : undefined);
+  const mais = (
+    <span className="barra-inferior__mais" aria-hidden="true">
+      <IconeMais />
+    </span>
+  );
   return (
-    <nav className="barra-inferior" aria-label="Telas da obra">
-      <Link href={`/obras/${obraId}`} aria-current={atualSe('inicio')}>
-        <IconeInicio />
-        Início
-      </Link>
-      <Link href={`/obras/${obraId}/dinheiro`} aria-current={atualSe('dinheiro')}>
-        <IconeDinheiro />
-        Dinheiro
-      </Link>
-      <Link href={`/obras/${obraId}/diario`} aria-current={atualSe('diario')}>
-        <IconeDiario />
-        Diário
-      </Link>
-      <Link href={`/obras/${obraId}/avanco`} aria-current={atualSe('avanco')}>
-        <IconeAvanco />
-        Avanço
-      </Link>
-    </nav>
+    <>
+      <div className="barra-inferior__esmaecer" aria-hidden="true" />
+      <nav className="barra-inferior" aria-label="Telas da obra">
+        <Link href={`/obras/${obraId}`} aria-current={atualSe('inicio')}>
+          <IconeInicio />
+          Início
+        </Link>
+        <Link href={`/obras/${obraId}/dinheiro`} aria-current={atualSe('dinheiro')}>
+          <IconeDinheiro />
+          Dinheiro
+        </Link>
+        {soConsulta ? (
+          <span
+            className="barra-inferior__lancar"
+            aria-disabled="true"
+            aria-label="Lançar despesa ou receita"
+          >
+            {mais}
+            Lançar
+          </span>
+        ) : (
+          <Link
+            className="barra-inferior__lancar"
+            href={`/obras/${obraId}/lancar`}
+            aria-label="Lançar despesa ou receita"
+          >
+            {mais}
+            Lançar
+          </Link>
+        )}
+        <Link href={`/obras/${obraId}/diario`} aria-current={atualSe('diario')}>
+          <IconeDiario />
+          Diário
+        </Link>
+        <Link href={`/obras/${obraId}/avanco`} aria-current={atualSe('avanco')}>
+          <IconeAvanco />
+          Avanço
+        </Link>
+      </nav>
+      <EsconderComTeclado />
+    </>
   );
 }

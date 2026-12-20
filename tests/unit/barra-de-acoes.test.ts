@@ -103,3 +103,42 @@ describe('barra de ações fixa no rodapé (bug #54)', () => {
     expect(noFim).toBe(presa);
   });
 });
+
+describe('barra flutuante das telas da obra (issue 116)', () => {
+  it('flutua: afastada das bordas, acima da área segura e com os cantos de --raio-flutuante', () => {
+    expect(declaracao('.barra-inferior', 'position')).toBe('fixed');
+    expect(calcular(declaracao('.barra-inferior', 'left'))).toBeGreaterThan(0);
+    expect(calcular(declaracao('.barra-inferior', 'right'))).toBeGreaterThan(0);
+    expect(declaracao('.barra-inferior', 'bottom')).toContain('env(safe-area-inset-bottom)');
+    expect(calcular(declaracao('.barra-inferior', 'bottom'))).toBeGreaterThan(0);
+    expect(declaracao('.barra-inferior', 'border-radius')).toBe('var(--raio-flutuante)');
+    expect(declaracao('.barra-inferior__mais', 'border-radius')).toBe('var(--raio-flutuante)');
+  });
+
+  it('o fim de toda lista fica acima da barra e do Lançar, que sobe acima dela', () => {
+    const reservado = calcular(declaracao('body:has(.barra-inferior)', 'padding-bottom'));
+    const ocupado =
+      calcular(declaracao('.barra-inferior', 'bottom')) +
+      calcular(declaracao('.barra-inferior', 'height')) -
+      calcular(declaracao('.barra-inferior__mais', 'top'));
+    expect(reservado).toBeGreaterThanOrEqual(ocupado);
+  });
+
+  it('os botões acima da barra ficam acima do Lançar, sem encostar nele', () => {
+    const folga = calcular(declaracao('.barra-acoes--sobre-barra-inferior', 'padding-bottom'));
+    expect(folga).toBeGreaterThan(-calcular(declaracao('.barra-inferior__mais', 'top')));
+  });
+
+  it('as abas e o Lançar têm alvo de toque de 48 px', () => {
+    expect(calcular(declaracao('.barra-inferior', 'height'))).toBeGreaterThanOrEqual(48);
+    expect(declaracao('.barra-inferior a,\n.barra-inferior__lancar', 'min-height')).toBe(
+      'var(--alvo-de-toque)',
+    );
+    expect(calcular(declaracao('.barra-inferior__mais', 'width'))).toBeGreaterThanOrEqual(48);
+  });
+
+  it('some com o teclado aberto, e os botões descem para o fim da tela', () => {
+    expect(CSS).toMatch(/html\[data-teclado='aberto'\] \.barra-inferior,[^{]*\{\s*display: none;/);
+    expect(CSS).toMatch(/html\[data-teclado='aberto'\] \.barra-acoes--sobre-barra-inferior \{\s*bottom: 0;/);
+  });
+});

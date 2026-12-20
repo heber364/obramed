@@ -74,7 +74,7 @@ export default async function Diario({
                   Editar o dia de hoje
                 </LinkDeEditar>
               ) : (
-                <LinkDeEditar soConsulta={soConsulta} className="botao" href={hojeHref}>
+                <LinkDeEditar soConsulta={soConsulta} className="botao botao--secundario" href={hojeHref}>
                   <IconeMais />
                   Registrar hoje
                 </LinkDeEditar>

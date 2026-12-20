@@ -298,42 +298,123 @@ a.card:active {
 }
 
 /* ---------- Barra inferior ---------- */
+/* Barra flutuante (página 16 do canvas): afastada das bordas e acima da área
+   segura do iPhone, com cantos de --raio-flutuante e o Lançar amarelo no
+   centro. O body reserva o espaço dela e mais --espaco-6, para o último item de
+   qualquer lista ficar acima da barra e do Lançar, que sobe --espaco-5. */
 .barra-inferior {
   position: fixed;
-  inset: auto 0 0 0;
+  left: var(--espaco-3);
+  right: var(--espaco-3);
+  bottom: calc(var(--espaco-2) + env(safe-area-inset-bottom));
+  max-width: var(--largura-conteudo);
+  margin-inline: auto;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  padding-bottom: env(safe-area-inset-bottom);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: var(--altura-barra-inferior);
   background: var(--cor-tinta);
+  border: var(--borda-grossa) solid var(--cor-tinta);
+  border-radius: var(--raio-flutuante);
+  box-shadow: var(--sombra-flutuante);
   z-index: 10;
 }
 
-.barra-inferior a {
+.barra-inferior a,
+.barra-inferior__lancar {
+  position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
   gap: var(--espaco-1);
-  min-height: var(--altura-barra-inferior);
-  padding: var(--espaco-2) var(--espaco-1);
+  min-width: 0;
+  min-height: var(--alvo-de-toque);
+  padding: var(--espaco-1) 0;
+  border-radius: var(--raio-medio);
   color: var(--cor-texto-sobre-tinta);
-  font-size: var(--fonte-tamanho-pequeno);
-  font-weight: var(--fonte-peso-forte);
+  font-size: var(--fonte-tamanho-aba);
+  font-weight: var(--fonte-peso-negrito);
+  line-height: var(--altura-linha-titulo);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .barra-inferior a[aria-current='page'] {
   color: var(--cor-destaque-sobre-tinta);
-  box-shadow: inset 0 var(--espaco-1) 0 var(--cor-primaria);
+  box-shadow: inset 0 calc(var(--espaco-1) * -1) 0 var(--cor-primaria);
 }
 
 .barra-inferior a:focus-visible {
-  outline-color: var(--cor-primaria);
-  outline-offset: -4px;
+  outline: var(--contorno-foco) solid var(--cor-primaria);
+  outline-offset: calc(var(--contorno-foco) * -1);
+}
+
+/* Lançar: quadrado amarelo que sobe acima da barra, com o nome embaixo. */
+.barra-inferior__lancar {
+  align-content: end;
+  padding-bottom: var(--espaco-2);
+}
+
+.barra-inferior__mais {
+  position: absolute;
+  top: calc(var(--espaco-5) * -1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--alvo-principal);
+  height: var(--alvo-principal);
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
+  border: var(--borda-grossa) solid var(--cor-tinta);
+  border-radius: var(--raio-flutuante);
+  box-shadow: var(--sombra-media);
+}
+
+.barra-inferior__lancar:active .barra-inferior__mais {
+  background: var(--cor-primaria-pressionada);
+  box-shadow: none;
+  transform: translateY(var(--borda-grossa));
+}
+
+.barra-inferior__lancar:focus-visible {
+  outline: none;
+}
+
+.barra-inferior__lancar:focus-visible .barra-inferior__mais {
+  outline: var(--contorno-foco) solid var(--cor-primaria);
+  outline-offset: var(--borda-grossa);
+}
+
+/* Obra só para consulta: o Lançar fica, apagado, para a barra não mudar. */
+.barra-inferior__lancar[aria-disabled='true'] .barra-inferior__mais {
+  background: var(--cor-superficie-desativada);
+  color: var(--cor-texto-suave);
+  border-style: dashed;
+  border-color: var(--cor-borda);
+  box-shadow: none;
+}
+
+/* Esmaece o fim da lista atrás da barra, para o texto não brigar com ela. */
+.barra-inferior__esmaecer {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: calc(
+    var(--altura-barra-inferior) + var(--espaco-8) + var(--espaco-6) + env(safe-area-inset-bottom)
+  );
+  background: linear-gradient(to bottom, transparent, var(--cor-fundo) 45%);
+  pointer-events: none;
+  z-index: 9;
 }
 
 body:has(.barra-inferior) {
-  padding-bottom: calc(var(--altura-barra-inferior) + var(--espaco-6) + env(safe-area-inset-bottom));
+  padding-bottom: calc(
+    var(--espaco-2) + var(--altura-barra-inferior) + var(--espaco-6) + env(safe-area-inset-bottom)
+  );
+}
+
+/* Teclado aberto (esconder-com-teclado.tsx): a barra sai da frente do campo. */
+html[data-teclado='aberto'] .barra-inferior,
+html[data-teclado='aberto'] .barra-inferior__esmaecer {
+  display: none;
 }
 
 /* ---------- Ícone ---------- */
@@ -676,9 +757,23 @@ button.cabecalho-tela__link:active {
    para no mesmo lugar presa ou no fim da rolagem, sempre com o espaço acima
    das abas (bug #54). */
 .barra-acoes--sobre-barra-inferior {
-  bottom: calc(var(--altura-barra-inferior) + env(safe-area-inset-bottom));
+  bottom: calc(var(--espaco-2) + var(--altura-barra-inferior) + env(safe-area-inset-bottom));
   margin-bottom: calc(var(--espaco-6) * -1);
   padding-bottom: calc(var(--espaco-3) + var(--espaco-6));
+  /* Sem faixa nem borda: os botões flutuam. O fundo só esmaece a lista que
+     passa por trás deles. Fica acima do esmaecimento da barra. */
+  background: linear-gradient(to bottom, transparent, var(--cor-fundo) var(--espaco-3));
+  border-top: 0;
+  z-index: 10;
+}
+
+/* Botões acima da barra flutuante: flutuam também, com o mesmo raio. */
+.barra-acoes--sobre-barra-inferior .botao {
+  border-radius: var(--raio-flutuante);
+}
+
+html[data-teclado='aberto'] .barra-acoes--sobre-barra-inferior {
+  bottom: 0;
 }
 
 /* Despesa | Receita. */

@@ -53,6 +53,7 @@
   --fonte-base: var(--fonte-carregada), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --fonte-titulo: var(--fonte-titulo-carregada), var(--fonte-carregada), 'Arial Narrow', Arial, sans-serif;
   --fonte-tamanho-pequeno: 0.875rem; /* 14 px: rótulo, data, legenda */
+  --fonte-tamanho-aba: 0.8125rem; /* 13 px: nome das cinco abas da barra flutuante */
   --fonte-tamanho-base: 1.0625rem; /* 17 px: texto e campos */
   --fonte-tamanho-grande: 1.25rem; /* 20 px: botão principal, valor em campo */
   --fonte-tamanho-titulo: 1.875rem; /* 30 px: título de tela */
@@ -93,12 +94,13 @@
   /* Sombras: dura, sem desfoque; some quando o botão é pressionado */
   --sombra-pequena: 0 2px 0 var(--cor-tinta);
   --sombra-media: 0 3px 0 var(--cor-tinta);
+  --sombra-flutuante: 0 4px 0 var(--cor-borda); /* barra flutuante, sobre o fundo */
 
   /* Tamanhos */
   --largura-conteudo: 32rem;
   --alvo-de-toque: 48px; /* mínimo confortável para o dedo */
   --alvo-principal: 56px; /* botão principal da tela */
-  --altura-barra-inferior: 56px;
+  --altura-barra-inferior: 64px; /* barra flutuante das telas da obra */
   --icone: 24px;
   --icone-traco: 2.5; /* espessura do traço dos ícones */
   --marca-quadrado: 28px; /* quadrado amarelo ao lado de OBRAMED */

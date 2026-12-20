@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
-import { abreTeclado, tecladoAberto } from './teclado-aberto';
+import { abreTeclado, alturaDoTeclado, tecladoAberto } from './teclado-aberto';
 
 // Marca <html data-teclado="aberto"> enquanto o teclado está aberto, para o CSS
-// esconder a barra flutuante (ela cobriria o campo e o botão de salvar).
+// esconder a barra flutuante (ela cobriria o campo e o botão de salvar), e põe
+// a altura do teclado em --teclado-altura, para a folha do Lançar subir junto
+// e o Salvar ficar acima do teclado.
 
 export function EsconderComTeclado() {
   useEffect(() => {
@@ -26,8 +28,18 @@ export function EsconderComTeclado() {
         alturaSemTeclado,
         editando: abreTeclado(document.activeElement as HTMLInputElement | null),
       });
-      if (aberto) raiz.dataset.teclado = 'aberto';
-      else delete raiz.dataset.teclado;
+      if (aberto) {
+        raiz.dataset.teclado = 'aberto';
+        const altura = alturaDoTeclado({
+          alturaDaJanela: window.innerHeight,
+          alturaVisivel: tela.height,
+          deslocamento: tela.offsetTop,
+        });
+        raiz.style.setProperty('--teclado-altura', `${altura}px`);
+      } else {
+        delete raiz.dataset.teclado;
+        raiz.style.removeProperty('--teclado-altura');
+      }
     };
 
     tela.addEventListener('resize', conferir);
@@ -39,6 +51,7 @@ export function EsconderComTeclado() {
       document.removeEventListener('focusin', conferir);
       document.removeEventListener('focusout', conferir);
       delete raiz.dataset.teclado;
+      raiz.style.removeProperty('--teclado-altura');
     };
   }, []);
   return null;

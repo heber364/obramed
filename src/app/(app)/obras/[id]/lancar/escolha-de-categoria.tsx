@@ -6,6 +6,7 @@ import { IconeOk } from '@/app/icones';
 import type { TipoDeLancamento } from '@/dominio/entidades';
 import { CATEGORIAS } from '@/dominio/regras/lancamentos';
 import { IconeDaCategoria } from '../icone-da-categoria';
+import { useFolhaDoLancar } from './folha-do-lancar';
 
 export function EscolhaDeCategoria({
   destino,
@@ -16,6 +17,10 @@ export function EscolhaDeCategoria({
   tipoInicial: TipoDeLancamento;
 }) {
   const [tipo, setTipo] = useState<TipoDeLancamento>(tipoInicial);
+  // Na folha (issue 117), o próximo passo troca a folha no lugar (o voltar
+  // fecha a folha inteira). Na página própria, link comum: a navegação do Next
+  // abriria a folha por cima da página.
+  const naFolha = useFolhaDoLancar() !== null;
 
   return (
     <div className="pilha">
@@ -24,10 +29,17 @@ export function EscolhaDeCategoria({
       <ul className="grade-categorias">
         {CATEGORIAS[tipo].map((c) => (
           <li key={c.valor}>
-            <Link className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.valor}`}>
-              <IconeDaCategoria categoria={c.valor} />
-              {c.rotulo}
-            </Link>
+            {naFolha ? (
+              <Link className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.valor}`} replace>
+                <IconeDaCategoria categoria={c.valor} />
+                {c.rotulo}
+              </Link>
+            ) : (
+              <a className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.valor}`}>
+                <IconeDaCategoria categoria={c.valor} />
+                {c.rotulo}
+              </a>
+            )}
           </li>
         ))}
       </ul>

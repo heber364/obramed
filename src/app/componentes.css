@@ -1317,13 +1317,107 @@ a.etapas__item:focus-visible {
   border: var(--borda-grossa) solid var(--cor-borda-forte);
   border-top: var(--espaco-1) solid var(--cor-primaria);
   border-bottom: 0;
-  border-radius: var(--raio-medio) var(--raio-medio) 0 0;
+  border-radius: var(--raio-flutuante) var(--raio-flutuante) 0 0;
   background: var(--cor-fundo);
   color: var(--cor-texto);
 }
 
 .folha::backdrop {
   background: color-mix(in srgb, var(--cor-tinta) 72%, transparent);
+}
+
+/* Folha do Lançar (issue 117, página 16 do canvas): o fluxo de categoria e
+   valor numa folha que sobe na própria tela. Sobe junto com o teclado do
+   celular (--teclado-altura, posto por esconder-com-teclado.tsx), para o
+   Salvar ficar acima dele. A barra de ações do Salvar fica presa no fim. */
+.folha--lancar {
+  bottom: var(--teclado-altura, 0px);
+  max-height: calc(100dvh - var(--teclado-altura, 0px) - var(--espaco-8));
+  padding-top: 0;
+  touch-action: pan-y;
+}
+
+/* Passo do valor: quase até o topo, para o teclado de 56 px e o resto caberem
+   sem diminuir nada. */
+.folha--alta {
+  height: calc(100dvh - var(--teclado-altura, 0px) - var(--alvo-principal));
+  max-height: none;
+  /* O Salvar, preso no fim, já reserva a área segura do iPhone. */
+  padding-bottom: 0;
+}
+
+.folha--lancar .folha__topo {
+  align-items: center;
+  margin-bottom: var(--espaco-3);
+}
+
+.folha--lancar .folha__titulo {
+  font-size: var(--fonte-tamanho-titulo);
+}
+
+.folha--lancar .folha__sub {
+  margin-top: var(--espaco-1);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.folha--lancar .barra-acoes {
+  margin-top: var(--espaco-4);
+  margin-bottom: 0;
+}
+
+/* Pegador no topo da folha: arrastar para baixo fecha. */
+.folha__pegador {
+  display: flex;
+  justify-content: center;
+  margin: 0 calc(var(--espaco-4) * -1);
+  padding: var(--espaco-2) 0 var(--espaco-2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.folha__pegador span {
+  width: calc(var(--alvo-de-toque) - var(--espaco-1));
+  height: var(--espaco-1);
+  border-radius: var(--raio-medio);
+  background: var(--cor-borda);
+}
+
+/* "Descartar este lançamento?": cartão sobre a folha, perto do polegar. */
+.aviso-de-descarte {
+  inset: auto var(--espaco-3) calc(var(--espaco-8) + env(safe-area-inset-bottom));
+  width: auto;
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: var(--espaco-5) var(--espaco-4);
+  display: grid;
+  gap: var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-top: calc(var(--espaco-1) + var(--borda-grossa)) solid var(--cor-erro);
+  border-radius: var(--raio-flutuante);
+  box-shadow: var(--sombra-media);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+}
+
+.aviso-de-descarte:not([open]) {
+  display: none;
+}
+
+.aviso-de-descarte::backdrop {
+  background: color-mix(in srgb, var(--cor-tinta) 60%, transparent);
+}
+
+.aviso-de-descarte__titulo {
+  margin: 0;
+  font-size: var(--fonte-tamanho-titulo);
+}
+
+.aviso-de-descarte p {
+  margin: 0;
+}
+
+.aviso-de-descarte .botao {
+  border-radius: var(--raio-flutuante);
 }
 
 .folha__topo {

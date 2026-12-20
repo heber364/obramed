@@ -52,6 +52,9 @@ describe('obra só para consulta', () => {
       'diario/[data]/editar/page.tsx',
       'dados/editar/page.tsx',
       'financeiro/[lancamentoId]/editar/page.tsx',
+      '@folha/(.)lancar/page.tsx',
+      '@folha/(.)lancar/valor/page.tsx',
+      '@folha/(.)financeiro/[lancamentoId]/editar/page.tsx',
       'avanco/modelo/page.tsx',
     ];
     for (const tela of telas) {

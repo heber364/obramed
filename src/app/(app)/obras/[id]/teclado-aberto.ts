@@ -43,3 +43,20 @@ export function abreTeclado(
   if (tag !== 'input') return false;
   return !ENTRADAS_SEM_TECLADO.has((elemento.type ?? 'text').toLowerCase());
 }
+
+/**
+ * Quanto o teclado cobre do fim da tela (px). No iPhone a janela (layout) não
+ * encolhe com o teclado: o que está fixo no fim da tela fica atrás dele.
+ */
+export function alturaDoTeclado({
+  alturaDaJanela,
+  alturaVisivel,
+  deslocamento,
+}: {
+  alturaDaJanela: number;
+  alturaVisivel: number;
+  /** Quanto a área visível rolou para baixo dentro da janela (visualViewport.offsetTop). */
+  deslocamento: number;
+}): number {
+  return Math.max(0, Math.round(alturaDaJanela - alturaVisivel - deslocamento));
+}

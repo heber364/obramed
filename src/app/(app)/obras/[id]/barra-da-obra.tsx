@@ -48,7 +48,7 @@ export function AbasDaObra({
             aria-label="Lançar despesa ou receita"
           >
             {mais}
-            Lançar
+            <span className="barra-inferior__rotulo">Lançar</span>
           </span>
         ) : (
           <Link
@@ -57,7 +57,7 @@ export function AbasDaObra({
             aria-label="Lançar despesa ou receita"
           >
             {mais}
-            Lançar
+            <span className="barra-inferior__rotulo">Lançar</span>
           </Link>
         )}
         <Link href={`/obras/${obraId}/diario`} aria-current={atualSe('diario')}>

@@ -31,7 +31,7 @@ export const CATEGORIAS: Record<TipoDeLancamento, readonly OpcaoDeCategoria[]> =
     { valor: 'outros', rotulo: 'Outros' },
   ],
   receita: [
-    { valor: 'parcela_caixa', rotulo: 'Parcela da Caixa' },
+    { valor: 'parcela_caixa', rotulo: 'Parcela do financiamento' },
     { valor: 'recurso_proprio', rotulo: 'Recurso próprio' },
     { valor: 'outros', rotulo: 'Outros' },
   ],

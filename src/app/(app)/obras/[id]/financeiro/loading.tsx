@@ -1,8 +1,8 @@
-export default function CarregandoDinheiro() {
+export default function CarregandoFinanceiro() {
   return (
     <main aria-busy="true">
       <header className="cabecalho-tela">
-        <h1>Dinheiro</h1>
+        <h1>Financeiro</h1>
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">

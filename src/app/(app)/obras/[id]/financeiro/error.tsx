@@ -2,11 +2,16 @@
 
 import { IconeErro } from '@/app/icones';
 
-export default function ErroNoDinheiro({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ErroNoFinanceiro({
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   return (
     <main>
       <header className="cabecalho-tela">
-        <h1>Dinheiro</h1>
+        <h1>Financeiro</h1>
       </header>
       <div className="pilha">
         <div className="aviso aviso--erro" role="alert">

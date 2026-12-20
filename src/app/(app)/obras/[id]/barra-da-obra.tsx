@@ -7,7 +7,7 @@ import { EsconderComTeclado } from './esconder-com-teclado';
 // bordas, cantos de --raio-flutuante e o Lançar amarelo no centro, onde o
 // polegar alcança com uma mão. Some com o teclado aberto.
 
-export type TelaDaObra = 'inicio' | 'dinheiro' | 'diario' | 'avanco';
+export type TelaDaObra = 'inicio' | 'financeiro' | 'diario' | 'avanco';
 
 export async function BarraDaObra({ obraId, atual }: { obraId: string; atual: TelaDaObra }) {
   const soConsulta = await obraEstaSoConsulta(obraId);
@@ -37,9 +37,9 @@ export function AbasDaObra({
           <IconeInicio />
           Início
         </Link>
-        <Link href={`/obras/${obraId}/dinheiro`} aria-current={atualSe('dinheiro')}>
+        <Link href={`/obras/${obraId}/financeiro`} aria-current={atualSe('financeiro')}>
           <IconeDinheiro />
-          Dinheiro
+          Financeiro
         </Link>
         {soConsulta ? (
           <span

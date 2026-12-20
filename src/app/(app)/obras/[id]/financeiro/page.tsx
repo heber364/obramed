@@ -18,7 +18,7 @@ import { AvisoDeLancado } from './aviso-de-lancado';
 import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './carregar';
 import { textoDoLancado, valorComSinal } from './textos';
 
-// Lista do mês (Dinheiro), especificação na issue #12. Os chips e as setas
+// Lista do mês (Financeiro), especificação na issue #12. Os chips e as setas
 // do mês são links (mudam a URL), então o chip escolhido usa aria-current, e
 // não aria-pressed, que só vale para botão.
 
@@ -43,7 +43,7 @@ function agruparPorDia(lancamentos: Lancamento[]): [string, Lancamento[]][] {
   return [...grupos.entries()];
 }
 
-export default async function Dinheiro({
+export default async function Financeiro({
   params,
   searchParams,
 }: {
@@ -66,7 +66,7 @@ export default async function Dinheiro({
   const soConsulta = await obraEstaSoConsulta(id);
   const { obra, resumo, lancamentos } = tela;
 
-  const base = `/obras/${obra.id}/dinheiro`;
+  const base = `/obras/${obra.id}/financeiro`;
   const url = (m: string, f?: Filtro) => {
     const p = new URLSearchParams({ mes: m });
     if (f) p.set('categoria', textoDoFiltro(f));
@@ -79,7 +79,7 @@ export default async function Dinheiro({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>Dinheiro</h1>
+          <h1>Financeiro</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
         <Link className="botao-icone" href={`/obras/${obra.id}/relatorio`} aria-label="Relatório em PDF">
@@ -202,7 +202,10 @@ export default async function Dinheiro({
               <ul className="lista lista--colada">
                 {doDia.map((l) => (
                   <li key={l.id}>
-                    <Link className="lancamento lancamento--link" href={`/obras/${obra.id}/dinheiro/${l.id}`}>
+                    <Link
+                      className="lancamento lancamento--link"
+                      href={`/obras/${obra.id}/financeiro/${l.id}`}
+                    >
                       <div className="lancamento__texto">
                         <p className="lancamento__titulo">{rotuloDaCategoria(l.tipo, l.categoria)}</p>
                         <p className="lancamento__sub">
@@ -223,7 +226,7 @@ export default async function Dinheiro({
         )}
       </div>
 
-      <BarraDaObra obraId={obra.id} atual="dinheiro" />
+      <BarraDaObra obraId={obra.id} atual="financeiro" />
     </main>
   );
 }

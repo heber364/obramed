@@ -30,7 +30,7 @@ export default async function DetalheDoLancamento({
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link
           className="botao-icone"
-          href={`/obras/${obra.id}/dinheiro?mes=${mesDe(l.data)}`}
+          href={`/obras/${obra.id}/financeiro?mes=${mesDe(l.data)}`}
           aria-label="Voltar para os lançamentos"
         >
           <IconeVoltar />
@@ -85,7 +85,7 @@ export default async function DetalheDoLancamento({
         <LinkDeEditar
           soConsulta={soConsulta}
           className="botao botao--secundario"
-          href={`/obras/${obra.id}/dinheiro/${l.id}/editar`}
+          href={`/obras/${obra.id}/financeiro/${l.id}/editar`}
         >
           Editar
         </LinkDeEditar>

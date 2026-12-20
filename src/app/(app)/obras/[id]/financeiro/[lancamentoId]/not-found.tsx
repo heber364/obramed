@@ -17,7 +17,7 @@ export default function LancamentoNaoEncontrado() {
             <p>Ele foi excluído ou o endereço está errado.</p>
           </div>
         </div>
-        <Link className="botao botao--secundario" href={`/obras/${id}/dinheiro`}>
+        <Link className="botao botao--secundario" href={`/obras/${id}/financeiro`}>
           Ver lançamentos
         </Link>
       </div>

@@ -66,7 +66,7 @@ export async function lancar(_anterior: EstadoDoLancamento, form: FormData): Pro
   atualizarTelas(lancamento.obraId);
   // O aviso "Despesa de R$ … lançada." lê o valor do banco pelo id; a URL
   // não carrega valor nenhum.
-  redirect(`/obras/${lancamento.obraId}/dinheiro?mes=${mesDe(lancamento.data)}&lancado=${lancamento.id}`);
+  redirect(`/obras/${lancamento.obraId}/financeiro?mes=${mesDe(lancamento.data)}&lancado=${lancamento.id}`);
 }
 
 export async function alterarLancamento(
@@ -86,7 +86,7 @@ export async function alterarLancamento(
   const alterado = resultado.lancamento;
 
   atualizarTelas(alterado.obraId);
-  redirect(`/obras/${alterado.obraId}/dinheiro/${alterado.id}?salvo=1`);
+  redirect(`/obras/${alterado.obraId}/financeiro/${alterado.id}?salvo=1`);
 }
 
 /**
@@ -111,7 +111,7 @@ export async function excluirLancamento(
 
   atualizarTelas(excluido.obraId);
   const aviso = desfazer ? 'desfeito=1' : 'excluido=1';
-  redirect(`/obras/${excluido.obraId}/dinheiro?mes=${mesDe(excluido.data)}&${aviso}`);
+  redirect(`/obras/${excluido.obraId}/financeiro?mes=${mesDe(excluido.data)}&${aviso}`);
 }
 
 /** O Desfazer do aviso de sucesso: a mesma exclusão, chamada direto do formulário. */

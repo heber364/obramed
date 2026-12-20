@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { IconeCamera, IconeCompartilhar, IconeDados, IconeDiario, IconeMais, IconeOk } from '@/app/icones';
+import { IconeCamera, IconeCompartilhar, IconeDados, IconeOk } from '@/app/icones';
 import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/planos/faixa-da-cobranca';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
+import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
@@ -130,21 +130,6 @@ export default async function InicioDaObra({
           <IconeCamera />
           {fotos === 0 ? 'Fotos da obra' : `Todas as fotos · ${fotos}`}
         </Link>
-
-        <div className="barra-acoes barra-acoes--sobre-barra-inferior">
-          <LinkDeEditar
-            soConsulta={soConsulta}
-            className="botao botao--secundario"
-            href={`/obras/${obra.id}/diario/hoje`}
-          >
-            <IconeDiario />
-            Diário
-          </LinkDeEditar>
-          <LinkDeEditar soConsulta={soConsulta} className="botao" href={`/obras/${obra.id}/lancar`}>
-            <IconeMais />
-            Lançar
-          </LinkDeEditar>
-        </div>
       </div>
 
       <BarraDaObra obraId={obra.id} atual="inicio" />

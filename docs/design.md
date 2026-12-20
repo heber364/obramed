@@ -89,8 +89,13 @@ Números de dinheiro usam `font-variant-numeric: tabular-nums` (já está em
 - `.etiqueta--sucesso`, `.etiqueta--alerta`, `.etiqueta--erro`: palavra curta em
   maiúsculas com contorno.
 - `.cabecalho-tela`: fundo tinta, filete amarelo embaixo, subtítulo em amarelo.
-- `.barra-inferior`: fundo tinta, 4 itens, `aria-current="page"` em amarelo com
-  filete em cima.
+- `.barra-inferior`: barra flutuante, fundo tinta, afastada das bordas e acima da
+  área segura, cantos de `--raio-flutuante`. Cinco itens: Início, Dinheiro, o
+  Lançar amarelo no centro (sobe acima da barra), Diário e Avanço. O item atual
+  tem `aria-current="page"`, em amarelo com filete embaixo. Some com o teclado
+  aberto (`html[data-teclado='aberto']`). Como o Lançar está na barra, as telas da
+  obra não repetem um botão Lançar embaixo; o botão que sobra acima da barra é
+  branco (`.botao--secundario`).
 - `.progresso`: trilho branco com borda, barra amarela.
 - `.placa` (e `.placa--compacta`): placa preta do login e do cadastro, com a
   `.faixa-zebrada` de 12 px no topo, a marca OBRAMED em texto (`.placa__marca`)

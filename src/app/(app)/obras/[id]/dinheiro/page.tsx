@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeAvancar, IconeMais, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icones';
+import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
+import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icones';
 import type { Lancamento } from '@/dominio/entidades';
 import { CATEGORIAS, rotuloDaCategoria } from '@/dominio/regras/lancamentos';
 import {
@@ -221,13 +221,6 @@ export default async function Dinheiro({
             </section>
           ))
         )}
-
-        <div className="barra-acoes barra-acoes--sobre-barra-inferior">
-          <LinkDeEditar soConsulta={soConsulta} className="botao" href={`/obras/${obra.id}/lancar`}>
-            <IconeMais />
-            Lançar
-          </LinkDeEditar>
-        </div>
       </div>
 
       <BarraDaObra obraId={obra.id} atual="dinheiro" />

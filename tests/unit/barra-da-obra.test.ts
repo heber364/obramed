@@ -45,6 +45,12 @@ describe('barra da obra', () => {
     expect(html).toMatch(/<span class="barra-inferior__lancar" aria-disabled="true"/);
   });
 
+  it('o nome "Lançar" fica num elemento próprio, também na obra só para consulta', () => {
+    for (const soConsulta of [false, true]) {
+      expect(abas('inicio', soConsulta)).toContain('<span class="barra-inferior__rotulo">Lançar</span>');
+    }
+  });
+
   it('o esmaecimento atrás da barra é só decoração', () => {
     expect(abas('diario')).toContain('<div class="barra-inferior__esmaecer" aria-hidden="true">');
   });

@@ -27,9 +27,12 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'OBRAMED', statusBarStyle: 'default' },
 };
 
+// viewportFit 'cover': sem isto, o iPhone dá 0 para env(safe-area-inset-*) e
+// a barra flutuante encosta no fundo da tela, embaixo da barrinha do sistema.
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   themeColor: tema.corPrimaria,
 };
 

@@ -348,10 +348,20 @@ a.card:active {
   outline-offset: calc(var(--contorno-foco) * -1);
 }
 
-/* Lançar: quadrado amarelo que sobe acima da barra, com o nome embaixo. */
+/* Lançar: quadrado amarelo que sobe acima da barra, com o nome embaixo. O
+   nome fica num span próprio, na frente do quadrado: no iPhone, o quadrado
+   (posicionado) era pintado por cima do texto solto e o "Lançar" sumia. */
 .barra-inferior__lancar {
-  align-content: end;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
   padding-bottom: var(--espaco-2);
+}
+
+.barra-inferior__rotulo {
+  position: relative;
+  z-index: 1;
 }
 
 .barra-inferior__mais {

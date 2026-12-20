@@ -142,3 +142,38 @@ describe('barra flutuante das telas da obra (issue 116)', () => {
     expect(CSS).toMatch(/html\[data-teclado='aberto'\] \.barra-acoes--sobre-barra-inferior \{\s*bottom: 0;/);
   });
 });
+
+describe('barra flutuante no iPhone (bug do teste de 20/12)', () => {
+  const LAYOUT = readFileSync(path.join(APP, 'layout.tsx'), 'utf8');
+
+  it('o viewport cobre a tela toda, para env(safe-area-inset-bottom) valer no iPhone', () => {
+    expect(LAYOUT).toMatch(/export const viewport: Viewport = \{[^}]*viewportFit: 'cover'/);
+  });
+
+  it('a barra respeita a área segura embaixo, e o body reserva o mesmo espaço', () => {
+    expect(declaracao('.barra-inferior', 'bottom')).toContain('env(safe-area-inset-bottom)');
+    expect(declaracao('body:has(.barra-inferior)', 'padding-bottom')).toContain(
+      'env(safe-area-inset-bottom)',
+    );
+  });
+
+  it('o nome "Lançar" fica embaixo do quadrado amarelo e na frente dele', () => {
+    // A regra própria do Lançar vem depois da que ele divide com as abas.
+    const propria = CSS.match(/\n\.barra-inferior__lancar \{\n([^}]*)\}/g)?.at(-1) ?? '';
+    expect(propria).toContain('display: flex;');
+    expect(propria).toContain('justify-content: flex-end;');
+    expect(propria).toContain('padding-bottom: var(--espaco-2);');
+    expect(declaracao('.barra-inferior__rotulo', 'position')).toBe('relative');
+    expect(Number(declaracao('.barra-inferior__rotulo', 'z-index'))).toBeGreaterThan(0);
+    // O quadrado termina antes do nome: sobe --espaco-5 e mede --alvo-principal.
+    const fimDoQuadrado =
+      calcular(declaracao('.barra-inferior__mais', 'top')) +
+      calcular(declaracao('.barra-inferior__mais', 'height'));
+    const inicioDoNome =
+      calcular(declaracao('.barra-inferior', 'height')) -
+      2 * calcular('var(--borda-grossa)') -
+      calcular('var(--espaco-2)') -
+      calcular('var(--fonte-tamanho-aba)');
+    expect(fimDoQuadrado).toBeLessThanOrEqual(inicioDoNome);
+  });
+});

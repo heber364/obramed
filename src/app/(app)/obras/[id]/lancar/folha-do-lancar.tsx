@@ -64,7 +64,7 @@ export function FolhaDoLancar({
   sub: string;
   /** Passo do valor: a folha sobe quase até o topo, para o teclado de 56 px caber. */
   alta?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const folha = useRef<HTMLDialogElement>(null);

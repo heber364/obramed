@@ -45,7 +45,7 @@ const VALOR = {
 
 function naFolha(filho: ReturnType<typeof createElement>, alta = false): string {
   return renderToStaticMarkup(
-    createElement(FolhaDoLancar, { titulo: 'Lançar', sub: 'Casa Rua das Acácias', alta, children: filho }),
+    createElement(FolhaDoLancar, { titulo: 'Lançar', sub: 'Casa Rua das Acácias', alta }, filho),
   );
 }
 

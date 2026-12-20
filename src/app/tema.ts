@@ -11,13 +11,13 @@ export const tema = {
 // uma espelha um token de tokens.css (o mesmo teste confere).
 export const coresDoPdf = {
   /** --cor-tinta: faixa do topo e linha do total. */
-  tinta: '#161616',
+  tinta: '#32302c',
   /** --cor-primaria: o filete amarelo, o único amarelo do PDF. */
   destaque: '#ffc20e',
   /** --cor-texto-sobre-tinta: a marca na faixa do topo. */
   textoSobreTinta: '#f4f2ed',
   /** --cor-texto */
-  texto: '#161616',
+  texto: '#32302c',
   /** --cor-texto-suave: rótulos, período e rodapé. */
   textoSuave: '#4a4843',
   /** --cor-borda: linhas das tabelas e das caixas. */

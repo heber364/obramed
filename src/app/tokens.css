@@ -5,8 +5,8 @@
  *
  * Identidade visual: direção A, "Sinalização" (escolhida pelo Héber em
  * 16/12/2026). O app fala a língua da placa de obra: amarelo de segurança só
- * no que se toca, tinta preta no resto e bordas grossas que mostram onde
- * tocar. Guia de uso em docs/design.md.
+ * no que se toca, tinta escura e quente (#32302C, desde 20/12/2026) no resto
+ * e bordas grossas que mostram onde tocar. Guia de uso em docs/design.md.
  *
  * Os NOMES são o contrato: renomear um token é mudança de código, trocar o
  * valor não é.
@@ -15,30 +15,31 @@
  * (a barra do navegador e o ícone instalado não leem CSS).
  *
  * Contraste (WCAG 2.1 AA), conferido em tests/unit/tokens.test.ts:
- *   tinta sobre amarelo 11,2:1 · texto sobre fundo 16,2:1
+ *   tinta sobre amarelo 8,1:1 · texto sobre fundo 11,8:1
+ *   texto sobre tinta 11,8:1 · amarelo sobre tinta 8,1:1 · tinta sobre branco 13,2:1
  *   texto suave sobre fundo 8,2:1 · sucesso 4,8:1 · alerta 5,2:1 · erro 5,4:1
  *   borda de campo sobre fundo 5,0:1 (mínimo 3:1 para contorno de controle)
  */
 :root {
   /* Cores: marca */
   --cor-primaria: #ffc20e; /* amarelo de segurança: só fundo, nunca texto */
-  --cor-texto-sobre-primaria: #161616;
+  --cor-texto-sobre-primaria: #32302c;
   --cor-primaria-pressionada: #e6ab00;
   --cor-destaque-suave: #fff1c2; /* fundo de chip, item marcado, aviso leve */
-  --cor-tinta: #161616; /* cabeçalho escuro, barra inferior, bordas fortes */
+  --cor-tinta: #32302c; /* tinta quente: cabeçalho escuro, barra inferior, bordas fortes */
   --cor-texto-sobre-tinta: #f4f2ed;
   --cor-destaque-sobre-tinta: #ffc20e; /* item ativo na barra inferior */
 
   /* Cores: neutros */
-  --cor-texto: #161616;
+  --cor-texto: #32302c;
   --cor-texto-suave: #4a4843;
   --cor-fundo: #f4f2ed;
   --cor-superficie: #ffffff;
   --cor-superficie-desativada: #e9e6df;
   --cor-borda: #6b6862; /* contorno de campo: 5,0:1 no fundo */
-  --cor-borda-forte: #161616; /* botão, card, campo em foco */
+  --cor-borda-forte: #32302c; /* botão, card, campo em foco */
   --cor-divisoria: #d6d3cc; /* linha entre itens de lista; decorativa */
-  --cor-foco: #161616;
+  --cor-foco: #32302c;
 
   /* Cores: estado (sempre com ícone ou texto junto, nunca só a cor) */
   --cor-sucesso: #1e7a3c;
@@ -81,6 +82,7 @@
   /* Raio dos cantos: quase quadrado, como placa */
   --raio-pequeno: 2px;
   --raio-medio: 4px;
+  --raio-flutuante: 8px; /* só o que flutua: barra, folha, botão flutuante */
 
   /* Bordas */
   --borda-fina: 1px;

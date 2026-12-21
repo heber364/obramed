@@ -118,6 +118,79 @@ jobs:
           DATABASE_URL: ''
           MIGRATION_DATABASE_URL: ''
 
+  ponta-a-ponta:
+    name: Ponta a ponta no navegador (troca de conta e barra)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: obramed_admin
+          POSTGRES_PASSWORD: senha-somente-ci
+          POSTGRES_DB: obramed_teste
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U obramed_admin -d obramed_teste"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    # O mesmo banco descartável do job de cima. A app roda com `next start`
+    # (build de produção) e o login da app, que respeita o RLS.
+    env:
+      MIGRATION_DATABASE_URL: postgres://obramed_dono:senha-dono-somente-ci@localhost:5432/obramed_teste
+      DATABASE_URL: postgres://obramed_app_user:senha-app-somente-ci@localhost:5432/obramed_teste
+      DB_APP_LOGIN: obramed_app_user
+      PGPASSWORD: senha-somente-ci
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Instalar dependências
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-fund
+          fi
+
+      - name: Criar o dono e o login da aplicação no banco de teste
+        run: |
+          psql -h localhost -U obramed_admin -d obramed_teste -v ON_ERROR_STOP=1 \
+            -c "create role obramed_dono login password 'senha-dono-somente-ci' nosuperuser createrole createdb bypassrls" \
+            -c "alter database obramed_teste owner to obramed_dono"
+          PGPASSWORD=senha-dono-somente-ci psql -h localhost -U obramed_dono -d obramed_teste -v ON_ERROR_STOP=1 \
+            -c "create role obramed_app_user login password 'senha-app-somente-ci'"
+
+      - name: Migrações
+        run: npm run db:migrar
+
+      - name: Duas empresas de teste
+        run: npx tsx tests/e2e/preparar-contas.ts
+
+      - name: Build
+        run: npm run build
+
+      - name: Navegador do Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Teste de ponta a ponta
+        run: npx playwright test
+
+      - name: Relatório do Playwright (só quando falha)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   dependencias:
     name: Dependências com falha de segurança
     runs-on: ubuntu-latest

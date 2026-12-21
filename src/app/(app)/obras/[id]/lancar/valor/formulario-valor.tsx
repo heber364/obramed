@@ -169,8 +169,11 @@ export function FormularioDeValor({
     </a>
   );
 
-  const formulario = (
-    <form ref={formRef} action={enviar} noValidate aria-busy={enviando || undefined} className="pilha">
+  // Dentro da folha (bug do teste no iPhone de 20/12), só o meio rola e o
+  // Salvar fica num rodapé fixo, fora da rolagem: o teclado do valor nunca
+  // fica escondido atrás do botão, e o rodapé reserva a área segura.
+  const corpo = (
+    <>
       {erro && (
         <div className="aviso aviso--erro" role="alert">
           <IconeErro />
@@ -251,25 +254,40 @@ export function FormularioDeValor({
           ))}
         </div>
       </fieldset>
+    </>
+  );
 
-      <div className="barra-acoes">
-        <button
-          type="submit"
-          className="botao"
-          disabled={zerado || enviando}
-          aria-busy={enviando || undefined}
-        >
-          {enviando
-            ? 'Salvando…'
-            : zerado
-              ? 'Digite o valor'
-              : estado.falha
-                ? 'Tentar de novo'
-                : edicao
-                  ? 'Salvar alteração'
-                  : `Salvar ${nomeDoTipo}`}
-        </button>
-      </div>
+  const rodape = (
+    <div className="barra-acoes">
+      <button type="submit" className="botao" disabled={zerado || enviando} aria-busy={enviando || undefined}>
+        {enviando
+          ? 'Salvando…'
+          : zerado
+            ? 'Digite o valor'
+            : estado.falha
+              ? 'Tentar de novo'
+              : edicao
+                ? 'Salvar alteração'
+                : `Salvar ${nomeDoTipo}`}
+      </button>
+    </div>
+  );
+
+  const formulario = folha ? (
+    <form
+      ref={formRef}
+      action={enviar}
+      noValidate
+      aria-busy={enviando || undefined}
+      className="folha__formulario"
+    >
+      <div className="folha__rolagem pilha">{corpo}</div>
+      {rodape}
+    </form>
+  ) : (
+    <form ref={formRef} action={enviar} noValidate aria-busy={enviando || undefined} className="pilha">
+      {corpo}
+      {rodape}
     </form>
   );
 

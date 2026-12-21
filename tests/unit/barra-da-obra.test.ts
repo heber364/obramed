@@ -47,7 +47,9 @@ describe('barra da obra', () => {
 
   it('o nome "Lançar" fica num elemento próprio, também na obra só para consulta', () => {
     for (const soConsulta of [false, true]) {
-      expect(abas('inicio', soConsulta)).toContain('<span class="barra-inferior__rotulo">Lançar</span>');
+      expect(abas('inicio', soConsulta)).toMatch(
+        /<span class="barra-inferior__vaga" aria-hidden="true"><\/span><span class="barra-inferior__mais" aria-hidden="true">.*?<\/span><span class="barra-inferior__rotulo">Lançar<\/span>/,
+      );
     }
   });
 

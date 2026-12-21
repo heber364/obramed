@@ -115,6 +115,23 @@ describe('a folha', () => {
     expect(html).toContain('Digite o valor');
   });
 
+  it('na folha, só o meio rola e o Salvar fica num rodapé fora da rolagem (teclado do valor inteiro)', () => {
+    const html = naFolha(createElement(FormularioDeValor, VALOR), true);
+    const formulario = html.slice(html.indexOf('<form'), html.indexOf('</form>'));
+    expect(formulario).toMatch(/^<form[^>]*class="folha__formulario"/);
+    const rolagem = formulario.indexOf('<div class="folha__rolagem pilha">');
+    const teclado = formulario.indexOf('class="teclado-valor"');
+    const rodape = formulario.indexOf('<div class="barra-acoes">');
+    expect(rolagem).toBeGreaterThan(-1);
+    expect(teclado).toBeGreaterThan(rolagem);
+    expect(rodape).toBeGreaterThan(teclado);
+    // O rodapé é irmão da rolagem, não fica dentro dela.
+    const dentroDaRolagem = formulario.slice(rolagem, rodape);
+    const abertos = (dentroDaRolagem.match(/<div/g) ?? []).length;
+    const fechados = (dentroDaRolagem.match(/<\/div>/g) ?? []).length;
+    expect(abertos).toBe(fechados);
+  });
+
   it('na página própria, o valor tem o cabeçalho e o trocar é link comum', () => {
     const html = renderToStaticMarkup(createElement(FormularioDeValor, VALOR));
     expect(html).toContain('cabecalho-tela');
@@ -215,6 +232,28 @@ describe('teclado do celular sobre a folha', () => {
     expect(alturaDoTeclado({ alturaDaJanela: 844, alturaVisivel: 508, deslocamento: 0 })).toBe(336);
     expect(alturaDoTeclado({ alturaDaJanela: 844, alturaVisivel: 508, deslocamento: 100 })).toBe(236);
     expect(alturaDoTeclado({ alturaDaJanela: 844, alturaVisivel: 900, deslocamento: 0 })).toBe(0);
+  });
+
+  it('a folha alta não rola inteira: o meio rola e o rodapé fica fixo, com a área segura', () => {
+    const css = readFileSync(path.resolve(PASTA, '..', '..', '..', 'componentes.css'), 'utf8');
+    const regra = (seletor: string) => {
+      const inicio = css.indexOf(`\n${seletor} {\n`);
+      if (inicio < 0) throw new Error(`regra ${seletor} não existe`);
+      return css.slice(inicio, css.indexOf('}', inicio));
+    };
+    expect(regra('.folha--alta')).toContain('overflow: hidden;');
+    expect(regra('.folha--alta[open]')).toContain('display: flex;');
+    expect(regra('.folha__rolagem')).toContain('overflow-y: auto;');
+    expect(regra('.folha__rolagem')).toContain('min-height: 0;');
+    expect(regra('.folha__formulario > .barra-acoes')).toContain('position: static;');
+    // O rodapé é a .barra-acoes, que já soma a área segura embaixo.
+    expect(regra('.barra-acoes')).toContain('env(safe-area-inset-bottom)');
+  });
+
+  it('o título da folha recebe o foco sem a moldura do anel de foco', () => {
+    const css = readFileSync(path.resolve(PASTA, '..', '..', '..', 'componentes.css'), 'utf8');
+    expect(css).toMatch(/\.folha__titulo\[tabindex='-1'\]:focus \{\s*outline: none;/);
+    expect(naFolha(createElement('p'))).toContain('class="folha__titulo" tabindex="-1"');
   });
 
   it('a folha usa a altura do teclado no CSS', () => {

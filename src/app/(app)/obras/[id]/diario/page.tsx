@@ -1,7 +1,6 @@
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icones';
 import { hojeEmSaoPaulo } from '@/lib/datas';
-import { BarraDaObra } from '../barra-da-obra';
 import { carregarDiario } from './carregar';
 import { LinhaDoTempo } from './linha-do-tempo';
 import { avisoDeSalvo, diaDaLinha } from './textos';
@@ -83,8 +82,6 @@ export default async function Diario({
           </>
         )}
       </div>
-
-      <BarraDaObra obraId={obra.id} atual="diario" />
     </main>
   );
 }

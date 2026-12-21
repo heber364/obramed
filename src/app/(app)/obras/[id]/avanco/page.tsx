@@ -3,7 +3,6 @@ import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icones';
 import { BotaoDoPro } from '@/app/planos/botao-do-pro';
 import { FaixaSoConsulta } from '@/app/planos/so-consulta';
 import { textoDasProntas } from '@/dominio/regras/etapas';
-import { BarraDaObra } from '../barra-da-obra';
 import { carregarAvanco, idDaUrl } from './carregar';
 import { FolhaDaEtapa } from './folha-da-etapa';
 import { avisoDeAtualizada, rotuloDaEtapa } from './textos';
@@ -184,8 +183,6 @@ export default async function Avanco({
           etapas={etapas.map((e) => ({ id: e.id, peso: e.peso, percentualConcluido: e.percentualConcluido }))}
         />
       )}
-
-      <BarraDaObra obraId={obra.id} atual="avanco" />
     </main>
   );
 }

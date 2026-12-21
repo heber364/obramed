@@ -663,6 +663,27 @@ fieldset.pilha {
   box-shadow: none;
 }
 
+/* Bloco no lugar de uma palavra ou número (issue 129): fica na linha do texto,
+   então o parágrafo em volta tem a altura de uma linha de verdade e a tela
+   chega sem empurrar nada. */
+.esqueleto--texto {
+  display: inline-block;
+  height: 0.8em;
+  vertical-align: middle;
+}
+
+.esqueleto--curta {
+  width: 30%;
+}
+
+.esqueleto--media {
+  width: 50%;
+}
+
+.esqueleto--longa {
+  width: 80%;
+}
+
 .cabecalho-tela .esqueleto {
   background: var(--cor-texto-suave);
 }

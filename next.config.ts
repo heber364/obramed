@@ -31,6 +31,18 @@ const nextConfig: NextConfig = {
   // Pacotes que o servidor carrega do node_modules em vez de empacotar. O pdfkit
   // lê as fontes padrão do próprio pacote (relatório em PDF, #12).
   serverExternalPackages: ['@node-rs/argon2', 'pdfkit'],
+  experimental: {
+    // Telas da obra lembradas por 30 segundos no navegador (issue 130). Quem
+    // lança uma despesa vai e volta entre Financeiro, Início e Diário, e cada
+    // volta ia ao servidor de novo (o padrão do Next 16 para tela dinâmica é 0).
+    // Fica só na memória da app aberta, nunca no aparelho. O que a pessoa grava
+    // aparece na hora, porque as ações chamam revalidatePath; o que outra pessoa
+    // da empresa lança pode levar até 30 segundos. Sair (sair() apaga o cookie
+    // numa Server Action) limpa essa memória: o teste tests/e2e/troca-de-conta
+    // entra com uma empresa, sai, entra com outra e confere que nada da
+    // primeira aparece, nem pelo voltar.
+    staleTimes: { dynamic: 30 },
+  },
   async headers() {
     return [
       { source: '/:path*', headers: cabecalhosDeSeguranca },

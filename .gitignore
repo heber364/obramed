@@ -17,3 +17,8 @@ backups/
 
 .DS_Store
 npm-debug.log*
+
+# Teste de ponta a ponta (Playwright)
+/tests/e2e/.contas.json
+/test-results/
+/playwright-report/

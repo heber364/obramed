@@ -82,6 +82,19 @@ de obra exige decidir o que fica no aparelho depois do logout e como sincronizar
 lançamentos feitos sem internet. Isso merece uma issue própria, com o
 arquiteto, antes de qualquer service worker.
 
+### Telas lembradas por 30 segundos (issue 130)
+
+O `next.config.ts` liga `experimental.staleTimes.dynamic = 30`: o roteador do
+Next guarda na memória da app aberta as telas visitadas nos últimos 30
+segundos, e a volta a uma aba é instantânea. Nada vai para o aparelho (sem
+`localStorage`, `sessionStorage` ou IndexedDB; um teste barra). O que a pessoa
+grava aparece na hora, porque as ações chamam `revalidatePath`; o que outra
+pessoa da empresa lança pode levar até 30 segundos. Sair é uma Server Action que
+apaga o cookie, e isso limpa essa memória. O teste de ponta a ponta
+`tests/e2e/troca-de-conta.spec.ts` (Playwright, job "Ponta a ponta" da CI)
+entra com uma empresa, sai, entra com outra e confere que nada da primeira
+aparece, nem pelo voltar do navegador.
+
 ## Arquitetura por interfaces (portas e adaptadores)
 
 Decisão do Héber (16/12/2026): o código depende de interfaces, para que trocar

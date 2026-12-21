@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icones';
 import type { Lancamento } from '@/dominio/entidades';
-import { CATEGORIAS, rotuloDaCategoria } from '@/dominio/regras/lancamentos';
+import { rotuloDaCategoria } from '@/dominio/regras/lancamentos';
 import {
   deslocarMes,
   ehMesValido,
@@ -16,22 +16,12 @@ import { formatarReais } from '@/lib/dinheiro';
 import { BarraDaObra } from '../barra-da-obra';
 import { AvisoDeLancado } from './aviso-de-lancado';
 import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './carregar';
+import { CHIPS } from './chips';
 import { textoDoLancado, valorComSinal } from './textos';
 
 // Lista do mês (Financeiro), especificação na issue #12. Os chips e as setas
 // do mês são links (mudam a URL), então o chip escolhido usa aria-current, e
 // não aria-pressed, que só vale para botão.
-
-const CHIPS: { filtro: Filtro; rotulo: string }[] = [
-  ...CATEGORIAS.despesa.map((c) => ({
-    filtro: { tipo: 'despesa' as const, categoria: c.valor },
-    rotulo: c.valor === 'outros' ? 'Outras despesas' : c.rotulo,
-  })),
-  ...CATEGORIAS.receita.map((c) => ({
-    filtro: { tipo: 'receita' as const, categoria: c.valor },
-    rotulo: c.valor === 'outros' ? 'Outras receitas' : c.rotulo,
-  })),
-];
 
 function rotuloDoFiltro(f: Filtro): string {
   return CHIPS.find((c) => textoDoFiltro(c.filtro) === textoDoFiltro(f))?.rotulo ?? '';

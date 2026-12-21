@@ -1,8 +1,19 @@
+import { IconeVoltar } from '@/app/icones';
+import { IconeParado, SubDaObra } from '../esqueleto-da-obra';
+
+// Mesmo cabeçalho das Fotos (issue 129).
+
 export default function CarregandoFotos() {
   return (
     <main aria-busy="true">
-      <header className="cabecalho-tela">
-        <h1>Fotos</h1>
+      <header className="cabecalho-tela cabecalho-tela--com-acao">
+        <IconeParado>
+          <IconeVoltar />
+        </IconeParado>
+        <div className="cabecalho-tela__texto">
+          <h1>Fotos</h1>
+          <SubDaObra />
+        </div>
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">

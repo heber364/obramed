@@ -4,6 +4,7 @@ import { exigirSessao } from '@/auth/exigir-sessao';
 import type { Etapa, Obra } from '@/dominio/entidades';
 import { resumirTotais, type Resumo } from '@/dominio/regras/lancamentos';
 import { dados } from '@/infra/dados';
+import { obraEstaSoConsulta } from '@/app/planos/so-consulta';
 
 /**
  * Obra ativa da empresa da sessão, ou a tela "Essa obra não está mais aqui".
@@ -35,4 +36,19 @@ export async function buscarObraAtivaComResumo(
   });
   if (!achado) notFound();
   return achado;
+}
+
+/**
+ * O que a barra da obra precisa, lido uma vez por visita no layout da obra
+ * (issue 128): se a obra está só para consulta. Devolve null quando a obra não
+ * é da empresa da sessão, não existe ou foi arquivada; aí a barra não aparece
+ * e a tela mostra "Essa obra não está mais aqui".
+ */
+export async function carregarBarraDaObra(
+  id: string,
+): Promise<{ obraId: string; soConsulta: boolean } | null> {
+  const sessao = await exigirSessao();
+  const obra = await dados().naEmpresa(sessao, (repos) => repos.obras.buscar(id));
+  if (!obra || obra.arquivadaEm) return null;
+  return { obraId: obra.id, soConsulta: await obraEstaSoConsulta(obra.id) };
 }

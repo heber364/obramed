@@ -1,14 +1,17 @@
 // Barra flutuante das telas da obra (issue 116): cinco itens com o Lançar no
 // centro, o item atual marcado para o leitor de tela e o Lançar desligado na
 // obra só para consulta. E a regra que decide se o teclado está aberto.
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { abreTeclado, ENCOLHIMENTO_DO_TECLADO, tecladoAberto } from '@/app/(app)/obras/[id]/teclado-aberto';
 
-vi.mock('@/app/planos/so-consulta', () => ({ obraEstaSoConsulta: async () => false }));
+const navegacao = vi.hoisted(() => ({ segmentos: [] as string[] | null }));
+vi.mock('next/navigation', () => ({ useSelectedLayoutSegments: () => navegacao.segmentos }));
 
-const { AbasDaObra } = await import('@/app/(app)/obras/[id]/barra-da-obra');
+const { AbasDaObra, BarraDaObra } = await import('@/app/(app)/obras/[id]/barra-da-obra');
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 
@@ -55,6 +58,96 @@ describe('barra da obra', () => {
 
   it('o esmaecimento atrás da barra é só decoração', () => {
     expect(abas('diario')).toContain('<div class="barra-inferior__esmaecer" aria-hidden="true">');
+  });
+});
+
+describe('barra no layout da obra (issue 128)', () => {
+  function barra(segmentos: string[] | null, soConsulta = false): string {
+    navegacao.segmentos = segmentos;
+    return renderToStaticMarkup(createElement(BarraDaObra, { obraId: OBRA, soConsulta }));
+  }
+
+  it.each([
+    [[], `/obras/${OBRA}`],
+    [['__PAGE__'], `/obras/${OBRA}`],
+    [['financeiro'], `/obras/${OBRA}/financeiro`],
+    [['financeiro', '__PAGE__?{"mes":"2026-12"}'], `/obras/${OBRA}/financeiro`],
+    [['diario'], `/obras/${OBRA}/diario`],
+    [['avanco'], `/obras/${OBRA}/avanco`],
+    [['fotos'], `/obras/${OBRA}`],
+  ])('a aba marcada sai do endereço (%j)', (segmentos, caminho) => {
+    const html = barra(segmentos);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toContain(`aria-current="page" href="${caminho}"`);
+  });
+
+  it.each([
+    [['dados']],
+    [['equipe']],
+    [['relatorio']],
+    [['lancar']],
+    [['lancar', 'valor']],
+    [['financeiro', '22222222-2222-4222-8222-222222222222']],
+    [['diario', 'hoje']],
+    [['avanco', 'etapas']],
+    [['constructor']],
+    [null],
+  ])('não aparece fora das cinco telas (%j)', (segmentos) => {
+    expect(barra(segmentos)).toBe('');
+  });
+
+  it('o Lançar segue o "só para consulta" que o layout leu', () => {
+    expect(barra(['financeiro'], true)).toMatch(/<span class="barra-inferior__lancar" aria-disabled="true"/);
+    expect(barra(['financeiro'], false)).toContain(`href="/obras/${OBRA}/lancar"`);
+  });
+});
+
+describe('a barra fica parada ao trocar de aba (issue 128)', () => {
+  const PASTA = path.resolve(__dirname, '../../src/app/(app)/obras/[id]');
+
+  function arquivos(pasta: string): string[] {
+    return readdirSync(pasta, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? arquivos(path.join(pasta, e.name)) : [path.join(pasta, e.name)],
+    );
+  }
+
+  it('nenhuma tela da obra desenha a barra: só o layout', () => {
+    const comBarra = arquivos(PASTA)
+      .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('barra-da-obra.tsx'))
+      .filter((f) => /<BarraDaObra|AbasDaObra|from '\.{1,2}\/barra-da-obra'/.test(readFileSync(f, 'utf8')))
+      .map((f) => path.relative(PASTA, f));
+    expect(comBarra).toEqual(['layout.tsx']);
+  });
+
+  it('o layout desenha a barra entre a tela e a folha do Lançar', () => {
+    const layout = readFileSync(path.join(PASTA, 'layout.tsx'), 'utf8');
+    const tela = layout.indexOf('{children}');
+    const aBarra = layout.indexOf('<BarraDaObra');
+    const folha = layout.indexOf('{folha}');
+    expect(tela).toBeGreaterThan(-1);
+    expect(aBarra).toBeGreaterThan(tela);
+    expect(folha).toBeGreaterThan(aBarra);
+  });
+
+  it('as cinco telas são filhas diretas desse layout, sem template nem layout no meio', () => {
+    // Um template.tsx é refeito a cada navegação, e um layout próprio da aba
+    // ficaria entre a barra e a tela: os dois desmontariam o que está embaixo.
+    for (const tela of ['', 'financeiro', 'diario', 'avanco', 'fotos']) {
+      expect(readdirSync(path.join(PASTA, tela))).toContain('page.tsx');
+    }
+    const extras = arquivos(PASTA)
+      .map((f) => path.relative(PASTA, f))
+      .filter((f) => /(^|\/)(template|layout)\.tsx$/.test(f) && f !== 'layout.tsx');
+    expect(extras).toEqual([]);
+  });
+
+  it('as abas usam o Link do Next, que troca só o meio da tela', () => {
+    const html = abas('inicio');
+    const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
+    expect(nav.match(/<a /g)).toHaveLength(5);
+    const fonte = readFileSync(path.join(PASTA, 'barra-da-obra.tsx'), 'utf8');
+    expect(fonte).toContain("import Link from 'next/link';");
+    expect(fonte).not.toMatch(/<a\s/);
   });
 });
 

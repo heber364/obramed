@@ -1,16 +1,24 @@
+'use client';
+
 import Link from 'next/link';
+import { useSelectedLayoutSegments } from 'next/navigation';
 import { IconeAvanco, IconeDiario, IconeDinheiro, IconeInicio, IconeMais } from '@/app/icones';
-import { obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { EsconderComTeclado } from './esconder-com-teclado';
+import { telaDaObra, type TelaDaObra } from './tela-da-obra';
 
 // Barra flutuante das telas da obra (página 16 do canvas): afastada das
 // bordas, cantos de --raio-flutuante e o Lançar amarelo no centro, onde o
 // polegar alcança com uma mão. Some com o teclado aberto.
+//
+// Ela mora no layout da obra (issue 128), e não em cada tela: o Next não
+// desmonta o layout ao trocar de aba, então a barra fica parada e só o meio da
+// tela troca. A aba marcada sai do endereço.
 
-export type TelaDaObra = 'inicio' | 'financeiro' | 'diario' | 'avanco';
+export type { TelaDaObra };
 
-export async function BarraDaObra({ obraId, atual }: { obraId: string; atual: TelaDaObra }) {
-  const soConsulta = await obraEstaSoConsulta(obraId);
+export function BarraDaObra({ obraId, soConsulta }: { obraId: string; soConsulta: boolean }) {
+  const atual = telaDaObra(useSelectedLayoutSegments());
+  if (!atual) return null;
   return <AbasDaObra obraId={obraId} atual={atual} soConsulta={soConsulta} />;
 }
 

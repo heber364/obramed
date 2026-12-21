@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -69,6 +70,7 @@ export async function comecarOTesteComPix(form: FormData): Promise<void> {
     if (erro instanceof SoODonoMudaOPlano || erro instanceof AssinaturaEmOutraSituacao) redirect('/plano');
     throw erro;
   }
+  mudouOPlano();
   redirect('/obras?plano=teste-pix');
 }
 
@@ -84,7 +86,17 @@ export async function cancelarOPro(): Promise<void> {
     if (erro instanceof SoODonoMudaOPlano || erro instanceof AssinaturaEmOutraSituacao) redirect('/plano');
     throw erro;
   }
+  mudouOPlano();
   redirect('/plano?cancelado=1');
+}
+
+/**
+ * O plano mudou: as telas das obras guardadas no navegador ficam velhas. A
+ * barra da obra mora no layout (issue 128) e não é refeita ao trocar de aba,
+ * então sem isto o Lançar podia continuar ligado ou desligado à toa.
+ */
+function mudouOPlano(): void {
+  revalidatePath('/obras', 'layout');
 }
 
 /** Gateway que só falha: o teste com Pix cancela sem ele. */

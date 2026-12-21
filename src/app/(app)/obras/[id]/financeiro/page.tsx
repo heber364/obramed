@@ -13,7 +13,6 @@ import {
   rotuloDoDia,
 } from '@/lib/datas';
 import { formatarReais } from '@/lib/dinheiro';
-import { BarraDaObra } from '../barra-da-obra';
 import { AvisoDeLancado } from './aviso-de-lancado';
 import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './carregar';
 import { textoDoLancado, valorComSinal } from './textos';
@@ -225,8 +224,6 @@ export default async function Financeiro({
           ))
         )}
       </div>
-
-      <BarraDaObra obraId={obra.id} atual="financeiro" />
     </main>
   );
 }

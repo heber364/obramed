@@ -5,7 +5,6 @@ import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
 import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
 import { hojeEmSaoPaulo } from '@/lib/datas';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
-import { BarraDaObra } from './barra-da-obra';
 import { buscarObraAtivaComResumo } from './buscar-obra';
 import { carregarPrimeirosPassos } from '../../primeiros-passos/carregar';
 import { ListaDePrimeirosPassos } from '../../primeiros-passos/lista';
@@ -131,8 +130,6 @@ export default async function InicioDaObra({
           {fotos === 0 ? 'Fotos da obra' : `Todas as fotos · ${fotos}`}
         </Link>
       </div>
-
-      <BarraDaObra obraId={obra.id} atual="inicio" />
     </main>
   );
 }

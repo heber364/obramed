@@ -157,23 +157,33 @@ describe('barra flutuante no iPhone (bug do teste de 20/12)', () => {
     );
   });
 
-  it('o nome "Lançar" fica embaixo do quadrado amarelo e na frente dele', () => {
-    // A regra própria do Lançar vem depois da que ele divide com as abas.
-    const propria = CSS.match(/\n\.barra-inferior__lancar \{\n([^}]*)\}/g)?.at(-1) ?? '';
-    expect(propria).toContain('display: flex;');
-    expect(propria).toContain('justify-content: flex-end;');
-    expect(propria).toContain('padding-bottom: var(--espaco-2);');
+  it('o Lançar usa a mesma grade das outras abas: o nome fica na linha dos outros', () => {
+    // Uma regra só para o Lançar, a que ele divide com as abas (no iPhone, a
+    // segunda regra em flex deslocava o nome para cima e para a direita).
+    expect(CSS.match(/\n\.barra-inferior__lancar \{\n/g)).toHaveLength(1);
+    expect(CSS).toContain('\n.barra-inferior a,\n.barra-inferior__lancar {\n');
+    // A vaga tem o tamanho de um ícone: vaga + nome ocupam o mesmo que ícone + nome.
+    expect(declaracao('.barra-inferior__vaga', 'width')).toBe('var(--icone)');
+    expect(declaracao('.barra-inferior__vaga', 'height')).toBe('var(--icone)');
     expect(declaracao('.barra-inferior__rotulo', 'position')).toBe('relative');
     expect(Number(declaracao('.barra-inferior__rotulo', 'z-index'))).toBeGreaterThan(0);
-    // O quadrado termina antes do nome: sobe --espaco-5 e mede --alvo-principal.
+  });
+
+  it('o quadrado amarelo fica centrado de forma explícita e termina antes do nome', () => {
+    expect(declaracao('.barra-inferior__mais', 'left')).toBe('50%');
+    expect(calcular(declaracao('.barra-inferior__mais', 'margin-left'))).toBe(
+      -calcular(declaracao('.barra-inferior__mais', 'width')) / 2,
+    );
+    expect(declaracao('.barra-inferior__mais', 'justify-content')).toBe('center');
+    expect(declaracao('.barra-inferior__mais', 'align-items')).toBe('center');
+    // Na grade, vaga + espaço + nome ficam centrados na altura da aba.
+    const altura = calcular(declaracao('.barra-inferior', 'height')) - 2 * calcular('var(--borda-grossa)');
+    const conteudo =
+      calcular('var(--icone)') + calcular('var(--espaco-1)') + calcular('var(--fonte-tamanho-aba)');
+    const inicioDoNome = (altura - conteudo) / 2 + calcular('var(--icone)') + calcular('var(--espaco-1)');
     const fimDoQuadrado =
       calcular(declaracao('.barra-inferior__mais', 'top')) +
       calcular(declaracao('.barra-inferior__mais', 'height'));
-    const inicioDoNome =
-      calcular(declaracao('.barra-inferior', 'height')) -
-      2 * calcular('var(--borda-grossa)') -
-      calcular('var(--espaco-2)') -
-      calcular('var(--fonte-tamanho-aba)');
     expect(fimDoQuadrado).toBeLessThanOrEqual(inicioDoNome);
   });
 });

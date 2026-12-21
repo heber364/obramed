@@ -349,14 +349,14 @@ a.card:active {
 }
 
 /* Lançar: quadrado amarelo que sobe acima da barra, com o nome embaixo. O
-   nome fica num span próprio, na frente do quadrado: no iPhone, o quadrado
-   (posicionado) era pintado por cima do texto solto e o "Lançar" sumia. */
-.barra-inferior__lancar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  padding-bottom: var(--espaco-2);
+   Lançar usa a mesma grade das outras abas (regra acima): uma vaga do tamanho
+   de um ícone e o nome, então o nome fica na mesma linha dos outros. O
+   quadrado fica fora da grade, centrado de forma explícita sobre a vaga, e o
+   nome fica na frente dele. (No iPhone, com flex e o quadrado solto, o nome
+   saía por cima do quadrado e puxado para a direita.) */
+.barra-inferior__vaga {
+  width: var(--icone);
+  height: var(--icone);
 }
 
 .barra-inferior__rotulo {
@@ -367,6 +367,8 @@ a.card:active {
 .barra-inferior__mais {
   position: absolute;
   top: calc(var(--espaco-5) * -1);
+  left: 50%;
+  margin-left: calc(var(--alvo-principal) / -2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1348,12 +1350,53 @@ a.etapas__item:focus-visible {
 }
 
 /* Passo do valor: quase até o topo, para o teclado de 56 px e o resto caberem
-   sem diminuir nada. */
+   sem diminuir nada. A folha em si não rola: o topo fica, o meio
+   (.folha__rolagem) rola e o Salvar fica num rodapé fixo, que reserva a área
+   segura do iPhone. Assim o teclado do valor nunca fica atrás do botão. */
 .folha--alta {
   height: calc(100dvh - var(--teclado-altura, 0px) - var(--alvo-principal));
   max-height: none;
-  /* O Salvar, preso no fim, já reserva a área segura do iPhone. */
   padding-bottom: 0;
+  overflow: hidden;
+}
+
+.folha--alta[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.folha--alta > .folha__pegador,
+.folha--alta > .folha__topo {
+  flex: none;
+}
+
+.folha__formulario {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+}
+
+.folha__rolagem {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 calc(var(--espaco-4) * -1);
+  padding: 0 var(--espaco-4) var(--espaco-4);
+}
+
+.folha__formulario > .barra-acoes {
+  position: static;
+  flex: none;
+  margin: 0 calc(var(--espaco-4) * -1);
+}
+
+/* O título recebe o foco ao abrir (leitor de tela lê a folha), mas não é um
+   controle: sem o anel do foco, que no iPhone aparecia como moldura. */
+.folha__titulo[tabindex='-1']:focus {
+  outline: none;
 }
 
 .folha--lancar .folha__topo {
@@ -1368,11 +1411,6 @@ a.etapas__item:focus-visible {
 .folha--lancar .folha__sub {
   margin-top: var(--espaco-1);
   font-weight: var(--fonte-peso-forte);
-}
-
-.folha--lancar .barra-acoes {
-  margin-top: var(--espaco-4);
-  margin-bottom: 0;
 }
 
 /* Pegador no topo da folha: arrastar para baixo fecha. */

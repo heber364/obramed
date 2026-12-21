@@ -47,6 +47,7 @@ export function AbasDaObra({
             aria-disabled="true"
             aria-label="Lançar despesa ou receita"
           >
+            <span className="barra-inferior__vaga" aria-hidden="true" />
             {mais}
             <span className="barra-inferior__rotulo">Lançar</span>
           </span>
@@ -56,6 +57,7 @@ export function AbasDaObra({
             href={`/obras/${obraId}/lancar`}
             aria-label="Lançar despesa ou receita"
           >
+            <span className="barra-inferior__vaga" aria-hidden="true" />
             {mais}
             <span className="barra-inferior__rotulo">Lançar</span>
           </Link>

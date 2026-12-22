@@ -34,3 +34,20 @@ describe('nada estoura a largura do celular (bug #55)', () => {
     expect(saida).toContain('text-overflow: ellipsis;');
   });
 });
+
+// Bug #142: no Financeiro, a descrição longa de um lançamento alargava a coluna
+// da lista (grade com coluna "auto") e a tela passava de 375 e 390 px. A coluna
+// precisa ser minmax(0, 1fr) e a descrição encolher com reticências.
+describe('lista de lançamentos cabe na tela (bug #142)', () => {
+  it.each(['.lista', '.grupo-dia'])('%s é uma grade de uma coluna que não cresce além da tela', (seletor) => {
+    expect(regra(seletor)).toContain('grid-template-columns: minmax(0, 1fr);');
+  });
+
+  it('a descrição do lançamento encolhe com reticências ao lado do valor', () => {
+    expect(regra('.lancamento__texto')).toContain('min-width: 0;');
+    const sub = regra('.lancamento__sub');
+    expect(sub).toContain('overflow: hidden;');
+    expect(sub).toContain('text-overflow: ellipsis;');
+    expect(sub).toContain('white-space: nowrap;');
+  });
+});

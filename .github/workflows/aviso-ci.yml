@@ -1,9 +1,10 @@
 name: Aviso de CI vermelha
 
-# Quando a CI de um PR, a CI da main ou a migração de produção falha, abre uma
-# issue com o rótulo ci-falhou, para o dev (ou o arquiteto, se for da CI)
-# corrigir sem depender de alguém abrir a aba Actions. Se a issue já existe, só
-# acrescenta um comentário, para não duplicar. Quando voltar a passar, fecha.
+# Quando a CI de um PR, a CI da main, a migração de produção ou o banco de
+# teste (preview) falha, abre uma issue com o rótulo ci-falhou, para o dev (ou
+# o arquiteto, se for da CI) corrigir sem depender de alguém abrir a aba
+# Actions. Se a issue já existe, só acrescenta um comentário, para não
+# duplicar. Quando voltar a passar, fecha.
 #
 # Segurança: roda com workflow_run, sem checkout de código nenhum e só com
 # permissão de escrever issues e ler execuções. Nome de branch e de job vêm de
@@ -11,7 +12,7 @@ name: Aviso de CI vermelha
 # código no shell.
 on:
   workflow_run:
-    workflows: [CI, Migrar banco de produção]
+    workflows: [CI, Migrar banco de produção, Preview (banco de teste)]
     types: [completed]
 
 permissions:
@@ -49,10 +50,13 @@ jobs:
           set -euo pipefail
           ROTULO=ci-falhou
 
-          # Uma issue por "lugar": cada PR, a main e a migração de produção.
+          # Uma issue por "lugar": cada PR, a main, a migração de produção e o preview.
           if [ "$FLUXO" = "Migrar banco de produção" ]; then
             TITULO="CI vermelha: migração de produção"
             ONDE="a migração do banco de produção (a versão nova não foi ao ar)"
+          elif [ "$FLUXO" = "Preview (banco de teste)" ]; then
+            TITULO="CI vermelha: preview"
+            ONDE="o ambiente de teste (branch preview ou migração do banco de teste)"
           elif [ "$EVENTO" = pull_request ] && [ -n "$PR" ]; then
             TITULO="CI vermelha: PR #${PR}"
             ONDE="a CI do PR #${PR}"

@@ -6,7 +6,11 @@ Depois:
 
 ## Issue
 
-Fecha #
+<!-- O GitHub só fecha a issue no merge com a palavra em inglês: Closes #N.
+Se este PR é só uma parte da issue, troque por "Parte de #N" e deixe o
+Closes #N para o último PR. -->
+
+Closes #
 
 ## Checklist (o arquiteto confere na revisão)
 

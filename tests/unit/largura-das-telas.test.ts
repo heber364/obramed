@@ -34,3 +34,23 @@ describe('nada estoura a largura do celular (bug #55)', () => {
     expect(saida).toContain('text-overflow: ellipsis;');
   });
 });
+
+// Bug #143: o cartão "Primeiros passos" passava da borda direita em 375 px. A
+// grade do cartão e da lista tinha coluna "auto": o botão (nowrap) e a palavra
+// mais longa do texto alargavam a coluna além da tela. A coluna precisa ser
+// minmax(0, 1fr) e, em tela estreita, o botão desce para baixo do texto.
+describe('cartão Primeiros passos cabe na tela (bug #143)', () => {
+  it.each(['.primeiros-passos', '.primeiros-passos__lista'])(
+    '%s é uma grade de uma coluna que não cresce além da tela',
+    (seletor) => {
+      expect(regra(seletor)).toContain('grid-template-columns: minmax(0, 1fr);');
+    },
+  );
+
+  it('o botão quebra para baixo do texto em vez de espremê-lo', () => {
+    expect(regra('.primeiros-passos__passo')).toContain('flex-wrap: wrap;');
+    const texto = regra('.primeiros-passos__texto');
+    expect(texto).toContain('min-width: 0;');
+    expect(texto).toMatch(/flex: 1 1 [\d.]+rem;/);
+  });
+});

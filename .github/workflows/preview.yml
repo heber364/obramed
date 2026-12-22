@@ -16,9 +16,9 @@ name: Preview (banco de teste)
 #
 # Segurança:
 # - Roda só a partir da main (o arquivo deste workflow que vale é o da main).
-# - Os segredos têm nomes próprios (PREVIEW_...). Nunca os da produção: se um
-#   ambiente do GitHub não existir no plano, um nome igual cairia no segredo de
-#   produção do repositório.
+# - Os segredos ficam no ambiente "preview" (só a main abre) e têm nomes
+#   próprios (PREVIEW_...). Nunca os da produção: se um segredo do ambiente
+#   faltar, um nome igual cairia num segredo de mesmo nome do repositório.
 # - Dupla trava: a migração e a conferência param se a URL apontar para o
 #   endpoint de produção (variável ENDPOINT_DE_PRODUCAO, scripts/banco-proibido.ts).
 # - PR de fork nunca é ensaiado: o código do PR roda com os segredos do banco

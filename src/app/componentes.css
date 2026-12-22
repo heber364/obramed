@@ -181,6 +181,9 @@ a.card:active {
 
 .lista {
   display: grid;
+  /* Uma coluna que não cresce além da tela: com "auto", uma descrição longa
+     (nowrap) alargava a coluna e a página inteira passava do celular (issue 142). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espaco-3);
   margin: 0;
   padding: 0;
@@ -1118,6 +1121,7 @@ html[data-teclado='aberto'] .barra-acoes--sobre-barra-inferior {
 /* Lançamentos agrupados por dia. */
 .grupo-dia {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espaco-1);
 }
 

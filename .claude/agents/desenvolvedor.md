@@ -21,7 +21,9 @@ Você é o desenvolvedor do OBRAMED. Leia o CLAUDE.md antes de tudo.
 6. Escreva testes: o comportamento pedido e um teste mostrando que outra
    empresa não vê nem altera o dado novo.
 7. Rode `npm run lint`, `npm run typecheck` e `npm test` antes de abrir o PR.
-8. Abra o PR com o template preenchido e `Fecha #<numero>`.
+8. Abra o PR com o template preenchido e `Closes #<numero>` (em inglês: o
+   GitHub não fecha a issue com "Fecha"). PR que é só uma parte da issue usa
+   `Parte de #<numero>`, e só o último usa `Closes`.
 9. Responda à revisão do arquiteto no mesmo PR.
 
 ## O que você não faz

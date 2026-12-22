@@ -17,8 +17,9 @@ Você é o corretor de bugs do OBRAMED. Leia o CLAUDE.md antes de tudo.
    dados, avise na issue com a label `seguranca` e chame o arquiteto antes de
    corrigir.
 5. Rode `npm run lint`, `npm run typecheck` e `npm test`.
-6. Abra o PR com o template preenchido e `Fecha #<numero>`, explicando a causa
-   em uma ou duas frases.
+6. Abra o PR com o template preenchido e `Closes #<numero>` (em inglês: o
+   GitHub não fecha a issue com "Fecha"), explicando a causa em uma ou duas
+   frases.
 
 ## O que você não faz
 

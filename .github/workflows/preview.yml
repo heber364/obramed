@@ -1,0 +1,216 @@
+name: Preview (banco de teste)
+
+# Ambiente de teste do QA: https://obramed-preview.vercel.app. A Vercel publica
+# a branch preview com um banco só dela (branch "preview" no Neon, com senhas
+# próprias e o mesmo login sem BYPASSRLS da produção). Nada aqui toca produção.
+#
+# Três jeitos de rodar:
+# 1. Push na main: a branch preview volta a ser igual à main (se não houver
+#    ensaio pendente) e as migrações que faltam rodam no banco de teste.
+# 2. À mão com o número de um PR (aba Actions > Run workflow): ENSAIO. A branch
+#    preview vira a main + o PR, as migrações do PR rodam no banco de teste e o
+#    PR ganha o status "ensaio-preview". Regra: PR com migração só entra na main
+#    depois do ensaio verde e do ok do QA.
+# 3. À mão sem número: só migra e confere o banco de teste (primeira vez, ou
+#    depois de trocar uma senha).
+#
+# Segurança:
+# - Roda só a partir da main (o arquivo deste workflow que vale é o da main).
+# - Os segredos têm nomes próprios (PREVIEW_...). Nunca os da produção: se um
+#   ambiente do GitHub não existir no plano, um nome igual cairia no segredo de
+#   produção do repositório.
+# - Dupla trava: a migração e a conferência param se a URL apontar para o
+#   endpoint de produção (variável ENDPOINT_DE_PRODUCAO, scripts/banco-proibido.ts).
+# - PR de fork nunca é ensaiado: o código do PR roda com os segredos do banco
+#   de teste.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Número do PR para ensaiar (vazio = só migrar o preview)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    name: Atualizar a branch preview
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # empurrar a branch preview
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.atualizar.outputs.sha }}
+      pr_sha: ${{ steps.pr.outputs.head_sha }}
+    steps:
+      - name: Conferir o PR do ensaio
+        id: pr
+        if: github.event_name == 'workflow_dispatch' && inputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$PR" =~ ^[0-9]+$ ]]; then
+            echo "::error::Número de PR inválido"
+            exit 1
+          fi
+          DADOS=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}")
+          [ "$(jq -r .state <<<"$DADOS")" = open ] || { echo "::error::O PR #${PR} não está aberto"; exit 1; }
+          [ "$(jq -r .base.ref <<<"$DADOS")" = main ] || { echo "::error::O PR #${PR} não é para a main"; exit 1; }
+          [ "$(jq -r .head.repo.full_name <<<"$DADOS")" = "$GITHUB_REPOSITORY" ] \
+            || { echo "::error::PR de fork não é ensaiado no preview"; exit 1; }
+          HEAD_SHA=$(jq -r .head.sha <<<"$DADOS")
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Commit do PR inválido"; exit 1; }
+          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Mover a branch preview
+        id: atualizar
+        env:
+          EVENTO: ${{ github.event_name }}
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898183+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags origin main preview
+          MAIN=$(git rev-parse origin/main)
+          ANTES=$(git rev-parse origin/preview)
+
+          if [ -n "$HEAD_SHA" ]; then
+            # Ensaio: preview = main + PR, num commit de merge que só existe na preview.
+            git fetch --no-tags origin "$HEAD_SHA"
+            git checkout -q --detach "$MAIN"
+            if ! git merge --no-ff --no-edit -m "Ensaio do PR #${PR} no preview" "$HEAD_SHA"; then
+              echo "::error::O PR #${PR} tem conflito com a main. Atualize o PR e rode de novo."
+              exit 1
+            fi
+            ALVO=$(git rev-parse HEAD)
+          elif git merge-base --is-ancestor "$ANTES" "$MAIN"; then
+            ALVO=$MAIN # a preview só está atrás: avança
+          elif [ -z "$(git diff --name-only --diff-filter=AMR "$MAIN" "$ANTES" -- db/migracoes/)" ]; then
+            ALVO=$MAIN # o ensaio já entrou na main: a preview volta a seguir a main
+          else
+            echo "::notice::A preview tem um ensaio com migração que ainda não está na main. Ela volta a seguir a main quando esse PR entrar (ou com um novo ensaio)."
+            if [ "$EVENTO" = push ]; then
+              echo "sha=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            ALVO=$ANTES # à mão sem PR: migra a preview como está
+          fi
+
+          if [ "$ALVO" != "$ANTES" ]; then
+            git push --force-with-lease="refs/heads/preview:${ANTES}" origin "${ALVO}:refs/heads/preview"
+            echo "preview: ${ANTES:0:7} -> ${ALVO:0:7}"
+          elif [ "$EVENTO" = push ]; then
+            echo "A preview já está igual à main; nada a migrar."
+            echo "sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "sha=$ALVO" >> "$GITHUB_OUTPUT"
+
+  migrar:
+    name: Migrações e conferência no banco de teste
+    needs: preparar
+    if: needs.preparar.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview
+    permissions:
+      contents: read
+      statuses: write # só para marcar o PR do ensaio
+    env:
+      PR_SHA: ${{ needs.preparar.outputs.pr_sha }}
+      CONTEXTO: ensaio-preview
+      LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Marcar o PR como "ensaiando"
+        if: env.PR_SHA != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${PR_SHA}" \
+            -f state=pending -f context="$CONTEXTO" \
+            -f description="Rodando as migrações no banco de teste" -f target_url="$LINK" > /dev/null
+
+      - name: Conferir a configuração do banco de teste
+        id: config
+        env:
+          TEM_MIGRACAO: ${{ secrets.PREVIEW_MIGRATION_DATABASE_URL != '' }}
+          TEM_APP: ${{ secrets.PREVIEW_DATABASE_URL != '' }}
+          ENDPOINT_PROIBIDO: ${{ vars.ENDPOINT_DE_PRODUCAO }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          if [ "$TEM_MIGRACAO" = true ] && [ "$TEM_APP" = true ] && [ -n "$ENDPOINT_PROIBIDO" ]; then
+            echo "pronto=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          MSG="Banco de teste ainda não configurado: faltam PREVIEW_MIGRATION_DATABASE_URL, PREVIEW_DATABASE_URL ou ENDPOINT_DE_PRODUCAO (docs/deploy.md, passo 7)."
+          if [ "$EVENTO" = push ]; then
+            echo "::warning::$MSG"
+            echo "pronto=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::$MSG"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.pronto == 'true'
+        with:
+          ref: ${{ needs.preparar.outputs.sha }}
+
+      - uses: actions/setup-node@v7
+        if: steps.config.outputs.pronto == 'true'
+        with:
+          node-version-file: .nvmrc
+
+      - name: Instalar dependências
+        if: steps.config.outputs.pronto == 'true'
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-fund; fi
+
+      - name: Migrações (host direto do Neon, dono do banco de teste)
+        if: steps.config.outputs.pronto == 'true'
+        run: npm run db:migrar
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.PREVIEW_MIGRATION_DATABASE_URL }}
+          DB_APP_LOGIN: obramed_app_user
+          ENDPOINT_PROIBIDO: ${{ vars.ENDPOINT_DE_PRODUCAO }}
+
+      - name: Conferir o login da aplicação (sem BYPASSRLS, não é dono)
+        if: steps.config.outputs.pronto == 'true'
+        run: npm run db:verificar
+        env:
+          DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+          ENDPOINT_PROIBIDO: ${{ vars.ENDPOINT_DE_PRODUCAO }}
+
+      - name: Marcar o PR com o resultado
+        if: always() && env.PR_SHA != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTADO: ${{ job.status }}
+        run: |
+          if [ "$RESULTADO" = success ]; then
+            ESTADO=success; TEXTO="Migrações ok no banco de teste: falta o ok do QA"
+          else
+            ESTADO=failure; TEXTO="Ensaio falhou: não faça o merge"
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${PR_SHA}" \
+            -f state="$ESTADO" -f context="$CONTEXTO" \
+            -f description="$TEXTO" -f target_url="$LINK" > /dev/null

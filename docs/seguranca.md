@@ -46,7 +46,9 @@
    e `x-real-ip`, que a Vercel preenche (`src/auth/ip.ts`). Numa VPS, o nginx
    precisa gravar `x-real-ip` com `$remote_addr`.
 8. **Proteção da branch `main`:** o plano grátis do GitHub não protege branch
-   em repositório privado. Hoje o merge automático
+   em repositório privado. Os segredos de banco estão protegidos: ficam só nos
+   ambientes `producao` e `preview`, os dois com **Deployment branches** só na
+   `main`, e não há segredo de banco no repositório (#139). Hoje o merge automático
    (`.github/workflows/merge-automatico.yml`) só entra com CI verde e segura
    as partes sensíveis com o rótulo `precisa-heber`, mas não impede um push
    direto. Antes de cliente real: GitHub Pro ou repositório público, com

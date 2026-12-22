@@ -242,19 +242,20 @@ Configuração, feita uma vez:
    não devem alcançar banco nenhum. Para as fotos, um Blob store **próprio**
    (`obramed-preview`, privado), ligado só ao ambiente Preview; nunca o token
    de produção.
-3. **GitHub** (Settings > Secrets and variables > Actions):
+3. **GitHub, ambiente `preview`** (Settings > Environments > preview):
+   - em **Deployment branches and tags**, só a `main` (o workflow roda a partir
+     da main, e um workflow de PR não abre este cofre);
    - segredos `PREVIEW_MIGRATION_DATABASE_URL` (direta, `neondb_owner` do
      preview) e `PREVIEW_DATABASE_URL` (pooler, `obramed_app_user` do preview);
    - variável `ENDPOINT_DE_PRODUCAO` com o endpoint do passo 1.4. A migração e a
      conferência param se a URL apontar para ele (`scripts/banco-proibido.ts`),
-     e o workflow não roda sem ela;
-   - se o plano tiver ambientes para repositório privado, crie o ambiente
-     `preview` com **Deployment branches** só na `main` (o workflow roda a
-     partir da main) e ponha os dois segredos nele.
+     e o workflow não roda sem ela.
 
-   Os nomes começam com `PREVIEW_` de propósito: um segredo chamado
-   `MIGRATION_DATABASE_URL` no ambiente `preview` cairia no de produção do
-   repositório se o ambiente não existir.
+   Os nomes começam com `PREVIEW_` de propósito: se um segredo do ambiente
+   faltar, o GitHub usa um de mesmo nome do repositório, se existir. Com nome
+   próprio, a falta vira erro, e nunca a URL de produção. Nenhum segredo de
+   banco fica em "Repository secrets": os de produção ficam só no ambiente
+   `producao`.
 
 4. Aba Actions > **Preview (banco de teste)** > _Run workflow_, sem número de
    PR: migra e confere o banco de teste. Tem que ficar verde.

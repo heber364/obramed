@@ -79,6 +79,12 @@ que roda `npm run db:migrar` (host direto, login dono) e `npm run db:verificar`
 (login da app), enquanto a Vercel publica o mesmo commit. O login dono das
 tabelas fica só no ambiente `producao` do GitHub e nunca vai para a Vercel.
 
+**Migração passa primeiro pelo preview.** O ambiente de teste
+(`obramed-preview.vercel.app`, branch `preview`) tem um banco próprio no Neon,
+com o mesmo login sem BYPASSRLS. PR com migração só entra na `main` depois do
+ensaio (`.github/workflows/preview.yml`, status `ensaio-preview` verde) e do ok
+do QA. Detalhes em [docs/deploy.md](docs/deploy.md), passo 7.
+
 **Toda migração precisa funcionar com o código anterior (expandir antes de
 contrair).** A migração roda junto com a troca de versão, então por um instante
 o código velho usa o banco novo, e se a publicação falhar o código velho continua
@@ -183,8 +189,8 @@ empresa no adaptador vira a única proteção. Detalhes em
    rótulo `precisa-heber` e só entra com o merge dele. O mesmo rótulo, posto à
    mão, segura qualquer PR. Deploy em produção com dados reais e qualquer uso
    de dados reais são decisões só dele.
-7. **CI vermelha vira issue.** Quando a CI de um PR, a CI da main ou a migração
-   de produção falha, o workflow `aviso-ci.yml` abre uma issue com o rótulo
+7. **CI vermelha vira issue.** Quando a CI de um PR, a CI da main, a migração
+   de produção ou o preview falha, o workflow `aviso-ci.yml` abre uma issue com o rótulo
    `ci-falhou` (ou comenta na que já existe) e a fecha quando voltar a passar.
    Erro do código do PR é de quem abriu o PR; erro da CI, do merge automático
    ou da migração é do arquiteto.

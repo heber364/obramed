@@ -110,11 +110,10 @@ liga a migração automática a cada merge na main.
    - `DATABASE_URL`: a URL do pooler com `obramed_app_user`, marcada como
      _Sensitive_.
    - `DB_POOL_MAX`: `5`.
-4. Para o ambiente **Preview** (deploys de PR), não use o banco de produção.
-   Crie um branch de banco no Neon (por exemplo, `preview`), rode os passos 1.3
-   e 2 nele e use a URL dele. Enquanto não fizer isso, deixe `DATABASE_URL` vazia
-   em Preview: o deploy de PR abre a tela, mas qualquer acesso ao banco falha,
-   que é melhor do que um PR mexer nos dados de produção.
+4. Para o ambiente **Preview**, não use o banco de produção. O banco de teste
+   da branch `preview` está no passo 7. Os outros deploys de PR ficam sem
+   `DATABASE_URL`: abrem a tela, mas qualquer acesso ao banco falha, que é
+   melhor do que um PR mexer em dados.
 5. Faça o deploy da `main`.
 
 ### 4. Testar no celular
@@ -204,6 +203,77 @@ quando a cobrança não está ligada ou o Asaas não respondeu (o Asaas manda de
 novo), e 200 nos outros casos. Ele nunca confia no corpo do aviso: lê a
 cobrança ou a assinatura na API do Asaas e só então muda o plano, uma vez só
 por evento.
+
+### 7. Ambiente de teste (preview)
+
+O QA testa em `https://obramed-preview.vercel.app`, que a Vercel publica a
+partir da branch `preview`. Esse ambiente tem banco, fotos e segredos próprios:
+um teste nunca toca a produção.
+
+**Por que um banco fixo criado à mão, e não a integração do Neon:** a
+integração cria um banco por deploy de PR, copiado da produção, e entrega à app
+o login dono do banco, que ignora o RLS. Com ele, um bug que mistura empresas
+passaria no teste. O banco fixo usa o mesmo login sem poder da produção.
+
+**Regra:** PR com migração só entra na `main` depois do **ensaio** no preview
+(status `ensaio-preview` verde) e do ok do QA. Uma migração ruim quebra o banco
+de teste, não o de produção.
+
+Configuração, feita uma vez:
+
+1. **Neon** (Vercel > Storage > o banco > Open in Neon):
+   1. Branches > **Create branch**: nome `preview`, a partir da `main`, com os
+      dados atuais. Só pode ser assim enquanto a produção tiver apenas dados de
+      teste. Depois do primeiro cliente real, **nunca** crie outra branch a
+      partir da `main` nem use **Reset from parent** na `preview`: isso
+      copiaria dados reais e as senhas de produção.
+   2. A branch nasce com as **mesmas senhas** da produção. Troque as duas,
+      **na branch `preview`** (no Neon a senha vale por branch, a produção não
+      muda): Roles > `neondb_owner` > **Reset password**; e no SQL Editor, com
+      o seletor de branch em `preview`:
+      `alter role obramed_app_user password 'NOVA-SENHA-SO-DO-PREVIEW';`
+   3. Em **Connect**, na branch `preview`, copie a URL direta (`neondb_owner`)
+      e a do pooler (`obramed_app_user`), as duas com `?sslmode=verify-full`.
+   4. Anote o **endpoint de produção** (o `ep-...` do host da branch `main`).
+      Ele não é segredo.
+2. **Vercel** (Settings > Environment Variables): `DATABASE_URL` com a URL do
+   pooler do preview, ambiente **Preview**, **só a branch `preview`**,
+   _Sensitive_. Não marque todos os previews: os deploys de PR são públicos e
+   não devem alcançar banco nenhum. Para as fotos, um Blob store **próprio**
+   (`obramed-preview`, privado), ligado só ao ambiente Preview; nunca o token
+   de produção.
+3. **GitHub** (Settings > Secrets and variables > Actions):
+   - segredos `PREVIEW_MIGRATION_DATABASE_URL` (direta, `neondb_owner` do
+     preview) e `PREVIEW_DATABASE_URL` (pooler, `obramed_app_user` do preview);
+   - variável `ENDPOINT_DE_PRODUCAO` com o endpoint do passo 1.4. A migração e a
+     conferência param se a URL apontar para ele (`scripts/banco-proibido.ts`),
+     e o workflow não roda sem ela;
+   - se o plano tiver ambientes para repositório privado, crie o ambiente
+     `preview` com **Deployment branches** só na `main` (o workflow roda a
+     partir da main) e ponha os dois segredos nele.
+
+   Os nomes começam com `PREVIEW_` de propósito: um segredo chamado
+   `MIGRATION_DATABASE_URL` no ambiente `preview` cairia no de produção do
+   repositório se o ambiente não existir.
+
+4. Aba Actions > **Preview (banco de teste)** > _Run workflow_, sem número de
+   PR: migra e confere o banco de teste. Tem que ficar verde.
+
+Uso no dia a dia (workflow `.github/workflows/preview.yml`):
+
+- **Push na `main`:** a `preview` volta a ser igual à `main` e as migrações que
+  faltam rodam no banco de teste. Se houver um ensaio com migração que ainda
+  não entrou na `main`, a `preview` espera.
+- **Ensaio de um PR:** _Run workflow_ com o número do PR. A `preview` vira a
+  `main` + o PR, as migrações do PR rodam no banco de teste e o PR ganha o
+  status `ensaio-preview`. Com ele verde e o ok do QA, o Héber faz o merge.
+- **Migração mudou depois do ensaio:** o banco de teste já tem a versão
+  antiga. Como na produção, migração aplicada não se edita: a mudança vira
+  uma migração nova.
+- **PR com migração abandonado:** o banco de teste fica com ela. Desfaça com
+  uma migração de volta, ensaiada do mesmo jeito e escrita com `if exists`,
+  porque na produção a original nunca rodou.
+- **Falhou:** `aviso-ci.yml` abre a issue `CI vermelha: preview`.
 
 ## Regras para cada deploy
 

@@ -9,6 +9,7 @@
  */
 import path from 'node:path';
 import { Client } from 'pg';
+import { conferirBancoPermitido } from './banco-proibido';
 
 export async function verificarLoginDaApp(url: string): Promise<string[]> {
   const cliente = new Client({ connectionString: url });
@@ -67,6 +68,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
     console.error('Defina DATABASE_URL com o login da aplicação');
     process.exit(1);
   }
+  // Só o ambiente de teste define ENDPOINT_PROIBIDO (o endpoint de produção).
+  conferirBancoPermitido(url, process.env.ENDPOINT_PROIBIDO);
   verificarLoginDaApp(url).then(
     (problemas) => {
       if (problemas.length > 0) {

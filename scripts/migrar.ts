@@ -10,6 +10,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Client, escapeIdentifier } from 'pg';
+import { conferirBancoPermitido } from './banco-proibido';
 
 const PASTA = path.resolve(import.meta.dirname, '..', 'db', 'migracoes');
 const TRAVA = 4_242_001;
@@ -64,6 +65,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
     console.error('Defina MIGRATION_DATABASE_URL');
     process.exit(1);
   }
+  // Só o ambiente de teste define ENDPOINT_PROIBIDO (o endpoint de produção).
+  conferirBancoPermitido(url, process.env.ENDPOINT_PROIBIDO);
   aplicarMigracoes(url, process.env.DB_APP_LOGIN).catch((erro) => {
     console.error(erro);
     process.exit(1);

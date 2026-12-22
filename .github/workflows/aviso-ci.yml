@@ -63,6 +63,11 @@ jobs:
           elif [ "$EVENTO" = push ] && [ "$BRANCH" = main ]; then
             TITULO="CI vermelha: main"
             ONDE="a CI da main"
+          elif [ "$EVENTO" = push ] && [ "$BRANCH" = preview ]; then
+            # CI also runs on pushes to preview (#149). Not the same issue as the
+            # test database workflow above.
+            TITULO="CI vermelha: CI da preview"
+            ONDE="a CI da branch preview"
           else
             echo "Execução que não é de PR, da main nem da migração; nada a fazer."
             exit 0

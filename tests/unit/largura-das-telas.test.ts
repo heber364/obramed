@@ -52,6 +52,9 @@ describe('cartão Primeiros passos cabe na tela (bug #143)', () => {
     const texto = regra('.primeiros-passos__texto');
     expect(texto).toContain('min-width: 0;');
     expect(texto).toMatch(/flex: 1 1 [\d.]+rem;/);
+  });
+});
+
 // Bug #142: no Financeiro, a descrição longa de um lançamento alargava a coluna
 // da lista (grade com coluna "auto") e a tela passava de 375 e 390 px. A coluna
 // precisa ser minmax(0, 1fr) e a descrição encolher com reticências.

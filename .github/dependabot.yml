@@ -8,8 +8,15 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # Only minor and patch updates are grouped. A major update comes in its
+      # own PR, so one breaking change can't hide another (see #5).
       dependencias-de-dev:
         dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Types must match the Node version in .nvmrc (22).
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -14,6 +14,10 @@ const MIGRATED = [
   'src/app/(app)/obras/[id]/avanco',
   'src/app/(app)/obras/[id]/relatorio',
   'src/app/(app)/obras/[id]/equipe',
+  'src/app/(app)/obras/[id]/link-do-dono',
+  'src/app/(app)/plano',
+  'src/app/plans',
+  'src/app/d/[token]',
 ];
 const TEXT_ATTRIBUTES = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 const LETTER = /\p{L}/u;

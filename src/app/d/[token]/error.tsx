@@ -1,6 +1,9 @@
 'use client';
 
 import { IconeErro } from '@/app/icons';
+import { ownerPage } from '@/i18n/pt-BR/owner-link';
+
+const T = ownerPage.loadError;
 
 export default function ErroDaPaginaDoDono({
   reset,
@@ -10,16 +13,16 @@ export default function ErroDaPaginaDoDono({
 }) {
   return (
     <main className="pagina-publica__conteudo pilha">
-      <h1 className="so-leitor">Erro ao abrir a obra</h1>
+      <h1 className="so-leitor">{T.heading}</h1>
       <div className="aviso aviso--erro" role="alert">
         <IconeErro />
         <div>
-          <p className="aviso__titulo">Não deu para abrir a obra agora</p>
-          <p>Pode ser a internet. O link continua valendo.</p>
+          <p className="aviso__titulo">{T.title}</p>
+          <p>{T.hint}</p>
         </div>
       </div>
       <button type="button" className="botao" onClick={reset}>
-        Tentar de novo
+        {T.retry}
       </button>
     </main>
   );

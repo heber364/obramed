@@ -2,8 +2,15 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeAlerta, IconeCompartilhar, IconeErro, IconeFechar, IconeOk, IconeRelogio } from '@/app/icons';
+import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
 import { gerarLink, revogarLink } from './actions';
-import { linkDoWhatsApp, mensagemParaODono, textoDaValidade, textoDoVencido, type LinkDaTela } from './texts';
+import {
+  linkDoWhatsApp,
+  mensagemParaODono,
+  textoDaValidade,
+  textoDoVencido,
+  type LinkDaTela,
+} from './link-helpers';
 
 type Atual = LinkDaTela & { vencido: boolean };
 
@@ -13,9 +20,9 @@ type Estado =
   | { fase: 'revogado'; erro?: 'gerar' };
 
 const VALIDADES = [
-  { valor: '90_dias', rotulo: '90 dias' },
-  { valor: '30_dias', rotulo: '30 dias' },
-  { valor: 'ate_arquivar', rotulo: 'Até arquivar a obra', detalhe: 'no máximo 1 ano' },
+  { valor: '90_dias', rotulo: T.validities.days90 },
+  { valor: '30_dias', rotulo: T.validities.days30 },
+  { valor: 'ate_arquivar', rotulo: T.validities.untilArchived, detalhe: T.validities.untilArchivedDetail },
 ] as const;
 
 export function LinkDoDono({
@@ -80,7 +87,7 @@ export function LinkDoDono({
           {estado.fase === 'revogado' && (
             <div className="aviso aviso--sucesso" role="status">
               <IconeOk />
-              <p>Link revogado. Ele não abre mais.</p>
+              <p>{T.revoked}</p>
             </div>
           )}
 
@@ -91,7 +98,7 @@ export function LinkDoDono({
                 <p>
                   <strong>{textoDoVencido(vencido)}</strong>
                 </p>
-                <p>O dono vê uma página dizendo que o link não abre mais. Gere outro e mande de novo.</p>
+                <p>{T.expiredHint}</p>
               </div>
             </div>
           )}
@@ -99,21 +106,16 @@ export function LinkDoDono({
           {ativo ? (
             <section className="card" aria-labelledby="link-ativo-titulo">
               <p className="card__rotulo" id="link-ativo-titulo">
-                Link ativo
+                {T.active}
               </p>
               <p className="ajuda-com-icone">
                 <IconeRelogio />
                 {textoDaValidade(ativo)}
               </p>
-              <p className="card__legenda">
-                Por segurança, o link só aparece na hora em que é gerado. Para mandar de novo, gere um link
-                novo: o anterior para de abrir.
-              </p>
+              <p className="card__legenda">{T.onlyOnce}</p>
             </section>
           ) : (
-            !vencido && (
-              <p>Mande para o dono da obra acompanhar pelo celular, sem baixar nada e sem criar conta.</p>
-            )
+            !vencido && <p>{T.invite}</p>
           )}
 
           <OQueODonoVe />
@@ -122,7 +124,7 @@ export function LinkDoDono({
             <input type="hidden" name="acao" value="gerar" />
             <input type="hidden" name="obraId" value={obraId} />
             <fieldset className="pilha grupo-escolhas">
-              <legend>O link vale por</legend>
+              <legend>{T.validFor}</legend>
               {VALIDADES.map((v, i) => (
                 <label key={v.valor} className="escolha-radio">
                   <input type="radio" name="validade" value={v.valor} defaultChecked={i === 0} />
@@ -137,18 +139,18 @@ export function LinkDoDono({
             {estado.erro === 'gerar' && (
               <div className="aviso aviso--erro" role="alert">
                 <IconeErro />
-                <p>Não deu para gerar o link. Tente de novo.</p>
+                <p>{T.generateFailed}</p>
               </div>
             )}
 
             <button type="submit" className="botao" disabled={ocupado} aria-busy={ocupado || undefined}>
               {ocupado
-                ? 'Gerando…'
+                ? T.generating
                 : estado.erro === 'gerar'
-                  ? 'Tentar de novo'
+                  ? T.retry
                   : ativo || vencido || estado.fase === 'revogado'
-                    ? 'Gerar link novo'
-                    : 'Gerar link'}
+                    ? T.generateNew
+                    : T.generate}
             </button>
           </form>
         </>
@@ -156,10 +158,10 @@ export function LinkDoDono({
 
       {temLinkParaRevogar && (
         <section className="zona-perigo" aria-labelledby="revogar-titulo">
-          <h2 id="revogar-titulo">Revogar link</h2>
-          <p>O link para de abrir na hora. Use se mandou para a pessoa errada.</p>
+          <h2 id="revogar-titulo">{T.revokeTitle}</h2>
+          <p>{T.revokeHint}</p>
           <button type="button" className="botao botao--perigo" onClick={abrirRevogar}>
-            Revogar link
+            {T.revokeButton}
           </button>
         </section>
       )}
@@ -167,13 +169,13 @@ export function LinkDoDono({
       <dialog ref={dialogoRef} className="dialogo" aria-labelledby="dialogo-revogar-titulo">
         <form action={agir} className="pilha">
           <input type="hidden" name="acao" value="revogar" />
-          <h2 id="dialogo-revogar-titulo">Revogar o link?</h2>
-          <p>Quem tiver o link não vai mais conseguir abrir a página da obra.</p>
-          <p>Você pode gerar um link novo depois e mandar de novo.</p>
+          <h2 id="dialogo-revogar-titulo">{T.revokeDialogTitle}</h2>
+          <p>{T.revokeDialogBody}</p>
+          <p>{T.revokeDialogHint}</p>
           {estado.erro === 'revogar' && (
             <div className="aviso aviso--erro" role="alert">
               <IconeErro />
-              <p>Não deu para revogar. Tente de novo.</p>
+              <p>{T.revokeFailed}</p>
             </div>
           )}
           <button
@@ -182,7 +184,7 @@ export function LinkDoDono({
             disabled={ocupado}
             aria-busy={ocupado || undefined}
           >
-            {ocupado ? 'Revogando…' : 'Revogar link'}
+            {ocupado ? T.revoking : T.revokeButton}
           </button>
           <button
             ref={cancelarRef}
@@ -191,7 +193,7 @@ export function LinkDoDono({
             disabled={ocupado}
             onClick={() => dialogoRef.current?.close()}
           >
-            Cancelar
+            {T.cancel}
           </button>
         </form>
       </dialog>
@@ -201,29 +203,29 @@ export function LinkDoDono({
 
 function OQueODonoVe() {
   return (
-    <section className="card o-dono-ve" aria-label="O que o dono vê">
+    <section className="card o-dono-ve" aria-label={T.sees.label}>
       <div>
-        <p className="card__rotulo">O dono vê</p>
+        <p className="card__rotulo">{T.sees.title}</p>
         <ul className="lista-marcada">
           <li>
-            <IconeOk /> % da obra
+            <IconeOk /> {T.sees.progress}
           </li>
           <li>
-            <IconeOk /> Total gasto até hoje
+            <IconeOk /> {T.sees.spent}
           </li>
           <li>
-            <IconeOk /> Diário com fotos
+            <IconeOk /> {T.sees.diary}
           </li>
         </ul>
       </div>
       <div>
-        <p className="card__rotulo">O dono não vê</p>
+        <p className="card__rotulo">{T.sees.notTitle}</p>
         <ul className="lista-marcada lista-marcada--nao">
           <li>
-            <IconeFechar /> Cada lançamento, valor e comprovante
+            <IconeFechar /> {T.sees.entries}
           </li>
           <li>
-            <IconeFechar /> Endereço da obra e valor previsto
+            <IconeFechar /> {T.sees.address}
           </li>
         </ul>
       </div>
@@ -268,12 +270,12 @@ function LinkPronto({ url, link, nomeDaObra }: { url: string; link: LinkDaTela; 
     <>
       <div className="aviso aviso--sucesso" role="status">
         <IconeOk />
-        <p>Link pronto. Agora é só mandar.</p>
+        <p>{T.ready}</p>
       </div>
 
       <div className="campo">
         <span className="campo__rotulo" id="link-da-obra-rotulo">
-          Link da obra
+          {T.linkLabel}
         </span>
         <div className="campo-link">
           <output ref={saidaRef} className="campo-link__saida" aria-labelledby="link-da-obra-rotulo">
@@ -286,10 +288,10 @@ function LinkPronto({ url, link, nomeDaObra }: { url: string; link: LinkDaTela; 
           >
             {copiado ? (
               <>
-                <IconeOk /> Copiado
+                <IconeOk /> {T.copied}
               </>
             ) : (
-              'Copiar'
+              T.copy
             )}
           </button>
         </div>
@@ -298,12 +300,12 @@ function LinkPronto({ url, link, nomeDaObra }: { url: string; link: LinkDaTela; 
           {textoDaValidade(link)}
         </p>
         <p className="so-leitor" aria-live="polite">
-          {copiado ? 'Link copiado' : ''}
+          {copiado ? T.copiedAnnouncement : ''}
         </p>
       </div>
 
       <a className="card__link" href={url} target="_blank" rel="noopener noreferrer">
-        Ver como o dono vê
+        {T.preview}
       </a>
 
       <div className="barra-acoes">
@@ -315,7 +317,7 @@ function LinkPronto({ url, link, nomeDaObra }: { url: string; link: LinkDaTela; 
           onClick={compartilhar}
         >
           <IconeCompartilhar />
-          Mandar no WhatsApp
+          {T.whatsapp}
         </a>
       </div>
     </>

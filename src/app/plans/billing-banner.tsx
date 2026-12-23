@@ -9,7 +9,8 @@ import {
 import { podeMudarOPlano } from '@/domain/rules/plans';
 import { dados } from '@/infra/data';
 import { IconeAlerta, IconeOk, IconeRelogio } from '@/app/icons';
-import { ROTA_DO_PLANO } from './texts';
+import { plans as T } from '@/i18n/pt-BR/plans';
+import { ROTA_DO_PLANO } from './helpers';
 
 // Faixa da cobrança no topo do Início da obra e o aviso de volta do Asaas
 // (#79, designs das faixas e dos avisos).
@@ -44,11 +45,11 @@ export function Faixa({ faixa }: { faixa: FaixaDoPlano }) {
       {erro ? <IconeAlerta /> : <IconeRelogio />}
       <div className="faixa-do-plano__texto">
         <p>{faixa.texto}</p>
-        {faixa.acao === 'ver' && <Link href={ROTA_DO_PLANO}>Ver meu plano</Link>}
+        {faixa.acao === 'ver' && <Link href={ROTA_DO_PLANO}>{T.viewMyPlan}</Link>}
       </div>
       {faixa.acao === 'pagar' && (
         <Link className="botao faixa-do-plano__botao" href={`${ROTA_DO_PLANO}/pagar`}>
-          Pagar agora
+          {T.payNow}
         </Link>
       )}
     </div>
@@ -66,7 +67,7 @@ export async function AvisoDaVoltaDoAsaas({ volta }: { volta: VoltaDoGateway }) 
         <p>{aviso.texto}</p>
         {aviso.tentarDeNovo && (
           <Link className="link-forte" href={`${ROTA_DO_PLANO}/testar`}>
-            Tentar de novo
+            {T.tryAgain}
           </Link>
         )}
       </div>

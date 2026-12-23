@@ -18,7 +18,7 @@ import {
   rotuloDaSemana,
   tamanhoDoArquivo,
 } from '@/app/(app)/obras/[id]/diario/pdf/texts';
-import { CONVITES } from '@/app/plans/texts';
+import { CONVITES } from '@/app/plans/helpers';
 import { resolverPeriodoDoPdf, type PeriodoDoPdf } from '@/domain/rules/diary-pdf';
 import { contarOpcoesDoPdf } from '@/domain/rules/pdf-options';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';

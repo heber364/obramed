@@ -7,6 +7,7 @@ import {
   precoNoTexto,
   textoDoTesteComPix,
 } from '@/domain/rules/plan-notices';
+import { plans } from '@/i18n/pt-BR/plans';
 import { comecarOTesteComPix } from '../../actions';
 import {
   BarraDaCobranca,
@@ -15,6 +16,8 @@ import {
   lerCiclo,
   ResumoDoTeste,
 } from '../../billing-screens';
+
+const T = plans.trial;
 
 // Testar o Pro com Pix (#79, design Pl-teste-pix): começa já, sem cartão. No
 // fim do teste aparece o Pix para continuar.
@@ -30,28 +33,28 @@ export default async function PaginaTesteComPix({
 
   return (
     <main>
-      <CabecalhoDaCobranca titulo="Teste o Pro com Pix" voltar={`/plano/testar/cartao?ciclo=${ciclo}`} />
+      <CabecalhoDaCobranca titulo={T.pixTitle} voltar={`/plano/testar/cartao?ciclo=${ciclo}`} />
       <form className="pilha" action={comecarOTesteComPix}>
         <input type="hidden" name="ciclo" value={ciclo} />
         <p>{textoDoTesteComPix(ciclo, fim)}</p>
         <ResumoDoTeste
           ciclo={ciclo}
           linhas={[
-            ['Hoje', 'R$ 0,00'],
-            ['Teste até', dataNoTexto(fim)],
-            ['Primeiro Pix', `${precoNoTexto(ciclo)} em ${dataNoTexto(fim)}`],
-            ['Pague até', dataNoTexto(pagueAte(fim))],
+            [T.today, T.todayAmount],
+            [T.trialUntil, dataNoTexto(fim)],
+            [T.firstPix, T.priceOn(precoNoTexto(ciclo), dataNoTexto(fim))],
+            [T.payUntil, dataNoTexto(pagueAte(fim))],
           ]}
         />
         <Link className="link-forte" href={`/plano/testar/cartao?ciclo=${ciclo}`}>
-          Prefiro cartão
+          {T.preferCard}
         </Link>
         <BarraDaCobranca>
           <button className="botao" type="submit">
-            Começar o teste
+            {T.start}
           </button>
           <Link className="botao botao--secundario" href="/plano">
-            Agora não
+            {plans.notNow}
           </Link>
         </BarraDaCobranca>
       </form>

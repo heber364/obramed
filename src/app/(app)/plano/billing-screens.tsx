@@ -8,6 +8,9 @@ import { podeMudarOPlano } from '@/domain/rules/plans';
 import { ESCOLHA } from '@/domain/rules/plan-notices';
 import { dados } from '@/infra/data';
 import { IconeErro, IconeVoltar } from '@/app/icons';
+import { plans } from '@/i18n/pt-BR/plans';
+
+const T = plans.billing;
 
 // Peças das telas da cobrança do Pro (#79): o carregamento com a checagem do
 // dono, o cabeçalho, a escolha do ciclo e o aviso de erro do Asaas.
@@ -44,8 +47,8 @@ export function lerErro(valor: unknown): ErroDaCobranca {
 }
 
 export const TEXTO_DO_ERRO: Record<NonNullable<ErroDaCobranca>, string> = {
-  asaas: 'Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.',
-  desligado: 'O pagamento ainda não está ligado nesta versão do app.',
+  asaas: T.errors.asaas,
+  desligado: T.errors.off,
 };
 
 export function AvisoDeErro({ erro }: { erro: ErroDaCobranca }) {
@@ -61,7 +64,7 @@ export function AvisoDeErro({ erro }: { erro: ErroDaCobranca }) {
 export function CabecalhoDaCobranca({ titulo, voltar }: { titulo: string; voltar: string }) {
   return (
     <header className="cabecalho-tela cabecalho-tela--com-acao">
-      <Link className="botao-icone" href={voltar} aria-label="Voltar">
+      <Link className="botao-icone" href={voltar} aria-label={T.back}>
         <IconeVoltar />
       </Link>
       <div className="cabecalho-tela__texto">
@@ -92,8 +95,8 @@ export function EscolhaDoCiclo({ marcado = 'anual' }: { marcado?: CicloDoPro }) 
 /** O cartão escuro com o resumo do teste. */
 export function ResumoDoTeste({ ciclo, linhas }: { ciclo: CicloDoPro; linhas: [string, string][] }) {
   return (
-    <section className="card card--destaque resumo-da-cobranca" aria-label="Resumo">
-      <p className="card__rotulo">Resumo · {ciclo}</p>
+    <section className="card card--destaque resumo-da-cobranca" aria-label={T.summary}>
+      <p className="card__rotulo">{T.summaryTitle(ciclo)}</p>
       <dl>
         {linhas.map(([rotulo, valor]) => (
           <div key={rotulo}>

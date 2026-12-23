@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { lerFotosDoDia } from '@/app/(app)/obras/[id]/diario/validation';
-import { fotosNaTela } from '@/app/(app)/obras/[id]/diario/day-photos';
+import { fotosNaTela, serverPhotosForDate } from '@/app/(app)/obras/[id]/diario/day-photos';
 import {
   DIA_CHEIO,
   contagemDoDia,
@@ -48,6 +48,56 @@ describe('lista que a tela mostra', () => {
     const b = foto('b');
     const c = foto('c', '2026-12-15');
     expect(fotosNaTela([a, b], [b, c], new Set(['a'])).map((f) => f.id)).toEqual(['b', 'c']);
+  });
+});
+
+describe('server photos for the chosen date (issue 145)', () => {
+  const today = foto('today', '2026-12-22');
+  const sunday = foto('sunday', '2026-12-20');
+  const fetchedToday = { date: '2026-12-22', photos: [today] };
+
+  it('new day, same date: shows the photos loaded for today', () => {
+    expect(
+      serverPhotosForDate({
+        followsTheDay: false,
+        loaded: [today],
+        fetched: fetchedToday,
+        date: '2026-12-22',
+      }),
+    ).toEqual([today]);
+  });
+
+  it('new day, another date: does not carry the photos of today along', () => {
+    expect(
+      serverPhotosForDate({
+        followsTheDay: false,
+        loaded: [today],
+        fetched: fetchedToday,
+        date: '2026-12-20',
+      }),
+    ).toEqual([]);
+  });
+
+  it('new day, another date: shows the photos that date already has', () => {
+    expect(
+      serverPhotosForDate({
+        followsTheDay: false,
+        loaded: [today],
+        fetched: { date: '2026-12-20', photos: [sunday] },
+        date: '2026-12-20',
+      }),
+    ).toEqual([sunday]);
+  });
+
+  it('editing a day: the photos follow the record when its date changes', () => {
+    expect(
+      serverPhotosForDate({
+        followsTheDay: true,
+        loaded: [sunday],
+        fetched: fetchedToday,
+        date: '2026-12-21',
+      }),
+    ).toEqual([sunday]);
   });
 });
 

@@ -6,7 +6,7 @@ import { hojeEmSaoPaulo } from '@/lib/dates';
 import { planoDaTela } from '@/app/plans/load';
 import { lerVolta } from '@/app/plans/billing-banner';
 import { ListaDePrimeirosPassos } from '../primeiros-passos/list';
-import { rotasDosPassos } from '../primeiros-passos/texts';
+import { rotasDosPassos } from '../primeiros-passos/routes';
 import { SairDaConta } from '../sign-out-button';
 import { FormularioDeObra } from './project-form';
 

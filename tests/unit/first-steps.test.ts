@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { lerPrimeirosPassos, resumirPassos } from '@/domain/rules/first-steps';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
-import { rotasDosPassos, rotuloDoProgresso } from '@/app/(app)/primeiros-passos/texts';
+import { rotasDosPassos } from '@/app/(app)/primeiros-passos/routes';
+import { firstSteps } from '@/i18n/pt-BR/first-steps';
 
 vi.mock('@/app/(app)/primeiros-passos/actions', () => ({
   fecharPrimeirosPassos: async () => {},
@@ -102,7 +103,7 @@ describe('textos e rotas', () => {
       foto: `/obras/${OBRA}/fotos`,
       link: `/obras/${OBRA}/link-do-dono`,
     });
-    expect(rotuloDoProgresso(1)).toBe('Primeiros passos, 1 de 4');
+    expect(firstSteps.progress(1, 4)).toBe('Primeiros passos, 1 de 4');
   });
 });
 

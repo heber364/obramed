@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { IconeFechar, IconeOk } from '@/app/icons';
 import { PASSOS, type Passo, type PrimeirosPassos } from '@/domain/rules/first-steps';
 import { fecharPrimeirosPassos } from './actions';
-import { PASSOS_DO_COMECO, rotuloDoProgresso, TEXTOS_DOS_PASSOS as T } from './texts';
+import { firstSteps as T } from '@/i18n/pt-BR/first-steps';
 
 /**
  * Cartão "Primeiros passos" (#77, boards P-boas-vindas, P-inicio, P-concluido).
@@ -23,12 +23,12 @@ export function ListaDePrimeirosPassos({
       <form action={fecharPrimeirosPassos}>
         <input type="hidden" name="obraId" value={obraId} />
         {rotulo === 'icone' ? (
-          <button type="submit" className="botao-icone" aria-label={T.fechar}>
+          <button type="submit" className="botao-icone" aria-label={T.close}>
             <IconeFechar />
           </button>
         ) : (
           <button type="submit" className="botao botao--secundario">
-            {T.fechar}
+            {T.close}
           </button>
         )}
       </form>
@@ -42,10 +42,10 @@ export function ListaDePrimeirosPassos({
             <IconeOk />
           </span>
           <h2 id="passos-titulo" className="primeiros-passos__titulo">
-            {T.titulo}
+            {T.title}
           </h2>
         </div>
-        <p>{T.pronto}</p>
+        <p>{T.allDone}</p>
         {fechar('botao')}
       </section>
     );
@@ -56,9 +56,9 @@ export function ListaDePrimeirosPassos({
       <div className="primeiros-passos__topo">
         <div>
           <h2 id="passos-titulo" className="primeiros-passos__titulo">
-            {T.titulo}
+            {T.title}
           </h2>
-          <p className="primeiros-passos__sub">{T.sub}</p>
+          <p className="primeiros-passos__sub">{T.subtitle}</p>
         </div>
         {fechar('icone')}
       </div>
@@ -68,7 +68,7 @@ export function ListaDePrimeirosPassos({
         aria-valuenow={passos.quantos}
         aria-valuemin={0}
         aria-valuemax={PASSOS.length}
-        aria-label={rotuloDoProgresso(passos.quantos)}
+        aria-label={T.progress(passos.quantos, PASSOS.length)}
       >
         <span className="progresso__barra" style={{ width: `${(passos.quantos / PASSOS.length) * 100}%` }} />
       </span>
@@ -76,7 +76,7 @@ export function ListaDePrimeirosPassos({
         {PASSOS.map((passo, i) => {
           const feito = passos.feitos[passo];
           const proximo = passos.proximo === passo;
-          const { texto, botao } = PASSOS_DO_COMECO[passo];
+          const { text: texto, button: botao } = T.steps[passo];
           return (
             <li
               key={passo}
@@ -90,7 +90,7 @@ export function ListaDePrimeirosPassos({
               </span>
               {feito ? (
                 <span className="primeiros-passos__texto">
-                  <s>{texto}</s> <span className="so-leitor">{T.feito}</span>
+                  <s>{texto}</s> <span className="so-leitor">{T.stepDone}</span>
                 </span>
               ) : (
                 <>

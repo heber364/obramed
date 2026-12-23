@@ -32,6 +32,35 @@ The switch is gradual (#150). Existing Portuguese names stay until their
 layer is renamed in a dedicated PR. Don't rename old names inside an
 unrelated PR: it hides the real change in the diff and breaks other open PRs.
 
+### Screen text
+
+Text a person sees or hears (labels, buttons, `aria-label`, `title`,
+`placeholder`, `alt`, error messages, PDF and email text) lives in
+`src/i18n/pt-BR/<area>.ts`, one file per area, with English keys:
+
+```ts
+// src/i18n/pt-BR/first-steps.ts
+export const firstSteps = {
+  title: 'Primeiros passos',
+  progress: (done: number, total: number) => `Primeiros passos, ${done} de ${total}`,
+} as const;
+```
+
+```tsx
+import { firstSteps as T } from '@/i18n/pt-BR/first-steps';
+<h2>{T.title}</h2>;
+```
+
+- One file per area, so a client component only ships its own area's text
+  and two PRs on different screens don't touch the same file.
+- Text with a value inside is a small function, never string concatenation
+  in the component.
+- No i18n library for now: one language, plain typed objects. If a second
+  language comes, these files are already the catalog.
+- Areas move one PR at a time (#150). When an area moves, add its folder to
+  `MIGRATED` in `tests/unit/i18n-catalog.test.ts`: from then on CI fails on
+  text written straight into its JSX.
+
 ## Glossary
 
 Use these English names in new code, so the whole team says the same thing.

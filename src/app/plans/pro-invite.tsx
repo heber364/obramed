@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { IconeEstrela, IconeFechar } from '@/app/icons';
+import { plans as T } from '@/i18n/pt-BR/plans';
 import { SeloPro } from './pro-badge';
-import { botaoDoConvite, CONVITES, ROTA_DO_PLANO, type MotivoDoConvite } from './texts';
+import { botaoDoConvite, CONVITES, ROTA_DO_PLANO, type MotivoDoConvite } from './helpers';
 
 export interface PropsDoConvite {
   motivo: MotivoDoConvite;
@@ -52,7 +53,7 @@ export function ConviteDoPro({ motivo, testeUsado, podeAssinar, secundario, onFe
           <button
             type="button"
             className="botao-icone"
-            aria-label="Fechar"
+            aria-label={T.close}
             onClick={() => dialogo.current?.close()}
           >
             <IconeFechar />
@@ -75,7 +76,7 @@ export function ConviteDoPro({ motivo, testeUsado, podeAssinar, secundario, onFe
                 className="botao botao--secundario"
                 onClick={() => dialogo.current?.close()}
               >
-                Agora não
+                {T.notNow}
               </button>
             )}
           </>

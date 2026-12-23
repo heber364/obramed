@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Assinatura } from '@/domain/entities';
 import { telaDoCancelar } from '@/domain/rules/plan-notices';
+import { plans } from '@/i18n/pt-BR/plans';
 import { cancelarOPro } from '../actions';
 import {
   AvisoDeErro,
@@ -10,6 +11,8 @@ import {
   carregarParaODono,
   lerErro,
 } from '../billing-screens';
+
+const T = plans.billing;
 
 const SITUACOES_QUE_CANCELAM = new Set<Assinatura['situacao']>(['teste', 'ativa', 'atrasada']);
 
@@ -30,10 +33,10 @@ export default async function PaginaCancelar({ searchParams }: { searchParams: P
         <p>{texto}</p>
         <BarraDaCobranca>
           <button className="botao botao--perigo" type="submit">
-            {noTeste ? 'Cancelar o teste' : 'Cancelar assinatura'}
+            {noTeste ? T.cancelTrial : T.cancelSubscription}
           </button>
           <Link className="botao botao--secundario" href="/plano">
-            Manter o Pro
+            {T.keepPro}
           </Link>
         </BarraDaCobranca>
       </form>

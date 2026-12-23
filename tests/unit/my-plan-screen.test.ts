@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CorpoDoMeuPlano } from '@/app/(app)/plano/my-plan';
-import { caminhoDaAcao } from '@/app/plans/texts';
+import { caminhoDaAcao } from '@/app/plans/helpers';
 import type { Assinatura } from '@/domain/entities';
 import { AVISO_PARA_QUEM_NAO_E_DONO, meuPlano } from '@/domain/rules/my-plan';
 

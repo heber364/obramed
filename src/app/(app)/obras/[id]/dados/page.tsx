@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
-import { ROTA_DO_PLANO } from '@/app/plans/texts';
+import { ROTA_DO_PLANO } from '@/app/plans/helpers';
 import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icons';
 import { formatarData, hojeEmSaoPaulo } from '@/lib/dates';
 import { formatarReais } from '@/lib/money';

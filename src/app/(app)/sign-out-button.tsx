@@ -3,6 +3,9 @@
 import { useFormStatus } from 'react-dom';
 import { IconeSair } from '@/app/icons';
 import { sair } from '@/auth/actions';
+import { projects } from '@/i18n/pt-BR/projects';
+
+const T = projects.signOut;
 
 // Botão "Sair da conta" (#62). É o único lugar que liga a tela à ação sair():
 // mudar o botão de lugar ou de formato é trocar onde <SairDaConta /> aparece
@@ -25,7 +28,7 @@ export function SairDaConta({ formato = 'botao' }: { formato?: FormatoDoSair }) 
 
 function BotaoDeSair({ formato }: { formato: FormatoDoSair }) {
   const { pending: saindo } = useFormStatus();
-  const texto = saindo ? 'Saindo…' : formato === 'botao' ? 'Sair da conta' : 'Sair';
+  const texto = saindo ? T.signingOut : formato === 'botao' ? T.button : T.header;
   return (
     <button
       type="submit"

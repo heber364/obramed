@@ -10,6 +10,9 @@ import { carregarPrimeirosPassos } from '../../primeiros-passos/load';
 import { ListaDePrimeirosPassos } from '../../primeiros-passos/list';
 import { firstSteps } from '@/i18n/pt-BR/first-steps';
 import { rotasDosPassos } from '../../primeiros-passos/routes';
+import { projects } from '@/i18n/pt-BR/projects';
+
+const T = projects.home;
 
 export default async function InicioDaObra({
   params,
@@ -37,14 +40,10 @@ export default async function InicioDaObra({
           <h1 className="cabecalho-tela__titulo-curto">{obra.nome}</h1>
           {subtitulo && <p className="cabecalho-tela__sub">{subtitulo}</p>}
         </div>
-        <Link
-          className="botao-icone"
-          href={`/obras/${obra.id}/link-do-dono`}
-          aria-label="Compartilhar com o dono"
-        >
+        <Link className="botao-icone" href={`/obras/${obra.id}/link-do-dono`} aria-label={T.shareWithOwner}>
           <IconeCompartilhar />
         </Link>
-        <Link className="botao-icone" href={`/obras/${obra.id}/dados`} aria-label="Ficha da obra">
+        <Link className="botao-icone" href={`/obras/${obra.id}/dados`} aria-label={T.projectSheet}>
           <IconeAjustes />
         </Link>
       </header>
@@ -72,24 +71,24 @@ export default async function InicioDaObra({
         {criada === '1' && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>Obra criada. Agora é só lançar.</p>
+            <p>{T.created}</p>
           </div>
         )}
 
         {avanco === null ? (
-          <section className="card" aria-label="Avanço da obra">
-            <p className="card__rotulo">Avanço da obra</p>
-            <p className="card__numero" aria-label="sem medição">
+          <section className="card" aria-label={T.progress}>
+            <p className="card__rotulo">{T.progress}</p>
+            <p className="card__numero" aria-label={T.noMeasurement}>
               —
             </p>
-            <p className="card__legenda">O avanço aparece quando as etapas forem cadastradas.</p>
+            <p className="card__legenda">{T.progressEmpty}</p>
             <Link className="card__link" href={`/obras/${obra.id}/avanco`}>
-              Cadastrar etapas
+              {T.addStages}
             </Link>
           </section>
         ) : (
-          <Link className="card" href={`/obras/${obra.id}/avanco`} aria-label={`Avanço da obra, ${avanco}%`}>
-            <p className="card__rotulo">Avanço da obra</p>
+          <Link className="card" href={`/obras/${obra.id}/avanco`} aria-label={T.progressLink(avanco)}>
+            <p className="card__rotulo">{T.progress}</p>
             <p className="card__numero">{avanco}%</p>
             <span className="progresso" aria-hidden="true">
               <span className="progresso__barra" style={{ width: `${avanco}%` }} />
@@ -98,29 +97,29 @@ export default async function InicioDaObra({
           </Link>
         )}
 
-        <section className="card" aria-label="Total gasto">
+        <section className="card" aria-label={T.totalSpent}>
           <div className="card__topo">
-            <p className="card__rotulo">Total gasto</p>
-            {gasto.acimaDoPrevisto && <span className="etiqueta etiqueta--alerta">Acima do previsto</span>}
+            <p className="card__rotulo">{T.totalSpent}</p>
+            {gasto.acimaDoPrevisto && <span className="etiqueta etiqueta--alerta">{T.overExpected}</span>}
           </div>
           <p className={`card__numero${numeroLongo(gasto.numero) ? ' card__numero--longo' : ''}`}>
-            <span className="card__cifrao">R$</span>
+            <span className="card__cifrao">{T.currency}</span>
             {gasto.numero}
           </p>
           <p className="card__legenda">{gasto.legenda}</p>
         </section>
 
-        <section className="card card--destaque" aria-label="Saldo">
+        <section className="card card--destaque" aria-label={T.balance}>
           <div className="card__topo">
-            <p className="card__rotulo">Saldo</p>
-            {caixa.negativo && <span className="etiqueta">Negativo</span>}
+            <p className="card__rotulo">{T.balance}</p>
+            {caixa.negativo && <span className="etiqueta">{T.negative}</span>}
           </div>
           <p
             className={`card__numero${numeroLongo(caixa.numero) ? ' card__numero--longo' : ''}`}
             aria-label={caixa.rotuloAcessivel}
           >
             {caixa.negativo && '−'}
-            <span className="card__cifrao">R$</span>
+            <span className="card__cifrao">{T.currency}</span>
             {caixa.numero}
           </p>
           <p className="card__legenda">{caixa.legenda}</p>
@@ -128,7 +127,7 @@ export default async function InicioDaObra({
 
         <Link className="card__link" href={`/obras/${obra.id}/fotos`}>
           <IconeCamera />
-          {fotos === 0 ? 'Fotos da obra' : `Todas as fotos · ${fotos}`}
+          {fotos === 0 ? T.photos : T.allPhotos(fotos)}
         </Link>
       </div>
     </main>

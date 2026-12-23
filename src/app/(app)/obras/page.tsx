@@ -9,6 +9,7 @@ import { ListaDePrimeirosPassos } from '../primeiros-passos/list';
 import { rotasDosPassos } from '../primeiros-passos/routes';
 import { SairDaConta } from '../sign-out-button';
 import { FormularioDeObra } from './project-form';
+import { projects as T } from '@/i18n/pt-BR/projects';
 
 // /obras: com obra ativa, vai direto para ela. Sem nenhuma obra ainda (o
 // primeiro login), abre as boas-vindas com os primeiros passos (#77, board
@@ -44,7 +45,7 @@ export default async function PaginaObras({
       <main>
         <header className="cabecalho-tela cabecalho-tela--com-acao">
           <div className="cabecalho-tela__texto">
-            <h1>Olá!</h1>
+            <h1>{T.welcome.title}</h1>
           </div>
           <SairDaConta formato="cabecalho" />
         </header>

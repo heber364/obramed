@@ -8,6 +8,10 @@ import { buscarObraAtiva } from '../find-project';
 import { SairDaConta } from '../../../sign-out-button';
 import { ArquivarObra } from './archive-project';
 import { reabrirPrimeirosPassos } from '../../../primeiros-passos/actions';
+import { firstSteps } from '@/i18n/pt-BR/first-steps';
+import { projects } from '@/i18n/pt-BR/projects';
+
+const T = projects.data;
 
 export default async function DadosDaObra({
   params,
@@ -26,11 +30,11 @@ export default async function DadosDaObra({
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label="Voltar para o início">
+        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label={T.backToHome}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Dados da obra</h1>
+          <h1>{T.title}</h1>
         </div>
       </header>
       {soConsulta && <FaixaSoConsulta />}
@@ -39,46 +43,46 @@ export default async function DadosDaObra({
         {salvos === '1' && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>Dados da obra salvos.</p>
+            <p>{T.saved}</p>
           </div>
         )}
 
         <dl className="dados">
           <div>
-            <dt>Nome</dt>
+            <dt>{T.name}</dt>
             <dd>{obra.nome}</dd>
           </div>
           <div>
-            <dt>Endereço</dt>
-            <dd>{obra.endereco ?? 'Não informado'}</dd>
+            <dt>{T.address}</dt>
+            <dd>{obra.endereco ?? T.notInformed}</dd>
           </div>
           <div>
-            <dt>Início</dt>
-            <dd>{obra.inicio ? formatarData(obra.inicio) : 'Não informado'}</dd>
+            <dt>{T.start}</dt>
+            <dd>{obra.inicio ? formatarData(obra.inicio) : T.notInformed}</dd>
           </div>
           <div>
-            <dt>Valor previsto</dt>
+            <dt>{T.expectedValue}</dt>
             <dd>
-              {obra.valorPrevistoCentavos
-                ? `R$ ${formatarReais(obra.valorPrevistoCentavos)}`
-                : 'Não informado'}
+              {obra.valorPrevistoCentavos ? `R$ ${formatarReais(obra.valorPrevistoCentavos)}` : T.notInformed}
             </dd>
           </div>
           <div>
-            <dt>Criada por</dt>
-            <dd>{obra.criadaPorNome ? `${obra.criadaPorNome}, em ${criadaEm}` : `Em ${criadaEm}`}</dd>
+            <dt>{T.createdBy}</dt>
+            <dd>
+              {obra.criadaPorNome ? T.createdByOn(obra.criadaPorNome, criadaEm) : T.createdOn(criadaEm)}
+            </dd>
           </div>
         </dl>
 
         <Link className="card__link" href={`/obras/${obra.id}/link-do-dono`}>
           <IconeCompartilhar />
-          Link do dono
+          {T.ownerLink}
         </Link>
 
         <form action={reabrirPrimeirosPassos}>
           <input type="hidden" name="obraId" value={obra.id} />
           <button type="submit" className="card__link botao-texto">
-            Primeiros passos
+            {firstSteps.title}
           </button>
         </form>
 
@@ -87,24 +91,21 @@ export default async function DadosDaObra({
           className="botao botao--secundario"
           href={`/obras/${obra.id}/dados/editar`}
         >
-          Editar dados
+          {T.editData}
         </LinkDeEditar>
 
         <section className="secao" aria-labelledby="conta-titulo">
-          <h2 id="conta-titulo">Sua conta</h2>
+          <h2 id="conta-titulo">{T.account}</h2>
           <Link className="botao botao--secundario" href={ROTA_DO_PLANO}>
-            Meu plano
+            {T.myPlan}
           </Link>
-          <p>Para entrar com outro login ou deixar o aparelho com outra pessoa.</p>
+          <p>{T.accountHelp}</p>
           <SairDaConta />
         </section>
 
         <section className="zona-perigo" aria-labelledby="arquivar-titulo">
-          <h2 id="arquivar-titulo">Arquivar obra</h2>
-          <p>
-            Use quando a obra terminar. Ela sai da tela inicial e o link do dono deixa de abrir. Nada é
-            apagado.
-          </p>
+          <h2 id="arquivar-titulo">{T.archiveTitle}</h2>
+          <p>{T.archiveHelp}</p>
           <ArquivarObra obraId={obra.id} nome={obra.nome} />
         </section>
       </div>

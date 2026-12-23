@@ -10,6 +10,7 @@ import type { CampoDaObra } from './validation';
 import { SairDaConta } from '../sign-out-button';
 import { ConviteDoPro } from '@/app/plans/pro-invite';
 import { CONVITES } from '@/app/plans/helpers';
+import { projects as T } from '@/i18n/pt-BR/projects';
 
 type Valores = Record<CampoDaObra, string>;
 
@@ -43,18 +44,18 @@ export type PropsDoFormulario =
 
 const TEXTOS = {
   criar: {
-    titulo: 'Nova obra',
-    sub: 'Leva menos de um minuto.',
-    botao: 'Criar obra',
-    enviando: 'Criando obra…',
-    falha: 'Não deu para criar a obra',
+    titulo: T.form.create.title,
+    sub: T.form.create.sub,
+    botao: T.form.create.submit,
+    enviando: T.form.create.submitting,
+    falha: T.form.create.failureTitle,
   },
   editar: {
-    titulo: 'Editar obra',
+    titulo: T.form.edit.title,
     sub: null,
-    botao: 'Salvar alterações',
-    enviando: 'Salvando…',
-    falha: 'Não deu para salvar as alterações',
+    botao: T.form.edit.submit,
+    enviando: T.form.edit.submitting,
+    falha: T.form.edit.failureTitle,
   },
 } as const;
 
@@ -134,12 +135,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         {props.modo === 'editar' && (
-          <button
-            type="button"
-            className="botao-icone"
-            aria-label="Voltar para os dados da obra"
-            onClick={voltar}
-          >
+          <button type="button" className="botao-icone" aria-label={T.form.backToData} onClick={voltar}>
             <IconeVoltar />
           </button>
         )}
@@ -154,7 +150,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
         {props.modo === 'criar' && props.avisoArquivada && !estado.tentativa && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>Obra arquivada. Os dados continuam guardados.</p>
+            <p>{T.form.archivedNotice}</p>
           </div>
         )}
         {estado.erro && !limite && (
@@ -168,7 +164,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
             <IconeErro />
             <div>
               <p className="aviso__titulo">{textos.falha}</p>
-              <p>Confira a internet e tente de novo. O que você digitou continua aqui.</p>
+              <p>{T.form.failureBody}</p>
             </div>
           </div>
         )}
@@ -194,39 +190,39 @@ export function FormularioDeObra(props: PropsDoFormulario) {
           <fieldset className="pilha" disabled={enviando}>
             <div className="campo">
               <label className="campo__rotulo" htmlFor="obra-nome">
-                Nome da obra
+                {T.form.nameLabel}
               </label>
               <input
                 {...campo('nome')}
                 className="campo__entrada"
                 maxLength={200}
-                placeholder="Ex.: Casa Rua das Acácias"
+                placeholder={T.form.namePlaceholder}
                 autoComplete="off"
               />
               <span id="obra-nome-ajuda" className="campo__ajuda">
-                Como vocês chamam a obra no dia a dia.
+                {T.form.nameHelp}
               </span>
               {erroDoCampo('nome')}
             </div>
 
             <div className="campo">
               <label className="campo__rotulo" htmlFor="obra-inicio">
-                Início da obra
+                {T.form.startLabel}
               </label>
               <input {...campo('inicio')} className="campo__entrada" type="date" />
               <span id="obra-inicio-ajuda" className="campo__ajuda">
-                Hoje vem marcado. Pode ser uma data passada.
+                {T.form.startHelp}
               </span>
               {erroDoCampo('inicio')}
             </div>
 
             <div className="separador">
-              <span className="card__rotulo">Opcional · dá para preencher depois</span>
+              <span className="card__rotulo">{T.form.optionalDivider}</span>
             </div>
 
             <div className="campo">
               <label className="campo__rotulo" htmlFor="obra-endereco">
-                Endereço
+                {T.form.addressLabel}
               </label>
               <input
                 {...campo('endereco')}
@@ -239,7 +235,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
 
             <div className="campo">
               <label className="campo__rotulo" htmlFor="obra-valorPrevisto">
-                Valor previsto (R$)
+                {T.form.expectedValueLabel}
               </label>
               <input
                 {...campo('valorPrevisto')}
@@ -249,7 +245,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
                 onBlur={formatarValorAoSair}
               />
               <span id="obra-valorPrevisto-ajuda" className="campo__ajuda">
-                Para comparar com o total gasto.
+                {T.form.expectedValueHelp}
               </span>
               {erroDoCampo('valorPrevisto')}
             </div>
@@ -258,7 +254,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
           <div className="barra-acoes">
             {limite ? (
               <Link className="botao botao--secundario" href="/obras">
-                Ver as obras
+                {T.form.seeProjects}
               </Link>
             ) : (
               <button type="submit" className="botao" disabled={enviando} aria-busy={enviando || undefined}>
@@ -274,7 +270,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
           motivo="obras"
           testeUsado={props.plano.testeUsado}
           podeAssinar={props.plano.podeAssinar}
-          secundario={{ rotulo: 'Arquivar uma obra', href: '/obras' }}
+          secundario={{ rotulo: T.form.archiveOne, href: '/obras' }}
           onFechar={() => setConviteFechadoNa(estado.tentativa)}
         />
       )}
@@ -282,14 +278,14 @@ export function FormularioDeObra(props: PropsDoFormulario) {
       {props.modo === 'editar' && (
         <dialog ref={descartarRef} className="dialogo" aria-labelledby="descartar-titulo">
           <div className="pilha">
-            <h2 id="descartar-titulo">Descartar as alterações?</h2>
-            <p>O que você mudou nesta tela não fica salvo.</p>
+            <h2 id="descartar-titulo">{T.form.discardTitle}</h2>
+            <p>{T.form.discardBody}</p>
             <button
               type="button"
               className="botao botao--perigo"
               onClick={() => router.push(`/obras/${props.obraId}/dados`)}
             >
-              Descartar
+              {T.form.discard}
             </button>
             <button
               type="button"
@@ -297,7 +293,7 @@ export function FormularioDeObra(props: PropsDoFormulario) {
               className="botao botao--secundario"
               onClick={() => descartarRef.current?.close()}
             >
-              Continuar editando
+              {T.form.keepEditing}
             </button>
           </div>
         </dialog>

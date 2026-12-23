@@ -12,7 +12,7 @@ const redirecionou = vi.fn((destino: string) => {
 vi.mock('next/navigation', () => ({ permanentRedirect: redirecionou }));
 
 const { default: DinheiroVirouFinanceiro } =
-  await import('@/app/(app)/obras/[id]/dinheiro/[[...resto]]/page');
+  await import('@/app/(app)/obras/[id]/dinheiro/[[...caminho]]/page');
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 const LANCAMENTO = '22222222-2222-4222-8222-222222222222';
@@ -21,7 +21,7 @@ const PASTA = path.resolve(import.meta.dirname, '..', '..', 'src', 'app', '(app)
 async function destinoDe(resto: string[] | undefined, busca: Record<string, string | string[]> = {}) {
   await expect(
     DinheiroVirouFinanceiro({
-      params: Promise.resolve({ id: OBRA, resto }),
+      params: Promise.resolve({ id: OBRA, caminho: resto }),
       searchParams: Promise.resolve(busca),
     }),
   ).rejects.toThrow(/^redirect:/);
@@ -61,7 +61,7 @@ describe('rotas do Financeiro', () => {
     expect(existsSync(path.join(PASTA, 'financeiro', 'page.tsx'))).toBe(true);
     expect(existsSync(path.join(PASTA, 'financeiro', '[lancamentoId]', 'editar', 'page.tsx'))).toBe(true);
     expect(readdirSync(path.join(PASTA, 'dinheiro')).sort()).toEqual([
-      '[[...resto]]',
+      '[[...caminho]]',
       'caminho-no-financeiro.ts',
     ]);
   });
@@ -79,5 +79,22 @@ describe('rotas do Financeiro', () => {
       .filter((a) => /obras\/[^'"`\s]*\/dinheiro\b/.test(readFileSync(a, 'utf8')))
       .map((a) => path.relative(src, a));
     expect(comLinkVelho).toEqual([]);
+  });
+
+  // #144: o espaço @folha tem um [...resto]. Com o mesmo nome do [[...resto]] de
+  // /dinheiro, o Next entregava o valor da folha (["dinheiro"]) à página, e
+  // /obras/<id>/dinheiro ia para /financeiro/dinheiro ("Lançamento não
+  // encontrado"). Rotas em paralelo não podem repetir o nome do parâmetro.
+  it('nenhum parâmetro "pega-tudo" repete o nome dentro da obra', () => {
+    function pastas(pasta: string): string[] {
+      return readdirSync(pasta, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .flatMap((e) => [path.join(pasta, e.name), ...pastas(path.join(pasta, e.name))]);
+    }
+    const nomes = pastas(PASTA)
+      .map((p) => path.basename(p).match(/^\[\[?\.\.\.(.+?)\]\]?$/)?.[1])
+      .filter((n): n is string => n !== undefined);
+    expect(nomes.length).toBeGreaterThan(1);
+    expect(new Set(nomes).size).toBe(nomes.length);
   });
 });

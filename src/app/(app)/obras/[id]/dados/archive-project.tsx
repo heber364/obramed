@@ -4,6 +4,9 @@ import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useRef } from 'react';
 import { IconeErro } from '@/app/icons';
 import { arquivarObra, type EstadoDaObra } from '../../actions';
+import { projects } from '@/i18n/pt-BR/projects';
+
+const T = projects.archive;
 
 interface Estado extends EstadoDaObra {
   falha?: boolean;
@@ -36,21 +39,21 @@ export function ArquivarObra({ obraId, nome }: { obraId: string; nome: string })
   return (
     <>
       <button type="button" className="botao botao--perigo" onClick={abrir}>
-        Arquivar obra
+        {T.open}
       </button>
 
       <dialog ref={dialogoRef} className="dialogo" aria-labelledby="dialogo-arquivar-titulo">
         <form action={enviar} className="pilha">
           <input type="hidden" name="id" value={obraId} />
-          <h2 id="dialogo-arquivar-titulo">Arquivar esta obra?</h2>
-          <p>A {nome} sai da tela inicial e o link do dono da obra para de abrir.</p>
+          <h2 id="dialogo-arquivar-titulo">{T.dialogTitle}</h2>
+          <p>{T.dialogBody(nome)}</p>
           <p>
-            <strong>Lançamentos, diário e fotos continuam guardados.</strong>
+            <strong>{T.dialogKept}</strong>
           </p>
           {estado.falha && (
             <div className="aviso aviso--erro" role="alert">
               <IconeErro />
-              <p>Não deu para arquivar. Tente de novo.</p>
+              <p>{T.failure}</p>
             </div>
           )}
           <button
@@ -59,7 +62,7 @@ export function ArquivarObra({ obraId, nome }: { obraId: string; nome: string })
             disabled={arquivando}
             aria-busy={arquivando || undefined}
           >
-            {arquivando ? 'Arquivando…' : 'Arquivar obra'}
+            {arquivando ? T.submitting : T.submit}
           </button>
           <button
             ref={cancelarRef}
@@ -68,7 +71,7 @@ export function ArquivarObra({ obraId, nome }: { obraId: string; nome: string })
             disabled={arquivando}
             onClick={() => dialogoRef.current?.close()}
           >
-            Cancelar
+            {T.cancel}
           </button>
         </form>
       </dialog>

@@ -2,7 +2,7 @@ import { exigirObraEditavel } from '@/app/plans/read-only';
 import { hojeEmSaoPaulo } from '@/lib/dates';
 import { carregarFormularioDoDia } from '../load';
 import { FormularioDoDia } from '../day-form';
-import { diaDaLinha } from '../texts';
+import { diaDaLinha } from '../diary-helpers';
 
 /** Atalho da tela inicial: o dia de hoje, novo ou já preenchido para editar. */
 export default async function DiaDeHoje({ params }: { params: Promise<{ id: string }> }) {

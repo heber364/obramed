@@ -1,10 +1,11 @@
 import PDFDocument from 'pdfkit';
 import { coresDoPdf as cor } from '@/app/theme';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import type { DiaNoPdf, DiarioEmPdf, FotoParaOPdf } from '@/domain/rules/diary-pdf';
 import { rotuloDoClima } from '@/domain/rules/diary';
 import { rotuloCurtoDoDia } from '@/lib/dates';
 import { paraWinAnsi, type PdfGerado } from '../../relatorio/financial-pdf';
-import { diasRegistrados } from './texts';
+import { diasRegistrados } from './pdf-helpers';
 
 export { diasRegistrados };
 
@@ -39,7 +40,7 @@ type Doc = PDFKit.PDFDocument;
 
 /** "Sol · 6 na obra", "Chuva · ninguém na obra". */
 export function resumoDoDia(dia: Pick<DiaNoPdf, 'clima' | 'equipe'>): string {
-  const gente = dia.equipe === 0 ? 'ninguém na obra' : `${dia.equipe} na obra`;
+  const gente = dia.equipe === 0 ? T.pdf.document.nobodyOnSite : T.pdf.document.onSite(dia.equipe);
   return `${rotuloDoClima(dia.clima)} · ${gente}`;
 }
 
@@ -54,21 +55,22 @@ function cabecalho(doc: Doc, d: DiarioEmPdf): void {
     .text('OBRAMED', MARGEM, 10, { lineBreak: false, characterSpacing: 1 });
 
   doc.y = altura + 4.5 + 22;
-  doc.fillColor(cor.texto).font(NEGRITO).fontSize(20).text('Diário de obra', MARGEM);
+  doc.fillColor(cor.texto).font(NEGRITO).fontSize(20).text(T.pdf.document.title, MARGEM);
   doc.moveDown(0.2);
   doc.font(NEGRITO).fontSize(14).text(paraWinAnsi(d.obra), { width: LARGURA_UTIL });
   doc.moveDown(0.2);
   doc.fillColor(cor.textoSuave).font(FONTE).fontSize(12);
-  doc.text(`Período: ${d.periodo.rotulo} · ${diasRegistrados(d.dias.length)}`);
-  doc.text(`Gerado em ${d.geradoEm}`);
+  doc.text(T.pdf.document.period(d.periodo.rotulo, diasRegistrados(d.dias.length)));
+  doc.text(T.pdf.document.generatedAt(d.geradoEm));
   doc.moveDown(1);
 }
 
 function linhasDoCorpo(dia: DiaNoPdf): { rotulo?: string; texto: string }[] {
   const linhas: { rotulo?: string; texto: string }[] = [];
-  if (dia.linhaDaEquipe) linhas.push({ rotulo: 'Equipe: ', texto: paraWinAnsi(dia.linhaDaEquipe) });
+  if (dia.linhaDaEquipe)
+    linhas.push({ rotulo: `${T.pdf.document.crewLabel} `, texto: paraWinAnsi(dia.linhaDaEquipe) });
   if (dia.servicos.trim()) linhas.push({ texto: paraWinAnsi(dia.servicos.trim()) });
-  if (linhas.length === 0 && dia.fotos.length === 0) linhas.push({ texto: 'Sem anotações neste dia.' });
+  if (linhas.length === 0 && dia.fotos.length === 0) linhas.push({ texto: T.pdf.document.noNotes });
   return linhas;
 }
 
@@ -136,7 +138,7 @@ function blocoDoDia(doc: Doc, dia: DiaNoPdf, fotos: ReadonlyMap<string, FotoPara
           .fillColor(cor.textoSuave)
           .font(FONTE)
           .fontSize(9)
-          .text('Foto indisponível', x, cursor + ALTURA_DA_FOTO / 2 - 5, {
+          .text(T.pdf.document.photoUnavailable, x, cursor + ALTURA_DA_FOTO / 2 - 5, {
             width: LARGURA_DA_FOTO,
             align: 'center',
             lineBreak: false,
@@ -164,11 +166,11 @@ function rodapes(doc: Doc): void {
     doc.page.margins.bottom = 0;
     const y = ALTURA_A4 - MARGEM - 10;
     doc.fillColor(cor.textoSuave).font(FONTE).fontSize(9);
-    doc.text('Documento só para leitura. Não tem valores nem lançamentos.', MARGEM, y, {
+    doc.text(T.pdf.document.readOnly, MARGEM, y, {
       width: LARGURA_UTIL - 130,
       lineBreak: false,
     });
-    doc.text(`Página ${i - start + 1} de ${count} · OBRAMED`, MARGEM + LARGURA_UTIL - 130, y, {
+    doc.text(T.pdf.document.page(i - start + 1, count), MARGEM + LARGURA_UTIL - 130, y, {
       width: 130,
       align: 'right',
       lineBreak: false,
@@ -188,7 +190,7 @@ export function gerarPdfDoDiario(
     bufferPages: true,
     compress: opcoes.comprimir ?? true,
     info: {
-      Title: paraWinAnsi(`Diário de obra · ${d.obra} · ${d.periodo.rotulo}`),
+      Title: paraWinAnsi(T.pdf.document.metadataTitle(d.obra, d.periodo.rotulo)),
       Producer: 'OBRAMED',
       Creator: 'OBRAMED',
     },
@@ -202,11 +204,7 @@ export function gerarPdfDoDiario(
 
   cabecalho(doc, d);
   if (d.dias.length === 0) {
-    doc
-      .fillColor(cor.textoSuave)
-      .font(FONTE)
-      .fontSize(12)
-      .text('Nenhum dia registrado neste período.', MARGEM);
+    doc.fillColor(cor.textoSuave).font(FONTE).fontSize(12).text(T.pdf.document.noDays, MARGEM);
   }
   for (const dia of d.dias) blocoDoDia(doc, dia, fotos);
   const paginas = doc.bufferedPageRange().count;

@@ -7,11 +7,14 @@ import { planoDaTela } from '@/app/plans/load';
 import { FOTOS_POR_DIA_NO_PDF } from '@/domain/rules/diary-pdf';
 import { contarOpcoesDoPdf } from '@/domain/rules/pdf-options';
 import { dados } from '@/infra/data';
+import { dailyLog } from '@/i18n/pt-BR/daily-log';
 import { ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
 import { FormularioDoPdf, type OpcaoPronta } from './pdf-form';
-import { detalheDaOpcao, TEXTOS_DA_TELA_DO_PDF as T } from './texts';
+import { detalheDaOpcao } from './pdf-helpers';
 
-export const metadata = { title: 'PDF do diário · OBRAMED' };
+const T = dailyLog.pdf.screen;
+
+export const metadata = { title: dailyLog.pdf.metadataTitle };
 
 // Tela "PDF do diário" (#74, D2-pdf-periodo e D2-pdf-pronto). Só do Pro; a
 // rota do arquivo também recusa o Grátis, mesmo chamada direto.
@@ -52,11 +55,11 @@ export default async function TelaDoPdfDoDiario({
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={voltar} aria-label="Voltar">
+        <Link className="botao-icone" href={voltar} aria-label={dailyLog.pdf.back}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{T.titulo}</h1>
+          <h1>{T.title}</h1>
           <p className="cabecalho-tela__sub">{obra.nome}</p>
         </div>
       </header>
@@ -69,17 +72,17 @@ export default async function TelaDoPdfDoDiario({
             <span className="vazio__icone">
               <IconeRelatorio />
             </span>
-            <p>{T.soPro}</p>
+            <p>{T.proOnly}</p>
           </div>
           <BotaoDoPro
             motivo="pdf"
-            rotulo={T.titulo}
+            rotulo={T.title}
             icone={<IconeRelatorio />}
             testeUsado={plano.testeUsado}
             podeAssinar={plano.podeAssinar}
           />
           <Link className="botao botao--secundario" href={`/obras/${obra.id}/link-do-dono`}>
-            Link do dono da obra
+            {dailyLog.pdf.ownerLink}
           </Link>
         </div>
       )}

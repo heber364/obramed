@@ -6,6 +6,7 @@ import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 
 import { IconeAlerta, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
 import type { Clima } from '@/domain/entities';
 import { CLIMAS, SERVICOS_MAXIMO } from '@/domain/rules/diary';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { diaEMes } from '@/lib/dates';
 import { diaTemRegistro, photosOfDate, salvarDia, type EstadoDoDia } from './actions';
 import { CampoDaData } from './date-field';
@@ -14,15 +15,13 @@ import type { EquipeDoFormulario } from './load';
 import { FotosDoDia, serverPhotosForDate } from './day-photos';
 import { IconeDoClima } from './weather-icon';
 import { QuemVeioHoje } from './who-came-today';
-import { avisoDeLetras, climaPelaTecla, contagemDeLetras, type DiaDaLinha } from './texts';
+import { avisoDeLetras, climaPelaTecla, contagemDeLetras, type DiaDaLinha } from './diary-helpers';
 
 interface Estado extends EstadoDoDia {
   /** Não chegou ao servidor ou o servidor falhou. O que foi digitado continua. */
   falha?: boolean;
   tentativa: number;
 }
-
-const FALHA = 'Não deu para salvar. Nada se perdeu. Tente de novo.';
 
 /**
  * Formulário do dia (#14). Sem `edicao`, registra um dia novo; com ela, edita
@@ -123,21 +122,21 @@ export function FormularioDoDia({
 
   const diaOcupado = (ocupado ?? estado.diaJaRegistrado) === data && data !== edicao?.data ? data : undefined;
   const erros = estado.erros ?? {};
-  const erroGeral = estado.falha ? FALHA : diaOcupado ? undefined : estado.erro;
+  const erroGeral = estado.falha ? T.saveFailedTryAgain : diaOcupado ? undefined : estado.erro;
   const voltarPara = edicao ? `/obras/${obraId}/diario/${edicao.data}` : `/obras/${obraId}/diario`;
   const climaEscolhido = CLIMAS.findIndex((c) => c.valor === clima);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={voltarPara} aria-label="Voltar sem salvar">
+        <Link className="botao-icone" href={voltarPara} aria-label={T.form.backWithoutSaving}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{edicao ? 'Editar o dia' : 'Diário'}</h1>
+          <h1>{edicao ? T.form.editTitle : T.title}</h1>
           <p className="cabecalho-tela__sub">{obraNome}</p>
         </div>
-        <Link className="botao-icone" href={voltarPara} aria-label="Fechar sem salvar">
+        <Link className="botao-icone" href={voltarPara} aria-label={T.form.closeWithoutSaving}>
           <IconeFechar />
         </Link>
       </header>
@@ -155,7 +154,7 @@ export function FormularioDoDia({
         <input type="hidden" name="clima" value={clima ?? ''} />
 
         <fieldset className="pilha" disabled={enviando}>
-          <legend className="so-leitor">Dia do diário</legend>
+          <legend className="so-leitor">{T.form.legend}</legend>
 
           <CampoDaData
             data={data}
@@ -169,9 +168,9 @@ export function FormularioDoDia({
             <div className="aviso aviso--alerta" role="alert">
               <IconeAlerta />
               <div className="pilha pilha--estreita">
-                <p>{diaEMes(diaOcupado)} já tem registro. Cada dia tem um só. Abra para editar.</p>
+                <p>{T.dayTaken(diaEMes(diaOcupado))}</p>
                 <Link className="botao botao--secundario" href={`/obras/${obraId}/diario/${diaOcupado}`}>
-                  Abrir {diaEMes(diaOcupado)}
+                  {T.form.openDay(diaEMes(diaOcupado))}
                 </Link>
               </div>
             </div>
@@ -179,7 +178,7 @@ export function FormularioDoDia({
 
           <div className="campo">
             <p className="campo__rotulo" id="dia-clima-rotulo">
-              Clima
+              {T.weather}
             </p>
             <div
               className={`clima${erros.clima ? ' clima--erro' : ''}`}
@@ -230,7 +229,7 @@ export function FormularioDoDia({
           <div className="campo">
             <div className="campo__topo">
               <label className="campo__rotulo" htmlFor="dia-servicos">
-                O que foi feito
+                {T.whatWasDone}
               </label>
               <span className="campo__ajuda" aria-hidden="true">
                 {contagemDeLetras(servicos)}
@@ -243,7 +242,7 @@ export function FormularioDoDia({
               className="campo__entrada"
               rows={3}
               maxLength={SERVICOS_MAXIMO}
-              placeholder="Ex.: concretagem da laje do 2º andar"
+              placeholder={T.form.servicesPlaceholder}
               value={servicos}
               aria-required="true"
               aria-invalid={erros.servicos ? true : undefined}
@@ -282,12 +281,12 @@ export function FormularioDoDia({
             aria-busy={enviando || undefined}
           >
             {enviando
-              ? 'Salvando…'
+              ? T.form.saving
               : fotoSubindo
-                ? 'Enviando fotos…'
+                ? T.form.uploadingPhotos
                 : estado.falha
-                  ? 'Tentar de novo'
-                  : 'Salvar o dia'}
+                  ? T.retry
+                  : T.form.save}
           </button>
         </div>
       </form>

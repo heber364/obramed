@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 
 // O que a tela manda para a rota do PDF do diário, pela URL (#74). As datas
 // são conferidas de novo em resolverPeriodoDoPdf (dia que não existe, início
@@ -20,9 +21,9 @@ export const pedidoDoPdfDoDiario = z.object({
 export type PedidoDoPdfDoDiario = z.infer<typeof pedidoDoPdfDoDiario>;
 
 export const MENSAGENS_DO_PDF = {
-  periodoInvalido: 'Confira as datas do período.',
-  periodoInvertido: 'A data de início precisa vir antes da data de fim.',
-  periodoLongo: 'O PDF vai até 31 dias. Escolha um período menor.',
-  soPro: 'O PDF do diário é do plano Pro. No plano grátis, mande o link do dono.',
-  semObra: 'Essa obra não está mais aqui.',
+  periodoInvalido: T.pdf.errors.invalidPeriod,
+  periodoInvertido: T.pdf.errors.invertedPeriod,
+  periodoLongo: T.pdf.errors.periodTooLong,
+  soPro: T.pdf.errors.proOnly,
+  semObra: T.pdf.errors.noProject,
 } as const;

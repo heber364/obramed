@@ -12,6 +12,7 @@ const CATALOG = path.join(ROOT, 'src', 'i18n', 'pt-BR');
 const MIGRATED = [
   'src/app/(app)/primeiros-passos',
   'src/app/(app)/obras/[id]/avanco',
+  'src/app/(app)/obras/[id]/diario',
   'src/app/(app)/obras/[id]/link-do-dono',
   'src/app/(app)/plano',
   'src/app/plans',

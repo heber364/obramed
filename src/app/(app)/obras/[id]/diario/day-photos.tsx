@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { IconeCamera, IconeErro, IconeGaleria } from '@/app/icons';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { criarFilaDeEnvio, type RetratoDaFila } from '../fotos/upload-queue';
 import { reduzirFoto } from '../fotos/shrink';
 import { subirPara } from '../fotos/upload';
@@ -150,7 +151,7 @@ export function FotosDoDia({
     <div className="campo">
       <div className="campo__topo">
         <p className="campo__rotulo" id="dia-fotos-rotulo">
-          Fotos do dia
+          {T.photos.label}
         </p>
         <span className="campo__ajuda">{contagemDoDia(lista.length + envio.itens.length)}</span>
       </div>
@@ -167,7 +168,7 @@ export function FotosDoDia({
               {textoDasFalhas(falhas.length)} {falhas[0]?.erro}
             </p>
             <button type="button" className="botao botao--secundario" onClick={() => fila.tentarDeNovo()}>
-              Tentar
+              {T.photos.retry}
             </button>
           </div>
         </div>
@@ -191,7 +192,7 @@ export function FotosDoDia({
               className="botao botao--secundario"
               onClick={() => fila.esquecerRecusadas()}
             >
-              Entendi
+              {T.photos.understood}
             </button>
           </div>
         </div>
@@ -219,7 +220,7 @@ export function FotosDoDia({
           <li key={`envio-${item.uid}`}>
             <span className={`foto-miniatura${item.estado === 'falhou' ? ' foto-miniatura--falhou' : ''}`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), sem otimização */}
-              <img src={item.previa} alt={`Foto escolhida ${item.nome}`} />
+              <img src={item.previa} alt={T.photos.chosen(item.nome)} />
               <span className="foto-miniatura__estado">
                 {item.estado === 'falhou' && <IconeErro />}
                 {faixaDoItem(item)}
@@ -237,7 +238,7 @@ export function FotosDoDia({
             <li>
               <button type="button" className="foto-acrescentar" onClick={() => camera.current?.click()}>
                 <IconeCamera />
-                Tirar foto
+                {T.photos.takePhoto}
               </button>
             </li>
             <li>
@@ -247,18 +248,14 @@ export function FotosDoDia({
                 onClick={() => galeria.current?.click()}
               >
                 <IconeGaleria />
-                Galeria
+                {T.photos.gallery}
               </button>
             </li>
           </>
         )}
       </ul>
 
-      <p className="campo__ajuda">
-        {vagas > 0
-          ? 'Toque numa foto para ver ou apagar.'
-          : `${DIA_CHEIO} Mais fotos vão pela galeria da obra.`}
-      </p>
+      <p className="campo__ajuda">{vagas > 0 ? T.photos.tapToView : T.photos.dayFull(DIA_CHEIO)}</p>
 
       <input
         ref={camera}

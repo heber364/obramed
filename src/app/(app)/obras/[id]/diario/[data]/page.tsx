@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icons';
 import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { diaEMes, rotuloCurtoDoDia } from '@/lib/dates';
 import { carregarDiaAberto } from '../load';
 import { CompartilharODiario } from '../share-diary';
 import { FotosDoDiaAberto } from '../day-photos-open';
 import { IconeDoClima } from '../weather-icon';
-import { rodapeDoDia, semCadastro } from '../texts';
+import { rodapeDoDia, semCadastro } from '../diary-helpers';
 
 export default async function DiaDoDiario({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;
@@ -18,7 +19,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}/diario`} aria-label="Voltar para o diário">
+        <Link className="botao-icone" href={`/obras/${obra.id}/diario`} aria-label={T.day.backToDiary}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
@@ -36,15 +37,15 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
 
       <div className="pilha">
         <div className="dia-resumo">
-          <section className="card" aria-label="Clima">
-            <p className="card__rotulo">Clima</p>
+          <section className="card" aria-label={T.weather}>
+            <p className="card__rotulo">{T.weather}</p>
             <p className="dia-resumo__valor">
               <IconeDoClima clima={registro.clima} />
               {rotuloDoClima(registro.clima)}
             </p>
           </section>
-          <section className="card" aria-label="Equipe">
-            <p className="card__rotulo">Equipe</p>
+          <section className="card" aria-label={T.crew}>
+            <p className="card__rotulo">{T.crew}</p>
             <p className="dia-resumo__valor">
               <IconeEquipe />
               {textoDaEquipe(registro.equipe)}
@@ -55,7 +56,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
         {quem.length > 0 && (
           <section className="pilha pilha--estreita" aria-labelledby="dia-quem">
             <h2 id="dia-quem" className="grupo-dia__titulo">
-              Quem esteve na obra
+              {T.day.whoWasOnSite}
             </h2>
             <ul className="quem-esteve">
               {quem.map((p, i) => (
@@ -67,7 +68,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
               {avulsos > 0 && (
                 <li>
                   <strong>{semCadastro(avulsos)}</strong>
-                  <span>{avulsos === 1 ? 'avulso' : 'avulsos'}</span>
+                  <span>{T.day.casualWorker(avulsos)}</span>
                 </li>
               )}
             </ul>
@@ -78,7 +79,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
 
         <section className="pilha pilha--estreita" aria-labelledby="dia-feito">
           <h2 id="dia-feito" className="grupo-dia__titulo">
-            O que foi feito
+            {T.whatWasDone}
           </h2>
           <p className="texto-do-dia">{registro.servicos}</p>
         </section>
@@ -92,7 +93,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
             href={`/obras/${obra.id}/diario/${registro.data}/editar`}
           >
             <IconeEditar />
-            Editar este dia
+            {T.day.edit}
           </LinkDeEditar>
         </div>
       </div>

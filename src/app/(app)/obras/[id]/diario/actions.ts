@@ -8,10 +8,11 @@ import { editarNoDiario, linhaDoTempo, registrarNoDiario, registroDaObraAtiva } 
 import { salvarQuemVeio } from '@/domain/rules/crew';
 import { ligarFotosAoDia } from '@/domain/rules/photos';
 import { dados } from '@/infra/data';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { diaEMes, ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
 import { fotoDaTela } from '../fotos/load';
 import type { FotoDaTela } from '../fotos/texts';
-import { diaDaLinha, type DiaDaLinha } from './texts';
+import { diaDaLinha, type DiaDaLinha } from './diary-helpers';
 import {
   lerFormularioDoDia,
   lerFotosDoDia,
@@ -40,12 +41,11 @@ const idSchema = z.uuid();
 /** Alguém marcado saiu da equipe enquanto a tela estava aberta: desfaz o dia todo. */
 class QuemVeioMudou extends Error {}
 
-const QUEM_VEIO_MUDOU = 'A equipe mudou enquanto você preenchia. Confira quem veio e salve de novo.';
-const SEM_OBRA = 'Essa obra não está mais aqui.';
+const QUEM_VEIO_MUDOU = T.crewChanged;
+const SEM_OBRA = T.projectGone;
 
 function avisoDeDiaRegistrado(data: string): EstadoDoDia {
-  const dia = diaEMes(data);
-  return { erro: `${dia} já tem registro. Cada dia tem um só. Abra para editar.`, diaJaRegistrado: data };
+  return { erro: T.dayTaken(diaEMes(data)), diaJaRegistrado: data };
 }
 
 /**

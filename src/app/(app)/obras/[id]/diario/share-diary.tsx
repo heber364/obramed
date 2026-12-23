@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ConviteDoPro } from '@/app/plans/pro-invite';
 import { SeloPro } from '@/app/plans/pro-badge';
 import { IconeAvancar, IconeCompartilhar, IconeFechar, IconeRelatorio } from '@/app/icons';
-import { TEXTOS_DO_COMPARTILHAR as T } from './pdf/texts';
+import { dailyLog } from '@/i18n/pt-BR/daily-log';
+
+const T = dailyLog.share;
 
 export interface PropsDoCompartilhar {
   obraId: string;
@@ -37,7 +39,7 @@ export function CompartilharODiario(props: PropsDoCompartilhar) {
         ref={botao}
         type="button"
         className="botao-icone"
-        aria-label="Compartilhar este dia"
+        aria-label={T.button}
         aria-haspopup="dialog"
         onClick={() => setAberto(true)}
       >
@@ -99,12 +101,12 @@ export function FolhaDeCompartilhar({
       <div className="pilha">
         <div className="folha__topo">
           <h2 id="compartilhar-titulo" className="folha__titulo">
-            {T.titulo}
+            {T.title}
           </h2>
           <button
             type="button"
             className="botao-icone"
-            aria-label="Fechar"
+            aria-label={T.close}
             onClick={() => dialogo.current?.close()}
           >
             <IconeFechar />
@@ -118,8 +120,8 @@ export function FolhaDeCompartilhar({
             </span>
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.link}</strong>
-              <span>{T.linkDescricao(diaCurto)}</span>
-              <span className="opcao-de-compartilhar__nota">{T.linkAte(linkValeAte)}</span>
+              <span>{T.linkDescription(diaCurto)}</span>
+              <span className="opcao-de-compartilhar__nota">{T.linkUntil(linkValeAte)}</span>
             </span>
             <IconeAvancar />
           </Link>
@@ -130,9 +132,9 @@ export function FolhaDeCompartilhar({
             </span>
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.link}</strong>
-              <span>{T.semLink}</span>
+              <span>{T.noLink}</span>
               <Link className="card__link" href={rotaDoLink}>
-                {T.gerarLink}
+                {T.createLink}
               </Link>
             </span>
           </div>
@@ -145,7 +147,7 @@ export function FolhaDeCompartilhar({
             </span>
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.pdf}</strong>
-              <span>{T.pdfDescricao}</span>
+              <span>{T.pdfDescription}</span>
             </span>
             <IconeAvancar />
           </Link>
@@ -166,7 +168,7 @@ export function FolhaDeCompartilhar({
           </button>
         )}
 
-        <p className="folha__sub">{pro ? T.notaPro : T.notaGratis}</p>
+        <p className="folha__sub">{pro ? T.noteWithPdf : T.noteWithoutPdf}</p>
       </div>
     </dialog>
   );

@@ -15,8 +15,9 @@ import {
 import { formatarReais } from '@/lib/money';
 import { AvisoDeLancado } from './entry-saved-notice';
 import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './load';
+import { money as T } from '@/i18n/pt-BR/money';
 import { CHIPS } from './chips';
-import { textoDoLancado, valorComSinal } from './texts';
+import { textoDoLancado, valorComSinal } from './entry-format';
 
 // Lista do mês (Financeiro), especificação na issue #12. Os chips e as setas
 // do mês são links (mudam a URL), então o chip escolhido usa aria-current, e
@@ -68,10 +69,10 @@ export default async function Financeiro({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>Financeiro</h1>
+          <h1>{T.list.title}</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
-        <Link className="botao-icone" href={`/obras/${obra.id}/relatorio`} aria-label="Relatório em PDF">
+        <Link className="botao-icone" href={`/obras/${obra.id}/relatorio`} aria-label={T.list.reportAria}>
           <IconeRelatorio />
         </Link>
       </header>
@@ -88,15 +89,15 @@ export default async function Financeiro({
         {(busca.excluido === '1' || busca.desfeito === '1') && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>{busca.desfeito === '1' ? 'Lançamento desfeito.' : 'Lançamento excluído.'}</p>
+            <p>{busca.desfeito === '1' ? T.list.undone : T.list.deleted}</p>
           </div>
         )}
 
-        <nav className="seletor-mes" aria-label="Mês">
+        <nav className="seletor-mes" aria-label={T.list.month}>
           <Link
             className="seletor-mes__seta"
             href={url(deslocarMes(mes, -1), filtro)}
-            aria-label="Mês anterior"
+            aria-label={T.list.previousMonth}
           >
             <IconeVoltar />
           </Link>
@@ -107,43 +108,48 @@ export default async function Financeiro({
             <Link
               className="seletor-mes__seta"
               href={url(deslocarMes(mes, 1), filtro)}
-              aria-label="Próximo mês"
+              aria-label={T.list.nextMonth}
             >
               <IconeAvancar />
             </Link>
           ) : (
-            <span className="seletor-mes__seta" role="link" aria-disabled="true" aria-label="Próximo mês">
+            <span
+              className="seletor-mes__seta"
+              role="link"
+              aria-disabled="true"
+              aria-label={T.list.nextMonth}
+            >
               <IconeAvancar />
             </span>
           )}
         </nav>
 
-        <section className="totais-mes" aria-label="Totais do mês">
+        <section className="totais-mes" aria-label={T.list.monthTotals}>
           <div className="totais-mes__item">
-            <p className="card__rotulo">Entrou</p>
+            <p className="card__rotulo">{T.list.entered}</p>
             <p className="totais-mes__numero lancamento__valor--entrada">
-              +R$ {formatarReais(resumo.entrouCentavos)}
+              {T.signedAmount(true, formatarReais(resumo.entrouCentavos))}
             </p>
           </div>
           <div className="totais-mes__item">
-            <p className="card__rotulo">Saiu</p>
-            <p className="totais-mes__numero">−R$ {formatarReais(resumo.saiuCentavos)}</p>
+            <p className="card__rotulo">{T.list.left}</p>
+            <p className="totais-mes__numero">{T.signedAmount(false, formatarReais(resumo.saiuCentavos))}</p>
           </div>
           <div className="totais-mes__item totais-mes__item--saldo">
-            <p className="card__rotulo">Saldo</p>
+            <p className="card__rotulo">{T.list.balance}</p>
             <p
               className="totais-mes__numero"
-              aria-label={`${saldoNegativo ? 'menos ' : ''}R$ ${formatarReais(resumo.saldoCentavos)}`}
+              aria-label={T.list.balanceAria(saldoNegativo, formatarReais(resumo.saldoCentavos))}
             >
-              {saldoNegativo && '−'}R$ {formatarReais(resumo.saldoCentavos)}
+              {T.list.balanceText(saldoNegativo, formatarReais(resumo.saldoCentavos))}
             </p>
           </div>
         </section>
 
-        <div className="chips" role="group" aria-label="Filtrar por categoria">
+        <div className="chips" role="group" aria-label={T.list.filterByCategory}>
           <Link className="chips__chip" href={url(mes)} aria-current={!filtro ? 'true' : undefined}>
             {!filtro && <IconeOk />}
-            Todas
+            {T.list.all}
           </Link>
           {CHIPS.map((c) => {
             const ativo = filtro !== undefined && textoDoFiltro(filtro) === textoDoFiltro(c.filtro);
@@ -163,23 +169,27 @@ export default async function Financeiro({
 
         {filtro && lancamentos.length > 0 && (
           <p className="resumo-filtro">
-            {rotuloDoFiltro(filtro)} em {nomeMes}: R$ {formatarReais(tela.totalDoFiltroCentavos)} em{' '}
-            {lancamentos.length === 1 ? '1 lançamento' : `${lancamentos.length} lançamentos`}
+            {T.list.filterSummary(
+              rotuloDoFiltro(filtro),
+              nomeMes,
+              formatarReais(tela.totalDoFiltroCentavos),
+              lancamentos.length,
+            )}
           </p>
         )}
 
         {lancamentos.length === 0 ? (
           filtro ? (
             <div className="vazio">
-              <p className="vazio__titulo">Nada em {rotuloDoFiltro(filtro)} neste mês.</p>
+              <p className="vazio__titulo">{T.list.nothingIn(rotuloDoFiltro(filtro))}</p>
               <Link className="botao botao--secundario" href={url(mes)}>
-                Ver todas
+                {T.list.seeAll}
               </Link>
             </div>
           ) : (
             <div className="vazio">
-              <p className="vazio__titulo">Nada lançado em {nomeMes}</p>
-              <p>Toque em Lançar para registrar a primeira despesa ou receita do mês. Leva três toques.</p>
+              <p className="vazio__titulo">{T.list.nothingLogged(nomeMes)}</p>
+              <p>{T.list.emptyHint}</p>
             </div>
           )
         ) : (

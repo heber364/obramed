@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { IconeOk } from '@/app/icons';
 import type { TipoDeLancamento } from '@/domain/entities';
 import { CATEGORIAS } from '@/domain/rules/entries';
+import { money as T } from '@/i18n/pt-BR/money';
 import { IconeDaCategoria } from '../category-icon';
 import { useFolhaDoLancar } from './entry-sheet';
 
@@ -25,7 +26,7 @@ export function EscolhaDeCategoria({
   return (
     <div className="pilha">
       <SeletorDeTipo tipo={tipo} aoTrocar={setTipo} />
-      <h2 className="card__rotulo">{tipo === 'despesa' ? 'Despesa de quê?' : 'Receita de onde?'}</h2>
+      <h2 className="card__rotulo">{tipo === 'despesa' ? T.flow.expenseOf : T.flow.incomeFrom}</h2>
       <ul className="grade-categorias">
         {CATEGORIAS[tipo].map((c) => (
           <li key={c.valor}>
@@ -55,11 +56,11 @@ export function SeletorDeTipo({
   aoTrocar: (tipo: TipoDeLancamento) => void;
 }) {
   const opcoes: [TipoDeLancamento, string][] = [
-    ['despesa', 'Despesa'],
-    ['receita', 'Receita'],
+    ['despesa', T.kind.expense.title],
+    ['receita', T.kind.income.title],
   ];
   return (
-    <div className="seletor-tipo" role="group" aria-label="Tipo de lançamento">
+    <div className="seletor-tipo" role="group" aria-label={T.flow.kindAria}>
       {opcoes.map(([valor, rotulo]) => (
         <button
           key={valor}

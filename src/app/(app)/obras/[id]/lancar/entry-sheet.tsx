@@ -13,8 +13,9 @@ import {
   type ReactNode,
 } from 'react';
 import { IconeFechar } from '@/app/icons';
+import { money } from '@/i18n/pt-BR/money';
 import { aoPedirFechar, aoVoltar, deveGuardar, entradasParaSair } from './sheet-history';
-import { CONTINUAR_LANCANDO, DESCARTAR, TITULO_DO_DESCARTE } from './sheet-texts';
+import { CONTINUAR_LANCANDO, DESCARTAR, TITULO_DO_DESCARTE } from './sheet-format';
 
 // Folha do Lançar (issue 117, página 16 do canvas): o mesmo fluxo de categoria
 // e valor, numa folha que sobe de baixo na própria tela. É uma rota
@@ -227,7 +228,7 @@ export function FolhaDoLancar({
             </h2>
             <p className="folha__sub">{sub}</p>
           </div>
-          <button type="button" className="botao-icone" aria-label="Fechar" onClick={pedirFechar}>
+          <button type="button" className="botao-icone" aria-label={money.close} onClick={pedirFechar}>
             <IconeFechar />
           </button>
         </div>

@@ -4,9 +4,10 @@ import { IconeOk, IconeVoltar } from '@/app/icons';
 import { rotuloDaCategoria } from '@/domain/rules/entries';
 import { formatarData, mesDe } from '@/lib/dates';
 import { formatarReais } from '@/lib/money';
+import { money as T } from '@/i18n/pt-BR/money';
 import { IconeDaCategoria } from '../../category-icon';
 import { carregarLancamento } from '../load';
-import { nomeDoTipo, quemEQuando, resumoDoLancamento } from '../texts';
+import { nomeDoTipo, quemEQuando, resumoDoLancamento } from '../entry-format';
 import { ExcluirLancamento } from './delete-entry';
 
 // Detalhe do lançamento (issue #12). O comprovante entra depois da feature 3.
@@ -31,7 +32,7 @@ export default async function DetalheDoLancamento({
         <Link
           className="botao-icone"
           href={`/obras/${obra.id}/financeiro?mes=${mesDe(l.data)}`}
-          aria-label="Voltar para os lançamentos"
+          aria-label={T.detail.backAria}
         >
           <IconeVoltar />
         </Link>
@@ -46,15 +47,15 @@ export default async function DetalheDoLancamento({
         {salvo === '1' && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>Alteração salva.</p>
+            <p>{T.detail.changeSaved}</p>
           </div>
         )}
 
         <div className="pilha pilha--estreita">
           <p className={`valor-saida${l.tipo === 'receita' ? ' valor-saida--entrada' : ''}`}>
             <span aria-hidden="true">{l.tipo === 'receita' ? '+' : '−'}</span>
-            <span className="so-leitor">{tipo} de </span>
-            <span className="card__cifrao">R$</span>
+            <span className="so-leitor">{T.detail.amountOf(tipo)} </span>
+            <span className="card__cifrao">{T.currency}</span>
             {formatarReais(l.valorCentavos)}
           </p>
           <p className="chip-escolhido">
@@ -65,20 +66,20 @@ export default async function DetalheDoLancamento({
 
         <dl className="dados">
           <div>
-            <dt>Data</dt>
+            <dt>{T.detail.date}</dt>
             <dd>{formatarData(l.data)}</dd>
           </div>
           <div>
-            <dt>Descrição</dt>
-            <dd>{l.descricao ?? 'Sem descrição'}</dd>
+            <dt>{T.detail.description}</dt>
+            <dd>{l.descricao ?? T.detail.noDescription}</dd>
           </div>
           <div>
-            <dt>Lançado por</dt>
+            <dt>{T.detail.loggedBy}</dt>
             <dd>{quemEQuando(l.criadoPorNome, l.criadoEm)}</dd>
           </div>
           <div>
-            <dt>Última alteração</dt>
-            <dd>{l.alteradoEm ? quemEQuando(l.alteradoPorNome, l.alteradoEm) : 'Nenhuma'}</dd>
+            <dt>{T.detail.lastChange}</dt>
+            <dd>{l.alteradoEm ? quemEQuando(l.alteradoPorNome, l.alteradoEm) : T.detail.none}</dd>
           </div>
         </dl>
 
@@ -87,13 +88,13 @@ export default async function DetalheDoLancamento({
           className="botao botao--secundario"
           href={`/obras/${obra.id}/financeiro/${l.id}/editar`}
         >
-          Editar
+          {T.detail.edit}
         </LinkDeEditar>
 
         {!soConsulta && (
           <section className="zona-perigo" aria-labelledby="excluir-titulo">
-            <h2 id="excluir-titulo">Excluir {tipo.toLowerCase()}</h2>
-            <p>O saldo e o total gasto mudam na hora. Fica registrado quem excluiu e quando.</p>
+            <h2 id="excluir-titulo">{T.detail.deleteTitle(tipo.toLowerCase())}</h2>
+            <p>{T.detail.deleteHint}</p>
             <ExcluirLancamento id={l.id} tipo={l.tipo} resumo={resumoDoLancamento(l)} />
           </section>
         )}

@@ -5,12 +5,13 @@ import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeApagar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
 import type { Categoria, TipoDeLancamento } from '@/domain/entities';
+import { money as T } from '@/i18n/pt-BR/money';
 import { formatarReais } from '@/lib/money';
 import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../financeiro/actions';
 import { IconeDaCategoria } from '../../category-icon';
 import { useFolhaDoLancar } from '../entry-sheet';
 import { aplicarTecla, ehTecla, type Tecla } from '../keypad';
-import { textoDoDescarte } from '../sheet-texts';
+import { textoDoDescarte } from '../sheet-format';
 import { CampoDaEtapa, type PropsDoCampoDaEtapa } from './stage-field';
 import { DataDoLancamento } from './entry-date';
 
@@ -30,9 +31,9 @@ const TECLAS: { tecla: Tecla; rotulo?: string }[] = [
   { tecla: '7' },
   { tecla: '8' },
   { tecla: '9' },
-  { tecla: '00', rotulo: 'Dois zeros' },
+  { tecla: '00', rotulo: T.flow.doubleZero },
   { tecla: '0' },
-  { tecla: 'apagar', rotulo: 'Apagar último número' },
+  { tecla: 'apagar', rotulo: T.flow.deleteLastDigit },
 ];
 
 /** Lançamento que está sendo editado. Sem isto, a tela lança um novo. */
@@ -116,7 +117,7 @@ export function FormularioDeValor({
   const fecharPara = detalhe ?? `/obras/${obraId}/financeiro`;
   const zerado = centavos === 0;
   const sinal = tipo === 'receita' ? '+' : '−';
-  const nomeDoTipo = tipo === 'receita' ? 'receita' : 'despesa';
+  const nomeDoTipo = tipo === 'receita' ? T.kind.income.lower : T.kind.expense.lower;
 
   // Teclado físico: números, Backspace e Enter. Fora do campo de descrição.
   useEffect(() => {
@@ -147,7 +148,7 @@ export function FormularioDeValor({
     return () => window.removeEventListener('keydown', aoTeclar);
   }, [enviando, zerado]);
 
-  const erro = estado.falha ? 'Não deu para salvar. Confira a internet e tente de novo.' : estado.erro;
+  const erro = estado.falha ? T.flow.saveFailed : estado.erro;
 
   // Na página própria, "trocar" é um link comum: com navegação do Next, a rota
   // da categoria seria interceptada e abriria a folha por cima da página.
@@ -155,17 +156,17 @@ export function FormularioDeValor({
     <Link
       href={trocarCategoria}
       replace
-      aria-label={`Trocar a categoria ${rotuloDaCategoria}`}
+      aria-label={T.flow.changeCategoryAria(rotuloDaCategoria)}
       onClick={(e) => {
         e.preventDefault();
         folha.trocarPasso(trocarCategoria);
       }}
     >
-      trocar
+      {T.flow.change}
     </Link>
   ) : (
-    <a href={trocarCategoria} aria-label={`Trocar a categoria ${rotuloDaCategoria}`}>
-      trocar
+    <a href={trocarCategoria} aria-label={T.flow.changeCategoryAria(rotuloDaCategoria)}>
+      {T.flow.change}
     </a>
   );
 
@@ -202,19 +203,15 @@ export function FormularioDeValor({
           aria-live="polite"
         >
           <span aria-hidden="true">{sinal}</span>
-          <span className="so-leitor">{nomeDoTipo} de </span>
-          <span className="card__cifrao">R$</span>
+          <span className="so-leitor">{T.detail.amountOf(nomeDoTipo)} </span>
+          <span className="card__cifrao">{T.currency}</span>
           {formatarReais(centavos)}
         </output>
-        <p className="campo__ajuda">
-          {zerado
-            ? 'Toque nos números. As duas últimas casas são os centavos.'
-            : 'As duas últimas casas são os centavos.'}
-        </p>
+        <p className="campo__ajuda">{zerado ? T.flow.touchNumbers : T.flow.lastTwoAreCents}</p>
       </div>
 
       <fieldset className="pilha" disabled={enviando}>
-        <legend className="so-leitor">Opcionais</legend>
+        <legend className="so-leitor">{T.flow.optional}</legend>
         <div className="opcionais">
           <DataDoLancamento data={data} hoje={hoje} aoTrocar={setData} />
         </div>
@@ -226,7 +223,7 @@ export function FormularioDeValor({
         )}
         <div className="campo">
           <label className="campo__rotulo" htmlFor="lancamento-descricao">
-            Descrição (opcional)
+            {T.flow.descriptionLabel}
           </label>
           <input
             id="lancamento-descricao"
@@ -240,7 +237,7 @@ export function FormularioDeValor({
           />
         </div>
 
-        <div className="teclado-valor" role="group" aria-label="Teclado do valor">
+        <div className="teclado-valor" role="group" aria-label={T.flow.keypadAria}>
           {TECLAS.map(({ tecla, rotulo }) => (
             <button
               key={tecla}
@@ -261,14 +258,14 @@ export function FormularioDeValor({
     <div className="barra-acoes">
       <button type="submit" className="botao" disabled={zerado || enviando} aria-busy={enviando || undefined}>
         {enviando
-          ? 'Salvando…'
+          ? T.flow.saving
           : zerado
-            ? 'Digite o valor'
+            ? T.flow.typeAmount
             : estado.falha
-              ? 'Tentar de novo'
+              ? T.retry
               : edicao
-                ? 'Salvar alteração'
-                : `Salvar ${nomeDoTipo}`}
+                ? T.flow.saveChange
+                : T.flow.save(nomeDoTipo)}
       </button>
     </div>
   );
@@ -299,14 +296,20 @@ export function FormularioDeValor({
         <Link
           className="botao-icone"
           href={voltarPara}
-          aria-label={edicao ? 'Voltar sem salvar' : 'Voltar para a categoria'}
+          aria-label={edicao ? T.flow.backWithoutSaving : T.flow.backToCategory}
         >
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{edicao ? `Editar ${nomeDoTipo}` : tipo === 'receita' ? 'Receita' : 'Despesa'}</h1>
+          <h1>
+            {edicao
+              ? T.flow.editTitle(nomeDoTipo)
+              : tipo === 'receita'
+                ? T.kind.income.title
+                : T.kind.expense.title}
+          </h1>
         </div>
-        <Link className="botao-icone" href={fecharPara} aria-label="Fechar sem salvar">
+        <Link className="botao-icone" href={fecharPara} aria-label={T.flow.closeWithoutSaving}>
           <IconeFechar />
         </Link>
       </header>

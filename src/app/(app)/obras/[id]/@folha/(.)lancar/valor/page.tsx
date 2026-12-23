@@ -1,8 +1,8 @@
-import { carregarValor } from '@/app/(app)/obras/[id]/lancar/carregar-telas';
-import { FolhaDoLancar } from '@/app/(app)/obras/[id]/lancar/folha-do-lancar';
-import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/textos-da-folha';
-import { FormularioDeValor } from '@/app/(app)/obras/[id]/lancar/valor/formulario-valor';
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
+import { carregarValor } from '@/app/(app)/obras/[id]/lancar/load-screens';
+import { FolhaDoLancar } from '@/app/(app)/obras/[id]/lancar/entry-sheet';
+import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/sheet-texts';
+import { FormularioDeValor } from '@/app/(app)/obras/[id]/lancar/valor/amount-form';
+import { exigirObraEditavel } from '@/app/plans/read-only';
 
 // Folha do Lançar, passo 2 (o valor), aberta na própria tela.
 

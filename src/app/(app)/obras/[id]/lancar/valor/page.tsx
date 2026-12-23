@@ -1,6 +1,6 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
-import { carregarValor } from '../carregar-telas';
-import { FormularioDeValor } from './formulario-valor';
+import { exigirObraEditavel } from '@/app/plans/read-only';
+import { carregarValor } from '../load-screens';
+import { FormularioDeValor } from './amount-form';
 
 // Toque 3: o valor. Tipo e categoria vêm da URL e são conferidos aqui e de
 // novo no servidor ao salvar. Página própria; na folha, @folha/(.)lancar/valor.

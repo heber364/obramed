@@ -5,9 +5,9 @@ import {
   fimDoTesteQueComecaAgora,
   precoNoTexto,
   textoDoTesteComCartao,
-} from '@/dominio/regras/avisos-do-plano';
-import { IconeCadeado } from '@/app/icones';
-import { irParaOPagamento } from '../../acoes';
+} from '@/domain/rules/plan-notices';
+import { IconeCadeado } from '@/app/icons';
+import { irParaOPagamento } from '../../actions';
 import {
   AvisoDeErro,
   BarraDaCobranca,
@@ -16,7 +16,7 @@ import {
   lerCiclo,
   lerErro,
   ResumoDoTeste,
-} from '../../telas-da-cobranca';
+} from '../../billing-screens';
 
 // Testar o Pro com cartão (#79, design Pl-teste-comecar): o cartão é
 // cadastrado na página do Asaas e a primeira cobrança é no 14º dia.

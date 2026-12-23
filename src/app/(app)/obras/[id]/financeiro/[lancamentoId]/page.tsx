@@ -1,13 +1,13 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeOk, IconeVoltar } from '@/app/icones';
-import { rotuloDaCategoria } from '@/dominio/regras/lancamentos';
-import { formatarData, mesDe } from '@/lib/datas';
-import { formatarReais } from '@/lib/dinheiro';
-import { IconeDaCategoria } from '../../icone-da-categoria';
-import { carregarLancamento } from '../carregar';
-import { nomeDoTipo, quemEQuando, resumoDoLancamento } from '../textos';
-import { ExcluirLancamento } from './excluir-lancamento';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
+import { IconeOk, IconeVoltar } from '@/app/icons';
+import { rotuloDaCategoria } from '@/domain/rules/entries';
+import { formatarData, mesDe } from '@/lib/dates';
+import { formatarReais } from '@/lib/money';
+import { IconeDaCategoria } from '../../category-icon';
+import { carregarLancamento } from '../load';
+import { nomeDoTipo, quemEQuando, resumoDoLancamento } from '../texts';
+import { ExcluirLancamento } from './delete-entry';
 
 // Detalhe do lançamento (issue #12). O comprovante entra depois da feature 3.
 

@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icones';
-import { diaEHora } from '@/lib/datas';
-import { carregarHistorico } from '../../carregar';
+import { IconeVoltar } from '@/app/icons';
+import { diaEHora } from '@/lib/dates';
+import { carregarHistorico } from '../../load';
 
 // Histórico de uma etapa (issue #16). Só leitura: o banco não deixa editar nem
 // apagar uma mudança.

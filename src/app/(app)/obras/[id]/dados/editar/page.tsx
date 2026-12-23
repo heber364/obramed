@@ -1,7 +1,7 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
-import { formatarReais } from '@/lib/dinheiro';
-import { FormularioDeObra } from '../../../formulario-obra';
-import { buscarObraAtiva } from '../../buscar-obra';
+import { exigirObraEditavel } from '@/app/plans/read-only';
+import { formatarReais } from '@/lib/money';
+import { FormularioDeObra } from '../../../project-form';
+import { buscarObraAtiva } from '../../find-project';
 
 export default async function EditarObra({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

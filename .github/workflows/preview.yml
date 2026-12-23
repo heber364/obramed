@@ -6,13 +6,13 @@ name: Preview (banco de teste)
 # here touches production.
 #
 # Release flow (#149): feature PRs target preview and are auto-merged with
-# green CI (merge-automatico.yml). Each merge lands here and the pending
+# green CI (auto-merge.yml). Each merge lands here and the pending
 # migrations run on the test database. The QA tests the preview; Héber then
 # merges a release PR preview -> main (release.yml).
 #
 # How it runs:
 # 1. Push to preview (a merge done by a person, or a direct push).
-# 2. Dispatched by merge-automatico.yml right after an auto-merge: a merge made
+# 2. Dispatched by auto-merge.yml right after an auto-merge: a merge made
 #    with GITHUB_TOKEN does not fire push workflows, but it may dispatch one.
 # 3. By hand (Actions > Run workflow, on the preview branch): first run, or
 #    after a password change.
@@ -25,7 +25,7 @@ name: Preview (banco de teste)
 #   be used instead.
 # - Two guards stop it if a URL points at the production endpoint (variable
 #   ENDPOINT_DE_PRODUCAO): one in this file, before any code from the branch
-#   runs, and one in scripts/banco-proibido.ts.
+#   runs, and one in scripts/forbidden-database.ts.
 on:
   push:
     branches: [preview]

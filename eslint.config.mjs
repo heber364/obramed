@@ -6,8 +6,8 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // Arquitetura por interfaces: o app (src/app, src/auth, src/dominio) não
-    // conhece o banco. Ele usa as portas de src/dominio e pega a implementação
+    // Arquitetura por interfaces: o app (src/app, src/auth, src/domain) não
+    // conhece o banco. Ele usa as portas de src/domain e pega a implementação
     // em @/infra/dados. Só src/infra, scripts/ e tests/ falam com o banco.
     rules: {
       'no-restricted-imports': [
@@ -19,23 +19,23 @@ export default defineConfig([
             {
               name: '@vercel/blob',
               message:
-                'Fotos só pela porta de @/dominio/armazenamento. Use armazenamento() de @/infra/armazenamento.',
+                'Fotos só pela porta de @/domain/armazenamento. Use armazenamento() de @/infra/armazenamento.',
             },
           ],
           patterns: [
             {
               group: [
                 '@/infra/postgres/*',
-                '@/infra/memoria/*',
+                '@/infra/memory/*',
                 '@/infra/vercel-blob/*',
                 '@/infra/asaas/*',
                 '**/infra/postgres/*',
-                '**/infra/memoria/*',
+                '**/infra/memory/*',
                 '**/infra/vercel-blob/*',
                 '**/infra/asaas/*',
               ],
               message:
-                'Dependa das interfaces de @/dominio e de dados() em @/infra/dados, não de um adaptador.',
+                'Dependa das interfaces de @/domain e de dados() em @/infra/dados, não de um adaptador.',
             },
           ],
         },

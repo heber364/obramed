@@ -1,14 +1,14 @@
 import { redirect } from 'next/navigation';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { lerPrimeirosPassos } from '@/dominio/regras/primeiros-passos';
-import { dados } from '@/infra/dados';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { planoDaTela } from '@/app/planos/carregar';
-import { lerVolta } from '@/app/planos/faixa-da-cobranca';
-import { ListaDePrimeirosPassos } from '../primeiros-passos/lista';
-import { rotasDosPassos } from '../primeiros-passos/textos';
-import { SairDaConta } from '../sair-da-conta';
-import { FormularioDeObra } from './formulario-obra';
+import { exigirSessao } from '@/auth/require-session';
+import { lerPrimeirosPassos } from '@/domain/rules/first-steps';
+import { dados } from '@/infra/data';
+import { hojeEmSaoPaulo } from '@/lib/dates';
+import { planoDaTela } from '@/app/plans/load';
+import { lerVolta } from '@/app/plans/billing-banner';
+import { ListaDePrimeirosPassos } from '../primeiros-passos/list';
+import { rotasDosPassos } from '../primeiros-passos/texts';
+import { SairDaConta } from '../sign-out-button';
+import { FormularioDeObra } from './project-form';
 
 // /obras: com obra ativa, vai direto para ela. Sem nenhuma obra ainda (o
 // primeiro login), abre as boas-vindas com os primeiros passos (#77, board

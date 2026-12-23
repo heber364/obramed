@@ -7,7 +7,7 @@ sol. A ideia é fugir da cara de app genérico (gradiente roxo, cards iguais,
 sombra borrada, ícone de emoji).
 
 Os valores ficam em `src/app/tokens.css` e os componentes em
-`src/app/componentes.css`. No código, use sempre `var(--nome)`; o teste
+`src/app/components.css`. No código, use sempre `var(--nome)`; o teste
 `tests/unit/tokens.test.ts` falha com cor solta e confere o contraste.
 
 ## Cores
@@ -127,7 +127,7 @@ Exemplo de campo com erro:
 ```
 
 Elementos puros (`button`, `input`, `h1`) já saem no estilo certo por
-`globais.css`; as classes servem para variações e para links com cara de botão.
+`globals.css`; as classes servem para variações e para links com cara de botão.
 
 Ícones: use ícones de traço (por exemplo, lucide) com a classe `.icone`. Nada de
 emoji na interface. Ícone sozinho sempre tem `aria-label`.

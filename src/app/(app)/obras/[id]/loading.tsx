@@ -1,5 +1,5 @@
-import { IconeAjustes, IconeCompartilhar } from '@/app/icones';
-import { IconeParado, SubDaObra, Texto } from './esqueleto-da-obra';
+import { IconeAjustes, IconeCompartilhar } from '@/app/icons';
+import { IconeParado, SubDaObra, Texto } from './project-skeleton';
 
 // Mesmo cabeçalho e mesmos cards do Início da obra (issue 129).
 

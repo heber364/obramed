@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { BarraDaObra } from './barra-da-obra';
-import { carregarBarraDaObra } from './buscar-obra';
+import { BarraDaObra } from './project-bar';
+import { carregarBarraDaObra } from './find-project';
 
 // As telas da obra, a barra de baixo e, por cima delas, a folha do Lançar.
 //

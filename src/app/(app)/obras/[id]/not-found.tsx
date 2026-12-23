@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeAlerta } from '@/app/icones';
+import { IconeAlerta } from '@/app/icons';
 
 export default function ObraNaoEncontrada() {
   return (

@@ -1,17 +1,17 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { contarEnvioDeFoto, enviarFoto, podeEnviarFoto } from '@/dominio/regras/fotos';
-import { armazenamento } from '@/infra/armazenamento';
-import { dados } from '@/infra/dados';
-import { hojeEmSaoPaulo } from '@/lib/datas';
+import { exigirSessao } from '@/auth/require-session';
+import { contarEnvioDeFoto, enviarFoto, podeEnviarFoto } from '@/domain/rules/photos';
+import { armazenamento } from '@/infra/storage';
+import { dados } from '@/infra/data';
+import { hojeEmSaoPaulo } from '@/lib/dates';
 import {
   CORPO_MAXIMO,
   MENSAGENS_DAS_FOTOS,
   conferirArquivo,
   envioSchema,
   origemDaPropriaApp,
-} from '../validacao';
+} from '../validation';
 
 // POST /obras/[id]/fotos/enviar (multipart: foto e miniatura, já reduzidas no
 // celular). Route handler e não Server Action: o limite padrão de Server

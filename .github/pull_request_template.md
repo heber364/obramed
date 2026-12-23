@@ -19,7 +19,7 @@ Closes #
 ## Checklist (the architect checks it in the review)
 
 - [ ] Every read or write of company data goes through `dados().naEmpresa()`.
-- [ ] App code depends only on the `src/dominio` interfaces; a new method is in both adapters and in the contract test.
+- [ ] App code depends only on the `src/domain` interfaces; a new method is in both adapters and in the contract test.
 - [ ] A new table with `empresa_id` has RLS enabled and forced, a policy and an isolation test.
 - [ ] All user input is validated with zod.
 - [ ] No secret, password or real data in the code, tests or logs.

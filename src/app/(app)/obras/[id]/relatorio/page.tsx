@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icones';
-import { planoDaTela } from '@/app/planos/carregar';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { dados } from '@/infra/dados';
-import { deslocarMes, hojeEmSaoPaulo, mesDe, nomeDoMes, nomeDoMesMinusculo } from '@/lib/datas';
-import { buscarObraAtiva } from '../buscar-obra';
-import { GerarRelatorio, type OpcaoDePeriodo } from './gerar-relatorio';
+import { IconeVoltar } from '@/app/icons';
+import { planoDaTela } from '@/app/plans/load';
+import { exigirSessao } from '@/auth/require-session';
+import { dados } from '@/infra/data';
+import { deslocarMes, hojeEmSaoPaulo, mesDe, nomeDoMes, nomeDoMesMinusculo } from '@/lib/dates';
+import { buscarObraAtiva } from '../find-project';
+import { GerarRelatorio, type OpcaoDePeriodo } from './generate-report';
 
 // Relatório em PDF (issue #12): escolher o período e gerar. O PDF sai da rota
 // ./pdf, no servidor.

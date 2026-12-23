@@ -1,19 +1,19 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { GatewayIndisponivel, type CobrancaNoGateway, type PixDaCobranca } from '@/dominio/cobranca';
-import { dataNoTexto, PIX, precoNoTexto } from '@/dominio/regras/avisos-do-plano';
-import { podeAbrirCheckout } from '@/dominio/regras/cobranca';
-import { gatewayDeCobranca } from '@/infra/cobranca';
-import { IconeCadeado } from '@/app/icones';
-import { irParaOPagamento } from '../acoes';
+import { GatewayIndisponivel, type CobrancaNoGateway, type PixDaCobranca } from '@/domain/billing';
+import { dataNoTexto, PIX, precoNoTexto } from '@/domain/rules/plan-notices';
+import { podeAbrirCheckout } from '@/domain/rules/billing';
+import { gatewayDeCobranca } from '@/infra/billing';
+import { IconeCadeado } from '@/app/icons';
+import { irParaOPagamento } from '../actions';
 import {
   AvisoDeErro,
   BarraDaCobranca,
   CabecalhoDaCobranca,
   carregarParaODono,
   lerErro,
-} from '../telas-da-cobranca';
-import { CodigoPix } from './codigo-pix';
+} from '../billing-screens';
+import { CodigoPix } from './pix-code';
 
 const EM_ABERTO = new Set<CobrancaNoGateway['situacao']>(['pendente', 'atrasada']);
 

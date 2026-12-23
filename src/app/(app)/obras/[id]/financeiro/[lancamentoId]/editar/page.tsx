@@ -1,6 +1,6 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
-import { carregarEdicao } from '../../../lancar/carregar-telas';
-import { FormularioDeValor } from '../../../lancar/valor/formulario-valor';
+import { exigirObraEditavel } from '@/app/plans/read-only';
+import { carregarEdicao } from '../../../lancar/load-screens';
+import { FormularioDeValor } from '../../../lancar/valor/amount-form';
 
 // Editar reabre a tela do valor já preenchida (página própria; tocando em
 // Editar no detalhe, a mesma tela abre na folha do Lançar).

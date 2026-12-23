@@ -1,5 +1,5 @@
 import { permanentRedirect } from 'next/navigation';
-import { caminhoNoFinanceiro } from '../caminho-no-financeiro';
+import { caminhoNoFinanceiro } from '../finance-path';
 
 // Caminho antigo da aba (era "Dinheiro"): manda para o mesmo lugar em
 // /financeiro. Uma página pega-tudo, em vez de redirects no next.config. O nome

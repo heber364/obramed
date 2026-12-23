@@ -10,7 +10,7 @@ every agent on the team.
 - **Brazilian Portuguese (pt-BR)** only for what the user sees: screen text,
   emails, PDFs and error messages shown to the user.
 - The move is gradual (#150). Until a layer is renamed, **keep the existing
-  Portuguese names** (`dados().naEmpresa()`, `src/dominio`, `db/migracoes`,
+  Portuguese names** (`dados().naEmpresa()`, `src/domain`, `db/migrations`,
   table and column names) and do not rename them in an unrelated PR. New
   files, functions and variables use English names from the glossary in
   [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -30,7 +30,7 @@ another.
 Next.js (App Router) with strict TypeScript, Postgres 18 with Row Level
 Security, Kysely, zod, Vitest and PWA. Hosted for now on Vercel (app) and Neon
 (Postgres); the future plan is a VPS. The reason for each choice is in
-[docs/arquitetura.md](docs/arquitetura.md).
+[docs/architecture.md](docs/architecture.md).
 
 ## Commands
 
@@ -56,18 +56,18 @@ npm test
 ## Layout
 
 ```
-db/migracoes/      migration SQL (only new files; an applied one is never edited)
+db/migrations/      migration SQL (only new files; an applied one is never edited)
 scripts/           migrate, backup and restore
 src/app/           pages and Server Actions (Next routes)
 src/app/tokens.css design tokens: colors, fonts, spacing, radii, shadows
 src/auth/          login, session, password, rate limit
-src/dominio/       entities and data interfaces (ports); no database here
-src/infra/dados.ts picks the data adapter (today, Postgres)
+src/domain/       entities and data interfaces (ports); no database here
+src/infra/data.ts picks the data adapter (today, Postgres)
 src/infra/postgres Postgres adapter: connection, types, comEmpresa(), SQL
-src/infra/memoria  in-memory adapter (tests)
-tests/contrato/    tests every data adapter must pass
+src/infra/memory  in-memory adapter (tests)
+tests/contract/    tests every data adapter must pass
 tests/unit/        tests without a database
-tests/integracao/  tests with a real Postgres (isolation between companies)
+tests/integration/  tests with a real Postgres (isolation between companies)
 docs/              architecture, security, deploy, backup and restore
 .claude/agents/    the team agents' roles
 ```
@@ -77,19 +77,19 @@ docs/              architecture, security, deploy, backup and restore
 - Plain CSS, no Tailwind. Every color, font, spacing, radius and shadow comes
   from a `var(--...)` defined in `src/app/tokens.css`. The names are semantic
   (today in Portuguese: `--cor-primaria`, `--espaco-4`). A test fails if a
-  loose color shows up outside `tokens.css` and `src/app/tema.ts`.
+  loose color shows up outside `tokens.css` and `src/app/theme.ts`.
 - Design sets the values; code uses the names. Changing the palette means
-  changing only `tokens.css` (and the two colors mirrored in `tema.ts`).
+  changing only `tokens.css` (and the two colors mirrored in `theme.ts`).
 - Fonts only through `next/font`, so the app serves them itself.
 - Inputs and buttons are at least 48 px tall (`--alvo-de-toque`).
 - Visual identity, components and states: [docs/design.md](docs/design.md).
-  Ready-made classes in `src/app/componentes.css`.
+  Ready-made classes in `src/app/components.css`.
 
 ## Deploy
 
 Step by step in [docs/deploy.md](docs/deploy.md). The production migration is
 automatic: when Héber merges a release PR into `main` (see "Release flow"
-below) that changes `db/migracoes/`, `.github/workflows/migrar-producao.yml`
+below) that changes `db/migrations/`, `.github/workflows/migrate-production.yml`
 runs `npm run db:migrar` (direct host, owner login) and `npm run db:verificar`
 (app login), while Vercel publishes the same commit. The table owner login
 lives only in the GitHub `producao` environment and never goes to Vercel.
@@ -160,20 +160,20 @@ level security`, a policy with `using` and `with check`, the `grant`s for
 App code depends on interfaces, not on the database. That lets us change the
 database later without rewriting features.
 
-- `src/app` and `src/auth` use only `src/dominio` (types and interfaces) and
+- `src/app` and `src/auth` use only `src/domain` (types and interfaces) and
   `dados()` from `@/infra/dados`. ESLint blocks `pg`, `kysely` and the
   adapters outside `src/infra`, `scripts` and `tests`.
 - A new feature that needs data: add the method to the interface in
-  `src/dominio/repositorios.ts`, implement it in the Postgres adapter (with an
+  `src/domain/repositories.ts`, implement it in the Postgres adapter (with an
   `empresa_id` filter on top of RLS) and in the in-memory adapter, and cover
   it in the contract test.
-- SQL exists only in `src/infra/postgres` and `db/migracoes`.
+- SQL exists only in `src/infra/postgres` and `db/migrations`.
 
 Moving from Neon to Postgres on a VPS changes no code: swap the
 `DATABASE_URL` and copy the data with `pg_dump`. The interfaces protect a
 change of database engine; in that case, remember that RLS belongs to Postgres
 and the company filter in the adapter becomes the only protection. Details in
-[docs/arquitetura.md](docs/arquitetura.md).
+[docs/architecture.md](docs/architecture.md).
 
 ## Conventions
 
@@ -200,7 +200,7 @@ Full list, with the glossary and examples, in
    problem and hand it back to the PR author; they do not write the feature.
 5. **Release flow (Héber's decision on 22/12/2026, #149).**
    - Branch from `preview` and open the PR against `preview`. When its CI is
-     green, `.github/workflows/merge-automatico.yml` squash-merges it with no
+     green, `.github/workflows/auto-merge.yml` squash-merges it with no
      approval, deletes the branch and runs the migrations on the test
      database. Vercel publishes `obramed-preview.vercel.app`.
    - The QA tests the preview. When Héber approves, a **release PR**
@@ -221,7 +221,7 @@ Full list, with the glossary and examples, in
    Production deploys with real data and any use of real data are his
    decisions only.
 7. **Red CI becomes an issue.** When the CI of a PR, of `main` or of
-   `preview`, the production migration or the preview fails, `aviso-ci.yml`
+   `preview`, the production migration or the preview fails, `ci-failure-alert.yml`
    opens an issue labeled `ci-falhou` (or comments on the existing one) and
    closes it when it passes again. A failure in the PR's code belongs to the
    PR author; a failure in CI, the auto-merge or the migration belongs to the

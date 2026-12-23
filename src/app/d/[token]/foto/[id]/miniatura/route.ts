@@ -1,4 +1,4 @@
-import { lerFotoDoLink } from '../../ler-foto-do-link';
+import { lerFotoDoLink } from '../../read-link-photo';
 
 // GET /d/[token]/foto/[id]/miniatura: a miniatura, para quem tem o link da obra.
 export const runtime = 'nodejs';

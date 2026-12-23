@@ -6,7 +6,7 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, 'src'),
       // 'server-only' quebra fora do Next; nos testes ele vira um módulo vazio.
-      'server-only': path.resolve(__dirname, 'tests/server-only-vazio.ts'),
+      'server-only': path.resolve(__dirname, 'tests/server-only-stub.ts'),
     },
   },
   test: {
@@ -18,9 +18,9 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: 'integracao',
-          include: ['tests/integracao/**/*.test.ts'],
-          globalSetup: ['tests/preparar-banco.ts'],
+          name: 'integration',
+          include: ['tests/integration/**/*.test.ts'],
+          globalSetup: ['tests/prepare-database.ts'],
         },
       },
     ],

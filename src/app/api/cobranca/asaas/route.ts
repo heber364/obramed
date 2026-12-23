@@ -1,9 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { GatewayIndisponivel } from '@/dominio/cobranca';
-import { processarAviso } from '@/dominio/regras/cobranca';
-import { gatewayDeCobranca } from '@/infra/cobranca';
-import { dados } from '@/infra/dados';
+import { GatewayIndisponivel } from '@/domain/billing';
+import { processarAviso } from '@/domain/rules/billing';
+import { gatewayDeCobranca } from '@/infra/billing';
+import { dados } from '@/infra/data';
 import { env } from '@/lib/env';
 
 // Webhook do Asaas (#79). Fora de qualquer sessão: quem prova que é o Asaas é

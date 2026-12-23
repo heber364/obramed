@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { IconeVoltar } from '@/app/icones';
-import { linkVenceu } from '@/dominio/regras/link-do-dono';
-import { dados } from '@/infra/dados';
+import { exigirSessao } from '@/auth/require-session';
+import { IconeVoltar } from '@/app/icons';
+import { linkVenceu } from '@/domain/rules/owner-link';
+import { dados } from '@/infra/data';
 import { notFound } from 'next/navigation';
-import { LinkDoDono } from './link-do-dono';
+import { LinkDoDono } from './owner-link';
 
 export const metadata = { title: 'Link do dono da obra · OBRAMED' };
 

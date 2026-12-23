@@ -1,13 +1,13 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { ROTA_DO_PLANO } from '@/app/planos/textos';
-import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icones';
-import { formatarData, hojeEmSaoPaulo } from '@/lib/datas';
-import { formatarReais } from '@/lib/dinheiro';
-import { buscarObraAtiva } from '../buscar-obra';
-import { SairDaConta } from '../../../sair-da-conta';
-import { ArquivarObra } from './arquivar-obra';
-import { reabrirPrimeirosPassos } from '../../../primeiros-passos/acoes';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
+import { ROTA_DO_PLANO } from '@/app/plans/texts';
+import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icons';
+import { formatarData, hojeEmSaoPaulo } from '@/lib/dates';
+import { formatarReais } from '@/lib/money';
+import { buscarObraAtiva } from '../find-project';
+import { SairDaConta } from '../../../sign-out-button';
+import { ArquivarObra } from './archive-project';
+import { reabrirPrimeirosPassos } from '../../../primeiros-passos/actions';
 
 export default async function DadosDaObra({
   params,

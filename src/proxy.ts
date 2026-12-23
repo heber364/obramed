@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ipDoCliente } from '@/auth/ip';
-import { CABECALHOS_DO_LINK, visitaDentroDoLimite, type Visita } from '@/dominio/regras/link-do-dono';
-import { dados } from '@/infra/dados';
+import { CABECALHOS_DO_LINK, visitaDentroDoLimite, type Visita } from '@/domain/rules/owner-link';
+import { dados } from '@/infra/data';
 
 // Limite por IP da página do dono (#15). Roda antes de qualquer resposta em
 // /d/*, inclusive link inválido e imagem de prévia, para quem testa tokens em
 // massa não chegar ao banco além do limite. Página e prévia contam juntas;
-// fotos contam à parte (src/dominio/regras/link-do-dono.ts).
+// fotos contam à parte (src/domain/rules/owner-link.ts).
 
 export const config = { matcher: '/d/:path*' };
 

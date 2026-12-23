@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { coresDoPdf, tema, tokensDasCoresDoPdf } from '@/app/tema';
+import { coresDoPdf, tema, tokensDasCoresDoPdf } from '@/app/theme';
 
 const SRC = path.resolve(import.meta.dirname, '..', '..', 'src');
 const TOKENS = path.join(SRC, 'app', 'tokens.css');
@@ -75,8 +75,8 @@ const PARES_DE_CONTORNO: [string, string][] = [
 ];
 
 describe('tokens de design', () => {
-  it('nenhuma cor solta fora de tokens.css e tema.ts', () => {
-    const permitidos = new Set([TOKENS, path.join(SRC, 'app', 'tema.ts')]);
+  it('nenhuma cor solta fora de tokens.css e theme.ts', () => {
+    const permitidos = new Set([TOKENS, path.join(SRC, 'app', 'theme.ts')]);
     const comCorSolta = arquivos(SRC)
       .filter((a) => /\.(css|tsx?)$/.test(a) && !permitidos.has(a))
       .filter((a) => COR_SOLTA.test(readFileSync(a, 'utf8')))
@@ -84,7 +84,7 @@ describe('tokens de design', () => {
     expect(comCorSolta).toEqual([]);
   });
 
-  it('tema.ts usa as mesmas cores de tokens.css', () => {
+  it('theme.ts usa as mesmas cores de tokens.css', () => {
     expect(tema.corPrimaria).toBe(valorDoToken('--cor-primaria'));
     expect(tema.corFundo).toBe(valorDoToken('--cor-fundo'));
   });

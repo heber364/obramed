@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icones';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { FaixaSoConsulta } from '@/app/planos/so-consulta';
-import { carregarFotos } from './carregar';
-import { FotosDaObra } from './fotos-da-obra';
+import { IconeVoltar } from '@/app/icons';
+import { hojeEmSaoPaulo } from '@/lib/dates';
+import { FaixaSoConsulta } from '@/app/plans/read-only';
+import { carregarFotos } from './load';
+import { FotosDaObra } from './project-photos';
 
 export default async function Fotos({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

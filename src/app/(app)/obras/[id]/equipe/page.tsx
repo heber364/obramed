@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { IconeAvancar, IconeEquipe, IconeMais, IconeOk, IconeVoltar } from '@/app/icones';
-import { carregarEquipe } from './carregar';
+import { IconeAvancar, IconeEquipe, IconeMais, IconeOk, IconeVoltar } from '@/app/icons';
+import { carregarEquipe } from './load';
 import {
   avisoDaEquipe,
   iniciais,
@@ -9,7 +9,7 @@ import {
   quantasPessoas,
   TEXTOS_DA_EQUIPE,
   voltarDaEquipe,
-} from './textos';
+} from './texts';
 
 /** Equipe da conta (#73, telas D2-equipe e D2-equipe-vazia). */
 export default async function Equipe({

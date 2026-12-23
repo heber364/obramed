@@ -1,5 +1,5 @@
-import { IconeVoltar } from '@/app/icones';
-import { IconeParado, SubDaObra } from '../esqueleto-da-obra';
+import { IconeVoltar } from '@/app/icons';
+import { IconeParado, SubDaObra } from '../project-skeleton';
 
 // Mesmo cabeçalho das Fotos (issue 129).
 

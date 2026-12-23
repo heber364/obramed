@@ -1,10 +1,10 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { relatorioDaObra } from '@/dominio/regras/relatorio';
-import { dados } from '@/infra/dados';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { gerarPdfFinanceiro } from '../pdf-financeiro';
-import { pedidoDoRelatorio } from '../validacao';
+import { exigirSessao } from '@/auth/require-session';
+import { relatorioDaObra } from '@/domain/rules/report';
+import { dados } from '@/infra/data';
+import { hojeEmSaoPaulo } from '@/lib/dates';
+import { gerarPdfFinanceiro } from '../financial-pdf';
+import { pedidoDoRelatorio } from '../validation';
 
 // GET /obras/[id]/relatorio/pdf?periodo=mes|mes-anterior|inicio|datas&de=&ate=
 // Gera o PDF no servidor, só com dados da empresa da sessão (issue #12). Obra

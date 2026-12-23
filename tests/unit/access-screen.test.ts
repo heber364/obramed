@@ -73,8 +73,10 @@ describe('conferência antes de enviar', () => {
 describe('alerta do servidor', () => {
   it('lê as mesmas mensagens que src/auth/actions.ts devolve', () => {
     const acoes = readFileSync(path.join(RAIZ, 'auth', 'actions.ts'), 'utf8');
-    expect(acoes).toContain(`'${ERRO_DE_LOGIN}'`);
-    expect(acoes).toContain(`'${ERRO_DE_BLOQUEIO}'`);
+    expect(acoes).toContain('auth.server.wrongLogin');
+    expect(acoes).toContain('auth.server.blocked');
+    expect(ERRO_DE_LOGIN).toBe(auth.server.wrongLogin);
+    expect(ERRO_DE_BLOQUEIO).toBe(auth.server.blocked);
   });
 
   it('senha errada: alerta vermelho com a linha das maiúsculas', () => {

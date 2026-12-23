@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { dados } from '@/infra/data';
+import { auth } from '@/i18n/pt-BR/auth';
 import { limparFalhasDeLogin, podeTentarLogin, registrarFalhaDeLogin } from './rate-limit';
 import { ipDoCliente } from './ip';
 import { conferirSenha, gerarHashDeSenha, hashParaEmailInexistente } from './password';
@@ -21,14 +22,14 @@ export interface EstadoDoFormulario {
 export async function entrar(_anterior: EstadoDoFormulario, form: FormData): Promise<EstadoDoFormulario> {
   const dadosDoForm = entrarSchema.safeParse({ email: form.get('email'), senha: form.get('senha') });
   // Mesma mensagem para todo erro: não dizemos se o e-mail existe.
-  const erroGenerico = { erro: 'E-mail ou senha incorretos.' };
+  const erroGenerico = { erro: auth.server.wrongLogin };
   if (!dadosDoForm.success) return erroGenerico;
   const { email, senha } = dadosDoForm.data;
   const ip = await ipDaRequisicao();
   const repo = dados();
 
   if (!(await podeTentarLogin(repo.tentativasLogin, email, ip))) {
-    return { erro: 'Muitas tentativas. Espere 15 minutos e tente de novo.' };
+    return { erro: auth.server.blocked };
   }
 
   const usuario = await repo.usuarios.buscarPorEmail(email);
@@ -53,7 +54,7 @@ export async function cadastrar(_anterior: EstadoDoFormulario, form: FormData): 
     email: form.get('email'),
     senha: form.get('senha'),
   });
-  if (!dadosDoForm.success) return { erro: dadosDoForm.error.issues[0]?.message ?? 'Dados inválidos.' };
+  if (!dadosDoForm.success) return { erro: dadosDoForm.error.issues[0]?.message ?? auth.server.invalidData };
   const { nome, empresa, email, senha } = dadosDoForm.data;
 
   const usuarioId = randomUUID();
@@ -66,7 +67,7 @@ export async function cadastrar(_anterior: EstadoDoFormulario, form: FormData): 
     nomeEmpresa: empresa,
     senhaHash: await gerarHashDeSenha(senha),
   });
-  if (resultado === 'email_em_uso') return { erro: 'Não foi possível criar a conta com esse e-mail.' };
+  if (resultado === 'email_em_uso') return { erro: auth.server.emailInUse };
 
   await criarSessao(usuarioId, empresaId);
   redirect('/obras');

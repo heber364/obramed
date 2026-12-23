@@ -56,5 +56,16 @@ export const auth = {
     blocked: 'Muitas tentativas. Espere 15 minutos e tente de novo.',
     blockedTitle: 'Muitas tentativas.',
     blockedDetail: 'Espere 15 minutos e tente de novo.',
+    invalidData: 'Dados inválidos.',
+    emailInUse: 'Não foi possível criar a conta com esse e-mail.',
+  },
+
+  /** Messages of the zod schemas in `src/auth/validation.ts`. */
+  validation: {
+    invalidEmail: 'E-mail inválido',
+    passwordShort: 'A senha precisa ter pelo menos 10 caracteres',
+    passwordLong: 'A senha pode ter até 128 caracteres',
+    nameRequired: 'Informe seu nome',
+    companyRequired: 'Informe o nome da empresa ou da obra',
   },
 } as const;

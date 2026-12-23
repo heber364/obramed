@@ -1,9 +1,11 @@
 name: CI
 
+# Runs on every PR (to preview or main) and on pushes to both long-lived
+# branches (#149).
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, preview]
 
 # O token da CI só lê o código. Nenhum job aqui faz deploy.
 permissions:

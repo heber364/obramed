@@ -1,25 +1,25 @@
 name: Feature
-description: Uma função nova ou uma mudança de comportamento
+description: A new function or a change in behavior
 labels: [feature]
 body:
   - type: markdown
     attributes:
-      value: Não cole dados reais de clientes (nomes, CPF, valores, fotos de obra). Use exemplos inventados.
+      value: Do not paste real customer data (names, CPF, amounts, site photos). Use made-up examples. Write in English; screen text may be quoted in pt-BR.
   - type: textarea
-    id: problema
+    id: problem
     attributes:
-      label: Quem precisa e para quê
-      description: Quem usa (dono da obra, engenheiro, construtora) e o que quer conseguir fazer.
+      label: Who needs it and why
+      description: Who uses it (project owner, engineer, builder) and what they want to be able to do.
     validations:
       required: true
   - type: textarea
-    id: criterios
+    id: criteria
     attributes:
-      label: Critérios de aceite
-      description: Como saber que está pronto. Uma linha por critério.
+      label: Acceptance criteria
+      description: How to know it is done. One line per criterion.
     validations:
       required: true
   - type: textarea
-    id: fora
+    id: out-of-scope
     attributes:
-      label: Fora do escopo
+      label: Out of scope

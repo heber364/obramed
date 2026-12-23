@@ -45,14 +45,19 @@
 7. **IP real atrás do proxy:** feito. O limite por IP lê só `x-vercel-forwarded-for`
    e `x-real-ip`, que a Vercel preenche (`src/auth/ip.ts`). Numa VPS, o nginx
    precisa gravar `x-real-ip` com `$remote_addr`.
-8. **Proteção da branch `main`:** o plano grátis do GitHub não protege branch
-   em repositório privado. Os segredos de banco estão protegidos: ficam só nos
-   ambientes `producao` e `preview`, os dois com **Deployment branches** só na
-   `main`, e não há segredo de banco no repositório (#139). Hoje o merge automático
-   (`.github/workflows/merge-automatico.yml`) só entra com CI verde e segura
-   as partes sensíveis com o rótulo `precisa-heber`, mas não impede um push
-   direto. Antes de cliente real: GitHub Pro ou repositório público, com
-   proteção da main exigindo PR e CI verde.
+8. **Branch protection (`main` and `preview`):** GitHub Free does not protect
+   branches in a private repository. Database secrets are protected: they
+   live only in the `producao` environment (Deployment branches: only `main`)
+   and the `preview` environment (only `preview`), and there is no database
+   secret in the repository (#139). Since #149, `merge-automatico.yml` merges
+   only into `preview`, with green CI, and holds CI and agent rules with the
+   `precisa-heber` label; `main` gets code only through release or hotfix PRs
+   that Héber merges. Neither branch blocks a direct push. Accepted risk: a
+   direct push to `preview` runs its code with the test database secrets,
+   which never reach production (two endpoint guards in `preview.yml` and
+   `scripts/banco-proibido.ts`). Before a real customer: GitHub Pro or a
+   public repository, with a ruleset (PR and green CI on
+   `main`, no force-push or deletion on either branch).
 
 ## Regras para quem escreve código
 

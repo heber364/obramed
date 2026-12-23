@@ -1,20 +1,20 @@
 name: Bug
-description: Algo que não funciona como deveria
+description: Something that does not work as it should
 labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Não cole dados reais de clientes. Descreva com dados inventados.
+      value: Do not paste real customer data. Describe it with made-up data. Write in English; quote screen text as it appears (pt-BR).
   - type: textarea
-    id: passos
+    id: steps
     attributes:
-      label: Como reproduzir
-      description: Passo a passo, com o aparelho e o navegador.
+      label: How to reproduce
+      description: Step by step, with the device and the browser.
     validations:
       required: true
   - type: textarea
-    id: esperado
+    id: expected
     attributes:
-      label: O que era esperado e o que aconteceu
+      label: What was expected and what happened
     validations:
       required: true

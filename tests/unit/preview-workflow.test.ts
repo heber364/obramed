@@ -1,42 +1,43 @@
-// O workflow do ambiente de teste (.github/workflows/preview.yml) roda código de
-// PR com os segredos do banco de teste. Estas regras impedem que ele chegue à
-// produção ou rode código de fora do repositório.
+// The test environment workflow (.github/workflows/preview.yml) runs code from
+// the preview branch with the test database secrets. These rules keep it away
+// from production (#149: it now runs on pushes to preview).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const RAIZ = path.resolve(import.meta.dirname, '..', '..');
-const preview = readFileSync(path.join(RAIZ, '.github', 'workflows', 'preview.yml'), 'utf8');
-const semComentarios = preview
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
+const preview = readFileSync(path.join(ROOT, '.github', 'workflows', 'preview.yml'), 'utf8');
+const withoutComments = preview
   .split('\n')
-  .filter((linha) => !linha.trimStart().startsWith('#'))
+  .filter((line) => !line.trimStart().startsWith('#'))
   .join('\n');
 
-describe('workflow do preview', () => {
-  it('usa o ambiente preview e nunca o de produção', () => {
-    expect(semComentarios).toMatch(/^ {4}environment: preview$/m);
-    expect(semComentarios).not.toMatch(/producao/);
+describe('preview workflow', () => {
+  it('uses the preview environment and never the production one', () => {
+    expect(withoutComments).toMatch(/^ {4}environment: preview$/m);
+    expect(withoutComments).not.toMatch(/producao/);
   });
 
-  it('só lê segredos com nome próprio do preview', () => {
-    const segredos = [...semComentarios.matchAll(/secrets\.([A-Z_]+)/g)].map((m) => m[1]);
-    expect(segredos.length).toBeGreaterThan(0);
-    for (const nome of segredos) expect(nome).toMatch(/^PREVIEW_/);
+  it('reads only secrets named for the preview', () => {
+    const secrets = [...withoutComments.matchAll(/secrets\.([A-Z_]+)/g)].map((m) => m[1]);
+    expect(secrets.length).toBeGreaterThan(0);
+    for (const name of secrets) expect(name).toMatch(/^PREVIEW_/);
   });
 
-  it('liga a trava do endpoint de produção na migração e na conferência', () => {
-    const travas = semComentarios.match(/ENDPOINT_PROIBIDO: \$\{\{ vars\.ENDPOINT_DE_PRODUCAO \}\}/g) ?? [];
-    expect(travas.length).toBeGreaterThanOrEqual(2);
+  it('turns on the production endpoint guard in the check, the migration and the login check', () => {
+    const guards = withoutComments.match(/ENDPOINT_PROIBIDO: \$\{\{ vars\.ENDPOINT_DE_PRODUCAO \}\}/g) ?? [];
+    expect(guards.length).toBeGreaterThanOrEqual(3);
+    expect(withoutComments).toContain('*"$ENDPOINT_PROIBIDO"*)');
   });
 
-  it('roda só a partir da main e recusa PR de fork', () => {
-    expect(semComentarios).toContain("if: github.ref == 'refs/heads/main'");
-    expect(semComentarios).toContain('.head.repo.full_name');
+  it('runs only on the preview branch', () => {
+    expect(withoutComments).toMatch(/^ {2}push:\n {4}branches: \[preview\]$/m);
+    expect(withoutComments).toContain("if: github.ref == 'refs/heads/preview'");
+    expect(withoutComments).not.toMatch(/refs\/heads\/main|branches: \[[^\]]*main/);
   });
 
-  it('nunca empurra para outra branch além da preview', () => {
-    const pushes = semComentarios.match(/git push[^\n]*/g) ?? [];
-    expect(pushes.length).toBeGreaterThan(0);
-    for (const p of pushes) expect(p).toMatch(/:refs\/heads\/preview"?$/);
+  it('never pushes to a branch and only reads the repository', () => {
+    expect(withoutComments).not.toContain('git push');
+    expect(withoutComments).not.toMatch(/contents: write|statuses: write/);
   });
 });

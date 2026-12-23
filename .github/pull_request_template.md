@@ -1,23 +1,37 @@
-## O que muda
+<!-- Base branch: `preview` for features and fixes (auto-merged with green CI).
+`main` only for a release (head `preview`) or a hotfix (head `hotfix/<number>-<name>`),
+titled "Release vX.Y.Z" and merged by Héber. -->
 
-Antes:
+## What changes
 
-Depois:
+Before:
+
+After:
 
 ## Issue
 
-<!-- O GitHub só fecha a issue no merge com a palavra em inglês: Closes #N.
-Se este PR é só uma parte da issue, troque por "Parte de #N" e deixe o
-Closes #N para o último PR. -->
+<!-- GitHub closes the issue on merge only with: Closes #N.
+If this PR is only part of the issue, write "Part of #N" and leave
+Closes #N for the last PR. -->
 
 Closes #
 
-## Checklist (o arquiteto confere na revisão)
+## Checklist (the architect checks it in the review)
 
-- [ ] Toda leitura ou gravação de dados da empresa passa por `dados().naEmpresa()`.
-- [ ] Código do app depende só das interfaces de `src/dominio`; método novo está nos dois adaptadores e no teste de contrato.
-- [ ] Tabela nova com `empresa_id` tem RLS ligado e forçado, política e teste de isolamento.
-- [ ] Toda entrada do usuário é validada com zod.
-- [ ] Nenhum segredo, senha ou dado real no código, nos testes ou nos logs.
-- [ ] Migração nova em arquivo novo (nenhuma migração antiga editada).
-- [ ] Testes novos cobrem o que mudou, e a CI está verde.
+- [ ] Every read or write of company data goes through `dados().naEmpresa()`.
+- [ ] App code depends only on the `src/dominio` interfaces; a new method is in both adapters and in the contract test.
+- [ ] A new table with `empresa_id` has RLS enabled and forced, a policy and an isolation test.
+- [ ] All user input is validated with zod.
+- [ ] No secret, password or real data in the code, tests or logs.
+- [ ] A new migration is in a new file (no old migration edited) and works with the previous code (expand before contract).
+- [ ] New tests cover what changed, and CI is green.
+
+<!-- Release PR only (preview -> main). Delete this section otherwise.
+
+## Release checklist
+
+- [ ] Title is "Release vX.Y.Z" (X breaking, Y feature, Z fix only) and the tag does not exist yet.
+- [ ] The QA tested this preview and reported no open blocker.
+- [ ] Every migration in this release ran green on the preview database.
+- [ ] Héber approved the release. Merge with a merge commit, not squash.
+-->

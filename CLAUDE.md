@@ -1,36 +1,51 @@
-# CLAUDE.md: regras do OBRAMED
+# CLAUDE.md: OBRAMED rules
 
-Leia este arquivo inteiro antes de mexer no código. Ele vale para pessoas e
-para todos os agentes do time.
+Read this whole file before touching the code. It applies to people and to
+every agent on the team.
 
-## O produto
+## Language (Héber's decision on 22/12/2026, #150)
 
-OBRAMED é um app de gestão de obras, pensado primeiro para o celular. No MVP,
-quem acompanha uma obra lança receitas e despesas, registra o diário de obra
-(com link só de leitura para o dono) e vê o avanço físico em %. Cada cliente é
-uma **empresa**; os dados de uma empresa nunca podem aparecer para outra.
+- **English** for everything in the project: code, identifiers, comments,
+  commits, branches, PRs, issues, reviews and docs.
+- **Brazilian Portuguese (pt-BR)** only for what the user sees: screen text,
+  emails, PDFs and error messages shown to the user.
+- The move is gradual (#150). Until a layer is renamed, **keep the existing
+  Portuguese names** (`dados().naEmpresa()`, `src/dominio`, `db/migracoes`,
+  table and column names) and do not rename them in an unrelated PR. New
+  files, functions and variables use English names from the glossary in
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+- Labels keep their current names (`precisa-heber`, `ci-falhou`, `seguranca`)
+  until the workflows that read them are updated in one PR.
+
+## The product
+
+OBRAMED is a construction management app, mobile first. In the MVP, whoever
+follows a construction project records income and expenses, keeps the site
+diary (with a read-only link for the owner) and sees the physical progress in
+%. Each customer is a **company**; one company's data must never show up for
+another.
 
 ## Stack
 
-Next.js (App Router) com TypeScript estrito, Postgres 18 com Row Level
-Security, Kysely, zod, Vitest e PWA. Hospedagem por enquanto na Vercel (app) e
-no Neon (Postgres); o plano futuro é uma VPS. O porquê de cada escolha está em
+Next.js (App Router) with strict TypeScript, Postgres 18 with Row Level
+Security, Kysely, zod, Vitest and PWA. Hosted for now on Vercel (app) and Neon
+(Postgres); the future plan is a VPS. The reason for each choice is in
 [docs/arquitetura.md](docs/arquitetura.md).
 
-## Comandos
+## Commands
 
 ```bash
-cp .env.example .env          # e preencha as senhas locais
-docker compose up -d          # Postgres local
+cp .env.example .env          # then fill in the local passwords
+docker compose up -d          # local Postgres
 npm install
-npm run db:migrar             # aplica as migrações no banco do .env
-npm run db:verificar          # confere que o login da app não ignora o RLS
+npm run db:migrar             # applies the migrations to the .env database
+npm run db:verificar          # checks that the app login does not bypass RLS
 npm run dev                   # http://localhost:3000
 npm run lint && npm run typecheck && npm test
 ```
 
-Os testes de integração precisam de um banco cujo nome contenha "teste"
-(`obramed_teste`, criado pelo docker compose):
+Integration tests need a database whose name contains "teste"
+(`obramed_teste`, created by docker compose):
 
 ```bash
 MIGRATION_DATABASE_URL=postgres://obramed_admin:...@localhost:5432/obramed_teste \
@@ -38,180 +53,198 @@ DATABASE_URL=postgres://obramed_app_user:...@localhost:5432/obramed_teste \
 npm test
 ```
 
-## Estrutura
+## Layout
 
 ```
-db/migracoes/      SQL das migrações (só se cria arquivo novo, nunca se edita um aplicado)
-scripts/           migrar, backup e restaurar
-src/app/           páginas e Server Actions (rotas do Next)
-src/app/tokens.css tokens de design: cores, fontes, espaços, raios, sombras
-src/auth/          login, sessão, senha, limite de tentativas
-src/dominio/       entidades e interfaces de dados (portas); nada de banco aqui
-src/infra/dados.ts escolhe o adaptador de dados (hoje, Postgres)
-src/infra/postgres adaptador Postgres: conexão, tipos, comEmpresa(), SQL
-src/infra/memoria  adaptador em memória (testes)
-tests/contrato/    testes que todo adaptador de dados precisa passar
-tests/unit/        testes sem banco
-tests/integracao/  testes com Postgres de verdade (isolamento entre empresas)
-docs/              arquitetura, segurança, deploy, backup e restauração
-.claude/agents/    papéis dos agentes do time
+db/migracoes/      migration SQL (only new files; an applied one is never edited)
+scripts/           migrate, backup and restore
+src/app/           pages and Server Actions (Next routes)
+src/app/tokens.css design tokens: colors, fonts, spacing, radii, shadows
+src/auth/          login, session, password, rate limit
+src/dominio/       entities and data interfaces (ports); no database here
+src/infra/dados.ts picks the data adapter (today, Postgres)
+src/infra/postgres Postgres adapter: connection, types, comEmpresa(), SQL
+src/infra/memoria  in-memory adapter (tests)
+tests/contrato/    tests every data adapter must pass
+tests/unit/        tests without a database
+tests/integracao/  tests with a real Postgres (isolation between companies)
+docs/              architecture, security, deploy, backup and restore
+.claude/agents/    the team agents' roles
 ```
 
-## Estilo e tokens de design
+## Style and design tokens
 
-- CSS puro, sem Tailwind. Toda cor, fonte, espaçamento, raio e sombra vem de
-  `var(--...)` definido em `src/app/tokens.css`. Os nomes são semânticos e em
-  português (`--cor-primaria`, `--espaco-4`). Um teste falha se aparecer cor
-  solta fora de `tokens.css` e `src/app/tema.ts`.
-- O design define os valores; o código usa os nomes. Trocar a paleta é mudar
-  só `tokens.css` (e as duas cores espelhadas em `tema.ts`).
-- Fontes só via `next/font`, para serem servidas pelo próprio app.
-- Campo e botão têm no mínimo 48 px de altura (`--alvo-de-toque`).
-- Identidade visual, componentes e estados: [docs/design.md](docs/design.md).
-  Classes prontas em `src/app/componentes.css`.
+- Plain CSS, no Tailwind. Every color, font, spacing, radius and shadow comes
+  from a `var(--...)` defined in `src/app/tokens.css`. The names are semantic
+  (today in Portuguese: `--cor-primaria`, `--espaco-4`). A test fails if a
+  loose color shows up outside `tokens.css` and `src/app/tema.ts`.
+- Design sets the values; code uses the names. Changing the palette means
+  changing only `tokens.css` (and the two colors mirrored in `tema.ts`).
+- Fonts only through `next/font`, so the app serves them itself.
+- Inputs and buttons are at least 48 px tall (`--alvo-de-toque`).
+- Visual identity, components and states: [docs/design.md](docs/design.md).
+  Ready-made classes in `src/app/componentes.css`.
 
 ## Deploy
 
-Passo a passo em [docs/deploy.md](docs/deploy.md). A migração de produção é
-automática: o merge de um PR que muda `db/migracoes/` (sempre feito pelo Héber,
-por causa do rótulo `precisa-heber`) dispara `.github/workflows/migrar-producao.yml`,
-que roda `npm run db:migrar` (host direto, login dono) e `npm run db:verificar`
-(login da app), enquanto a Vercel publica o mesmo commit. O login dono das
-tabelas fica só no ambiente `producao` do GitHub e nunca vai para a Vercel.
+Step by step in [docs/deploy.md](docs/deploy.md). The production migration is
+automatic: when Héber merges a release PR into `main` (see "Release flow"
+below) that changes `db/migracoes/`, `.github/workflows/migrar-producao.yml`
+runs `npm run db:migrar` (direct host, owner login) and `npm run db:verificar`
+(app login), while Vercel publishes the same commit. The table owner login
+lives only in the GitHub `producao` environment and never goes to Vercel.
 
-**Migração passa primeiro pelo preview.** O ambiente de teste
-(`obramed-preview.vercel.app`, branch `preview`) tem um banco próprio no Neon,
-com o mesmo login sem BYPASSRLS. PR com migração só entra na `main` depois do
-ensaio (`.github/workflows/preview.yml`, status `ensaio-preview` verde) e do ok
-do QA. Detalhes em [docs/deploy.md](docs/deploy.md), passo 7.
+**Migrations run on the preview first.** The test environment
+(`obramed-preview.vercel.app`, branch `preview`) has its own Neon database, with
+the same non-BYPASSRLS login. Every PR lands on `preview` first, and
+`.github/workflows/preview.yml` runs its migrations on the test database. A
+migration reaches production only in a release that the QA tested and Héber
+approved. Details in [docs/deploy.md](docs/deploy.md), step 7.
 
-**Toda migração precisa funcionar com o código anterior (expandir antes de
-contrair).** A migração roda junto com a troca de versão, então por um instante
-o código velho usa o banco novo, e se a publicação falhar o código velho continua
-no ar com o banco já migrado. Na prática:
+**Every migration must work with the previous code (expand before
+contract).** The migration runs together with the version switch, so for a
+moment the old code uses the new database, and if the deploy fails the old
+code stays live on the migrated database. In practice:
 
-1. **Expandir:** acrescente tabela, coluna opcional (ou com `default`), índice
-   ou função. Nada que o código atual use pode sumir ou mudar de nome ou tipo.
-2. **Usar:** num PR seguinte, o código passa a ler e escrever o que é novo.
-3. **Contrair:** só depois que nenhuma versão no ar usa o antigo, outra
-   migração remove o que sobrou, com plano de backup no PR (regra 9).
+1. **Expand:** add a table, an optional column (or one with a `default`), an
+   index or a function. Nothing the current code uses may disappear or change
+   name or type.
+2. **Use:** in a following PR, the code starts reading and writing the new
+   thing.
+3. **Contract:** only after no live version uses the old thing, another
+   migration removes what is left, with a backup plan in the PR (rule 9).
 
-Renomear coluna, trocar tipo ou criar `not null` sem `default` numa tabela
-com dados são sempre dois ou três PRs, nunca um.
+Renaming a column, changing a type or adding `not null` without a `default` to
+a table with data always takes two or three PRs, never one.
 
-**O dono do banco em produção não é superusuário.** No Neon, quem migra é o
-`neondb_owner` (cria papéis e bancos e ignora RLS, mas não é superusuário). A
-CI migra com `obramed_dono`, um dono igual a ele. Por isso, numa migração:
+**The production database owner is not a superuser.** On Neon, migrations run
+as `neondb_owner` (creates roles and databases and bypasses RLS, but is not a
+superuser). CI migrates as `obramed_dono`, an owner just like it. So, in a
+migration:
 
-- Não grave parâmetro próprio (`app.*`) em `create function ... set` nem em
-  `alter role/database ... set`: o Postgres recusa ("permission denied to set
-  parameter"). Dentro da função, use `set_config(..., true)` e devolva o valor
-  de quem chamou antes de sair (veja a 0007).
-- Nada de `alter system`, extensão não confiável ou papel com `superuser`.
+- Do not store a custom parameter (`app.*`) in `create function ... set` or in
+  `alter role/database ... set`: Postgres refuses it ("permission denied to
+  set parameter"). Inside the function, use `set_config(..., true)` and give
+  back the caller's value before returning (see 0007).
+- No `alter system`, untrusted extension or role with `superuser`.
 
-## Regras de segurança (inegociáveis)
+## Security rules (non-negotiable)
 
-1. **Toda leitura ou gravação de dados da empresa passa por
-   `dados().naEmpresa(sessao, ...)`.** A empresa vem da sessão
-   (`exigirSessao()`), nunca do formulário, da URL ou do corpo da requisição.
-2. **Toda tabela nova com dados de empresa** tem `empresa_id uuid not null
-default empresa_atual() references empresas(id)`, `enable` e `force row
-level security`, uma política com `using` e `with check`, os `grant` para
-   `obramed_app` e um teste de isolamento. O teste "toda tabela com empresa_id
-   tem RLS" barra quem esquecer.
-3. **Só SQL parametrizado.** Kysely ou o template `` sql`...` `` do Kysely. Nunca concatene
-   texto do usuário em SQL. RLS não protege contra SQL injection.
-4. **Toda entrada é validada com zod** antes de qualquer uso.
-5. **Toda página e ação protegida chama `exigirSessao()`** perto de onde lê os
-   dados, não só no layout.
-6. **Segredos só em variáveis de ambiente.** Nada de senha, chave ou token no
-   código, nos testes, nos commits ou nos logs. `.env.example` só com valores
-   de mentira.
-7. **Nada de dados reais** de clientes em testes, issues, PRs ou prints.
-8. **Logs sem dados pessoais**: nada de e-mail, CPF, senha, token ou conteúdo
-   do diário.
-9. **Migrações só para frente.** Para mudar algo, crie `NNNN_descricao.sql`
-   novo. Mudança que apaga coluna ou dado precisa de plano de backup no PR.
-10. **Dependência nova** precisa de justificativa no PR: é mantida, é popular,
-    e não dá para fazer com o que já temos?
+1. **Every read or write of company data goes through
+   `dados().naEmpresa(sessao, ...)`.** The company comes from the session
+   (`exigirSessao()`), never from the form, the URL or the request body.
+2. **Every new table with company data** has `empresa_id uuid not null
+default empresa_atual() references empresas(id)`, `enable` and `force row
+level security`, a policy with `using` and `with check`, the `grant`s for
+   `obramed_app` and an isolation test. The test "every table with
+   empresa_id has RLS" stops anyone who forgets.
+3. **Only parameterized SQL.** Kysely or Kysely's `` sql`...` `` template.
+   Never concatenate user text into SQL. RLS does not protect against SQL
+   injection.
+4. **Every input is validated with zod** before any use.
+5. **Every protected page and action calls `exigirSessao()`** close to where
+   it reads the data, not only in the layout.
+6. **Secrets only in environment variables.** No password, key or token in
+   the code, tests, commits or logs. `.env.example` only with fake values.
+7. **No real customer data** in tests, issues, PRs or screenshots.
+8. **Logs without personal data**: no email, CPF, password, token or diary
+   content.
+9. **Forward-only migrations.** To change something, create a new
+   `NNNN_description.sql`. A change that drops a column or data needs a
+   backup plan in the PR.
+10. **A new dependency** needs a reason in the PR: is it maintained, is it
+    popular, and can't we do it with what we already have?
 
-## Arquitetura por interfaces
+## Architecture by interfaces
 
-O código do app depende de interfaces, não do banco. Isso permite trocar o
-banco no futuro sem reescrever as features.
+App code depends on interfaces, not on the database. That lets us change the
+database later without rewriting features.
 
-- `src/app` e `src/auth` usam só `src/dominio` (tipos e interfaces) e
-  `dados()` de `@/infra/dados`. O ESLint barra `pg`, `kysely` e os adaptadores
-  fora de `src/infra`, `scripts` e `tests`.
-- Feature nova que precisa de dados: acrescente o método na interface em
-  `src/dominio/repositorios.ts`, implemente no adaptador Postgres (com filtro
-  por `empresa_id` além do RLS) e no adaptador em memória, e cubra no teste de
-  contrato.
-- SQL só existe em `src/infra/postgres` e em `db/migracoes`.
+- `src/app` and `src/auth` use only `src/dominio` (types and interfaces) and
+  `dados()` from `@/infra/dados`. ESLint blocks `pg`, `kysely` and the
+  adapters outside `src/infra`, `scripts` and `tests`.
+- A new feature that needs data: add the method to the interface in
+  `src/dominio/repositorios.ts`, implement it in the Postgres adapter (with an
+  `empresa_id` filter on top of RLS) and in the in-memory adapter, and cover
+  it in the contract test.
+- SQL exists only in `src/infra/postgres` and `db/migracoes`.
 
-Trocar Neon por um Postgres numa VPS não muda código: é trocar a
-`DATABASE_URL` e copiar os dados com `pg_dump`. As interfaces protegem uma troca
-de motor de banco; nesse caso, lembre que o RLS é do Postgres e o filtro por
-empresa no adaptador vira a única proteção. Detalhes em
+Moving from Neon to Postgres on a VPS changes no code: swap the
+`DATABASE_URL` and copy the data with `pg_dump`. The interfaces protect a
+change of database engine; in that case, remember that RLS belongs to Postgres
+and the company filter in the adapter becomes the only protection. Details in
 [docs/arquitetura.md](docs/arquitetura.md).
 
-## Convenções
+## Conventions
 
-- Nomes do domínio em português (`obras`, `empresa`, `lancamentos`). Termos
-  técnicos consagrados podem ficar em inglês.
-- Commits no estilo Conventional Commits em português:
-  `feat: lançar despesa`, `fix: total do diário`, `chore: atualizar next`.
-- Uma branch por issue: `feat/12-lancar-despesa`, `fix/30-total-diario`.
-- PR pequeno e com o template preenchido. Testes novos para o que mudou.
-- Mobile-first: comece pelo layout do celular; botões com pelo menos 48px.
+Full list, with the glossary and examples, in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Como o time trabalha
+- [Conventional Commits](https://www.conventionalcommits.org) in English:
+  `feat: record an expense`, `fix: diary total`, `chore: update next`.
+- One branch per issue, from `preview`: `feat/12-record-expense`,
+  `fix/30-diary-total`. Hotfixes: `hotfix/31-login-loop`, from `main`.
+- Small PRs with the template filled in. New tests for what changed.
+- Mobile first: start from the phone layout; buttons at least 48 px.
 
-1. O **PO** (canal app-gestão-de-obras) conversa com o Héber e abre as issues
-   no GitHub, com os templates de feature, bug ou segurança.
-2. O **desenvolvedor** pega issues de feature; o **corretor de bugs**, issues
-   de bug. Cada um abre um PR ligado à issue.
-3. A **CI** roda lint, tipos, testes de isolamento, backup e restauração,
-   auditoria de dependências e busca de segredos.
-4. O **arquiteto** revisa todo PR, com foco em segurança, banco, isolamento
-   entre empresas e risco de perda de dados. Ele aponta o problema e devolve
-   para quem abriu o PR; não escreve a feature.
-5. O **merge é automático** quando a CI do PR fica verde (decisão do Héber em
-   16/12/2026, para acelerar o começo). O workflow
-   `.github/workflows/merge-automatico.yml` faz o squash na main e apaga a
-   branch. A Vercel constrói a versão, o workflow de migração aplica as
-   migrações e só então a versão vai ao ar.
-6. **Partes sensíveis esperam o Héber.** PR que mexe em migração
-   (`db/migracoes/`), login e sessões (`src/auth/`), isolamento entre empresas
-   (`src/infra/`, `tests/integracao/`, `tests/contrato/`), scripts de banco,
-   CI (`.github/`), regras dos agentes (`CLAUDE.md`, `.claude/`), dependências
-   (`package.json`, lockfile), `next.config` ou `src/lib/env.ts` ganha o
-   rótulo `precisa-heber` e só entra com o merge dele. O mesmo rótulo, posto à
-   mão, segura qualquer PR. Deploy em produção com dados reais e qualquer uso
-   de dados reais são decisões só dele.
-7. **CI vermelha vira issue.** Quando a CI de um PR, a CI da main, a migração
-   de produção ou o preview falha, o workflow `aviso-ci.yml` abre uma issue com o rótulo
-   `ci-falhou` (ou comenta na que já existe) e a fecha quando voltar a passar.
-   Erro do código do PR é de quem abriu o PR; erro da CI, do merge automático
-   ou da migração é do arquiteto.
+## How the team works
 
-Nenhum agente faz merge à mão, deploy em produção, muda configuração do
-repositório ou recebe chaves de produção.
+1. The **PO** (channel app-gestão-de-obras) talks with Héber and opens the
+   GitHub issues, with the feature, bug or security templates.
+2. The **developer** takes feature issues; the **bug fixer**, bug issues.
+   Each one opens a PR linked to the issue.
+3. **CI** runs lint, types, isolation tests, backup and restore, dependency
+   audit and secret scanning.
+4. The **architect** reviews every PR, focusing on security, the database,
+   isolation between companies and the risk of data loss. They point out the
+   problem and hand it back to the PR author; they do not write the feature.
+5. **Release flow (Héber's decision on 22/12/2026, #149).**
+   - Branch from `preview` and open the PR against `preview`. When its CI is
+     green, `.github/workflows/merge-automatico.yml` squash-merges it with no
+     approval, deletes the branch and runs the migrations on the test
+     database. Vercel publishes `obramed-preview.vercel.app`.
+   - The QA tests the preview. When Héber approves, a **release PR**
+     `preview` -> `main` titled `Release vX.Y.Z` (SemVer) is opened. Only
+     Héber merges it, with a merge commit. `.github/workflows/release.yml`
+     then creates the tag and the GitHub Release, the production migration
+     runs and Vercel publishes `main`.
+   - **Hotfix:** branch `hotfix/<number>-<name>` from `main`, PR to `main`
+     titled `Release vX.Y.Z`, merged by Héber. Then a back-merge PR `main` ->
+     `preview` (auto-merged with a merge commit).
+   - The auto-merge never merges into `main`.
+6. **CI and agent rules wait for Héber.** A PR that touches CI (`.github/`)
+   or the agents' rules (`CLAUDE.md`, `.claude/`) gets the `precisa-heber`
+   label and lands only with his merge. The same label, set by hand, holds any
+   PR. Migrations, login, isolation, scripts, dependencies, `next.config` and
+   `src/lib/env.ts` go to `preview` on their own, but still get the
+   architect's review, and reach production only in a release Héber merges.
+   Production deploys with real data and any use of real data are his
+   decisions only.
+7. **Red CI becomes an issue.** When the CI of a PR, of `main` or of
+   `preview`, the production migration or the preview fails, `aviso-ci.yml`
+   opens an issue labeled `ci-falhou` (or comments on the existing one) and
+   closes it when it passes again. A failure in the PR's code belongs to the
+   PR author; a failure in CI, the auto-merge or the migration belongs to the
+   architect.
 
-**Limite do merge automático:** o repositório é privado no plano grátis do
-GitHub, que não tem proteção de branch nem o merge automático nativo. Por isso
-o merge é feito pelo workflow, e um push direto na main não é bloqueado:
-agentes sempre abrem PR. A revisão do arquiteto pode chegar depois do merge num
-PR não sensível; problema encontrado assim vira um PR de correção na hora.
+No agent merges by hand, deploys to production, changes repository settings
+or receives production keys.
 
-Os papéis completos estão em [.claude/agents/](.claude/agents/). O agente de
-marketing trabalha num canal próprio, fora do repositório.
+**Auto-merge limit:** the repository is private on GitHub Free, which has no
+branch protection and no native auto-merge. That is why a workflow does the
+merge, and a direct push to `main` or `preview` is not blocked: agents always
+open a PR. The architect's review may come after a non-sensitive PR was merged
+into `preview`; a problem found that way becomes a fix PR right away, before
+the next release.
 
-## Definição de pronto
+The full roles are in [.claude/agents/](.claude/agents/). The marketing agent
+works in its own channel, outside the repository.
 
-- Critérios de aceite da issue atendidos.
-- CI verde.
-- Regras de segurança acima seguidas.
-- Documentação atualizada quando uma decisão mudou.
-- Revisado pelo arquiteto. Com o rótulo `precisa-heber`, aprovado e mergeado
-  pelo Héber.
+## Definition of done
+
+- The issue's acceptance criteria are met.
+- CI is green.
+- The security rules above are followed.
+- Docs are updated when a decision changed.
+- Reviewed by the architect. With the `precisa-heber` label, approved and
+  merged by Héber.

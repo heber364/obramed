@@ -127,19 +127,18 @@ liga a migração automática a cada merge na main.
 
 ### 5. Migração automática a cada merge
 
-Quando um PR com migração entra na main, a migração roda sozinha:
+When a release with a migration lands on main, the migration runs on its own:
 
-1. Todo PR que muda `db/migracoes/` ganha o rótulo `precisa-heber` e o merge é
-   do Héber.
-2. O merge dele é um push na main que muda `db/migracoes/`, e isso dispara o
-   workflow **Migrar banco de produção**.
+1. Code reaches main only through a release (or hotfix) PR, and Héber merges
+   it by hand (step 8).
+2. His merge is a push to main; when it changes `db/migracoes/`, it fires the
+   **Migrar banco de produção** workflow.
 3. O workflow aplica as migrações que faltam (`db:migrar`), confere o login da
    app (`db:verificar`) e marca o commit com o status `migrar-producao`. Se
    falhar, o workflow `aviso-ci.yml` abre uma issue `ci-falhou`.
 
-Por que push e não só o merge automático: merge feito com o `GITHUB_TOKEN` (o do
-merge automático) não dispara workflow de push. Isso não atrapalha, porque o
-merge automático nunca faz merge de PR com migração. O teste
+Why push works: a merge made with `GITHUB_TOKEN` (the auto-merge's) does not
+fire push workflows, but the auto-merge never merges into main. The test
 `tests/unit/migracao-no-merge.test.ts` confere que as duas regras continuam
 combinando.
 
@@ -215,9 +214,10 @@ integração cria um banco por deploy de PR, copiado da produção, e entrega à
 o login dono do banco, que ignora o RLS. Com ele, um bug que mistura empresas
 passaria no teste. O banco fixo usa o mesmo login sem poder da produção.
 
-**Regra:** PR com migração só entra na `main` depois do **ensaio** no preview
-(status `ensaio-preview` verde) e do ok do QA. Uma migração ruim quebra o banco
-de teste, não o de produção.
+**Rule (#149):** every PR lands on `preview` first, and its migrations run on
+the test database. A migration reaches production only in a release that the
+QA tested and Héber approved. A bad migration breaks the test database, not
+production.
 
 Configuração, feita uma vez:
 
@@ -243,8 +243,8 @@ Configuração, feita uma vez:
    (`obramed-preview`, privado), ligado só ao ambiente Preview; nunca o token
    de produção.
 3. **GitHub, ambiente `preview`** (Settings > Environments > preview):
-   - em **Deployment branches and tags**, só a `main` (o workflow roda a partir
-     da main, e um workflow de PR não abre este cofre);
+   - in **Deployment branches and tags**, only `preview` (the workflow runs
+     on the preview branch, and a PR workflow cannot open this vault);
    - segredos `PREVIEW_MIGRATION_DATABASE_URL` (direta, `neondb_owner` do
      preview) e `PREVIEW_DATABASE_URL` (pooler, `obramed_app_user` do preview);
    - variável `ENDPOINT_DE_PRODUCAO` com o endpoint do passo 1.4. A migração e a
@@ -257,24 +257,46 @@ Configuração, feita uma vez:
    banco fica em "Repository secrets": os de produção ficam só no ambiente
    `producao`.
 
-4. Aba Actions > **Preview (banco de teste)** > _Run workflow_, sem número de
-   PR: migra e confere o banco de teste. Tem que ficar verde.
+4. Actions tab > **Preview (banco de teste)** > _Run workflow_, on the
+   `preview` branch: migrates and checks the test database. It must be green.
 
-Uso no dia a dia (workflow `.github/workflows/preview.yml`):
+Day to day (workflow `.github/workflows/preview.yml`):
 
-- **Push na `main`:** a `preview` volta a ser igual à `main` e as migrações que
-  faltam rodam no banco de teste. Se houver um ensaio com migração que ainda
-  não entrou na `main`, a `preview` espera.
-- **Ensaio de um PR:** _Run workflow_ com o número do PR. A `preview` vira a
-  `main` + o PR, as migrações do PR rodam no banco de teste e o PR ganha o
-  status `ensaio-preview`. Com ele verde e o ok do QA, o Héber faz o merge.
-- **Migração mudou depois do ensaio:** o banco de teste já tem a versão
-  antiga. Como na produção, migração aplicada não se edita: a mudança vira
-  uma migração nova.
-- **PR com migração abandonado:** o banco de teste fica com ela. Desfaça com
-  uma migração de volta, ensaiada do mesmo jeito e escrita com `if exists`,
-  porque na produção a original nunca rodou.
-- **Falhou:** `aviso-ci.yml` abre a issue `CI vermelha: preview`.
+- **PR merged into `preview`:** the auto-merge dispatches the workflow, and
+  the pending migrations run on the test database. A push to `preview` by a
+  person also fires it.
+- **A migration changed after it ran on the preview:** the test database
+  already has the old version. As in production, an applied migration is
+  never edited: the change is a new migration.
+- **A migration that should not ship:** undo it with a new migration on
+  `preview`, written with `if exists`, before the next release.
+- **Failed:** `aviso-ci.yml` opens the issue `CI vermelha: preview`.
+
+### 8. Releases (preview -> main)
+
+1. The QA tests `obramed-preview.vercel.app` and reports the result.
+2. When Héber approves, open a PR from `preview` to `main` titled
+   `Release vX.Y.Z` ([SemVer](https://semver.org): X breaking change, Y new
+   feature, Z fix only). The **Release title** check stays red while the
+   title is wrong or the tag already exists.
+3. Héber merges it with **Create a merge commit** (not squash), so both
+   branches keep the same history.
+4. `.github/workflows/release.yml` creates the tag `vX.Y.Z` and a GitHub
+   Release with notes generated from the merged PRs. Vercel publishes `main`
+   and **Migrar banco de produção** runs the new migrations.
+
+**Hotfix** (a bug hurting production that cannot wait for the next release):
+branch `hotfix/<number>-<name>` from `main`, PR to `main` titled
+`Release vX.Y.Z` (bump Z), merged by Héber. Then open a PR from `main` to
+`preview`: the auto-merge merges it with a merge commit and never deletes
+`main`.
+
+One-time GitHub settings for this flow (Héber):
+
+- Settings > Environments > `preview` > Deployment branches: only `preview`.
+- Settings > General > Default branch: `preview`. New PRs then target it,
+  `Closes #N` closes the issue when the PR lands on `preview`, and the
+  auto-merge workflow runs from `preview`.
 
 ## Regras para cada deploy
 

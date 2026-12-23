@@ -9,7 +9,7 @@ import { alterarObra, criarObra, type EstadoDaObra } from './actions';
 import type { CampoDaObra } from './validation';
 import { SairDaConta } from '../sign-out-button';
 import { ConviteDoPro } from '@/app/plans/pro-invite';
-import { CONVITES } from '@/app/plans/texts';
+import { CONVITES } from '@/app/plans/helpers';
 
 type Valores = Record<CampoDaObra, string>;
 

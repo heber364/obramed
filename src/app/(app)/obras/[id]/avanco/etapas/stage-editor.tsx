@@ -12,6 +12,7 @@ import {
   IconeSubir,
 } from '@/app/icons';
 import { MAXIMO_DE_ETAPAS, NOME_MAXIMO, situacaoDaSoma } from '@/domain/rules/stages';
+import { progress as T } from '@/i18n/pt-BR/progress';
 import { salvarEtapas, type EstadoDasEtapas } from '../actions';
 
 interface EtapaGuardada {
@@ -34,8 +35,8 @@ let proximaChave = 0;
 const novaChave = () => `nova-${(proximaChave += 1)}`;
 
 const pesoDe = (texto: string) => (/^\d{1,3}$/.test(texto.trim()) ? Number(texto.trim()) : 0);
-const ordinal = (n: number) => `${n}ª`;
-const nomeOuEtapa = (l: Linha, posicao: number) => l.nome.trim() || `Etapa ${posicao + 1}`;
+const ordinal = T.editor.ordinal;
+const nomeOuEtapa = (l: Linha, posicao: number) => l.nome.trim() || T.editor.stageN(posicao + 1);
 
 /**
  * Lista editável de etapas: setas para a ordem (sem arrastar, que erra mais
@@ -67,7 +68,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
       } catch (erro) {
         // O redirect depois de salvar chega como exceção do Next: deixa passar.
         unstable_rethrow(erro);
-        return { erro: 'Não deu para salvar as etapas. Tente de novo.' };
+        return { erro: T.editor.saveFailed };
       }
     },
     {},
@@ -104,14 +105,14 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
     const seta = naPonta ? (direcao === -1 ? 'descer' : 'subir') : direcao === -1 ? 'subir' : 'descer';
     focoRef.current = `${seta}-${linha.chave}`;
     setLinhas(nova);
-    setAnuncio(`${nomeOuEtapa(linha, destino)} agora é a ${ordinal(destino + 1)}.`);
+    setAnuncio(T.editor.movedTo(nomeOuEtapa(linha, destino), ordinal(destino + 1)));
   }
 
   function adicionar() {
     const chave = novaChave();
     focoRef.current = `nome-${chave}`;
     setLinhas((atual) => [...atual, { chave, id: null, nome: '', peso: '0', percentualConcluido: 0 }]);
-    setAnuncio('Etapa nova no fim da lista.');
+    setAnuncio(T.editor.added);
   }
 
   function tirarDeVez(linha: Linha) {
@@ -119,7 +120,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
     const vizinha = linhas[posicao + 1] ?? linhas[posicao - 1];
     focoRef.current = vizinha ? `nome-${vizinha.chave}` : 'adicionar-etapa';
     setLinhas((atual) => atual.filter((l) => l.chave !== linha.chave));
-    setAnuncio(`${nomeOuEtapa(linha, posicao)} saiu da lista.`);
+    setAnuncio(T.editor.removed(nomeOuEtapa(linha, posicao)));
   }
 
   function pedirParaTirar(linha: Linha) {
@@ -138,7 +139,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
   return (
     <form action={enviar} className="pilha">
       <input type="hidden" name="obraId" value={obraId} />
-      <p>Toque nas setas para mudar a ordem. Uma etapa já começada só sai se você confirmar.</p>
+      <p>{T.editor.intro}</p>
 
       {estado.erro && (
         <div className="aviso aviso--erro" role="alert">
@@ -152,7 +153,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
       </p>
 
       <fieldset className="pilha" disabled={salvando}>
-        <legend className="so-leitor">Etapas da obra</legend>
+        <legend className="so-leitor">{T.editor.legend}</legend>
         <ol className="editor-etapas">
           {linhas.map((l, posicao) => {
             const nome = nomeOuEtapa(l, posicao);
@@ -168,7 +169,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
                     type="button"
                     id={`subir-${l.chave}`}
                     className="editor-etapas__seta"
-                    aria-label={`Subir ${nome}`}
+                    aria-label={T.editor.up(nome)}
                     disabled={posicao === 0}
                     onClick={() => mover(posicao, -1)}
                   >
@@ -178,7 +179,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
                     type="button"
                     id={`descer-${l.chave}`}
                     className="editor-etapas__seta"
-                    aria-label={`Descer ${nome}`}
+                    aria-label={T.editor.down(nome)}
                     disabled={posicao === linhas.length - 1}
                     onClick={() => mover(posicao, 1)}
                   >
@@ -188,7 +189,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
 
                 <div className="editor-etapas__nome">
                   <label className="so-leitor" htmlFor={`nome-${l.chave}`}>
-                    Nome da {ordinal(posicao + 1)} etapa
+                    {T.editor.nameLabel(ordinal(posicao + 1))}
                   </label>
                   <input
                     id={`nome-${l.chave}`}
@@ -198,7 +199,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
                     maxLength={NOME_MAXIMO}
                     required
                     autoComplete="off"
-                    placeholder="Nome da etapa"
+                    placeholder={T.editor.namePlaceholder}
                     aria-invalid={erroNome ? true : undefined}
                     aria-describedby={erroNome ? `erro-nome-${l.chave}` : undefined}
                     onChange={(ev) => mudar(l.chave, 'nome', ev.target.value)}
@@ -212,7 +213,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
 
                 <div className="editor-etapas__peso">
                   <label className="so-leitor" htmlFor={`peso-${l.chave}`}>
-                    Peso de {nome}, em %
+                    {T.editor.weightLabel(nome)}
                   </label>
                   <input
                     id={`peso-${l.chave}`}
@@ -239,7 +240,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
                 <button
                   type="button"
                   className="botao-icone"
-                  aria-label={`Tirar ${nome}`}
+                  aria-label={T.editor.remove(nome)}
                   onClick={() => pedirParaTirar(l)}
                 >
                   <IconeLixeira />
@@ -257,7 +258,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
           onClick={adicionar}
         >
           <IconeMais />
-          Adicionar etapa
+          {T.editor.add}
         </button>
       </fieldset>
 
@@ -267,7 +268,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
           className={`soma-pesos ${soma.ok ? 'soma-pesos--ok' : 'soma-pesos--erro'}`}
           role="status"
         >
-          <span className="soma-pesos__rotulo">Soma dos pesos</span>
+          <span className="soma-pesos__rotulo">{T.editor.sum}</span>
           <span className="soma-pesos__total">
             {soma.ok && <IconeOk />}
             {soma.soma}%
@@ -285,7 +286,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
           disabled={salvando || !soma.ok || linhas.length === 0}
           aria-busy={salvando || undefined}
         >
-          {salvando ? 'Salvando…' : 'Salvar etapas'}
+          {salvando ? T.saving : T.editor.save}
         </button>
       </div>
 
@@ -297,11 +298,8 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
       >
         {tirando && (
           <div className="pilha">
-            <h2 id="dialogo-tirar-titulo">Tirar {nomeOuEtapa(tirando, 0)}?</h2>
-            <p>
-              Ela está em {tirando.percentualConcluido}% e conta {pesoDe(tirando.peso)}% da obra. O histórico
-              fica guardado.
-            </p>
+            <h2 id="dialogo-tirar-titulo">{T.editor.removeTitle(nomeOuEtapa(tirando, 0))}</h2>
+            <p>{T.editor.removeBody(tirando.percentualConcluido, pesoDe(tirando.peso))}</p>
             <button
               type="button"
               className="botao botao--perigo"
@@ -311,10 +309,10 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
                 tirarDeVez(linha);
               }}
             >
-              Tirar etapa
+              {T.editor.removeConfirm}
             </button>
             <button type="button" className="botao botao--secundario" autoFocus onClick={fecharDialogo}>
-              Cancelar
+              {T.cancel}
             </button>
           </div>
         )}

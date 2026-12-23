@@ -11,7 +11,7 @@ import {
   CONVITES,
   fotosQueFaltamParaAvisar,
   vagasDeFotos,
-} from '@/app/plans/texts';
+} from '@/app/plans/helpers';
 import { FOTOS_POR_OBRA_NO_FREE, OBRAS_ATIVAS_NO_FREE } from '@/domain/rules/plans';
 
 describe('convite do Pro', () => {

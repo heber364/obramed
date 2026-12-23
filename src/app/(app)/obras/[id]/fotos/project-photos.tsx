@@ -11,7 +11,7 @@ import {
   MENSAGEM_DE_FOTOS_DO_PLANO,
   ROTA_DO_PLANO,
   vagasDeFotos,
-} from '@/app/plans/texts';
+} from '@/app/plans/helpers';
 import { rotuloDoDia } from '@/lib/dates';
 import { criarFilaDeEnvio, type RetratoDaFila } from './upload-queue';
 import { reduzirFoto } from './shrink';

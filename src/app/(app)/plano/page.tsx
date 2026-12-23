@@ -4,7 +4,10 @@ import { dados } from '@/infra/data';
 import { meuPlano } from '@/domain/rules/my-plan';
 import { confirmacaoDoCancelar } from '@/domain/rules/plan-notices';
 import { IconeOk, IconeVoltar } from '@/app/icons';
+import { plans } from '@/i18n/pt-BR/plans';
 import { CorpoDoMeuPlano } from './my-plan';
+
+const T = plans.myPlan;
 
 // Meu plano (#76): em que plano a conta está, o uso e o botão da situação.
 // Os botões levam ao fluxo da cobrança (#79); só o dono vê o botão.
@@ -32,11 +35,11 @@ export default async function PaginaMeuPlano({
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href="/obras" aria-label="Voltar para a obra">
+        <Link className="botao-icone" href="/obras" aria-label={T.backToProject}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Meu plano</h1>
+          <h1>{T.title}</h1>
         </div>
       </header>
       {mostrarCancelado && (

@@ -7,6 +7,7 @@ import {
   textoDoTesteComCartao,
 } from '@/domain/rules/plan-notices';
 import { IconeCadeado } from '@/app/icons';
+import { plans } from '@/i18n/pt-BR/plans';
 import { irParaOPagamento } from '../../actions';
 import {
   AvisoDeErro,
@@ -17,6 +18,8 @@ import {
   lerErro,
   ResumoDoTeste,
 } from '../../billing-screens';
+
+const T = plans.trial;
 
 // Testar o Pro com cartão (#79, design Pl-teste-comecar): o cartão é
 // cadastrado na página do Asaas e a primeira cobrança é no 14º dia.
@@ -34,7 +37,7 @@ export default async function PaginaTesteComCartao({
 
   return (
     <main>
-      <CabecalhoDaCobranca titulo="Teste o Pro por 14 dias" voltar="/plano/testar" />
+      <CabecalhoDaCobranca titulo={T.cardTitle} voltar="/plano/testar" />
       <form className="pilha" action={irParaOPagamento}>
         <input type="hidden" name="ciclo" value={ciclo} />
         <input type="hidden" name="comTeste" value="1" />
@@ -43,21 +46,21 @@ export default async function PaginaTesteComCartao({
         <ResumoDoTeste
           ciclo={ciclo}
           linhas={[
-            ['Hoje', 'R$ 0,00'],
-            ['Teste até', dataNoTexto(fim)],
-            ['Primeira cobrança', `${precoNoTexto(ciclo)} em ${dataNoTexto(fim)}`],
+            [T.today, T.todayAmount],
+            [T.trialUntil, dataNoTexto(fim)],
+            [T.firstCharge, T.priceOn(precoNoTexto(ciclo), dataNoTexto(fim))],
           ]}
         />
         <Link className="link-forte" href={`/plano/testar/pix?ciclo=${ciclo}`}>
-          Prefiro pagar por Pix
+          {T.preferPix}
         </Link>
         <BarraDaCobranca>
           <button className="botao" type="submit">
             <IconeCadeado />
-            Continuar para o pagamento
+            {plans.billing.continueToPayment}
           </button>
           <Link className="botao botao--secundario" href="/plano">
-            Agora não
+            {plans.notNow}
           </Link>
         </BarraDaCobranca>
       </form>

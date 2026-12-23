@@ -3237,6 +3237,10 @@ body:has(.pagina-publica) {
 
 /* Primeiros passos (#77, P-inicio e P-concluido): cartão no topo do Início. */
 .primeiros-passos {
+  /* Uma coluna que não cresce além do cartão: com "auto", o botão (nowrap) e a
+     palavra mais longa do texto alargavam o cartão além da tela de 375 px
+     (issue 143). */
+  grid-template-columns: minmax(0, 1fr);
   border-width: var(--borda-erro);
   gap: var(--espaco-3);
 }
@@ -3272,6 +3276,7 @@ body:has(.pagina-publica) {
 
 .primeiros-passos__lista {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   border-top: var(--borda-grossa) solid var(--cor-borda-forte);
@@ -3280,6 +3285,8 @@ body:has(.pagina-publica) {
 
 .primeiros-passos__passo {
   display: flex;
+  /* Em tela estreita o botão desce para baixo do texto, em vez de espremê-lo. */
+  flex-wrap: wrap;
   gap: var(--espaco-3);
   align-items: center;
   min-height: calc(var(--alvo-de-toque) + var(--espaco-4));
@@ -3317,7 +3324,7 @@ body:has(.pagina-publica) {
 }
 
 .primeiros-passos__texto {
-  flex: 1;
+  flex: 1 1 9rem;
   min-width: 0;
   line-height: var(--altura-linha-texto-curto);
 }
@@ -3328,6 +3335,7 @@ body:has(.pagina-publica) {
 
 .primeiros-passos__botao {
   width: auto;
+  margin-left: auto;
   min-height: var(--alvo-de-toque);
   padding: var(--espaco-2) var(--espaco-3);
   white-space: nowrap;

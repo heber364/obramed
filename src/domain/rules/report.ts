@@ -8,6 +8,7 @@ import {
   type LinhaPorCategoria,
   type Resumo,
 } from './entries';
+import { labels } from '@/i18n/pt-BR/labels';
 import { despesasPorEtapa, SEM_ETAPA, type LinhaPorEtapa } from './expense-by-stage';
 
 // Relatório financeiro do período (issue #12). Aqui ficam só o período e os
@@ -55,7 +56,7 @@ export function resolverPeriodo(
       return {
         de: inicio,
         ate: hoje,
-        rotulo: inicio ? `Desde ${formatarData(inicio)}` : 'Desde o início da obra',
+        rotulo: inicio ? labels.period.since(formatarData(inicio)) : labels.period.sinceStart,
         sufixoDoArquivo: 'inicio',
       };
     }
@@ -66,7 +67,7 @@ export function resolverPeriodo(
       return {
         de,
         ate,
-        rotulo: `${formatarData(de)} a ${formatarData(ate)}`,
+        rotulo: labels.period.range(formatarData(de), formatarData(ate)),
         sufixoDoArquivo: `${de}-a-${ate}`,
       };
     }

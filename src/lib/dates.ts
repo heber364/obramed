@@ -1,6 +1,8 @@
 // Datas civis (sem hora) circulam como texto AAAA-MM-DD. Horários são
 // gravados em UTC e mostrados no fuso de São Paulo.
 
+import { labels } from '@/i18n/pt-BR/labels';
+
 export const FUSO = 'America/Sao_Paulo';
 
 const DATA_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -33,22 +35,9 @@ export function diaDaObra(inicio: string, hoje: string): number {
 }
 
 const MES = /^(\d{4})-(\d{2})$/;
-const NOMES_DOS_MESES = [
-  'Janeiro',
-  'Fevereiro',
-  'Março',
-  'Abril',
-  'Maio',
-  'Junho',
-  'Julho',
-  'Agosto',
-  'Setembro',
-  'Outubro',
-  'Novembro',
-  'Dezembro',
-];
-const DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const DIAS_DA_SEMANA_POR_EXTENSO = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const NOMES_DOS_MESES = labels.dates.months;
+const DIAS_DA_SEMANA = labels.dates.weekdaysShort;
+const DIAS_DA_SEMANA_POR_EXTENSO = labels.dates.weekdaysLong;
 
 /** true se o texto é um mês AAAA-MM. */
 export function ehMesValido(texto: string): boolean {
@@ -89,11 +78,11 @@ export function nomeDoMesMinusculo(mes: string): string {
 /** Grupo da lista: "Hoje · 16/12", "Ontem · 15/12" ou "Sex · 12/12". */
 export function rotuloDoDia(data: string, hoje: string): string {
   const ddmm = `${data.slice(8, 10)}/${data.slice(5, 7)}`;
-  if (data === hoje) return `Hoje · ${ddmm}`;
+  if (data === hoje) return labels.dates.today(ddmm);
   const dias = (Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${data}T00:00:00Z`)) / 86_400_000;
-  if (dias === 1) return `Ontem · ${ddmm}`;
+  if (dias === 1) return labels.dates.yesterday(ddmm);
   const semana = DIAS_DA_SEMANA[new Date(`${data}T00:00:00Z`).getUTCDay()] ?? '';
-  return `${semana} · ${ddmm}`;
+  return labels.dates.weekdayAndDay(semana, ddmm);
 }
 
 /**
@@ -126,7 +115,7 @@ export function diaEMes(data: string): string {
 /** Dia do diário na linha do tempo: "Seg · 15/12". */
 export function rotuloCurtoDoDia(data: string): string {
   const semana = DIAS_DA_SEMANA[new Date(`${data}T00:00:00Z`).getUTCDay()] ?? '';
-  return `${semana} · ${diaEMes(data)}`;
+  return labels.dates.weekdayAndDay(semana, diaEMes(data));
 }
 
 /** "Terça, 16/12". */
@@ -138,9 +127,9 @@ export function semanaEDia(data: string): string {
 /** Botão de data do formulário: "Hoje · Terça, 16/12", "Ontem · Segunda, 15/12" ou "Domingo, 14/12". */
 export function rotuloLongoDoDia(data: string, hoje: string): string {
   const texto = semanaEDia(data);
-  if (data === hoje) return `Hoje · ${texto}`;
+  if (data === hoje) return labels.dates.today(texto);
   const dias = (Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${data}T00:00:00Z`)) / 86_400_000;
-  return dias === 1 ? `Ontem · ${texto}` : texto;
+  return dias === 1 ? labels.dates.yesterday(texto) : texto;
 }
 
 /** Hora no fuso de São Paulo, como na placa: "17h40". */

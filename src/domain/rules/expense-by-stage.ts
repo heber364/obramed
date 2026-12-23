@@ -1,4 +1,5 @@
 import type { Etapa, FiltroDeLancamentos, TotalPorEtapa } from '../entities';
+import { labels } from '@/i18n/pt-BR/labels';
 import type { RepositoriosDaEmpresa } from '../repositories';
 import { planoVigente, temDespesaPorEtapa, type Plano } from './plans';
 
@@ -8,7 +9,7 @@ import { planoVigente, temDespesaPorEtapa, type Plano } from './plans';
 // aparecem de novo se ela assinar outra vez.
 
 /** O nome da linha das despesas sem etapa, no relatório e na escolha. */
-export const SEM_ETAPA = 'Sem etapa';
+export const SEM_ETAPA = labels.noStage;
 
 /**
  * Ordem dos totais por etapa: ativas na ordem do Avanço, depois as arquivadas

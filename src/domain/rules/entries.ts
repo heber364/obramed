@@ -8,6 +8,7 @@ import type {
   TotalPorCategoria,
 } from '../entities';
 import type { RepositoriosDaEmpresa } from '../repositories';
+import { labels } from '@/i18n/pt-BR/labels';
 import { planoVigente, temDespesaPorEtapa } from './plans';
 
 // Regras das receitas e despesas (issue #12). O banco confere de novo as
@@ -24,16 +25,16 @@ export interface OpcaoDeCategoria {
 /** Na ordem dos botões da tela. */
 export const CATEGORIAS: Record<TipoDeLancamento, readonly OpcaoDeCategoria[]> = {
   despesa: [
-    { valor: 'material', rotulo: 'Material' },
-    { valor: 'mao_de_obra', rotulo: 'Mão de obra' },
-    { valor: 'projeto_e_taxas', rotulo: 'Projeto e taxas' },
-    { valor: 'equipamento', rotulo: 'Equipamento' },
-    { valor: 'outros', rotulo: 'Outros' },
+    { valor: 'material', rotulo: labels.category.material },
+    { valor: 'mao_de_obra', rotulo: labels.category.labor },
+    { valor: 'projeto_e_taxas', rotulo: labels.category.designAndFees },
+    { valor: 'equipamento', rotulo: labels.category.equipment },
+    { valor: 'outros', rotulo: labels.category.other },
   ],
   receita: [
-    { valor: 'parcela_caixa', rotulo: 'Parcela do financiamento' },
-    { valor: 'recurso_proprio', rotulo: 'Recurso próprio' },
-    { valor: 'outros', rotulo: 'Outros' },
+    { valor: 'parcela_caixa', rotulo: labels.category.financingInstallment },
+    { valor: 'recurso_proprio', rotulo: labels.category.ownFunds },
+    { valor: 'outros', rotulo: labels.category.other },
   ],
 };
 
@@ -46,7 +47,7 @@ export function ehCategoriaDoTipo(tipo: TipoDeLancamento, categoria: unknown): c
 }
 
 export function rotuloDaCategoria(tipo: TipoDeLancamento, categoria: Categoria): string {
-  return CATEGORIAS[tipo].find((c) => c.valor === categoria)?.rotulo ?? 'Outros';
+  return CATEGORIAS[tipo].find((c) => c.valor === categoria)?.rotulo ?? labels.category.other;
 }
 
 export interface Resumo {

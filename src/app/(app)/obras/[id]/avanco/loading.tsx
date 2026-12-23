@@ -1,3 +1,4 @@
+import { progress as T } from '@/i18n/pt-BR/progress';
 import { SubDaObra } from '../project-skeleton';
 
 // Mesmo cabeçalho do Avanço (issue 129).
@@ -7,13 +8,13 @@ export default function CarregandoAvanco() {
     <main aria-busy="true">
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>Avanço</h1>
+          <h1>{T.title}</h1>
           <SubDaObra classe="cabecalho-tela__titulo-curto" />
         </div>
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">
-          Carregando o avanço…
+          {T.loading}
         </p>
         <div className="card card--esqueleto" aria-hidden="true">
           <span className="esqueleto esqueleto--rotulo" />

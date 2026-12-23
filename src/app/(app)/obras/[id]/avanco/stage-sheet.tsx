@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeAlerta, IconeErro, IconeFechar, IconeHistorico } from '@/app/icons';
+import { progress as T } from '@/i18n/pt-BR/progress';
 import {
   andarUmPasso,
   lerPercentualDigitado,
@@ -13,7 +14,7 @@ import {
   type PesoEAndamento,
 } from '@/domain/rules/stages';
 import { atualizarAndamento, type EstadoDoAndamento } from './actions';
-import { avisoDeMudouAntes, efeitoNaObra } from './texts';
+import { avisoDeMudouAntes, efeitoNaObra } from './notices';
 
 interface EtapaDaFolha extends PesoEAndamento {
   id: string;
@@ -92,10 +93,10 @@ export function FolhaDaEtapa({
     percentualDaObraCom(comEsperado, etapa.id, valor),
   );
   const semMudanca = valor === esperado;
-  const erroDoDigitado = digitadoValido ? undefined : 'Digite um número de 0 a 100.';
+  const erroDoDigitado = digitadoValido ? undefined : T.sheet.typeError;
 
   let erro: string | undefined;
-  if (estado.falhou) erro = `Não deu para salvar. A etapa continua em ${esperado}%. Tente de novo.`;
+  if (estado.falhou) erro = T.sheet.saveFailed(esperado);
   else if (estado.erro) erro = estado.erro;
 
   return (
@@ -119,13 +120,13 @@ export function FolhaDaEtapa({
               {etapa.nome}
             </h2>
             <p id="folha-sub" className="folha__sub">
-              peso {etapa.peso}% da obra · estava em {esperado}%
+              {T.sheet.subtitle(etapa.peso, esperado)}
             </p>
           </div>
           <button
             type="button"
             className="botao-icone"
-            aria-label="Fechar sem salvar"
+            aria-label={T.sheet.closeWithoutSaving}
             onClick={() => dialogoRef.current?.close()}
           >
             <IconeFechar />
@@ -143,7 +144,7 @@ export function FolhaDaEtapa({
           <button
             type="button"
             className="passo"
-            aria-label={`Menos ${PASSO_DO_ANDAMENTO}%`}
+            aria-label={T.sheet.less(PASSO_DO_ANDAMENTO)}
             disabled={salvando || valor <= 0}
             onClick={() => mudar(andarUmPasso(valor, -1))}
           >
@@ -155,7 +156,7 @@ export function FolhaDaEtapa({
           <button
             type="button"
             className="passo"
-            aria-label={`Mais ${PASSO_DO_ANDAMENTO}%`}
+            aria-label={T.sheet.more(PASSO_DO_ANDAMENTO)}
             disabled={salvando || valor >= 100}
             onClick={() => mudar(andarUmPasso(valor, 1))}
           >
@@ -173,8 +174,8 @@ export function FolhaDaEtapa({
             value={valor}
             disabled={salvando}
             onChange={(ev) => mudar(Number(ev.target.value))}
-            aria-label={`Quanto de ${etapa.nome} está feito`}
-            aria-valuetext={`${valor}% feito`}
+            aria-label={T.sheet.sliderLabel(etapa.nome)}
+            aria-valuetext={T.sheet.sliderValue(valor)}
             style={{ '--valor': `${valor}%` } as React.CSSProperties}
           />
           <div className="deslizante__marcas" aria-hidden="true">
@@ -186,7 +187,7 @@ export function FolhaDaEtapa({
 
         <div className="campo folha__digitar">
           <label className="campo__rotulo" htmlFor="folha-digitado">
-            Ou digite o valor
+            {T.sheet.typeValue}
           </label>
           <div className="folha__digitar-linha">
             <input
@@ -231,12 +232,12 @@ export function FolhaDaEtapa({
           disabled={salvando || semMudanca || !digitadoValido}
           aria-busy={salvando || undefined}
         >
-          {salvando ? 'Salvando…' : `Salvar ${valor}%`}
+          {salvando ? T.saving : T.sheet.save(valor)}
         </button>
 
         <Link className="folha__link" href={`/obras/${obraId}/avanco/${etapa.id}/historico`}>
           <IconeHistorico />
-          Ver histórico da etapa
+          {T.sheet.history}
         </Link>
       </form>
     </dialog>

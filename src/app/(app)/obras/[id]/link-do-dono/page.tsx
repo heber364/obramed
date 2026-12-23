@@ -4,9 +4,10 @@ import { IconeVoltar } from '@/app/icons';
 import { linkVenceu } from '@/domain/rules/owner-link';
 import { dados } from '@/infra/data';
 import { notFound } from 'next/navigation';
+import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
 import { LinkDoDono } from './owner-link';
 
-export const metadata = { title: 'Link do dono da obra · OBRAMED' };
+export const metadata = { title: T.metaTitle };
 
 export default async function TelaDoLinkDoDono({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -22,11 +23,11 @@ export default async function TelaDoLinkDoDono({ params }: { params: Promise<{ i
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label="Voltar para o início">
+        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label={T.backHome}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Link do dono da obra</h1>
+          <h1>{T.title}</h1>
           <p className="cabecalho-tela__sub">{obra.nome}</p>
         </div>
       </header>

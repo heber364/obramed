@@ -5,10 +5,11 @@ import { IconeDoClima } from '@/app/(app)/obras/[id]/diario/weather-icon';
 import type { DiaDoLink } from '@/domain/entities';
 import { textoDasFuncoes } from '@/domain/rules/day-roles';
 import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
+import { ownerPage as T } from '@/i18n/pt-BR/owner-link';
 import { hojeEmSaoPaulo } from '@/lib/dates';
 import { formatarReais } from '@/lib/money';
 import { diaAntesValido, obraDoToken } from './read';
-import { fotosDoCard, linhaDaEmpresa, rotuloDoDiaPublico, textoDaAtualizacao, textoDaFoto } from './texts';
+import { fotosDoCard, linhaDaEmpresa, rotuloDoDiaPublico, textoDaAtualizacao, textoDaFoto } from './format';
 
 // Página que o dono abre pelo WhatsApp (#15). Renderizada no servidor e sem
 // JavaScript próprio: funciona em celular velho e internet ruim. Os
@@ -25,12 +26,12 @@ interface Props {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { token } = await params;
   const obra = await obraDoToken(token, diaAntesValido((await searchParams).antes));
-  if (!obra) return { title: 'OBRAMED' };
+  if (!obra) return { title: T.brand };
   return {
-    title: `${obra.obra} · OBRAMED`,
+    title: T.metaTitle(obra.obra),
     openGraph: {
-      title: `${obra.obra} · acompanhamento da obra`,
-      description: 'Andamento, total gasto e diário com fotos.',
+      title: T.metaOgTitle(obra.obra),
+      description: T.metaOgDescription,
     },
   };
 }
@@ -47,7 +48,7 @@ export default async function PaginaDoDono({ params, searchParams }: Props) {
   return (
     <main className="pagina-publica__conteudo">
       <section className="pagina-publica__abertura">
-        <p className="card__rotulo">Acompanhamento da obra</p>
+        <p className="card__rotulo">{T.heading}</p>
         <h1 className="pagina-publica__nome">{obra.obra}</h1>
         <p>{linhaDaEmpresa(obra.empresa, obra.inicio)}</p>
         {obra.atualizadoEm && (
@@ -59,7 +60,7 @@ export default async function PaginaDoDono({ params, searchParams }: Props) {
         {obra.percentual !== null && (
           <section className="card" aria-labelledby="pronta-rotulo">
             <p className="card__rotulo" id="pronta-rotulo">
-              Obra pronta
+              {T.ready}
             </p>
             <p className="pagina-publica__percentual">{obra.percentual}%</p>
             <span
@@ -77,22 +78,20 @@ export default async function PaginaDoDono({ params, searchParams }: Props) {
 
         <section className="card card--destaque" aria-labelledby="gasto-rotulo">
           <p className="card__rotulo" id="gasto-rotulo">
-            Total gasto até hoje
+            {T.spent}
           </p>
           <p className="card__numero">
-            <span className="card__cifrao">R$</span>
+            <span className="card__cifrao">{T.currency}</span>
             {formatarReais(obra.totalGastoCentavos)}
           </p>
         </section>
 
         <section className="pilha" aria-labelledby="diario-titulo">
-          <h2 id="diario-titulo">Diário da obra</h2>
+          <h2 id="diario-titulo">{T.diary}</h2>
           {obra.dias.length === 0 && !antes ? (
             <div className="vazio">
-              <p className="vazio__titulo">O diário começa em breve</p>
-              <p>
-                Cada dia de trabalho aparece aqui, com o clima, quem esteve na obra, o que foi feito e fotos.
-              </p>
+              <p className="vazio__titulo">{T.diaryEmptyTitle}</p>
+              <p>{T.diaryEmpty}</p>
             </div>
           ) : (
             <ol className="pilha lista-limpa">
@@ -105,12 +104,12 @@ export default async function PaginaDoDono({ params, searchParams }: Props) {
           )}
           {obra.maisDias && ultimo && (
             <a className="botao botao--secundario" href={`${base}?antes=${ultimo}`}>
-              Ver dias anteriores
+              {T.olderDays}
             </a>
           )}
           {antes && (
             <a className="card__link" href={base}>
-              Voltar aos dias mais novos
+              {T.newerDays}
             </a>
           )}
         </section>
@@ -134,7 +133,7 @@ function DiaPublico({ dia, hoje, base }: { dia: DiaDoLink; hoje: string; base: s
         </span>
         <span>
           <IconeEquipe />
-          {dia.equipe === 0 ? 'Ninguém na obra' : `${textoDaEquipe(dia.equipe)} na obra`}
+          {dia.equipe === 0 ? T.nobody : T.peopleOnSite(textoDaEquipe(dia.equipe))}
         </span>
       </p>
       {dia.funcoes.length > 0 && (
@@ -160,7 +159,7 @@ function DiaPublico({ dia, hoje, base }: { dia: DiaDoLink; hoje: string; base: s
             <li>
               <a className="dia-publico__mais" href={`${base}/foto/${dia.fotos[mostrar]}`}>
                 +{resto}
-                <span className="so-leitor"> fotos deste dia</span>
+                <span className="so-leitor"> {T.morePhotos}</span>
               </a>
             </li>
           )}

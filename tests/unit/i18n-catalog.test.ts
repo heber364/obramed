@@ -9,7 +9,14 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const CATALOG = path.join(ROOT, 'src', 'i18n', 'pt-BR');
-const MIGRATED = ['src/app/(app)/primeiros-passos', 'src/app/(app)/obras/[id]/avanco'];
+const MIGRATED = [
+  'src/app/(app)/primeiros-passos',
+  'src/app/(app)/obras/[id]/avanco',
+  'src/app/(app)/obras/[id]/link-do-dono',
+  'src/app/(app)/plano',
+  'src/app/plans',
+  'src/app/d/[token]',
+];
 const TEXT_ATTRIBUTES = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 const LETTER = /\p{L}/u;
 

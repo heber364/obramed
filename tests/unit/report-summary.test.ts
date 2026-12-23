@@ -8,7 +8,7 @@ import {
   nomeDaLinhaDeEtapa,
   percentualDoResumo,
   textoDoPdf,
-} from '@/app/(app)/obras/[id]/relatorio/summary-texts';
+} from '@/app/(app)/obras/[id]/relatorio/summary-format';
 
 describe('textos do resumo do relatório', () => {
   it('percentual, lançamentos e etapa arquivada', () => {

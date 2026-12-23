@@ -2,8 +2,9 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState } from 'react';
+import { team as T } from '@/i18n/pt-BR/team';
 import { porDeVolta, type EstadoDaPessoa } from './actions';
-import { TEXTOS_DA_EQUIPE, type Origem } from './texts';
+import { type Origem } from './crew-helpers';
 
 export function PorDeVolta({
   obraId,
@@ -22,7 +23,7 @@ export function PorDeVolta({
         return await porDeVolta({}, form);
       } catch (erro) {
         unstable_rethrow(erro);
-        return { erro: TEXTOS_DA_EQUIPE.falha };
+        return { erro: T.errors.failed };
       }
     },
     {},
@@ -37,9 +38,9 @@ export function PorDeVolta({
         className="botao botao--secundario botao--compacto"
         disabled={enviando}
         aria-busy={enviando || undefined}
-        aria-label={`Pôr ${nome} de volta na equipe`}
+        aria-label={T.out.bringBackLabel(nome)}
       >
-        {enviando ? 'Pondo…' : 'Pôr de volta'}
+        {enviando ? T.out.bringingBack : T.out.bringBack}
       </button>
       {estado.erro && (
         <p className="campo__erro" role="alert">

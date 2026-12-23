@@ -1,6 +1,6 @@
 import { carregarPessoa } from '../load';
 import { FormularioDaPessoa } from '../person-form';
-import { lerOrigem } from '../texts';
+import { lerOrigem } from '../crew-helpers';
 
 export default async function EditarPessoa({
   params,

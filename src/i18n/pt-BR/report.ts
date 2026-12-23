@@ -1,0 +1,51 @@
+// Screen text of the financial report: choose the period, the expense summary
+// card and the PDF buttons (issues 12 and 105).
+export const report = {
+  title: 'Relatório',
+  backToFinance: 'Voltar para Financeiro',
+  period: 'Período',
+  periodGroup: 'Período do relatório',
+  from: 'De',
+  to: 'Até',
+  options: {
+    thisMonthDetail: 'este mês',
+    ofMonth: (monthName: string) => `de ${monthName}`,
+    sinceStart: 'Desde o início da obra',
+    wholeProject: 'da obra inteira',
+    pickDates: 'Escolher datas',
+    thePeriod: 'do período',
+  },
+  spendingTitle: (period: string) => `Despesas ${period}`,
+  pdfNote: {
+    pro: 'O PDF traz os totais por categoria e por etapa e a lista de lançamentos do período. Não traz as fotos dos comprovantes.',
+    free: 'O PDF traz os totais por categoria e a lista de lançamentos do período. Não traz as fotos dos comprovantes.',
+  },
+  errors: {
+    network: 'Não deu para gerar o PDF. Confira a internet e tente de novo.',
+    pickBothDates: 'Escolha as duas datas.',
+    endBeforeStart: 'A data final precisa ser depois da inicial.',
+    invalidPeriod: 'Período inválido.',
+    noProject: 'Essa obra não está mais aqui.',
+  },
+  pdfReady: (period: string, pages: number) =>
+    `PDF ${period} pronto · ${pages} ${pages === 1 ? 'página' : 'páginas'}`,
+  shareTitle: 'Relatório financeiro',
+  share: 'Compartilhar PDF',
+  download: 'Baixar no celular',
+  generating: 'Gerando PDF…',
+  retry: 'Tentar de novo',
+  generate: 'Gerar PDF',
+  summary: {
+    label: 'Resumo do período',
+    tabsLabel: 'Resumo das despesas',
+    byCategory: 'Por categoria',
+    byStage: 'Por etapa',
+    amount: (formatted: string) => `R$ ${formatted}`,
+    loadError: 'Não deu para carregar o resumo.',
+    loadErrorHint: 'Confira a internet e tente de novo.',
+    retry: 'Tentar de novo',
+    empty: 'Nenhuma despesa neste período.',
+    entries: (count: number) => `${count} ${count === 1 ? 'lançamento' : 'lançamentos'}`,
+    archivedStage: (name: string) => `${name} (arquivada)`,
+  },
+} as const;

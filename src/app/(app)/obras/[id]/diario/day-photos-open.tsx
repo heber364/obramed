@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { rotuloDaFoto, type FotoDaTela } from '../fotos/photo-helpers';
 import { VisorDeFotos, type ControleDoVisor } from '../fotos/photo-viewer';
 
@@ -21,7 +22,7 @@ export function FotosDoDiaAberto({
   return (
     <section className="pilha pilha--estreita" aria-labelledby="dia-fotos">
       <h2 id="dia-fotos" className="grupo-dia__titulo">
-        Fotos do dia · {fotos.length}
+        {T.day.photos(fotos.length)}
       </h2>
       <ul className="fotos-grade">
         {fotos.map((foto, i) => (

@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useState, type RefObject } from 'react';
 import { IconeEditar, IconeEquipe, IconeMais, IconeMenos } from '@/app/icons';
 import { EQUIPE_MAXIMA } from '@/domain/rules/diary';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import type { EquipeDoFormulario } from './load';
-import { equipeDigitada, equipeMaisUm, totalDoDia, totalNaObra } from './texts';
+import { equipeDigitada, equipeMaisUm, totalDoDia, totalNaObra } from './diary-helpers';
 
 /**
  * "Quem veio hoje" no formulário do dia (#73, D2-dia-form e D2-dia-sem-equipe).
@@ -47,20 +48,20 @@ export function QuemVeioHoje({
 
   function repetirOntem() {
     setMarcados(new Set(ontem));
-    setAnuncio(`Marcada a mesma equipe de ontem: ${ontem.length}.`);
+    setAnuncio(T.whoCame.sameAsYesterdayMarked(ontem.length));
   }
 
   function mudarAvulsos(passo: 1 | -1) {
     const novo = equipeMaisUm(avulsos, passo);
     setAvulsos(novo);
-    setAnuncio(`${novo} sem cadastro`);
+    setAnuncio(T.unregistered(novo));
   }
 
   return (
     <section className="quem-veio" aria-labelledby="dia-quem-rotulo">
       <div className="quem-veio__topo">
         <h2 id="dia-quem-rotulo" className="campo__rotulo">
-          Quem veio hoje
+          {T.whoCame.title}
         </h2>
         <output className="quem-veio__total" aria-live="polite">
           {totalNaObra(total)}
@@ -76,23 +77,23 @@ export function QuemVeioHoje({
       {equipe.pessoas.length === 0 ? (
         <>
           <div className="card quem-veio__convite">
-            <p>Cadastre a equipe uma vez e depois é só marcar quem veio, com nome e função.</p>
+            <p>{T.whoCame.inviteText}</p>
             <Link
               className="botao botao--secundario"
               href={`/obras/${obraId}/equipe/nova?de=${encodeURIComponent(origem)}`}
             >
               <IconeMais />
-              Adicionar pessoa
+              {T.whoCame.addPerson}
             </Link>
           </div>
-          <p className="campo__ajuda">Ou conte só quantas pessoas vieram:</p>
+          <p className="campo__ajuda">{T.whoCame.justCount}</p>
         </>
       ) : (
         <>
           {ontem.length > 0 && (
             <button type="button" className="botao botao--secundario quem-veio__ontem" onClick={repetirOntem}>
               <IconeEquipe />
-              Mesma equipe de ontem · {ontem.length}
+              {T.whoCame.sameAsYesterday(ontem.length)}
             </button>
           )}
           <ul className="quem-veio__lista">
@@ -121,13 +122,13 @@ export function QuemVeioHoje({
 
       <div className="quem-veio__avulsos">
         <label className="campo__rotulo" htmlFor="dia-avulsos">
-          Outros sem cadastro
+          {T.whoCame.others}
         </label>
         <div className="contador">
           <button
             type="button"
             className="contador__botao"
-            aria-label="Um a menos sem cadastro"
+            aria-label={T.whoCame.oneLess}
             onClick={() => mudarAvulsos(-1)}
             disabled={avulsos === '0' || avulsos === ''}
           >
@@ -153,7 +154,7 @@ export function QuemVeioHoje({
           <button
             type="button"
             className="contador__botao"
-            aria-label="Um a mais sem cadastro"
+            aria-label={T.whoCame.oneMore}
             onClick={() => mudarAvulsos(1)}
             disabled={cheio}
           >
@@ -161,7 +162,7 @@ export function QuemVeioHoje({
           </button>
         </div>
         <p id="dia-avulsos-ajuda" className="campo__ajuda">
-          Diarista ou ajudante que não está na lista. Conta no total.
+          {T.whoCame.othersHint}
         </p>
       </div>
 
@@ -177,7 +178,7 @@ export function QuemVeioHoje({
       {equipe.pessoas.length > 0 && (
         <Link className="quem-veio__editar" href={linkDaEquipe}>
           <IconeEditar />
-          Cadastrar ou editar a equipe
+          {T.whoCame.editCrew}
         </Link>
       )}
     </section>

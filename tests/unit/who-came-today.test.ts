@@ -3,7 +3,7 @@ import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { QuemVeioHoje } from '@/app/(app)/obras/[id]/diario/who-came-today';
-import { semCadastro, totalDoDia, totalNaObra } from '@/app/(app)/obras/[id]/diario/texts';
+import { semCadastro, totalDoDia, totalNaObra } from '@/app/(app)/obras/[id]/diario/diary-helpers';
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 const ZE = '22222222-2222-4222-8222-222222222222';

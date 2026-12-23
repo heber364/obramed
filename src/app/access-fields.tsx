@@ -7,6 +7,9 @@
 import { useState } from 'react';
 import type { AvisoDoServidor } from './access';
 import { IconeErro, IconeOlho, IconeRelogio } from './icons';
+import { auth } from '@/i18n/pt-BR/auth';
+
+const T = auth.fields;
 
 type AtributosDoCampo = Pick<
   React.InputHTMLAttributes<HTMLInputElement>,
@@ -96,13 +99,13 @@ export function CampoSenha({ rotulo, ...props }: Omit<PropsDoCampo, 'type'>) {
         <button
           type="button"
           className="campo-senha__mostrar"
-          aria-label="Mostrar senha"
+          aria-label={T.showPassword}
           aria-pressed={mostrando}
           aria-controls={props.id}
           onClick={() => setMostrando((m) => !m)}
         >
           <IconeOlho />
-          {mostrando ? 'Ocultar' : 'Mostrar'}
+          {mostrando ? T.hide : T.show}
         </button>
       </div>
       <Rodape id={props.id} ajuda={props.ajuda} erro={props.erro} />

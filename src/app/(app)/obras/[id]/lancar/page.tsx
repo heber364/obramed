@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { IconeFechar } from '@/app/icones';
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
-import { carregarEscolha } from './carregar-telas';
-import { EscolhaDeCategoria } from './escolha-de-categoria';
+import { IconeFechar } from '@/app/icons';
+import { exigirObraEditavel } from '@/app/plans/read-only';
+import { carregarEscolha } from './load-screens';
+import { EscolhaDeCategoria } from './category-picker';
 
 // Toques 1 e 2: tipo e categoria. Tocar na categoria já abre o valor.
 // Com ?editar=<id>, a mesma tela troca a categoria de um lançamento salvo e

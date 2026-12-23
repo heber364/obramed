@@ -1,14 +1,14 @@
 import Link from 'next/link';
-import { IconeAjustes, IconeCamera, IconeCompartilhar, IconeOk } from '@/app/icones';
-import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/planos/faixa-da-cobranca';
-import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
-import { buscarObraAtivaComResumo } from './buscar-obra';
-import { carregarPrimeirosPassos } from '../../primeiros-passos/carregar';
-import { ListaDePrimeirosPassos } from '../../primeiros-passos/lista';
-import { rotasDosPassos, TEXTOS_DOS_PASSOS } from '../../primeiros-passos/textos';
+import { IconeAjustes, IconeCamera, IconeCompartilhar, IconeOk } from '@/app/icons';
+import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/plans/billing-banner';
+import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/plans/read-only';
+import { percentualDaObra, textoDasProntas } from '@/domain/rules/stages';
+import { hojeEmSaoPaulo } from '@/lib/dates';
+import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../summary';
+import { buscarObraAtivaComResumo } from './find-project';
+import { carregarPrimeirosPassos } from '../../primeiros-passos/load';
+import { ListaDePrimeirosPassos } from '../../primeiros-passos/list';
+import { rotasDosPassos, TEXTOS_DOS_PASSOS } from '../../primeiros-passos/texts';
 
 export default async function InicioDaObra({
   params,

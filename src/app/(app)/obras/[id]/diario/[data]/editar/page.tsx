@@ -1,9 +1,9 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
-import { hojeEmSaoPaulo } from '@/lib/datas';
+import { exigirObraEditavel } from '@/app/plans/read-only';
+import { hojeEmSaoPaulo } from '@/lib/dates';
 import { notFound } from 'next/navigation';
-import { carregarFormularioDoDia } from '../../carregar';
-import { FormularioDoDia } from '../../formulario-do-dia';
-import { diaDaLinha } from '../../textos';
+import { carregarFormularioDoDia } from '../../load';
+import { FormularioDoDia } from '../../day-form';
+import { diaDaLinha } from '../../texts';
 
 export default async function EditarDia({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;

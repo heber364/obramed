@@ -1,10 +1,10 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
+import { exigirObraEditavel } from '@/app/plans/read-only';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { IconeVoltar } from '@/app/icones';
-import { MODELO_CASA_TERREA, somaDosPesos } from '@/dominio/regras/etapas';
-import { carregarAvanco } from '../carregar';
-import { UsarModelo } from './usar-modelo';
+import { IconeVoltar } from '@/app/icons';
+import { MODELO_CASA_TERREA, somaDosPesos } from '@/domain/rules/stages';
+import { carregarAvanco } from '../load';
+import { UsarModelo } from './use-template';
 
 // Prévia do modelo de casa térrea (issue #16). "Usar estas etapas" cria as 12
 // etapas com 0% e volta para o avanço.

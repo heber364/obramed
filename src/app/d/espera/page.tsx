@@ -1,4 +1,4 @@
-import { IconeAlerta } from '@/app/icones';
+import { IconeAlerta } from '@/app/icons';
 
 // Muitas visitas do mesmo IP (#15). O src/proxy.ts mostra esta tela com
 // HTTP 429 no próprio endereço do link, então "Tentar de novo" recarrega.

@@ -1,6 +1,6 @@
-import { carregarEquipe } from '../carregar';
-import { FormularioDaPessoa } from '../formulario-da-pessoa';
-import { avisoDaEquipe, lerOrigem } from '../textos';
+import { carregarEquipe } from '../load';
+import { FormularioDaPessoa } from '../person-form';
+import { avisoDaEquipe, lerOrigem } from '../texts';
 
 export default async function NovaPessoa({
   params,

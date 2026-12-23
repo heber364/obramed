@@ -1,6 +1,6 @@
-import { entrar } from '@/auth/acoes';
-import { FormularioEntrar } from '../formulario-entrar';
-import { PlacaDeObra } from '../placa-de-obra';
+import { entrar } from '@/auth/actions';
+import { FormularioEntrar } from '../sign-in-form';
+import { PlacaDeObra } from '../project-sign';
 
 // Login com a marca OBRAMED (issue #67, direção "Placa de obra").
 export default function PaginaEntrar() {

@@ -1,9 +1,9 @@
 import type { NextConfig } from 'next';
-import { CABECALHOS_DO_LINK } from './src/dominio/regras/link-do-dono';
+import { CABECALHOS_DO_LINK } from './src/domain/rules/owner-link';
 
 // Cabeçalhos de segurança aplicados a todas as respostas.
 // A CSP ainda permite scripts inline porque o Next.js precisa deles sem nonce.
-// Trocar para CSP com nonce está registrado como próximo passo em docs/seguranca.md.
+// Trocar para CSP com nonce está registrado como próximo passo em docs/security.md.
 const cabecalhosDeSeguranca = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },

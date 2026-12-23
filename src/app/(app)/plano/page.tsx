@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { dados } from '@/infra/dados';
-import { meuPlano } from '@/dominio/regras/meu-plano';
-import { confirmacaoDoCancelar } from '@/dominio/regras/avisos-do-plano';
-import { IconeOk, IconeVoltar } from '@/app/icones';
-import { CorpoDoMeuPlano } from './meu-plano';
+import { exigirSessao } from '@/auth/require-session';
+import { dados } from '@/infra/data';
+import { meuPlano } from '@/domain/rules/my-plan';
+import { confirmacaoDoCancelar } from '@/domain/rules/plan-notices';
+import { IconeOk, IconeVoltar } from '@/app/icons';
+import { CorpoDoMeuPlano } from './my-plan';
 
 // Meu plano (#76): em que plano a conta está, o uso e o botão da situação.
 // Os botões levam ao fluxo da cobrança (#79); só o dono vê o botão.

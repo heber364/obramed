@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { IconeEditar, IconeInfo, IconeMais, IconeVoltar } from '@/app/icones';
-import { BotaoDoPro } from '@/app/planos/botao-do-pro';
-import { carregarAvanco } from '../carregar';
-import { EditorDeEtapas } from './editor-de-etapas';
+import { IconeEditar, IconeInfo, IconeMais, IconeVoltar } from '@/app/icons';
+import { BotaoDoPro } from '@/app/plans/pro-button';
+import { carregarAvanco } from '../load';
+import { EditorDeEtapas } from './stage-editor';
 
 // Editar etapas (issue #16): nome, ordem e peso. "Criar do zero" também abre
 // esta tela, com uma linha vazia. No Grátis (#75) a tela só mostra o modelo

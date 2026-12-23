@@ -17,10 +17,10 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:watch": "vitest",
-    "db:migrar": "tsx scripts/migrar.ts",
-    "db:verificar": "tsx scripts/verificar-login-da-app.ts",
+    "db:migrar": "tsx scripts/migrate.ts",
+    "db:verificar": "tsx scripts/check-app-login.ts",
     "db:backup": "bash scripts/backup.sh",
-    "db:restaurar": "bash scripts/restaurar.sh"
+    "db:restaurar": "bash scripts/restore.sh"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

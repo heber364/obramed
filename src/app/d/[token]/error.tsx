@@ -1,6 +1,6 @@
 'use client';
 
-import { IconeErro } from '@/app/icones';
+import { IconeErro } from '@/app/icons';
 
 export default function ErroDaPaginaDoDono({
   reset,

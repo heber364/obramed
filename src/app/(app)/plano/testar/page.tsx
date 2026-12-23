@@ -1,11 +1,6 @@
 import { redirect } from 'next/navigation';
-import { ESCOLHA } from '@/dominio/regras/avisos-do-plano';
-import {
-  BarraDaCobranca,
-  CabecalhoDaCobranca,
-  carregarParaODono,
-  EscolhaDoCiclo,
-} from '../telas-da-cobranca';
+import { ESCOLHA } from '@/domain/rules/plan-notices';
+import { BarraDaCobranca, CabecalhoDaCobranca, carregarParaODono, EscolhaDoCiclo } from '../billing-screens';
 
 // Testar o Pro por 14 dias (#79), passo 1: anual ou mensal. O formulário é um
 // GET: a escolha só vai para a tela seguinte, nada muda ainda.

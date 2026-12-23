@@ -1,9 +1,9 @@
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icones';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { carregarDiario } from './carregar';
-import { LinhaDoTempo } from './linha-do-tempo';
-import { avisoDeSalvo, diaDaLinha } from './textos';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
+import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icons';
+import { hojeEmSaoPaulo } from '@/lib/dates';
+import { carregarDiario } from './load';
+import { LinhaDoTempo } from './timeline';
+import { avisoDeSalvo, diaDaLinha } from './texts';
 
 export default async function Diario({
   params,

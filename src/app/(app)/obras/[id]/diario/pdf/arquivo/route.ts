@@ -1,15 +1,15 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/exigir-sessao';
+import { exigirSessao } from '@/auth/require-session';
 import {
   lerFotosDoPdf,
   montarDiarioEmPdf,
   resolverPeriodoDoPdf,
   type FotoParaOPdf,
-} from '@/dominio/regras/diario-em-pdf';
-import { armazenamento } from '@/infra/armazenamento';
-import { dados } from '@/infra/dados';
-import { gerarPdfDoDiario, nomeDoArquivo } from '../pdf-do-diario';
-import { MENSAGENS_DO_PDF, pedidoDoPdfDoDiario } from '../validacao';
+} from '@/domain/rules/diary-pdf';
+import { armazenamento } from '@/infra/storage';
+import { dados } from '@/infra/data';
+import { gerarPdfDoDiario, nomeDoArquivo } from '../diary-pdf';
+import { MENSAGENS_DO_PDF, pedidoDoPdfDoDiario } from '../validation';
 
 // GET /obras/[id]/diario/pdf/arquivo?periodo=dia|semana|mes|datas&dia=&de=&ate=&fotos=1&nomes=1
 // Gera o PDF do diário no servidor (#74), só com dados da empresa da sessão.

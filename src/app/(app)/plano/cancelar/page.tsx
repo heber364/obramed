@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import type { Assinatura } from '@/dominio/entidades';
-import { telaDoCancelar } from '@/dominio/regras/avisos-do-plano';
-import { cancelarOPro } from '../acoes';
+import type { Assinatura } from '@/domain/entities';
+import { telaDoCancelar } from '@/domain/rules/plan-notices';
+import { cancelarOPro } from '../actions';
 import {
   AvisoDeErro,
   BarraDaCobranca,
   CabecalhoDaCobranca,
   carregarParaODono,
   lerErro,
-} from '../telas-da-cobranca';
+} from '../billing-screens';
 
 const SITUACOES_QUE_CANCELAM = new Set<Assinatura['situacao']>(['teste', 'ativa', 'atrasada']);
 

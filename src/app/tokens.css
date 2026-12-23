@@ -11,7 +11,7 @@
  * Os NOMES são o contrato: renomear um token é mudança de código, trocar o
  * valor não é.
  *
- * Se mudar --cor-primaria ou --cor-fundo, atualize também src/app/tema.ts
+ * Se mudar --cor-primaria ou --cor-fundo, atualize também src/app/theme.ts
  * (a barra do navegador e o ícone instalado não leem CSS).
  *
  * Contraste (WCAG 2.1 AA), conferido em tests/unit/tokens.test.ts:

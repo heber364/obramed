@@ -3,9 +3,9 @@
 Este é o passo a passo para colocar o OBRAMED no ar e testar no celular. Cada
 conta, projeto, banco e deploy é decisão do Héber.
 
-A escolha de hospedagem está em [arquitetura.md](arquitetura.md). Resumo: Vercel
+A escolha de hospedagem está em [architecture.md](architecture.md). Resumo: Vercel
 para o app e Neon para o banco agora, e uma VPS com Postgres no futuro. Como o
-código depende de interfaces (`src/dominio`), sair do Neon para a VPS é trocar a
+código depende de interfaces (`src/domain`), sair do Neon para a VPS é trocar a
 `DATABASE_URL` e levar os dados com `pg_dump`.
 
 ## Antes de começar
@@ -131,15 +131,15 @@ When a release with a migration lands on main, the migration runs on its own:
 
 1. Code reaches main only through a release (or hotfix) PR, and Héber merges
    it by hand (step 8).
-2. His merge is a push to main; when it changes `db/migracoes/`, it fires the
+2. His merge is a push to main; when it changes `db/migrations/`, it fires the
    **Migrar banco de produção** workflow.
 3. O workflow aplica as migrações que faltam (`db:migrar`), confere o login da
    app (`db:verificar`) e marca o commit com o status `migrar-producao`. Se
-   falhar, o workflow `aviso-ci.yml` abre uma issue `ci-falhou`.
+   falhar, o workflow `ci-failure-alert.yml` abre uma issue `ci-falhou`.
 
 Why push works: a merge made with `GITHUB_TOKEN` (the auto-merge's) does not
 fire push workflows, but the auto-merge never merges into main. The test
-`tests/unit/migracao-no-merge.test.ts` confere que as duas regras continuam
+`tests/unit/migration-on-merge.test.ts` confere que as duas regras continuam
 combinando.
 
 A Vercel publica o mesmo commit ao mesmo tempo, então a versão nova pode ir ao ar
@@ -248,7 +248,7 @@ Configuração, feita uma vez:
    - segredos `PREVIEW_MIGRATION_DATABASE_URL` (direta, `neondb_owner` do
      preview) e `PREVIEW_DATABASE_URL` (pooler, `obramed_app_user` do preview);
    - variável `ENDPOINT_DE_PRODUCAO` com o endpoint do passo 1.4. A migração e a
-     conferência param se a URL apontar para ele (`scripts/banco-proibido.ts`),
+     conferência param se a URL apontar para ele (`scripts/forbidden-database.ts`),
      e o workflow não roda sem ela.
 
    Os nomes começam com `PREVIEW_` de propósito: se um segredo do ambiente
@@ -270,7 +270,7 @@ Day to day (workflow `.github/workflows/preview.yml`):
   never edited: the change is a new migration.
 - **A migration that should not ship:** undo it with a new migration on
   `preview`, written with `if exists`, before the next release.
-- **Failed:** `aviso-ci.yml` opens the issue `CI vermelha: preview`.
+- **Failed:** `ci-failure-alert.yml` opens the issue `CI vermelha: preview`.
 
 ### 8. Releases (preview -> main)
 
@@ -313,6 +313,6 @@ One-time GitHub settings for this flow (Héber):
 ## O que fica para depois
 
 - Política de backup de produção (adiada; os scripts estão em
-  [backup-e-restauracao.md](backup-e-restauracao.md)).
+  [backup-and-restore.md](backup-and-restore.md)).
 - Domínio próprio.
 - Monitoramento de erros.

@@ -1,4 +1,4 @@
-import { SubDaObra } from '../esqueleto-da-obra';
+import { SubDaObra } from '../project-skeleton';
 
 // Mesmo cabeçalho do Diário (issue 129).
 

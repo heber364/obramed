@@ -6,15 +6,15 @@ import {
   pagueAte,
   precoNoTexto,
   textoDoTesteComPix,
-} from '@/dominio/regras/avisos-do-plano';
-import { comecarOTesteComPix } from '../../acoes';
+} from '@/domain/rules/plan-notices';
+import { comecarOTesteComPix } from '../../actions';
 import {
   BarraDaCobranca,
   CabecalhoDaCobranca,
   carregarParaODono,
   lerCiclo,
   ResumoDoTeste,
-} from '../../telas-da-cobranca';
+} from '../../billing-screens';
 
 // Testar o Pro com Pix (#79, design Pl-teste-pix): começa já, sem cartão. No
 // fim do teste aparece o Pix para continuar.

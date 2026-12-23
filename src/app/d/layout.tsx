@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { IconeCadeado } from '@/app/icones';
+import { IconeCadeado } from '@/app/icons';
 
 // Página do dono da obra (#15): pública, só leitura, sem barra inferior nem
 // menu. O mesmo topo e rodapé para a obra, o link inválido e a espera.

@@ -1,4 +1,4 @@
-import { lerFoto } from '../ler-foto';
+import { lerFoto } from '../read-photo';
 
 // GET /fotos/[id]: a foto inteira, só para quem está logado na empresa dela.
 export const runtime = 'nodejs';

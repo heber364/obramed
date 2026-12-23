@@ -12,6 +12,22 @@ Rules for people and agents. Security and architecture rules are in
 | Docs (`docs/`, `README.md`, `CLAUDE.md`)            | English  |
 | Screen text, emails, PDFs, errors shown to the user | pt-BR    |
 
+### File names
+
+All file and folder names are English, with three exceptions:
+
+- **Route segments** in `src/app` (folders that become a URL, like
+  `obras/[id]/diario`) and Next.js special files (`page`, `layout`, `route`,
+  `error`, `loading`, `not-found`, `default`, `opengraph-image`). Routes move
+  to English later, with redirects, in their own #150 step.
+- **Applied migrations** in `db/migrations/`. `scripts/migrate.ts` records
+  each file name in `_migracoes`; renaming one would make it run again. New
+  migrations get English names.
+- **Public assets** in `public/`, since their path is a URL.
+
+Files colocated with a route (components, actions, loaders) are not routes
+and use English names: `diario/day-form.tsx`, `financeiro/actions.ts`.
+
 The switch is gradual (#150). Existing Portuguese names stay until their
 layer is renamed in a dedicated PR. Don't rename old names inside an
 unrelated PR: it hides the real change in the diff and breaks other open PRs.

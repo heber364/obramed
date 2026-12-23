@@ -1,6 +1,6 @@
-import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icones';
+import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icons';
 import { CHIPS } from './chips';
-import { IconeParado, SubDaObra, Texto } from '../esqueleto-da-obra';
+import { IconeParado, SubDaObra, Texto } from '../project-skeleton';
 
 // Mesmo cabeçalho, seletor do mês, totais e chips do Financeiro (issue 129).
 

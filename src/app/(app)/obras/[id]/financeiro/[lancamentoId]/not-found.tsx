@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { IconeAlerta } from '@/app/icones';
+import { IconeAlerta } from '@/app/icons';
 
 export default function LancamentoNaoEncontrado() {
   const { id } = useParams<{ id: string }>();

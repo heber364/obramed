@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icones';
-import { BotaoDoPro } from '@/app/planos/botao-do-pro';
-import { FaixaSoConsulta } from '@/app/planos/so-consulta';
-import { textoDasProntas } from '@/dominio/regras/etapas';
-import { carregarAvanco, idDaUrl } from './carregar';
-import { FolhaDaEtapa } from './folha-da-etapa';
-import { avisoDeAtualizada, rotuloDaEtapa } from './textos';
+import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icons';
+import { BotaoDoPro } from '@/app/plans/pro-button';
+import { FaixaSoConsulta } from '@/app/plans/read-only';
+import { textoDasProntas } from '@/domain/rules/stages';
+import { carregarAvanco, idDaUrl } from './load';
+import { FolhaDaEtapa } from './stage-sheet';
+import { avisoDeAtualizada, rotuloDaEtapa } from './texts';
 
 // Avanço físico da obra (issue #16). A folha de atualizar abre com
 // ?etapa=[id], para o Voltar do celular fechar a folha.

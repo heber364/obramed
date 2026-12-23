@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icones';
-import type { Lancamento } from '@/dominio/entidades';
-import { rotuloDaCategoria } from '@/dominio/regras/lancamentos';
+import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/plans/read-only';
+import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icons';
+import type { Lancamento } from '@/domain/entities';
+import { rotuloDaCategoria } from '@/domain/rules/entries';
 import {
   deslocarMes,
   ehMesValido,
@@ -11,12 +11,12 @@ import {
   nomeDoMes,
   nomeDoMesMinusculo,
   rotuloDoDia,
-} from '@/lib/datas';
-import { formatarReais } from '@/lib/dinheiro';
-import { AvisoDeLancado } from './aviso-de-lancado';
-import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './carregar';
+} from '@/lib/dates';
+import { formatarReais } from '@/lib/money';
+import { AvisoDeLancado } from './entry-saved-notice';
+import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './load';
 import { CHIPS } from './chips';
-import { textoDoLancado, valorComSinal } from './textos';
+import { textoDoLancado, valorComSinal } from './texts';
 
 // Lista do mês (Financeiro), especificação na issue #12. Os chips e as setas
 // do mês são links (mudam a URL), então o chip escolhido usa aria-current, e

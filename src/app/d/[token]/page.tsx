@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { IconeEquipe } from '@/app/icones';
-import { IconeDoClima } from '@/app/(app)/obras/[id]/diario/icone-do-clima';
-import type { DiaDoLink } from '@/dominio/entidades';
-import { textoDasFuncoes } from '@/dominio/regras/funcoes-do-dia';
-import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { formatarReais } from '@/lib/dinheiro';
-import { diaAntesValido, obraDoToken } from './ler';
-import { fotosDoCard, linhaDaEmpresa, rotuloDoDiaPublico, textoDaAtualizacao, textoDaFoto } from './textos';
+import { IconeEquipe } from '@/app/icons';
+import { IconeDoClima } from '@/app/(app)/obras/[id]/diario/weather-icon';
+import type { DiaDoLink } from '@/domain/entities';
+import { textoDasFuncoes } from '@/domain/rules/day-roles';
+import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
+import { hojeEmSaoPaulo } from '@/lib/dates';
+import { formatarReais } from '@/lib/money';
+import { diaAntesValido, obraDoToken } from './read';
+import { fotosDoCard, linhaDaEmpresa, rotuloDoDiaPublico, textoDaAtualizacao, textoDaFoto } from './texts';
 
 // Página que o dono abre pelo WhatsApp (#15). Renderizada no servidor e sem
 // JavaScript próprio: funciona em celular velho e internet ruim. Os

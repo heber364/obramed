@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icones';
-import { carregarEquipe } from '../carregar';
-import { PorDeVolta } from '../por-de-volta';
-import { iniciais, lerOrigem, naEquipe } from '../textos';
+import { IconeVoltar } from '@/app/icons';
+import { carregarEquipe } from '../load';
+import { PorDeVolta } from '../bring-back';
+import { iniciais, lerOrigem, naEquipe } from '../texts';
 
 /** Quem foi tirado da equipe, com "Pôr de volta". */
 export default async function ForaDaEquipe({

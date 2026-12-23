@@ -1,13 +1,13 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icones';
-import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
-import { diaEMes, rotuloCurtoDoDia } from '@/lib/datas';
-import { carregarDiaAberto } from '../carregar';
-import { CompartilharODiario } from '../compartilhar-o-diario';
-import { FotosDoDiaAberto } from '../fotos-do-dia-aberto';
-import { IconeDoClima } from '../icone-do-clima';
-import { rodapeDoDia, semCadastro } from '../textos';
+import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
+import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icons';
+import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
+import { diaEMes, rotuloCurtoDoDia } from '@/lib/dates';
+import { carregarDiaAberto } from '../load';
+import { CompartilharODiario } from '../share-diary';
+import { FotosDoDiaAberto } from '../day-photos-open';
+import { IconeDoClima } from '../weather-icon';
+import { rodapeDoDia, semCadastro } from '../texts';
 
 export default async function DiaDoDiario({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;

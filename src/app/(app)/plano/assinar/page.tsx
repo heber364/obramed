@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
-import { ESCOLHA } from '@/dominio/regras/avisos-do-plano';
-import { podeAbrirCheckout } from '@/dominio/regras/cobranca';
-import { IconeCadeado } from '@/app/icones';
-import { irParaOPagamento } from '../acoes';
+import { ESCOLHA } from '@/domain/rules/plan-notices';
+import { podeAbrirCheckout } from '@/domain/rules/billing';
+import { IconeCadeado } from '@/app/icons';
+import { irParaOPagamento } from '../actions';
 import {
   AvisoDeErro,
   BarraDaCobranca,
@@ -10,7 +10,7 @@ import {
   carregarParaODono,
   EscolhaDoCiclo,
   lerErro,
-} from '../telas-da-cobranca';
+} from '../billing-screens';
 
 // Assinar o Pro sem teste, ou voltar a assinar (#79): anual ou mensal e a
 // página de pagamento do Asaas (cartão ou Pix, cobrado hoje).

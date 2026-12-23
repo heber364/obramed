@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { IconeRelatorio, IconeVoltar } from '@/app/icones';
-import { BotaoDoPro } from '@/app/planos/botao-do-pro';
-import { planoDaTela } from '@/app/planos/carregar';
-import { FOTOS_POR_DIA_NO_PDF } from '@/dominio/regras/diario-em-pdf';
-import { contarOpcoesDoPdf } from '@/dominio/regras/opcoes-do-pdf';
-import { dados } from '@/infra/dados';
-import { ehDataValida, hojeEmSaoPaulo } from '@/lib/datas';
-import { FormularioDoPdf, type OpcaoPronta } from './formulario-do-pdf';
-import { detalheDaOpcao, TEXTOS_DA_TELA_DO_PDF as T } from './textos';
+import { exigirSessao } from '@/auth/require-session';
+import { IconeRelatorio, IconeVoltar } from '@/app/icons';
+import { BotaoDoPro } from '@/app/plans/pro-button';
+import { planoDaTela } from '@/app/plans/load';
+import { FOTOS_POR_DIA_NO_PDF } from '@/domain/rules/diary-pdf';
+import { contarOpcoesDoPdf } from '@/domain/rules/pdf-options';
+import { dados } from '@/infra/data';
+import { ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
+import { FormularioDoPdf, type OpcaoPronta } from './pdf-form';
+import { detalheDaOpcao, TEXTOS_DA_TELA_DO_PDF as T } from './texts';
 
 export const metadata = { title: 'PDF do diário · OBRAMED' };
 

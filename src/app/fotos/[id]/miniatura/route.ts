@@ -1,4 +1,4 @@
-import { lerFoto } from '../../ler-foto';
+import { lerFoto } from '../../read-photo';
 
 // GET /fotos/[id]/miniatura: a versão de 400 px da grade.
 export const runtime = 'nodejs';

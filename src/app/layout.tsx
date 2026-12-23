@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Semi_Condensed } from 'next/font/google';
-import './globais.css';
-import { tema } from './tema';
+import './globals.css';
+import { tema } from './theme';
 
 // Fontes da identidade Sinalização (docs/design.md): Barlow no texto e
 // Barlow Semi Condensed nos títulos, botões e números grandes. O next/font

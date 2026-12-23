@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
-import { coresDoPdf } from '@/app/tema';
-import { obraDoToken } from './ler';
+import { coresDoPdf } from '@/app/theme';
+import { obraDoToken } from './read';
 
 // Prévia do link no WhatsApp (#15). Só o nome da obra: sem valores, %, fotos
 // ou endereço, porque a prévia fica salva na conversa de quem recebe. Link

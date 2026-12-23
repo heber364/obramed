@@ -1,8 +1,8 @@
-import { carregarEdicao } from '@/app/(app)/obras/[id]/lancar/carregar-telas';
-import { FolhaDoLancar } from '@/app/(app)/obras/[id]/lancar/folha-do-lancar';
-import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/textos-da-folha';
-import { FormularioDeValor } from '@/app/(app)/obras/[id]/lancar/valor/formulario-valor';
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
+import { carregarEdicao } from '@/app/(app)/obras/[id]/lancar/load-screens';
+import { FolhaDoLancar } from '@/app/(app)/obras/[id]/lancar/entry-sheet';
+import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/sheet-texts';
+import { FormularioDeValor } from '@/app/(app)/obras/[id]/lancar/valor/amount-form';
+import { exigirObraEditavel } from '@/app/plans/read-only';
 
 // Editar um lançamento na folha do Lançar: o mesmo componente do lançamento
 // novo, já no passo do valor, com tudo preenchido (decisão de 20/12 na issue).

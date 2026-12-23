@@ -1,9 +1,9 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { resumoDasDespesas } from '@/dominio/regras/relatorio';
-import { dados } from '@/infra/dados';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { pedidoDoRelatorio } from '../validacao';
+import { exigirSessao } from '@/auth/require-session';
+import { resumoDasDespesas } from '@/domain/rules/report';
+import { dados } from '@/infra/data';
+import { hojeEmSaoPaulo } from '@/lib/dates';
+import { pedidoDoRelatorio } from '../validation';
 
 // GET /obras/[id]/relatorio/resumo?periodo=mes|mes-anterior|inicio|datas&de=&ate=
 // O card "Despesas de [mês]" da tela do relatório (issue 105), em JSON. Só com

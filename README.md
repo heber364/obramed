@@ -36,6 +36,6 @@ at `obramed_teste` (see CLAUDE.md).
 
 - [CLAUDE.md](CLAUDE.md): team and security rules
 - [CONTRIBUTING.md](CONTRIBUTING.md): language, glossary, commits, branches and releases
-- [docs/arquitetura.md](docs/arquitetura.md): decisions and the reasons behind them
-- [docs/seguranca.md](docs/seguranca.md): what exists and what is missing
-- [docs/backup-e-restauracao.md](docs/backup-e-restauracao.md): how not to lose data
+- [docs/architecture.md](docs/architecture.md): decisions and the reasons behind them
+- [docs/security.md](docs/security.md): what exists and what is missing
+- [docs/backup-and-restore.md](docs/backup-and-restore.md): how not to lose data

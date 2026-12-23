@@ -1,6 +1,6 @@
-import { cadastrar } from '@/auth/acoes';
-import { FormularioCadastro } from '../formulario-cadastro';
-import { PlacaDeObra } from '../placa-de-obra';
+import { cadastrar } from '@/auth/actions';
+import { FormularioCadastro } from '../sign-up-form';
+import { PlacaDeObra } from '../project-sign';
 
 // Cadastro com a placa compacta (issue #67).
 export default function PaginaCadastro() {

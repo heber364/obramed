@@ -2,24 +2,25 @@ import { z } from 'zod';
 import { TAMANHO_MAXIMO } from '@/domain/rules/photos';
 import { ehDataValida } from '@/lib/dates';
 import { MENSAGEM_DE_FOTOS_DO_PLANO } from '@/app/plans/helpers';
+import { photos as T } from '@/i18n/pt-BR/photos';
 import { limparImagem, type ImagemLimpa, type MotivoDaRecusa } from '@/lib/images';
 
 /** Corpo inteiro do envio: a Vercel recusa acima de 4,5 MB. */
 export const CORPO_MAXIMO = 4_500_000;
 
 export const MENSAGENS_DAS_FOTOS = {
-  origem: 'Envio recusado.',
-  grande: 'A foto passou de 4 MB. Tente de novo pelo app.',
-  formato: 'Use foto JPG, PNG ou WebP.',
-  estrutura: 'Não deu para ler essa foto. Tire outra.',
-  animacao: 'Foto animada não entra. Use uma foto parada.',
-  dimensoes: 'A foto passou de 4096 pixels. Tente de novo pelo app.',
-  miniatura: 'A foto veio incompleta. Tente de novo.',
-  semObra: 'Essa obra não está mais aqui.',
-  cota: 'O espaço de fotos da sua conta acabou. Apague fotos que não precisa mais para liberar espaço.',
-  limite: 'Muitas fotos em pouco tempo. Espere alguns minutos e tente de novo.',
-  desligado: 'O envio de fotos ainda não está ligado.',
-  dia: 'Escolha um dia do diário até hoje.',
+  origem: T.serverErrors.origin,
+  grande: T.serverErrors.tooBig,
+  formato: T.serverErrors.format,
+  estrutura: T.serverErrors.structure,
+  animacao: T.serverErrors.animated,
+  dimensoes: T.serverErrors.dimensions,
+  miniatura: T.serverErrors.thumbnail,
+  semObra: T.serverErrors.noProject,
+  cota: T.serverErrors.quota,
+  limite: T.serverErrors.rateLimit,
+  desligado: T.serverErrors.disabled,
+  dia: T.serverErrors.day,
   planoDasFotos: MENSAGEM_DE_FOTOS_DO_PLANO,
 } as const;
 

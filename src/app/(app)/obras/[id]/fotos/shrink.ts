@@ -1,4 +1,4 @@
-import { LADO_DA_FOTO, LADO_DA_MINIATURA, QUALIDADE_JPEG, ladosReduzidos } from './texts';
+import { LADO_DA_FOTO, LADO_DA_MINIATURA, QUALIDADE_JPEG, ladosReduzidos } from './photo-helpers';
 
 // Redução no celular antes de subir (#13): lado maior com 2048 px em JPEG 0,82
 // e a miniatura com 400 px. Redesenhar no canvas já tira o EXIF (e o GPS) e

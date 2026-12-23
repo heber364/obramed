@@ -12,6 +12,7 @@ import {
   ROTA_DO_PLANO,
   vagasDeFotos,
 } from '@/app/plans/helpers';
+import { photos as T } from '@/i18n/pt-BR/photos';
 import { rotuloDoDia } from '@/lib/dates';
 import { criarFilaDeEnvio, type RetratoDaFila } from './upload-queue';
 import { reduzirFoto } from './shrink';
@@ -28,7 +29,7 @@ import {
   textoDoEnvio,
   totalDeFotos,
   type FotoDaTela,
-} from './texts';
+} from './photo-helpers';
 
 const SEM_FILA: RetratoDaFila = {
   itens: [],
@@ -132,7 +133,7 @@ export function FotosDaObra({
     <li key={`envio-${item.uid}`}>
       <span className={`foto-miniatura${item.estado === 'falhou' ? ' foto-miniatura--falhou' : ''}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), sem otimização */}
-        <img src={item.previa} alt={`Foto escolhida ${item.nome}`} />
+        <img src={item.previa} alt={T.chosenPhoto(item.nome)} />
         <span className="foto-miniatura__estado">
           {item.estado === 'falhou' && <IconeErro />}
           {faixaDoItem(item)}
@@ -153,12 +154,12 @@ export function FotosDaObra({
           <IconeCamera />
           <div className="faixa-do-plano__texto">
             <p>{avisoDeFotosQueFaltam(faltam)}</p>
-            <Link href={ROTA_DO_PLANO}>Ver o Pro</Link>
+            <Link href={ROTA_DO_PLANO}>{T.viewPro}</Link>
           </div>
           <button
             type="button"
             className="botao-icone"
-            aria-label="Fechar o aviso"
+            aria-label={T.closeNotice}
             onClick={() => setAvisoDispensado(true)}
           >
             <IconeFechar />
@@ -169,7 +170,7 @@ export function FotosDaObra({
       {apagada && (
         <div className="aviso aviso--sucesso" role="status">
           <IconeOk />
-          <p>Foto apagada.</p>
+          <p>{T.deleted}</p>
         </div>
       )}
 
@@ -178,7 +179,7 @@ export function FotosDaObra({
           <IconeCamera />
           <div>
             <p className="aviso__titulo">{textoDoEnvio(envio.feitas, envio.total)}</p>
-            <p>Pode continuar usando o app.</p>
+            <p>{T.keepUsing}</p>
           </div>
         </div>
       )}
@@ -191,7 +192,7 @@ export function FotosDaObra({
               {textoDasFalhas(falhas.length)} {falhas[0]?.erro}
             </p>
             <button type="button" className="botao botao--secundario" onClick={() => fila.tentarDeNovo()}>
-              Tentar
+              {T.retry}
             </button>
           </div>
         </div>
@@ -215,7 +216,7 @@ export function FotosDaObra({
               className="botao botao--secundario"
               onClick={() => fila.esquecerRecusadas()}
             >
-              Entendi
+              {T.understood}
             </button>
           </div>
         </div>
@@ -226,11 +227,11 @@ export function FotosDaObra({
           <span className="vazio__icone">
             <IconeCamera />
           </span>
-          <p className="vazio__titulo">Nenhuma foto ainda</p>
-          <p>Fotografe o que foi feito hoje. As fotos ficam guardadas por dia e depois entram no diário.</p>
+          <p className="vazio__titulo">{T.empty.title}</p>
+          <p>{T.empty.text}</p>
           <p className="nota-privacidade">
             <IconeCadeado />
-            Só quem tem acesso à obra vê as fotos. A localização gravada na foto é apagada antes de guardar.
+            {T.empty.privacy}
           </p>
         </div>
       ) : (
@@ -304,7 +305,7 @@ export function FotosDaObra({
           onClick={() => escolherPor(camera)}
         >
           <IconeCamera />
-          Tirar foto
+          {T.takePhoto}
         </button>
         <button
           type="button"
@@ -313,7 +314,7 @@ export function FotosDaObra({
           onClick={() => escolherPor(galeria)}
         >
           <IconeGaleria />
-          Galeria
+          {T.gallery}
         </button>
       </div>
 

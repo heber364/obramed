@@ -1,4 +1,5 @@
-import { ENVIOS_AO_MESMO_TEMPO, MOTIVOS_DA_RECUSA } from './texts';
+import { photos as T } from '@/i18n/pt-BR/photos';
+import { ENVIOS_AO_MESMO_TEMPO, MOTIVOS_DA_RECUSA } from './photo-helpers';
 
 // Fila de envio das fotos (#13), sem React: a tela assina e redesenha a cada
 // mudança (useSyncExternalStore). Até 3 envios ao mesmo tempo; uma falha não
@@ -130,7 +131,7 @@ export function criarFilaDeEnvio<P = Preparada>(deps: DependenciasDaFila<P>): Fi
         } else {
           mudar(uid, {
             estado: 'falhou',
-            erro: erro instanceof Error && erro.message ? erro.message : 'Sem internet.',
+            erro: erro instanceof Error && erro.message ? erro.message : T.uploadErrors.offline,
           });
         }
         return;

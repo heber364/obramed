@@ -1,8 +1,9 @@
 import { FOTOS_POR_DIA } from '@/domain/rules/photos';
+import { photos as T } from '@/i18n/pt-BR/photos';
 import { horaEmSaoPaulo, hojeEmSaoPaulo, rotuloDoDia, semanaEDia } from '@/lib/dates';
 import type { ItemDaFila } from './upload-queue';
 
-// Textos e contas pequenas das telas de fotos (#13). Sem React, para testar.
+// Contas pequenas das telas de fotos (#13); o texto fica em src/i18n/pt-BR/photos.ts. Sem React, para testar.
 
 /** O que a tela sabe de cada foto. Vai do servidor para o navegador. */
 export interface FotoDaTela {
@@ -40,7 +41,7 @@ export function agruparPorDia(fotos: FotoDaTela[], hoje: string): GrupoDeFotos[]
 }
 
 export function totalDeFotos(n: number): string {
-  return n === 1 ? '1 foto' : `${n} fotos`;
+  return T.count(n);
 }
 
 /**
@@ -50,21 +51,23 @@ export function totalDeFotos(n: number): string {
 export function rotuloDaFoto(posicaoNoDia: number, foto: FotoDaTela): string {
   const instante = new Date(foto.criadoEm);
   const data = foto.dataDoDiario;
-  const dia = `Foto ${posicaoNoDia} de ${data.slice(8, 10)}/${data.slice(5, 7)}`;
-  return hojeEmSaoPaulo(instante) === data ? `${dia}, ${horaEmSaoPaulo(instante)}` : dia;
+  const dia = `${data.slice(8, 10)}/${data.slice(5, 7)}`;
+  return hojeEmSaoPaulo(instante) === data
+    ? T.labelWithTime(posicaoNoDia, dia, horaEmSaoPaulo(instante))
+    : T.label(posicaoNoDia, dia);
 }
 
 /** Rodapé do visualizador: "Terça, 16/12 · 09h24". */
 export function quandoFoiEnviada(foto: FotoDaTela): string {
   const instante = new Date(foto.criadoEm);
-  return `${semanaEDia(hojeEmSaoPaulo(instante))} · ${horaEmSaoPaulo(instante)}`;
+  return T.sentAt(semanaEDia(hojeEmSaoPaulo(instante)), horaEmSaoPaulo(instante));
 }
 
 /** Diálogo de apagar: "Foto de terça, 16/12, às 09h24." */
 export function descricaoParaApagar(foto: FotoDaTela): string {
   const instante = new Date(foto.criadoEm);
   const dia = semanaEDia(hojeEmSaoPaulo(instante));
-  return `Foto de ${dia.charAt(0).toLowerCase()}${dia.slice(1)}, às ${horaEmSaoPaulo(instante)}.`;
+  return T.deleteDescription(`${dia.charAt(0).toLowerCase()}${dia.slice(1)}`, horaEmSaoPaulo(instante));
 }
 
 /** Original até 25 MB no celular; depois de reduzida, o servidor aceita até 4 MB. */
@@ -76,8 +79,8 @@ export const QUALIDADE_JPEG = 0.82;
 export const ENVIOS_AO_MESMO_TEMPO = 3;
 
 export const MOTIVOS_DA_RECUSA = {
-  tipo: 'Não é foto. Aceitamos JPG, PNG e WebP.',
-  grande: 'Grande demais. Escolha fotos de até 25 MB.',
+  tipo: T.rejected.notPhoto,
+  grande: T.rejected.tooBig,
 } as const;
 
 /**
@@ -108,21 +111,19 @@ export function ladosReduzidos(
 
 /** "Enviando 2 de 5 fotos": `feitas` já subiram, de `total` escolhidas nesta leva. */
 export function textoDoEnvio(feitas: number, total: number): string {
-  const atual = Math.min(feitas + 1, total);
-  return total === 1 ? 'Enviando 1 foto' : `Enviando ${atual} de ${total} fotos`;
+  return T.uploading(feitas, total);
 }
 
 /** "1 foto não enviou." / "2 fotos não enviaram." */
 export function textoDasFalhas(n: number): string {
-  return n === 1 ? '1 foto não enviou.' : `${n} fotos não enviaram.`;
+  return T.failed(n);
 }
 
 /** "2 arquivos não entraram" / "As outras 3 fotos estão sendo enviadas." */
 export function textoDasRecusas(recusadas: number, aceitas: number): { titulo: string; detalhe: string } {
-  const titulo = recusadas === 1 ? '1 arquivo não entrou' : `${recusadas} arquivos não entraram`;
-  if (aceitas === 0) return { titulo, detalhe: 'Nenhuma foto foi enviada.' };
-  const detalhe =
-    aceitas === 1 ? 'A outra foto está sendo enviada.' : `As outras ${aceitas} fotos estão sendo enviadas.`;
+  const titulo = T.rejected.title(recusadas);
+  if (aceitas === 0) return { titulo, detalhe: T.rejected.none };
+  const detalhe = aceitas === 1 ? T.rejected.one : T.rejected.others(aceitas);
   return { titulo, detalhe };
 }
 
@@ -133,23 +134,23 @@ export const TIPOS_ACEITOS = 'image/jpeg,image/png,image/webp,image/heic,image/h
 export function faixaDoItem(item: ItemDaFila): string {
   switch (item.estado) {
     case 'fila':
-      return 'Na fila';
+      return T.strip.queued;
     case 'preparando':
-      return 'Preparando…';
+      return T.strip.preparing;
     case 'enviando':
-      return `Enviando ${item.progresso}%`;
+      return T.strip.sending(item.progresso);
     case 'falhou':
-      return 'Não enviou';
+      return T.strip.failed;
   }
 }
 
 /** Contador do "Fotos do dia" (#72): "4 de 10". */
 export function contagemDoDia(n: number): string {
-  return `${n} de ${FOTOS_POR_DIA}`;
+  return T.dayCount(n, FOTOS_POR_DIA);
 }
 
 /** Motivo para as fotos que passaram do limite do dia. */
-export const DIA_CHEIO = `O dia já tem ${FOTOS_POR_DIA} fotos.`;
+export const DIA_CHEIO = T.dayFull(FOTOS_POR_DIA);
 
 /**
  * Das fotos escolhidas, quantas cabem no dia: o limite menos as que já estão

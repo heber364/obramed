@@ -2,8 +2,9 @@
 
 import { useImperativeHandle, useRef, useState, useTransition, type PointerEvent, type Ref } from 'react';
 import { IconeAvancar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
+import { photos as T } from '@/i18n/pt-BR/photos';
 import { apagarFoto } from './actions';
-import { descricaoParaApagar, quandoFoiEnviada, type FotoDaTela } from './texts';
+import { descricaoParaApagar, quandoFoiEnviada, type FotoDaTela } from './photo-helpers';
 
 export interface ControleDoVisor {
   abrir(indice: number): void;
@@ -97,7 +98,7 @@ export function VisorDeFotos({
     <dialog
       ref={visor}
       className="visor"
-      aria-label={atual ? `Foto ${(aberta ?? 0) + 1} de ${fotos.length}` : 'Foto'}
+      aria-label={atual ? T.viewer.label((aberta ?? 0) + 1, fotos.length) : T.viewer.fallbackLabel}
       onClose={aoFecharVisor}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') trocar(1);
@@ -109,14 +110,12 @@ export function VisorDeFotos({
           ref={fecharVisor}
           type="button"
           className="botao-icone"
-          aria-label="Fechar"
+          aria-label={T.viewer.close}
           onClick={() => visor.current?.close()}
         >
           <IconeFechar />
         </button>
-        <p className="visor__contador">
-          {(aberta ?? 0) + 1} de {fotos.length}
-        </p>
+        <p className="visor__contador">{T.viewer.counter((aberta ?? 0) + 1, fotos.length)}</p>
       </div>
 
       <div
@@ -133,7 +132,7 @@ export function VisorDeFotos({
           <button
             type="button"
             className="botao-icone visor__seta"
-            aria-label="Anterior"
+            aria-label={T.viewer.previous}
             onClick={() => trocar(-1)}
           >
             <IconeVoltar />
@@ -142,8 +141,8 @@ export function VisorDeFotos({
         {atual &&
           (imagemFalhou ? (
             <div className="visor__falhou">
-              <p className="aviso__titulo">Não deu para abrir a foto</p>
-              <p>Pode ser a internet. Toque para abrir de novo.</p>
+              <p className="aviso__titulo">{T.viewer.openFailed}</p>
+              <p>{T.viewer.openFailedHint}</p>
               <button
                 type="button"
                 className="botao botao--secundario"
@@ -152,7 +151,7 @@ export function VisorDeFotos({
                   setTentativaDaImagem((t) => t + 1);
                 }}
               >
-                Abrir de novo
+                {T.viewer.openAgain}
               </button>
             </div>
           ) : (
@@ -173,7 +172,7 @@ export function VisorDeFotos({
           <button
             type="button"
             className="botao-icone visor__seta"
-            aria-label="Próxima"
+            aria-label={T.viewer.next}
             onClick={() => trocar(1)}
           >
             <IconeAvancar />
@@ -184,7 +183,7 @@ export function VisorDeFotos({
       {atual && (
         <div className="visor__rodape">
           <p>{quandoFoiEnviada(atual)}</p>
-          {atual.criadoPorNome && <p>Enviada por {atual.criadoPorNome}</p>}
+          {atual.criadoPorNome && <p>{T.viewer.sentBy(atual.criadoPorNome)}</p>}
           {podeApagar && (
             <button
               type="button"
@@ -195,7 +194,7 @@ export function VisorDeFotos({
                 cancelar.current?.focus();
               }}
             >
-              Apagar foto
+              {T.viewer.delete}
             </button>
           )}
         </div>
@@ -203,13 +202,13 @@ export function VisorDeFotos({
 
       <dialog ref={confirmar} className="dialogo" aria-labelledby="apagar-foto-titulo">
         <div className="pilha">
-          <h2 id="apagar-foto-titulo">Apagar esta foto?</h2>
+          <h2 id="apagar-foto-titulo">{T.viewer.deleteTitle}</h2>
           {atual && <p>{descricaoParaApagar(atual)}</p>}
-          <p>Ela sai da obra, do diário e do link do dono. Não dá para desfazer.</p>
+          <p>{T.viewer.deleteWarning}</p>
           {falhaAoApagar && (
             <div className="aviso aviso--erro" role="alert">
               <IconeErro />
-              <p>Não deu para apagar. Tente de novo.</p>
+              <p>{T.viewer.deleteFailed}</p>
             </div>
           )}
           <button
@@ -219,7 +218,7 @@ export function VisorDeFotos({
             aria-busy={apagando || undefined}
             onClick={confirmarApagar}
           >
-            {apagando ? 'Apagando…' : 'Apagar foto'}
+            {apagando ? T.viewer.deleting : T.viewer.delete}
           </button>
           <button
             ref={cancelar}
@@ -228,7 +227,7 @@ export function VisorDeFotos({
             disabled={apagando}
             onClick={() => confirmar.current?.close()}
           >
-            Cancelar
+            {T.viewer.cancel}
           </button>
         </div>
       </dialog>

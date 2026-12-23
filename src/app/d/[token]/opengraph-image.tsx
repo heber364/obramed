@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { coresDoPdf } from '@/app/theme';
+import { ownerPage as T } from '@/i18n/pt-BR/owner-link';
 import { obraDoToken } from './read';
 
 // Prévia do link no WhatsApp (#15). Só o nome da obra: sem valores, %, fotos
@@ -8,7 +9,7 @@ import { obraDoToken } from './read';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const alt = 'OBRAMED · acompanhamento da obra';
+export const alt = T.preview.alt;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -35,10 +36,10 @@ export default async function Previa({ params }: { params: Promise<{ token: stri
       <div style={{ display: 'flex', flexDirection: 'column', padding: '72px 80px 0', maxWidth: 940 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 20, fontSize: 40, fontWeight: 800 }}>
           <div style={{ width: 44, height: 44, background: destaque }} />
-          OBRAMED
+          {T.brand}
         </div>
         <div style={{ marginTop: 72, fontSize: 40, fontWeight: 700, color: destaque }}>
-          {nome ? 'Acompanhamento da obra' : 'Link de obra'}
+          {nome ? T.preview.withName : T.preview.generic}
         </div>
         {nome && (
           <div

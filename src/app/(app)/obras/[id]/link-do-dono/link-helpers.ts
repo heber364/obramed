@@ -1,6 +1,8 @@
+import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
 import { diaEMes, formatarData, hojeEmSaoPaulo } from '@/lib/dates';
 
-// Textos da tela do link do dono (#15). Sem React, para testar.
+// Small pure helpers for the owner link screen (issue 15). The words are in
+// src/i18n/pt-BR/owner-link.ts. No React, to test.
 
 /** O que a tela sabe do link ativo. Vai do servidor para o navegador. */
 export interface LinkDaTela {
@@ -14,22 +16,18 @@ export interface LinkDaTela {
 export function textoDaValidade(link: LinkDaTela, agora: Date = new Date()): string {
   const valeAte = formatarData(hojeEmSaoPaulo(new Date(link.valeAte)));
   const criado = hojeEmSaoPaulo(new Date(link.criadoEm));
-  const quando = criado === hojeEmSaoPaulo(agora) ? 'hoje' : `em ${diaEMes(criado)}`;
-  const quem = link.criadoPorNome ? ` por ${link.criadoPorNome}` : '';
-  return `Vale até ${valeAte} · gerado ${quando}${quem}.`;
+  const quando = criado === hojeEmSaoPaulo(agora) ? T.today : T.onDay(diaEMes(criado));
+  return T.validity(valeAte, quando, link.criadoPorNome);
 }
 
 /** "O link venceu em 15/12". */
 export function textoDoVencido(link: Pick<LinkDaTela, 'valeAte'>): string {
-  return `O link venceu em ${diaEMes(hojeEmSaoPaulo(new Date(link.valeAte)))}`;
+  return T.expired(diaEMes(hojeEmSaoPaulo(new Date(link.valeAte))));
 }
 
 /** Mensagem que vai para o WhatsApp. A pessoa pode mudar antes de enviar. */
 export function mensagemParaODono(nomeDaObra: string, url: string): string {
-  return (
-    `Oi! Este é o link para acompanhar a obra ${nomeDaObra}: ${url}\n` +
-    'Você vê o andamento, quanto já foi gasto e o diário com fotos. Não precisa baixar nada.'
-  );
+  return T.whatsappMessage(nomeDaObra, url);
 }
 
 export function linkDoWhatsApp(mensagem: string): string {

@@ -6,7 +6,7 @@ import {
   rotuloDoDiaPublico,
   textoDaAtualizacao,
   textoDaFoto,
-} from '@/app/d/[token]/texts';
+} from '@/app/d/[token]/format';
 
 const agora = new Date('2026-12-16T20:40:00Z'); // 17h40 em São Paulo
 

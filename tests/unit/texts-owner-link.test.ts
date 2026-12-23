@@ -5,7 +5,7 @@ import {
   origemDoPedido,
   textoDaValidade,
   textoDoVencido,
-} from '@/app/(app)/obras/[id]/link-do-dono/texts';
+} from '@/app/(app)/obras/[id]/link-do-dono/link-helpers';
 
 const agora = new Date('2026-12-16T20:40:00Z'); // 17h40 em São Paulo
 

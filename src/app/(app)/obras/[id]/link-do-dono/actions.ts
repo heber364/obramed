@@ -7,7 +7,7 @@ import { exigirSessao } from '@/auth/require-session';
 import { gerarTokenDoLink, hashDoTokenDoLink } from '@/auth/token';
 import { VALIDADES, gerarLinkDoDono } from '@/domain/rules/owner-link';
 import { dados } from '@/infra/data';
-import { origemDoPedido, type LinkDaTela } from './texts';
+import { origemDoPedido, type LinkDaTela } from './link-helpers';
 
 // Link do dono (#15): exigirSessao(), zod e dados().naEmpresa(). Obra de outra
 // empresa, arquivada ou id inválido dão a mesma falha. O token só existe aqui

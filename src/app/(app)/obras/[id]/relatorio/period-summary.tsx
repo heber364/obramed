@@ -5,8 +5,9 @@ import { IconeErro } from '@/app/icons';
 import { ConviteDoPro } from '@/app/plans/pro-invite';
 import { SeloPro } from '@/app/plans/pro-badge';
 import type { ResumoDasDespesas } from '@/domain/rules/report';
+import { report as T } from '@/i18n/pt-BR/report';
 import { formatarReais } from '@/lib/money';
-import { lancamentosDoResumo, nomeDaLinhaDeEtapa, percentualDoResumo } from './summary-texts';
+import { lancamentosDoResumo, nomeDaLinhaDeEtapa, percentualDoResumo } from './summary-format';
 
 // Card "Despesas de [mês]" com as abas Por categoria e Por etapa (issue 105,
 // E-relatorio-cat, E-relatorio-etapa, E-relatorio-gratis e E-estados). Lê da
@@ -100,15 +101,17 @@ export function ResumoDoPeriodo({
   return (
     <section
       className="card resumo-do-periodo"
-      aria-label="Resumo do período"
+      aria-label={T.summary.label}
       aria-busy={estado.tipo === 'carregando'}
     >
       <div className="resumo-do-periodo__topo">
         <h2 className="resumo-do-periodo__titulo">{titulo}</h2>
-        {resumo && <b className="resumo-do-periodo__total">R$ {formatarReais(resumo.totalCentavos)}</b>}
+        {resumo && (
+          <b className="resumo-do-periodo__total">{T.summary.amount(formatarReais(resumo.totalCentavos))}</b>
+        )}
       </div>
 
-      <div className="abas" role="tablist" aria-label="Resumo das despesas">
+      <div className="abas" role="tablist" aria-label={T.summary.tabsLabel}>
         <button
           type="button"
           role="tab"
@@ -118,7 +121,7 @@ export function ResumoDoPeriodo({
           aria-controls="painel-do-resumo"
           onClick={() => tocarNaAba('categoria')}
         >
-          Por categoria
+          {T.summary.byCategory}
         </button>
         <button
           type="button"
@@ -130,7 +133,7 @@ export function ResumoDoPeriodo({
           aria-haspopup={plano.pro ? undefined : 'dialog'}
           onClick={() => tocarNaAba('etapa')}
         >
-          Por etapa
+          {T.summary.byStage}
           {!plano.pro && <SeloPro />}
         </button>
       </div>
@@ -152,9 +155,9 @@ export function ResumoDoPeriodo({
             <div className="aviso aviso--erro">
               <IconeErro />
               <p>
-                Não deu para carregar o resumo.
+                {T.summary.loadError}
                 <br />
-                Confira a internet e tente de novo.
+                {T.summary.loadErrorHint}
               </p>
             </div>
             <button
@@ -162,13 +165,11 @@ export function ResumoDoPeriodo({
               className="botao botao--secundario"
               onClick={() => setTentativa((t) => t + 1)}
             >
-              Tentar de novo
+              {T.summary.retry}
             </button>
           </div>
         )}
-        {resumo && resumo.quantidade === 0 && (
-          <p className="resumo-do-periodo__vazio">Nenhuma despesa neste período.</p>
-        )}
+        {resumo && resumo.quantidade === 0 && <p className="resumo-do-periodo__vazio">{T.summary.empty}</p>}
         {resumo && resumo.quantidade > 0 && (
           <ul className="resumo-do-periodo__lista">
             {linhas.map((l) => (
@@ -184,7 +185,7 @@ export function ResumoDoPeriodo({
                     <span className="linha-do-resumo__detalhe">· {lancamentosDoResumo(l.quantidade)}</span>
                   </span>
                   <span className="linha-do-resumo__valor">
-                    R$ {formatarReais(l.totalCentavos)}{' '}
+                    {T.summary.amount(formatarReais(l.totalCentavos))}{' '}
                     <span className="linha-do-resumo__detalhe">
                       {percentualDoResumo(l.decimosDePercentual)}
                     </span>

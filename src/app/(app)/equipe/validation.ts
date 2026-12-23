@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { NovaPessoaDaEquipe } from '@/domain/entities';
 import { FUNCAO_MAXIMO, FUNCOES_SUGERIDAS, NOME_MAXIMO } from '@/domain/rules/crew';
+import { team as T } from '@/i18n/pt-BR/team';
 
 // Formulário "Nova pessoa" da equipe (#73, telas D2-pessoa e D2-pessoa-erro).
 // O banco confere de novo o tamanho; aqui ficam as mensagens da tela. A função
@@ -9,13 +10,13 @@ import { FUNCAO_MAXIMO, FUNCOES_SUGERIDAS, NOME_MAXIMO } from '@/domain/rules/cr
 export const FUNCAO_OUTRA = 'outra';
 
 export const MENSAGENS_DA_PESSOA = {
-  nome: 'Escreva o nome.',
-  nomeLongo: `Use até ${NOME_MAXIMO} letras no nome.`,
-  funcao: 'Escolha a função.',
-  funcaoOutra: 'Escreva qual é a função.',
-  funcaoLonga: `Use até ${FUNCAO_MAXIMO} letras na função.`,
+  nome: T.validation.name,
+  nomeLongo: T.validation.nameTooLong(NOME_MAXIMO),
+  funcao: T.validation.role,
+  funcaoOutra: T.validation.otherRole,
+  funcaoLonga: T.validation.roleTooLong(FUNCAO_MAXIMO),
   /** O aviso no topo da folha quando falta só o nome. */
-  faltaNome: 'Falta o nome.',
+  faltaNome: T.validation.missingName,
 } as const;
 
 const sugeridas: readonly string[] = FUNCOES_SUGERIDAS;

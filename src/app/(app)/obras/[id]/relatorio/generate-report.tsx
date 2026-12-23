@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { IconeErro, IconeOk } from '@/app/icons';
 import type { EscolhaDePeriodo } from '@/domain/rules/report';
+import { report as T } from '@/i18n/pt-BR/report';
 import { ResumoDoPeriodo, type PlanoDoResumo } from './period-summary';
-import { textoDoPdf } from './summary-texts';
+import { textoDoPdf } from './summary-format';
 
 // Escolha do período e o PDF pronto para compartilhar ou baixar (issue #12).
 // O PDF vem da rota ./pdf; aqui o navegador só recebe o arquivo.
@@ -22,8 +23,6 @@ type Estado =
   | { tipo: 'gerando' }
   | { tipo: 'erro'; mensagem: string }
   | { tipo: 'pronto'; arquivo: File; paginas: number; noAviso: string };
-
-const ERRO_DE_REDE = 'Não deu para gerar o PDF. Confira a internet e tente de novo.';
 
 function nomeDoArquivo(resposta: Response): string {
   const cabecalho = resposta.headers.get('Content-Disposition') ?? '';
@@ -59,7 +58,7 @@ export function GerarRelatorio({
   const [erroDasDatas, setErroDasDatas] = useState<string>();
   const [estado, setEstado] = useState<Estado>({ tipo: 'parado' });
   const gerando = estado.tipo === 'gerando';
-  const noAvisoDaEscolha = opcoes.find((o) => o.valor === escolha)?.noAviso ?? 'do período';
+  const noAvisoDaEscolha = opcoes.find((o) => o.valor === escolha)?.noAviso ?? T.options.thePeriod;
   // O resumo só carrega com as duas datas certas; enquanto isso, fica escondido.
   const buscaDoResumo =
     escolha !== 'datas'
@@ -77,8 +76,8 @@ export function GerarRelatorio({
   async function gerar() {
     const busca = new URLSearchParams({ periodo: escolha });
     if (escolha === 'datas') {
-      if (!de || !ate) return setErroDasDatas('Escolha as duas datas.');
-      if (de > ate) return setErroDasDatas('A data final precisa ser depois da inicial.');
+      if (!de || !ate) return setErroDasDatas(T.errors.pickBothDates);
+      if (de > ate) return setErroDasDatas(T.errors.endBeforeStart);
       busca.set('de', de);
       busca.set('ate', ate);
     }
@@ -87,19 +86,19 @@ export function GerarRelatorio({
     try {
       const resposta = await fetch(`/obras/${obraId}/relatorio/pdf?${busca}`, { cache: 'no-store' });
       if (!resposta.ok || resposta.headers.get('Content-Type') !== 'application/pdf') {
-        return setEstado({ tipo: 'erro', mensagem: ERRO_DE_REDE });
+        return setEstado({ tipo: 'erro', mensagem: T.errors.network });
       }
       const arquivo = new File([await resposta.blob()], nomeDoArquivo(resposta), { type: 'application/pdf' });
       const paginas = Number(resposta.headers.get('X-Paginas')) || 1;
-      const noAviso = opcoes.find((o) => o.valor === escolha)?.noAviso ?? 'do período';
+      const noAviso = opcoes.find((o) => o.valor === escolha)?.noAviso ?? T.options.thePeriod;
       setEstado({ tipo: 'pronto', arquivo, paginas, noAviso });
     } catch {
-      setEstado({ tipo: 'erro', mensagem: ERRO_DE_REDE });
+      setEstado({ tipo: 'erro', mensagem: T.errors.network });
     }
   }
 
   async function compartilhar(arquivo: File) {
-    const dados = { files: [arquivo], title: 'Relatório financeiro' };
+    const dados = { files: [arquivo], title: T.shareTitle };
     if (typeof navigator.canShare === 'function' && navigator.canShare(dados)) {
       try {
         await navigator.share(dados);
@@ -123,8 +122,8 @@ export function GerarRelatorio({
       )}
 
       <fieldset className="pilha" disabled={gerando}>
-        <legend className="campo__rotulo">Período</legend>
-        <div className="pilha pilha--estreita" role="group" aria-label="Período do relatório">
+        <legend className="campo__rotulo">{T.period}</legend>
+        <div className="pilha pilha--estreita" role="group" aria-label={T.periodGroup}>
           {opcoes.map((o) => (
             <button
               key={o.valor}
@@ -142,7 +141,7 @@ export function GerarRelatorio({
         {escolha === 'datas' && (
           <div className="datas-do-relatorio">
             <label className="campo">
-              <span className="campo__rotulo">De</span>
+              <span className="campo__rotulo">{T.from}</span>
               <input
                 className="campo__entrada"
                 type="date"
@@ -154,7 +153,7 @@ export function GerarRelatorio({
               />
             </label>
             <label className="campo">
-              <span className="campo__rotulo">Até</span>
+              <span className="campo__rotulo">{T.to}</span>
               <input
                 className="campo__entrada"
                 type="date"
@@ -176,7 +175,7 @@ export function GerarRelatorio({
       <ResumoDoPeriodo
         obraId={obraId}
         busca={buscaDoResumo}
-        titulo={`Despesas ${noAvisoDaEscolha}`}
+        titulo={T.spendingTitle(noAvisoDaEscolha)}
         plano={plano}
       />
 
@@ -186,20 +185,18 @@ export function GerarRelatorio({
         <>
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>
-              PDF {estado.noAviso} pronto · {estado.paginas} {estado.paginas === 1 ? 'página' : 'páginas'}
-            </p>
+            <p>{T.pdfReady(estado.noAviso, estado.paginas)}</p>
           </div>
           <button type="button" className="botao" onClick={() => compartilhar(estado.arquivo)}>
-            Compartilhar PDF
+            {T.share}
           </button>
           <button type="button" className="botao botao--secundario" onClick={() => baixar(estado.arquivo)}>
-            Baixar no celular
+            {T.download}
           </button>
         </>
       ) : (
         <button type="button" className="botao" onClick={gerar} aria-busy={gerando} disabled={gerando}>
-          {gerando ? 'Gerando PDF…' : estado.tipo === 'erro' ? 'Tentar de novo' : 'Gerar PDF'}
+          {gerando ? T.generating : estado.tipo === 'erro' ? T.retry : T.generate}
         </button>
       )}
     </div>

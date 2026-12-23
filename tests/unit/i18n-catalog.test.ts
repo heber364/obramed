@@ -15,6 +15,7 @@ const MIGRATED = [
   'src/app/(app)/obras/[id]/lancar',
   'src/app/(app)/obras/[id]/dinheiro',
   'src/app/(app)/obras/[id]/financeiro',
+  'src/app/(app)/obras/[id]/diario',
   'src/app/(app)/obras/[id]/fotos',
   'src/app/(app)/obras/[id]/link-do-dono',
   'src/app/(app)/plano',

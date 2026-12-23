@@ -8,7 +8,7 @@ import {
   equipeMaisUm,
   palavraDaEquipe,
   rodapeDoDia,
-} from '@/app/(app)/obras/[id]/diario/texts';
+} from '@/app/(app)/obras/[id]/diario/diary-helpers';
 
 describe('textos das telas do diário', () => {
   it('avisa o dia salvo e ignora data inválida', () => {

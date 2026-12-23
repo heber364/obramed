@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Clima } from '@/domain/entities';
 import { EQUIPE_MAXIMA, SERVICOS_MAXIMO } from '@/domain/rules/diary';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { ehDataValida } from '@/lib/dates';
 
 // Formulário do dia do diário (#14). O banco confere de novo clima, equipe e
@@ -8,12 +9,12 @@ import { ehDataValida } from '@/lib/dates';
 // na regra, que sabe o dia de hoje.
 
 export const MENSAGENS_DO_DIARIO = {
-  clima: 'Escolha o clima do dia.',
-  servicos: 'Conte o que foi feito hoje.',
-  servicosLongo: `Use até ${SERVICOS_MAXIMO} letras.`,
-  equipe: `A equipe vai de 0 a ${EQUIPE_MAXIMA} pessoas.`,
-  data: 'Escolha uma data válida.',
-  dataFutura: 'O diário registra só até hoje.',
+  clima: T.form.errors.weather,
+  servicos: T.form.errors.services,
+  servicosLongo: T.form.errors.servicesTooLong(SERVICOS_MAXIMO),
+  equipe: T.form.errors.crew(EQUIPE_MAXIMA),
+  data: T.form.errors.date,
+  dataFutura: T.form.errors.futureDate,
 } as const;
 
 export const diaSchema = z.object({
@@ -70,7 +71,7 @@ export function lerFormularioDoDia(
 /** "Faltam 2 campos." no topo do formulário, ou a mensagem do único erro. */
 export function resumoDosErros(erros: ErrosDoDia): string {
   const n = Object.keys(erros).length;
-  return n > 1 ? `Faltam ${n} campos.` : (Object.values(erros)[0] ?? 'Confira os dados.');
+  return n > 1 ? T.form.errors.missingFields(n) : (Object.values(erros)[0] ?? T.form.errors.checkTheData);
 }
 
 // "Quem veio hoje" (#73, tela D2-dia-form): uma caixa marcada por pessoa da

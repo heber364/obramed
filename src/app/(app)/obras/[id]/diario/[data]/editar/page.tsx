@@ -3,7 +3,7 @@ import { hojeEmSaoPaulo } from '@/lib/dates';
 import { notFound } from 'next/navigation';
 import { carregarFormularioDoDia } from '../../load';
 import { FormularioDoDia } from '../../day-form';
-import { diaDaLinha } from '../../texts';
+import { diaDaLinha } from '../../diary-helpers';
 
 export default async function EditarDia({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;

@@ -1,9 +1,10 @@
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icons';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { hojeEmSaoPaulo } from '@/lib/dates';
 import { carregarDiario } from './load';
 import { LinhaDoTempo } from './timeline';
-import { avisoDeSalvo, diaDaLinha } from './texts';
+import { avisoDeSalvo, diaDaLinha } from './diary-helpers';
 
 export default async function Diario({
   params,
@@ -24,7 +25,7 @@ export default async function Diario({
   return (
     <main>
       <header className="cabecalho-tela">
-        <h1>Diário</h1>
+        <h1>{T.title}</h1>
         <p className="cabecalho-tela__sub">{obra.nome}</p>
       </header>
       {soConsulta && <FaixaSoConsulta />}
@@ -42,14 +43,11 @@ export default async function Diario({
             <span className="vazio__icone">
               <IconeDiario />
             </span>
-            <p className="vazio__titulo">O diário está em branco</p>
-            <p>
-              Registre o clima, quem trabalhou e o que foi feito. Leva um minuto, e o dono da obra acompanha
-              pelo link.
-            </p>
+            <p className="vazio__titulo">{T.empty.title}</p>
+            <p>{T.empty.hint}</p>
             <LinkDeEditar soConsulta={soConsulta} className="botao" href={hojeHref}>
               <IconeMais />
-              Registrar hoje
+              {T.registerToday}
             </LinkDeEditar>
           </div>
         ) : (
@@ -57,7 +55,7 @@ export default async function Diario({
             {!hojeRegistrado && (
               <div className="aviso aviso--hoje">
                 <IconeDiario />
-                <p>Hoje ainda não tem registro.</p>
+                <p>{T.noEntryToday}</p>
               </div>
             )}
             <LinhaDoTempo
@@ -70,12 +68,12 @@ export default async function Diario({
               {hojeRegistrado ? (
                 <LinkDeEditar soConsulta={soConsulta} className="botao botao--secundario" href={hojeHref}>
                   <IconeEditar />
-                  Editar o dia de hoje
+                  {T.editToday}
                 </LinkDeEditar>
               ) : (
                 <LinkDeEditar soConsulta={soConsulta} className="botao botao--secundario" href={hojeHref}>
                   <IconeMais />
-                  Registrar hoje
+                  {T.registerToday}
                 </LinkDeEditar>
               )}
             </div>

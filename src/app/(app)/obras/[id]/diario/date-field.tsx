@@ -2,6 +2,7 @@
 
 import type { MouseEvent, Ref } from 'react';
 import { IconeCalendario } from '@/app/icons';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { rotuloLongoDoDia } from '@/lib/dates';
 
 /**
@@ -44,7 +45,7 @@ export function CampoDaData({
         <span className="botao botao--secundario" aria-hidden="true">
           <IconeCalendario />
           <span>{rotulo}</span>
-          <span className="botao__trocar">trocar</span>
+          <span className="botao__trocar">{T.form.change}</span>
         </span>
         <input
           ref={entradaRef}
@@ -53,7 +54,7 @@ export function CampoDaData({
           name="data"
           value={data}
           max={hoje}
-          aria-label={`Data: ${rotulo}. Toque para trocar.`}
+          aria-label={T.form.dateLabel(rotulo)}
           aria-invalid={erro ? true : undefined}
           aria-describedby={erro ? 'dia-erro-data' : undefined}
           onClick={abrirCalendarioNoComputador}

@@ -8,15 +8,9 @@
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from 'react';
 import type { EstadoDoFormulario } from '@/auth/actions';
-import {
-  TEXTOS,
-  avisoDoServidor,
-  conferirEntrar,
-  primeiroComErro,
-  type CampoDeEntrar,
-  type Erros,
-} from './access';
+import { avisoDoServidor, conferirEntrar, primeiroComErro, type CampoDeEntrar, type Erros } from './access';
 import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from './access-fields';
+import { auth as T } from '@/i18n/pt-BR/auth';
 
 type Acao = (anterior: EstadoDoFormulario, form: FormData) => Promise<EstadoDoFormulario>;
 
@@ -85,11 +79,11 @@ export function FormularioEntrar({ acao }: { acao: Acao }) {
         <CampoTexto
           id={idDo('email')}
           nome="email"
-          rotulo="E-mail"
+          rotulo={T.fields.emailLabel}
           type="email"
           autoComplete="email"
           inputMode="email"
-          placeholder="nome@email.com"
+          placeholder={T.fields.emailPlaceholder}
           maxLength={254}
           valor={email}
           aoMudar={(v) => mudar('email', v)}
@@ -99,7 +93,7 @@ export function FormularioEntrar({ acao }: { acao: Acao }) {
         <CampoSenha
           id={idDo('senha')}
           nome="senha"
-          rotulo="Senha"
+          rotulo={T.fields.passwordLabel}
           autoComplete="current-password"
           maxLength={128}
           valor={senha}
@@ -108,14 +102,14 @@ export function FormularioEntrar({ acao }: { acao: Acao }) {
           somenteLeitura={enviando}
         />
         <BotaoEnviar
-          texto="Entrar"
-          textoEnviando={TEXTOS.entrando}
+          texto={T.signIn.submit}
+          textoEnviando={T.signIn.submitting}
           enviando={enviando}
           desativado={bloqueado}
         />
       </form>
       <div className="acesso__outra-conta">
-        <p>Ainda não tem conta?</p>
+        <p>{T.signIn.noAccount}</p>
         <Link
           href="/cadastro"
           className="botao botao--secundario"
@@ -125,7 +119,7 @@ export function FormularioEntrar({ acao }: { acao: Acao }) {
             if (enviando) e.preventDefault();
           }}
         >
-          Criar conta
+          {T.signIn.createAccount}
         </Link>
       </div>
     </>

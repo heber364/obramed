@@ -7,7 +7,6 @@ import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useId, useState } from 'react';
 import type { EstadoDoFormulario } from '@/auth/actions';
 import {
-  TEXTOS,
   avisoDoServidor,
   conferirCadastro,
   primeiroComErro,
@@ -15,6 +14,7 @@ import {
   type Erros,
 } from './access';
 import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from './access-fields';
+import { auth as T } from '@/i18n/pt-BR/auth';
 
 type Acao = (anterior: EstadoDoFormulario, form: FormData) => Promise<EstadoDoFormulario>;
 
@@ -69,34 +69,34 @@ export function FormularioCadastro({ acao }: { acao: Acao }) {
     <>
       <form action={enviar} onSubmit={aoEnviar} noValidate>
         <AvisoDoTopo aviso={avisoDoServidor(estado.erro)} />
-        <CampoTexto {...comum('nome')} rotulo="Seu nome" autoComplete="name" maxLength={120} />
+        <CampoTexto {...comum('nome')} rotulo={T.signUp.nameLabel} autoComplete="name" maxLength={120} />
         <CampoTexto
           {...comum('empresa')}
-          rotulo="Empresa ou obra"
+          rotulo={T.signUp.companyLabel}
           autoComplete="organization"
-          placeholder="Ex.: Construtora Silva"
+          placeholder={T.signUp.companyPlaceholder}
           maxLength={120}
         />
         <CampoTexto
           {...comum('email')}
-          rotulo="E-mail"
+          rotulo={T.fields.emailLabel}
           type="email"
           autoComplete="email"
           inputMode="email"
-          placeholder="nome@email.com"
+          placeholder={T.fields.emailPlaceholder}
           maxLength={254}
         />
         <CampoSenha
           {...comum('senha')}
-          rotulo="Senha"
+          rotulo={T.fields.passwordLabel}
           autoComplete="new-password"
           maxLength={128}
-          ajuda={TEXTOS.ajudaSenha}
+          ajuda={T.signUp.passwordHelp}
         />
-        <BotaoEnviar texto="Criar conta" textoEnviando={TEXTOS.criandoConta} enviando={enviando} />
+        <BotaoEnviar texto={T.signUp.submit} textoEnviando={T.signUp.submitting} enviando={enviando} />
       </form>
       <p className="acesso__trocar">
-        Já tem conta?{' '}
+        {T.signUp.haveAccount}{' '}
         <Link
           href="/entrar"
           aria-disabled={enviando || undefined}
@@ -105,7 +105,7 @@ export function FormularioCadastro({ acao }: { acao: Acao }) {
             if (enviando) e.preventDefault();
           }}
         >
-          Entrar
+          {T.signUp.signIn}
         </Link>
       </p>
     </>

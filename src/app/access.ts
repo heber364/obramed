@@ -6,20 +6,11 @@
 // A conferência daqui só ajuda quem digita: o servidor confere tudo de novo com
 // o zod (src/auth/validation.ts) e é ele quem decide.
 
-export const TEXTOS = {
-  emailInvalido: 'Confira o e-mail. Ele precisa de @ e do final, como nome@email.com.',
-  senhaVazia: 'Digite sua senha.',
-  nomeVazio: 'Informe seu nome.',
-  empresaVazia: 'Informe o nome da empresa ou da obra.',
-  senhaCurta: 'A senha precisa ter pelo menos 10 caracteres.',
-  ajudaSenha: 'Mínimo de 10 caracteres.',
-  entrando: 'Entrando…',
-  criandoConta: 'Criando conta…',
-} as const;
+import { auth } from '@/i18n/pt-BR/auth';
 
 // Mensagens que src/auth/actions.ts devolve no login. A tela só as lê.
-export const ERRO_DE_LOGIN = 'E-mail ou senha incorretos.';
-export const ERRO_DE_BLOQUEIO = 'Muitas tentativas. Espere 15 minutos e tente de novo.';
+export const ERRO_DE_LOGIN: string = auth.server.wrongLogin;
+export const ERRO_DE_BLOQUEIO: string = auth.server.blocked;
 
 export const MINIMO_DA_SENHA = 10;
 
@@ -37,17 +28,17 @@ export function emailValido(email: string): boolean {
 
 export function conferirEntrar(campos: { email: string; senha: string }): Erros<CampoDeEntrar> {
   const erros: Erros<CampoDeEntrar> = {};
-  if (!emailValido(campos.email)) erros.email = TEXTOS.emailInvalido;
-  if (campos.senha.length === 0) erros.senha = TEXTOS.senhaVazia;
+  if (!emailValido(campos.email)) erros.email = auth.errors.invalidEmail;
+  if (campos.senha.length === 0) erros.senha = auth.errors.passwordEmpty;
   return erros;
 }
 
 export function conferirCadastro(campos: Record<CampoDeCadastro, string>): Erros<CampoDeCadastro> {
   const erros: Erros<CampoDeCadastro> = {};
-  if (campos.nome.trim().length === 0) erros.nome = TEXTOS.nomeVazio;
-  if (campos.empresa.trim().length === 0) erros.empresa = TEXTOS.empresaVazia;
-  if (!emailValido(campos.email)) erros.email = TEXTOS.emailInvalido;
-  if (campos.senha.length < MINIMO_DA_SENHA) erros.senha = TEXTOS.senhaCurta;
+  if (campos.nome.trim().length === 0) erros.nome = auth.errors.nameEmpty;
+  if (campos.empresa.trim().length === 0) erros.empresa = auth.errors.companyEmpty;
+  if (!emailValido(campos.email)) erros.email = auth.errors.invalidEmail;
+  if (campos.senha.length < MINIMO_DA_SENHA) erros.senha = auth.errors.passwordShort;
   return erros;
 }
 
@@ -66,10 +57,10 @@ export interface AvisoDoServidor {
 export function avisoDoServidor(erro: string | undefined): AvisoDoServidor | undefined {
   if (!erro) return undefined;
   if (erro === ERRO_DE_LOGIN) {
-    return { tipo: 'erro', titulo: erro, detalhe: 'Confira as letras maiúsculas e tente de novo.' };
+    return { tipo: 'erro', titulo: erro, detalhe: auth.server.wrongLoginDetail };
   }
   if (erro === ERRO_DE_BLOQUEIO) {
-    return { tipo: 'bloqueado', titulo: 'Muitas tentativas.', detalhe: 'Espere 15 minutos e tente de novo.' };
+    return { tipo: 'bloqueado', titulo: auth.server.blockedTitle, detalhe: auth.server.blockedDetail };
   }
   return { tipo: 'erro', titulo: erro };
 }

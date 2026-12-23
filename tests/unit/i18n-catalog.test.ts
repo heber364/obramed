@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -23,11 +23,19 @@ const MIGRATED = [
   'src/app/(app)/plano',
   'src/app/plans',
   'src/app/d/[token]',
+  'src/app/entrar',
+  'src/app/cadastro',
+  'src/app/sign-in-form.tsx',
+  'src/app/sign-up-form.tsx',
+  'src/app/access-fields.tsx',
+  'src/app/project-sign.tsx',
 ];
 const TEXT_ATTRIBUTES = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 const LETTER = /\p{L}/u;
 
 function filesIn(dir: string): string[] {
+  // An entry of MIGRATED may also be a single file.
+  if (statSync(dir).isFile()) return [dir];
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? filesIn(path.join(dir, e.name)) : [path.join(dir, e.name)],
   );

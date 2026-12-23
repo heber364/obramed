@@ -9,13 +9,13 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ERRO_DE_BLOQUEIO,
   ERRO_DE_LOGIN,
-  TEXTOS,
   avisoDoServidor,
   conferirCadastro,
   conferirEntrar,
   emailValido,
   primeiroComErro,
 } from '@/app/access';
+import { auth } from '@/i18n/pt-BR/auth';
 import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from '@/app/access-fields';
 import { PlacaDeObra } from '@/app/project-sign';
 
@@ -53,10 +53,10 @@ describe('conferência antes de enviar', () => {
 
   it('cadastro: nome, empresa, e-mail e senha de 10 caracteres', () => {
     expect(conferirCadastro({ nome: ' ', empresa: '', email: 'x', senha: '123456789' })).toEqual({
-      nome: TEXTOS.nomeVazio,
-      empresa: TEXTOS.empresaVazia,
-      email: TEXTOS.emailInvalido,
-      senha: TEXTOS.senhaCurta,
+      nome: auth.errors.nameEmpty,
+      empresa: auth.errors.companyEmpty,
+      email: auth.errors.invalidEmail,
+      senha: auth.errors.passwordShort,
     });
     expect(
       conferirCadastro({ nome: 'Ana', empresa: 'Obra Teste', email: 'ana@teste.com', senha: '1234567890' }),
@@ -116,12 +116,12 @@ describe('peças do formulário', () => {
         rotulo: 'E-mail',
         valor: 'nome@',
         aoMudar: nada,
-        erro: TEXTOS.emailInvalido,
+        erro: auth.errors.invalidEmail,
       }),
     );
     expect(saida).toContain('aria-invalid="true"');
     expect(saida).toContain('aria-describedby="x-email-erro"');
-    expect(saida).toContain(`<span id="x-email-erro" class="campo__erro">${TEXTOS.emailInvalido}</span>`);
+    expect(saida).toContain(`<span id="x-email-erro" class="campo__erro">${auth.errors.invalidEmail}</span>`);
   });
 
   it('senha: botão Mostrar com aria-pressed dentro do campo, ajuda e erro descritos', () => {
@@ -132,8 +132,8 @@ describe('peças do formulário', () => {
         rotulo: 'Senha',
         valor: '',
         aoMudar: nada,
-        ajuda: TEXTOS.ajudaSenha,
-        erro: TEXTOS.senhaCurta,
+        ajuda: auth.signUp.passwordHelp,
+        erro: auth.errors.passwordShort,
       }),
     );
     expect(saida).toContain('type="password"');

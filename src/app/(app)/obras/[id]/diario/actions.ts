@@ -11,7 +11,7 @@ import { dados } from '@/infra/data';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { diaEMes, ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
 import { fotoDaTela } from '../fotos/load';
-import type { FotoDaTela } from '../fotos/texts';
+import type { FotoDaTela } from '../fotos/photo-helpers';
 import { diaDaLinha, type DiaDaLinha } from './diary-helpers';
 import {
   lerFormularioDoDia,

@@ -4,7 +4,7 @@ import { exigirSessao } from '@/auth/require-session';
 import type { Arquivo, Obra } from '@/domain/entities';
 import { dados } from '@/infra/data';
 import { planoDaTela, type PlanoDaTela } from '@/app/plans/load';
-import type { FotoDaTela } from './texts';
+import type { FotoDaTela } from './photo-helpers';
 
 export function fotoDaTela(a: Arquivo): FotoDaTela {
   return {

@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { rotuloDaFoto, type FotoDaTela } from '../fotos/texts';
+import { rotuloDaFoto, type FotoDaTela } from '../fotos/photo-helpers';
 import { VisorDeFotos, type ControleDoVisor } from '../fotos/photo-viewer';
 
 /** As fotos do dia aberto (#72): grade de 3 colunas; tocar abre o visualizador. */

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FotoRecusada, criarFilaDeEnvio } from '@/app/(app)/obras/[id]/fotos/upload-queue';
-import { MOTIVOS_DA_RECUSA } from '@/app/(app)/obras/[id]/fotos/texts';
+import { MOTIVOS_DA_RECUSA } from '@/app/(app)/obras/[id]/fotos/photo-helpers';
 
 /** Promessa que o teste resolve quando quiser. */
 function adiada() {

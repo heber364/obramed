@@ -17,7 +17,7 @@ import {
   textoDasRecusas,
   vagasNoDia,
   type FotoDaTela,
-} from '../fotos/texts';
+} from '../fotos/photo-helpers';
 import { VisorDeFotos, type ControleDoVisor } from '../fotos/photo-viewer';
 
 const SEM_FILA: RetratoDaFila = { itens: [], recusadas: [], total: 0, feitas: 0 };

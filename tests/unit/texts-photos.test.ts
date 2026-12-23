@@ -12,7 +12,7 @@ import {
   textoDasRecusas,
   textoDoEnvio,
   totalDeFotos,
-} from '@/app/(app)/obras/[id]/fotos/texts';
+} from '@/app/(app)/obras/[id]/fotos/photo-helpers';
 
 const foto = (id: string, criadoEm: string, dataDoDiario = hojeEmSaoPaulo(new Date(criadoEm))) => ({
   id,

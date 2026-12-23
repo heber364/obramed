@@ -1,4 +1,5 @@
 import { IconeVoltar } from '@/app/icons';
+import { photos as T } from '@/i18n/pt-BR/photos';
 import { IconeParado, SubDaObra } from '../project-skeleton';
 
 // Mesmo cabeçalho das Fotos (issue 129).
@@ -11,13 +12,13 @@ export default function CarregandoFotos() {
           <IconeVoltar />
         </IconeParado>
         <div className="cabecalho-tela__texto">
-          <h1>Fotos</h1>
+          <h1>{T.title}</h1>
           <SubDaObra />
         </div>
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">
-          Carregando fotos…
+          {T.loading}
         </p>
         <span className="esqueleto esqueleto--rotulo" aria-hidden="true" />
         <ul className="fotos-grade" aria-hidden="true">

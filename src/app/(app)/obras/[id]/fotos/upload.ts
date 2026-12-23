@@ -1,3 +1,4 @@
+import { photos as T } from '@/i18n/pt-BR/photos';
 import { FotoRecusada, type Preparada } from './upload-queue';
 
 // Envio de uma foto já reduzida para a rota da app (#13), com o progresso.
@@ -32,7 +33,7 @@ export function subirPara(obraId: string, opcoes: OpcoesDoEnvio = {}) {
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) aoProgredir(Math.round((e.loaded / e.total) * 100));
       };
-      xhr.onerror = () => falha(new Error('Sem internet.'));
+      xhr.onerror = () => falha(new Error(T.uploadErrors.offline));
       xhr.onload = () => {
         const lido = lerJson(xhr.responseText);
         const campo = (nome: string) =>
@@ -46,8 +47,8 @@ export function subirPara(obraId: string, opcoes: OpcoesDoEnvio = {}) {
         }
         const erro = campo('erro');
         const mensagem = typeof erro === 'string' ? erro : undefined;
-        if (xhr.status === 400) return falha(new FotoRecusada(mensagem ?? 'Não deu para ler essa foto.'));
-        falha(new Error(mensagem ?? 'Entre de novo para enviar.'));
+        if (xhr.status === 400) return falha(new FotoRecusada(mensagem ?? T.uploadErrors.unreadable));
+        falha(new Error(mensagem ?? T.uploadErrors.signIn));
       };
       xhr.send(corpo);
     });

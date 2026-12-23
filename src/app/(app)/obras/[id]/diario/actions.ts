@@ -10,7 +10,7 @@ import { ligarFotosAoDia } from '@/domain/rules/photos';
 import { dados } from '@/infra/data';
 import { diaEMes, ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
 import { fotoDaTela } from '../fotos/load';
-import type { FotoDaTela } from '../fotos/texts';
+import type { FotoDaTela } from '../fotos/photo-helpers';
 import { diaDaLinha, type DiaDaLinha } from './texts';
 import {
   lerFormularioDoDia,

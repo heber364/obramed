@@ -3,8 +3,11 @@
 import Link from 'next/link';
 import { useSelectedLayoutSegments } from 'next/navigation';
 import { IconeAvanco, IconeDiario, IconeDinheiro, IconeInicio, IconeMais } from '@/app/icons';
+import { projects } from '@/i18n/pt-BR/projects';
 import { EsconderComTeclado } from './hide-with-keyboard';
 import { telaDaObra, type TelaDaObra } from './project-screen';
+
+const T = projects.bar;
 
 // Barra flutuante das telas da obra (página 16 do canvas): afastada das
 // bordas, cantos de --raio-flutuante e o Lançar amarelo no centro, onde o
@@ -40,43 +43,35 @@ export function AbasDaObra({
   return (
     <>
       <div className="barra-inferior__esmaecer" aria-hidden="true" />
-      <nav className="barra-inferior" aria-label="Telas da obra">
+      <nav className="barra-inferior" aria-label={T.label}>
         <Link href={`/obras/${obraId}`} aria-current={atualSe('inicio')}>
           <IconeInicio />
-          Início
+          {T.home}
         </Link>
         <Link href={`/obras/${obraId}/financeiro`} aria-current={atualSe('financeiro')}>
           <IconeDinheiro />
-          Financeiro
+          {T.finance}
         </Link>
         {soConsulta ? (
-          <span
-            className="barra-inferior__lancar"
-            aria-disabled="true"
-            aria-label="Lançar despesa ou receita"
-          >
+          <span className="barra-inferior__lancar" aria-disabled="true" aria-label={T.entryLabel}>
             <span className="barra-inferior__vaga" aria-hidden="true" />
             {mais}
-            <span className="barra-inferior__rotulo">Lançar</span>
+            <span className="barra-inferior__rotulo">{T.entry}</span>
           </span>
         ) : (
-          <Link
-            className="barra-inferior__lancar"
-            href={`/obras/${obraId}/lancar`}
-            aria-label="Lançar despesa ou receita"
-          >
+          <Link className="barra-inferior__lancar" href={`/obras/${obraId}/lancar`} aria-label={T.entryLabel}>
             <span className="barra-inferior__vaga" aria-hidden="true" />
             {mais}
-            <span className="barra-inferior__rotulo">Lançar</span>
+            <span className="barra-inferior__rotulo">{T.entry}</span>
           </Link>
         )}
         <Link href={`/obras/${obraId}/diario`} aria-current={atualSe('diario')}>
           <IconeDiario />
-          Diário
+          {T.diary}
         </Link>
         <Link href={`/obras/${obraId}/avanco`} aria-current={atualSe('avanco')}>
           <IconeAvanco />
-          Avanço
+          {T.progress}
         </Link>
       </nav>
       <EsconderComTeclado />

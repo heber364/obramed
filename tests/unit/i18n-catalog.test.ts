@@ -29,6 +29,15 @@ const MIGRATED = [
   'src/app/sign-up-form.tsx',
   'src/app/access-fields.tsx',
   'src/app/project-sign.tsx',
+  'src/app/(app)/obras/page.tsx',
+  'src/app/(app)/obras/project-form.tsx',
+  'src/app/(app)/obras/[id]/page.tsx',
+  'src/app/(app)/obras/[id]/project-bar.tsx',
+  'src/app/(app)/obras/[id]/error.tsx',
+  'src/app/(app)/obras/[id]/loading.tsx',
+  'src/app/(app)/obras/[id]/not-found.tsx',
+  'src/app/(app)/obras/[id]/dados',
+  'src/app/(app)/sign-out-button.tsx',
 ];
 const TEXT_ATTRIBUTES = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 const LETTER = /\p{L}/u;

@@ -8,7 +8,10 @@ import { criarObraDentroDoLimite } from '@/domain/rules/projects';
 import { LimiteDoPlano } from '@/domain/rules/plans';
 import { arquivarObra as arquivarObraERevogarLink } from '@/domain/rules/owner-link';
 import { dados } from '@/infra/data';
+import { projects } from '@/i18n/pt-BR/projects';
 import { lerFormularioDeObra, type ErrosDeCampo } from './validation';
+
+const T = projects.actions;
 
 // Padrão de toda ação: 1. exigirSessao()  2. validar com zod
 // 3. ler/gravar só por dados().naEmpresa(sessao, ...). A empresa vem da sessão,
@@ -30,7 +33,7 @@ const idSchema = z.uuid();
 
 function resumoDosErros(erros: ErrosDeCampo): string {
   const n = Object.keys(erros).length;
-  return n === 1 ? 'Confira o campo em vermelho.' : `Confira os ${n} campos em vermelho.`;
+  return n === 1 ? T.checkRedField : T.checkRedFields(n);
 }
 
 export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
@@ -55,12 +58,12 @@ export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promis
 export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
   const sessao = await exigirSessao();
   const id = idSchema.safeParse(form.get('id'));
-  if (!id.success) return { erro: 'Essa obra não está mais aqui.' };
+  if (!id.success) return { erro: T.notFound };
   const lido = lerFormularioDeObra(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
   const obra = await dados().naEmpresa(sessao, (repos) => repos.obras.alterar(id.data, lido.obra));
-  if (!obra) return { erro: 'Essa obra não está mais aqui.' };
+  if (!obra) return { erro: T.notFound };
 
   revalidatePath('/obras');
   redirect(`/obras/${obra.id}/dados?salvos=1`);
@@ -69,10 +72,10 @@ export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Prom
 export async function arquivarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
   const sessao = await exigirSessao();
   const id = idSchema.safeParse(form.get('id'));
-  if (!id.success) return { erro: 'Essa obra não está mais aqui.' };
+  if (!id.success) return { erro: T.notFound };
 
   const arquivou = await dados().naEmpresa(sessao, (repos) => arquivarObraERevogarLink(repos, id.data));
-  if (!arquivou) return { erro: 'Essa obra não está mais aqui.' };
+  if (!arquivou) return { erro: T.notFound };
 
   revalidatePath('/obras');
   redirect('/obras?arquivada=1');

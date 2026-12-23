@@ -1,14 +1,17 @@
 import { z } from 'zod';
 import { ehDataValida } from '@/lib/dates';
 import { reaisParaCentavos } from '@/lib/money';
+import { projects } from '@/i18n/pt-BR/projects';
+
+const T = projects.form.errors;
 
 // Campo opcional: vazio vira null.
 const opcional = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
 export const novaObraSchema = z.object({
-  nome: z.string().trim().min(1, 'Informe o nome da obra.').max(200, 'Use até 200 letras no nome.'),
-  inicio: z.string().trim().refine(ehDataValida, 'Escolha uma data válida.'),
-  endereco: z.preprocess(opcional, z.string().trim().max(200, 'Use até 200 letras no endereço.').nullable()),
+  nome: z.string().trim().min(1, T.nameRequired).max(200, T.nameTooLong),
+  inicio: z.string().trim().refine(ehDataValida, T.invalidDate),
+  endereco: z.preprocess(opcional, z.string().trim().max(200, T.addressTooLong).nullable()),
   valorPrevisto: z.preprocess(
     opcional,
     z
@@ -16,11 +19,11 @@ export const novaObraSchema = z.object({
       .transform((texto, ctx) => {
         const centavos = reaisParaCentavos(texto);
         if (centavos === undefined) {
-          ctx.addIssue({ code: 'custom', message: 'Use só números, como 250.000,00.' });
+          ctx.addIssue({ code: 'custom', message: T.valueFormat });
           return z.NEVER;
         }
         if (centavos <= 0) {
-          ctx.addIssue({ code: 'custom', message: 'Informe um valor maior que zero ou deixe em branco.' });
+          ctx.addIssue({ code: 'custom', message: T.valuePositive });
           return z.NEVER;
         }
         return centavos;

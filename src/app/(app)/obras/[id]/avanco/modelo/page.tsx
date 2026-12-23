@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { IconeVoltar } from '@/app/icons';
 import { MODELO_CASA_TERREA, somaDosPesos } from '@/domain/rules/stages';
+import { progress as T } from '@/i18n/pt-BR/progress';
 import { carregarAvanco } from '../load';
 import { UsarModelo } from './use-template';
 
@@ -21,25 +22,22 @@ export default async function ModeloDeCasaTerrea({ params }: { params: Promise<{
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={base} aria-label="Voltar para o avanço">
+        <Link className="botao-icone" href={base} aria-label={T.backToProgress}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Casa térrea</h1>
+          <h1>{T.template.title}</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
       </header>
 
       <div className="pilha">
-        <p>
-          {MODELO_CASA_TERREA.length} etapas com pesos que somam {somaDosPesos(MODELO_CASA_TERREA)}%. Todas
-          começam em 0%, e dá para mudar nomes, ordem e pesos depois.
-        </p>
+        <p>{T.template.intro(MODELO_CASA_TERREA.length, somaDosPesos(MODELO_CASA_TERREA))}</p>
         <ol className="etapas etapas--previa">
           {MODELO_CASA_TERREA.map((e) => (
             <li key={e.nome} className="etapas__linha etapas__item--previa">
               <span className="etapas__nome">{e.nome}</span>
-              <span className="etapas__peso">peso {e.peso}%</span>
+              <span className="etapas__peso">{T.weight(e.peso)}</span>
             </li>
           ))}
         </ol>

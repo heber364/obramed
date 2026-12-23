@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { IconeVoltar } from '@/app/icons';
 import { diaEHora } from '@/lib/dates';
+import { progress as T } from '@/i18n/pt-BR/progress';
 import { carregarHistorico } from '../../load';
 
 // Histórico de uma etapa (issue #16). Só leitura: o banco não deixa editar nem
@@ -20,22 +21,22 @@ export default async function HistoricoDaEtapa({
         <Link
           className="botao-icone"
           href={`/obras/${obra.id}/avanco?etapa=${etapa.id}`}
-          aria-label={`Voltar para ${etapa.nome}`}
+          aria-label={T.backTo(etapa.nome)}
         >
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1 className="cabecalho-tela__titulo-curto">{etapa.nome}</h1>
-          <p className="cabecalho-tela__sub">Histórico · peso {etapa.peso}%</p>
+          <p className="cabecalho-tela__sub">{T.history.subtitle(etapa.peso)}</p>
         </div>
       </header>
 
       <div className="pilha">
-        <p>Cada mudança fica guardada. O histórico não pode ser editado.</p>
+        <p>{T.history.note}</p>
         {mudancas.length === 0 ? (
           <div className="vazio">
-            <p className="vazio__titulo">Nenhuma mudança ainda</p>
-            <p>A etapa está em {etapa.percentualConcluido}%.</p>
+            <p className="vazio__titulo">{T.history.empty}</p>
+            <p>{T.history.stageIsAt(etapa.percentualConcluido)}</p>
           </div>
         ) : (
           <ol className="historico">
@@ -45,9 +46,9 @@ export default async function HistoricoDaEtapa({
                   {diaEHora(m.criadoEm)}
                 </time>
                 <p className="historico__mudanca">
-                  {m.de}% <span aria-label="para">→</span> {m.para}%
+                  {m.de}% <span aria-label={T.history.to}>→</span> {m.para}%
                 </p>
-                {m.criadoPorNome && <p className="historico__quem">por {m.criadoPorNome}</p>}
+                {m.criadoPorNome && <p className="historico__quem">{T.history.by(m.criadoPorNome)}</p>}
               </li>
             ))}
           </ol>

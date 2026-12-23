@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { EtapaNaLista } from '@/domain/entities';
 import { MAXIMO_DE_ETAPAS, NOME_MAXIMO } from '@/domain/rules/stages';
+import { progress as T } from '@/i18n/pt-BR/progress';
 
 // Formulários do avanço físico (issue #16). A obra e a empresa não vêm daqui:
 // a empresa vem da sessão, e o repositório só aceita obra e etapa dela.
@@ -15,12 +16,8 @@ const percentual = (mensagem: string) =>
 
 const etapaSchema = z.object({
   id: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.uuid().optional()),
-  nome: z
-    .string()
-    .trim()
-    .min(1, 'Dê um nome para a etapa.')
-    .max(NOME_MAXIMO, `Use até ${NOME_MAXIMO} letras no nome.`),
-  peso: percentual('O peso vai de 0 a 100.'),
+  nome: z.string().trim().min(1, T.errors.nameRequired).max(NOME_MAXIMO, T.errors.nameTooLong(NOME_MAXIMO)),
+  peso: percentual(T.errors.weightRange),
 });
 
 export type CampoDaEtapa = 'nome' | 'peso';
@@ -43,12 +40,12 @@ export function lerFormularioDeEtapas(
   const nomes = form.getAll('nome');
   const pesos = form.getAll('peso');
   if (ids.length !== nomes.length || nomes.length !== pesos.length) {
-    return { ok: false, erros: [{ linha: 0, campo: 'lista', mensagem: 'Confira as etapas.' }] };
+    return { ok: false, erros: [{ linha: 0, campo: 'lista', mensagem: T.errors.checkStages }] };
   }
   if (nomes.length > MAXIMO_DE_ETAPAS) {
     return {
       ok: false,
-      erros: [{ linha: 0, campo: 'lista', mensagem: `Use até ${MAXIMO_DE_ETAPAS} etapas.` }],
+      erros: [{ linha: 0, campo: 'lista', mensagem: T.errors.tooManyStages(MAXIMO_DE_ETAPAS) }],
     };
   }
 
@@ -66,7 +63,7 @@ export function lerFormularioDeEtapas(
       erros.push({
         linha,
         campo: campo === 'nome' || campo === 'peso' ? campo : 'lista',
-        mensagem: campo === 'id' ? 'Confira as etapas.' : issue.message,
+        mensagem: campo === 'id' ? T.errors.checkStages : issue.message,
       });
     }
   });
@@ -75,8 +72,8 @@ export function lerFormularioDeEtapas(
 
 const andamentoSchema = z.object({
   etapaId: z.uuid(),
-  percentual: percentual('Escolha de 0 a 100%.'),
-  esperado: percentual('Escolha de 0 a 100%.'),
+  percentual: percentual(T.errors.percentRange),
+  esperado: percentual(T.errors.percentRange),
 });
 
 export interface AndamentoLido {

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { IconeOk } from '@/app/icons';
+import { money } from '@/i18n/pt-BR/money';
 import { desfazerLancamento } from './actions';
 
 // "Despesa de R$ 1.480,00 lançada." com Desfazer. Some em 10 s ou no próximo
@@ -46,7 +47,7 @@ export function AvisoDeLancado({
       <form action={desfazerLancamento}>
         <input type="hidden" name="id" value={id} />
         <button type="submit" className="aviso__acao">
-          Desfazer
+          {money.list.undo}
         </button>
       </form>
     </div>

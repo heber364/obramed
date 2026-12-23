@@ -1,12 +1,13 @@
 'use client';
 
 import { IconeCalendario } from '@/app/icons';
+import { money as T } from '@/i18n/pt-BR/money';
 import { formatarData } from '@/lib/dates';
 import { abrirCalendarioNoComputador } from '../../diario/date-field';
 
 /** "Hoje, 16/12" ou "10/12/2026". */
 export function rotuloDaData(data: string, hoje: string): string {
-  return data === hoje ? `Hoje, ${data.slice(8, 10)}/${data.slice(5, 7)}` : formatarData(data);
+  return data === hoje ? T.flow.today(`${data.slice(8, 10)}/${data.slice(5, 7)}`) : formatarData(data);
 }
 
 /**
@@ -36,7 +37,7 @@ export function DataDoLancamento({
         name="data"
         value={data}
         max="9999-12-31"
-        aria-label={`Data: ${rotulo}. Toque para trocar.`}
+        aria-label={T.flow.dateAria(rotulo)}
         onClick={abrirCalendarioNoComputador}
         onChange={(e) => aoTrocar(e.currentTarget.value || hoje)}
       />

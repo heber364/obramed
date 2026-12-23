@@ -6,6 +6,7 @@ import { IconeAvanco, IconeCadeado, IconeFechar } from '@/app/icons';
 import { ConviteDoPro } from '@/app/plans/pro-invite';
 import { SeloPro } from '@/app/plans/pro-badge';
 import { SEM_ETAPA } from '@/domain/rules/expense-by-stage';
+import { money as T } from '@/i18n/pt-BR/money';
 
 // Campo Etapa da despesa (issue 105, página 14 do canvas). Fica abaixo da Data,
 // acima da Descrição. Receita não tem o campo.
@@ -45,9 +46,9 @@ export function CampoDaEtapa(props: PropsDoCampoDaEtapa) {
       <div className="campo-da-etapa campo-da-etapa--aviso">
         <IconeAvanco />
         <span className="campo-da-etapa__texto">
-          <span className="campo-da-etapa__nome">Esta obra ainda não tem etapas</span>
+          <span className="campo-da-etapa__nome">{T.stage.noStagesYet}</span>
           <Link className="campo-da-etapa__link" href={props.avanco}>
-            Montar as etapas no Avanço
+            {T.stage.buildStages}
           </Link>
         </span>
       </div>
@@ -74,11 +75,9 @@ function EtapaNoGratis({
         <IconeCadeado />
         <span className="campo-da-etapa__texto">
           <span className="campo-da-etapa__nome">
-            {nomeGuardado ? `Etapa: ${nomeGuardado}` : 'Ligar a uma etapa'}
+            {nomeGuardado ? T.stage.label(nomeGuardado) : T.stage.linkToStage}
           </span>
-          {nomeGuardado && (
-            <span className="campo-da-etapa__detalhe">Fica como está. Para trocar, só no Pro.</span>
-          )}
+          {nomeGuardado && <span className="campo-da-etapa__detalhe">{T.stage.keepsAsIs}</span>}
         </span>
         <SeloPro />
       </button>
@@ -111,7 +110,7 @@ function EtapaNoPro({
     id === null
       ? SEM_ETAPA
       : (etapas.find((e) => e.id === id)?.nome ??
-        (id === inicial && nomeInicial ? `${nomeInicial} (arquivada)` : SEM_ETAPA));
+        (id === inicial && nomeInicial ? T.stage.archived(nomeInicial) : SEM_ETAPA));
   const lista: (EtapaDoCampo | { id: null; nome: string })[] = [{ id: null, nome: SEM_ETAPA }, ...etapas];
   const marcada = lista.findIndex((o) => o.id === escolhida);
 
@@ -152,16 +151,16 @@ function EtapaNoPro({
         type="button"
         className="campo-da-etapa"
         aria-haspopup="dialog"
-        aria-label={`Etapa: ${nomeDe(escolhida)}. Toque para trocar.`}
+        aria-label={T.stage.aria(nomeDe(escolhida))}
         onClick={() => setAberta(true)}
       >
         <IconeAvanco />
         <span className="campo-da-etapa__texto">
-          <span className="campo-da-etapa__nome">Etapa: {nomeDe(escolhida)}</span>
-          {mostraUltima && <span className="campo-da-etapa__detalhe">a mesma da última despesa</span>}
+          <span className="campo-da-etapa__nome">{T.stage.label(nomeDe(escolhida))}</span>
+          {mostraUltima && <span className="campo-da-etapa__detalhe">{T.stage.sameAsLast}</span>}
         </span>
         <span className="campo-da-etapa__trocar" aria-hidden="true">
-          trocar
+          {T.stage.changeLabel}
         </span>
       </button>
 
@@ -175,12 +174,12 @@ function EtapaNoPro({
           <div className="pilha">
             <div className="folha__topo">
               <h2 id="etapa-da-despesa-titulo" className="folha__titulo">
-                Etapa da despesa
+                {T.stage.sheetTitle}
               </h2>
               <button
                 type="button"
                 className="botao-icone"
-                aria-label="Fechar"
+                aria-label={T.close}
                 onClick={() => dialogo.current?.close()}
               >
                 <IconeFechar />
@@ -210,11 +209,7 @@ function EtapaNoPro({
                 </button>
               ))}
             </div>
-            <p className="folha__sub">
-              {arquivada
-                ? 'Etapas arquivadas não aparecem aqui. Se trocar, não dá para voltar para a arquivada.'
-                : 'Etapas arquivadas não aparecem aqui.'}
-            </p>
+            <p className="folha__sub">{arquivada ? T.stage.archivedNoteWithCurrent : T.stage.archivedNote}</p>
           </div>
         </dialog>
       )}

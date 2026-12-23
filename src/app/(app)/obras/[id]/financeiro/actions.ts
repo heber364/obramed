@@ -13,6 +13,7 @@ import {
 import { dados } from '@/infra/data';
 import { mesDe } from '@/lib/dates';
 import { lerFormularioDeLancamento, type ErrosDoLancamento } from '../lancar/validation';
+import { money as T } from '@/i18n/pt-BR/money';
 
 // Ações de receitas e despesas (issue #12). Mesmo padrão das obras:
 // 1. exigirSessao()  2. validar com zod  3. ler/gravar só por
@@ -27,10 +28,10 @@ export interface EstadoDoLancamento {
 }
 
 const idSchema = z.uuid();
-const SUMIU = 'Esse lançamento não está mais aqui.';
-const SEM_OBRA = 'Essa obra não está mais aqui.';
-const ETAPA_SO_NO_PRO = 'Ligar a despesa a uma etapa é do plano Pro.';
-const ETAPA_INVALIDA = 'Essa etapa não está mais na obra. Escolha outra.';
+const SUMIU = T.errors.entryGone;
+const SEM_OBRA = T.errors.projectGone;
+const ETAPA_SO_NO_PRO = T.errors.stageProOnly;
+const ETAPA_INVALIDA = T.errors.stageInvalid;
 
 /** O estado de erro de um lançamento recusado pela regra (issue 105: etapa). */
 function estadoDaRecusa(
@@ -43,7 +44,7 @@ function estadoDaRecusa(
 }
 
 function resumoDosErros(erros: ErrosDoLancamento): string {
-  return Object.values(erros)[0] ?? 'Confira os dados.';
+  return Object.values(erros)[0] ?? T.errors.checkData;
 }
 
 function atualizarTelas(obraId: string) {

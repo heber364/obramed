@@ -4,7 +4,7 @@ import {
   quemEQuando,
   resumoDoLancamento,
   valorComSinal,
-} from '@/app/(app)/obras/[id]/financeiro/texts';
+} from '@/app/(app)/obras/[id]/financeiro/entry-format';
 
 describe('textos das telas de dinheiro', () => {
   it('despesa leva "−" e receita leva "+"', () => {

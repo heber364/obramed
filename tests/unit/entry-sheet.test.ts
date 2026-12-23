@@ -14,7 +14,7 @@ import {
   deveGuardar,
   entradasParaSair,
 } from '@/app/(app)/obras/[id]/lancar/sheet-history';
-import { textoDoDescarte, tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/sheet-texts';
+import { textoDoDescarte, tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/sheet-format';
 import { alturaDoTeclado } from '@/app/(app)/obras/[id]/keyboard-open';
 
 vi.mock('next/navigation', () => ({

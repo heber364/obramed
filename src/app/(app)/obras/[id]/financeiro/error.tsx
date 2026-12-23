@@ -1,6 +1,9 @@
 'use client';
 
 import { IconeErro } from '@/app/icons';
+import { money } from '@/i18n/pt-BR/money';
+
+const T = money.list;
 
 export default function ErroNoFinanceiro({
   reset,
@@ -11,18 +14,18 @@ export default function ErroNoFinanceiro({
   return (
     <main>
       <header className="cabecalho-tela">
-        <h1>Financeiro</h1>
+        <h1>{T.title}</h1>
       </header>
       <div className="pilha">
         <div className="aviso aviso--erro" role="alert">
           <IconeErro />
           <div>
-            <p className="aviso__titulo">Não deu para carregar os lançamentos</p>
-            <p>Pode ser a internet. Nada se perdeu.</p>
+            <p className="aviso__titulo">{T.loadError.title}</p>
+            <p>{T.loadError.hint}</p>
           </div>
         </div>
         <button type="button" className="botao" onClick={reset}>
-          Tentar de novo
+          {money.retry}
         </button>
       </div>
     </main>

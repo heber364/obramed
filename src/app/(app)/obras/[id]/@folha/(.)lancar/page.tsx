@@ -1,7 +1,7 @@
 import { EscolhaDeCategoria } from '@/app/(app)/obras/[id]/lancar/category-picker';
 import { carregarEscolha } from '@/app/(app)/obras/[id]/lancar/load-screens';
 import { FolhaDoLancar } from '@/app/(app)/obras/[id]/lancar/entry-sheet';
-import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/sheet-texts';
+import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/sheet-format';
 import { exigirObraEditavel } from '@/app/plans/read-only';
 
 // Folha do Lançar, passo 1 (tipo e categoria), aberta na própria tela.

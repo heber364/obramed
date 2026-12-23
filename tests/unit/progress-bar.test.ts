@@ -8,7 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { resumirPassos } from '@/domain/rules/first-steps';
-import { rotasDosPassos } from '@/app/(app)/primeiros-passos/texts';
+import { rotasDosPassos } from '@/app/(app)/primeiros-passos/routes';
 
 vi.mock('@/app/(app)/primeiros-passos/actions', () => ({
   fecharPrimeirosPassos: async () => {},

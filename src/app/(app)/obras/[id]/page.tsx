@@ -8,7 +8,8 @@ import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../summary';
 import { buscarObraAtivaComResumo } from './find-project';
 import { carregarPrimeirosPassos } from '../../primeiros-passos/load';
 import { ListaDePrimeirosPassos } from '../../primeiros-passos/list';
-import { rotasDosPassos, TEXTOS_DOS_PASSOS } from '../../primeiros-passos/texts';
+import { firstSteps } from '@/i18n/pt-BR/first-steps';
+import { rotasDosPassos } from '../../primeiros-passos/routes';
 
 export default async function InicioDaObra({
   params,
@@ -61,9 +62,9 @@ export default async function InicioDaObra({
             <IconeOk />
             <div>
               <p>
-                <strong>{TEXTOS_DOS_PASSOS.fechada}</strong>
+                <strong>{firstSteps.dismissed}</strong>
               </p>
-              <p>{TEXTOS_DOS_PASSOS.ondeVer}</p>
+              <p>{firstSteps.whereToReopen}</p>
             </div>
           </div>
         )}

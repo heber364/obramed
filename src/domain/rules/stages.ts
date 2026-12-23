@@ -1,5 +1,7 @@
 import type { Etapa, EtapaNaLista, MudancaDeAndamento, Obra, ResultadoDoAndamento } from '../entities';
 import type { RepositoriosDaEmpresa } from '../repositories';
+import { errors } from '@/i18n/pt-BR/errors';
+import { labels } from '@/i18n/pt-BR/labels';
 import { planoVigente } from './plans';
 
 // Regras do avanço físico da obra (issue #16). O banco confere de novo cada
@@ -61,7 +63,7 @@ export function etapasProntas(etapas: readonly PesoEAndamento[]): number {
 /** "4 de 12 etapas prontas", "1 de 1 etapa pronta". */
 export function textoDasProntas(etapas: readonly PesoEAndamento[]): string {
   const total = etapas.length;
-  return `${etapasProntas(etapas)} de ${total} ${total === 1 ? 'etapa pronta' : 'etapas prontas'}`;
+  return labels.stages.readyCount(etapasProntas(etapas), total);
 }
 
 export function somaDosPesos(lista: readonly { peso: number }[]): number {
@@ -85,14 +87,14 @@ export function situacaoDaSoma(lista: readonly { peso: number }[]): SituacaoDaSo
   return {
     soma,
     ok: false,
-    aviso: `Soma ${soma}%: ${verbo} ${diferenca}%. Ajuste os pesos para fechar 100%.`,
+    aviso: errors.stages.sumOff(soma, verbo, diferenca),
   };
 }
 
 /** Confere a lista inteira antes de gravar. Nome e faixa de cada peso já vêm do zod. */
 export function conferirListaDeEtapas(lista: readonly EtapaNaLista[]): string | null {
-  if (lista.length === 0) return 'Cadastre pelo menos uma etapa.';
-  if (lista.length > MAXIMO_DE_ETAPAS) return `Use até ${MAXIMO_DE_ETAPAS} etapas.`;
+  if (lista.length === 0) return errors.stages.atLeastOne;
+  if (lista.length > MAXIMO_DE_ETAPAS) return errors.stages.tooMany(MAXIMO_DE_ETAPAS);
   return situacaoDaSoma(lista).aviso;
 }
 
@@ -101,18 +103,18 @@ export function conferirListaDeEtapas(lista: readonly EtapaNaLista[]): string | 
  * vale o Héber ou um engenheiro conferir.
  */
 export const MODELO_CASA_TERREA: readonly EtapaNaLista[] = [
-  { nome: 'Serviços preliminares', peso: 3 },
-  { nome: 'Fundação', peso: 10 },
-  { nome: 'Estrutura', peso: 15 },
-  { nome: 'Alvenaria', peso: 12 },
-  { nome: 'Cobertura', peso: 10 },
-  { nome: 'Instalações elétricas', peso: 8 },
-  { nome: 'Instalações hidráulicas', peso: 8 },
-  { nome: 'Revestimentos', peso: 12 },
-  { nome: 'Pisos', peso: 8 },
-  { nome: 'Esquadrias', peso: 6 },
-  { nome: 'Pintura', peso: 5 },
-  { nome: 'Limpeza e entrega', peso: 3 },
+  { nome: labels.stageModel.preliminaryWork, peso: 3 },
+  { nome: labels.stageModel.foundation, peso: 10 },
+  { nome: labels.stageModel.structure, peso: 15 },
+  { nome: labels.stageModel.masonry, peso: 12 },
+  { nome: labels.stageModel.roof, peso: 10 },
+  { nome: labels.stageModel.electrical, peso: 8 },
+  { nome: labels.stageModel.plumbing, peso: 8 },
+  { nome: labels.stageModel.coverings, peso: 12 },
+  { nome: labels.stageModel.floors, peso: 8 },
+  { nome: labels.stageModel.frames, peso: 6 },
+  { nome: labels.stageModel.painting, peso: 5 },
+  { nome: labels.stageModel.cleaningAndHandover, peso: 3 },
 ];
 
 const obraAtiva = (obra: Obra | undefined): obra is Obra => obra !== undefined && obra.arquivadaEm === null;
@@ -229,5 +231,5 @@ export function percentualNoInicioDoDia(
 /** "Subiu de 62% hoje", "Desceu de 64% hoje" ou null quando não mudou. */
 export function variacaoDoDia(noInicio: number | null, agora: number | null): string | null {
   if (noInicio === null || agora === null || noInicio === agora) return null;
-  return `${agora > noInicio ? 'Subiu' : 'Desceu'} de ${noInicio}% hoje`;
+  return labels.stages.changeToday(agora > noInicio, noInicio);
 }

@@ -6,6 +6,7 @@ import type {
   RegistroDoDiario,
   ResultadoDoRegistro,
 } from '../entities';
+import { labels } from '@/i18n/pt-BR/labels';
 import type { RepositoriosDaEmpresa } from '../repositories';
 
 // Regras do diário de obra (#14). Tudo aqui roda dentro de `naEmpresa`, então
@@ -23,10 +24,10 @@ export interface OpcaoDeClima {
 
 /** Na ordem dos botões da tela. */
 export const CLIMAS: readonly OpcaoDeClima[] = [
-  { valor: 'sol', rotulo: 'Sol' },
-  { valor: 'nublado', rotulo: 'Nublado' },
-  { valor: 'chuva', rotulo: 'Chuva' },
-  { valor: 'chuva_forte', rotulo: 'Chuva forte' },
+  { valor: 'sol', rotulo: labels.weather.sun },
+  { valor: 'nublado', rotulo: labels.weather.cloudy },
+  { valor: 'chuva', rotulo: labels.weather.rain },
+  { valor: 'chuva_forte', rotulo: labels.weather.heavyRain },
 ];
 
 export function ehClima(texto: unknown): texto is Clima {
@@ -39,8 +40,8 @@ export function rotuloDoClima(clima: Clima): string {
 
 /** "1 pessoa", "6 pessoas", "Ninguém". */
 export function textoDaEquipe(equipe: number): string {
-  if (equipe === 0) return 'Ninguém';
-  return equipe === 1 ? '1 pessoa' : `${equipe} pessoas`;
+  if (equipe === 0) return labels.crew.nobody;
+  return equipe === 1 ? labels.crew.onePerson : labels.crew.people(equipe);
 }
 
 const obraAtiva = (obra: Obra | undefined): obra is Obra => obra !== undefined && obra.arquivadaEm === null;

@@ -1,4 +1,5 @@
 import type { NovaPessoaDaEquipe, PessoaDaEquipe, PresencaDoDia } from '../entities';
+import { labels } from '@/i18n/pt-BR/labels';
 import type { RepositoriosDaEmpresa } from '../repositories';
 import { EQUIPE_MAXIMA, registroDaObraAtiva } from './diary';
 
@@ -14,16 +15,7 @@ export const FUNCAO_MAXIMO = 60;
 export const PESSOAS_NA_EQUIPE_MAXIMO = 200;
 
 /** Chips da tela, nesta ordem. "Outra" abre o campo "Qual função?". */
-export const FUNCOES_SUGERIDAS = [
-  'Mestre de obras',
-  'Pedreiro',
-  'Servente',
-  'Eletricista',
-  'Encanador',
-  'Carpinteiro',
-  'Armador',
-  'Pintor',
-] as const;
+export const FUNCOES_SUGERIDAS = labels.crew.suggestedRoles;
 
 /** Tira espaços das pontas; null se nome ou função ficam vazios ou longos demais. */
 export function limparPessoa(dados: NovaPessoaDaEquipe): NovaPessoaDaEquipe | null {

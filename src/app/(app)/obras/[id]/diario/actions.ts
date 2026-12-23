@@ -9,6 +9,8 @@ import { salvarQuemVeio } from '@/domain/rules/crew';
 import { ligarFotosAoDia } from '@/domain/rules/photos';
 import { dados } from '@/infra/data';
 import { diaEMes, ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
+import { fotoDaTela } from '../fotos/load';
+import type { FotoDaTela } from '../fotos/texts';
 import { diaDaLinha, type DiaDaLinha } from './texts';
 import {
   lerFormularioDoDia,
@@ -113,6 +115,21 @@ export async function diaTemRegistro(obraId: string, data: string): Promise<bool
   if (!id.success || !ehDataValida(data)) return false;
   const registro = await dados().naEmpresa(sessao, (repos) => registroDaObraAtiva(repos, id.data, data));
   return registro !== undefined;
+}
+
+/**
+ * Photos already on a date, for the form when the person picks another date
+ * (issue 145). Project from another company, archived or invalid date: none.
+ */
+export async function photosOfDate(obraId: string, data: string): Promise<FotoDaTela[]> {
+  const sessao = await exigirSessao();
+  const id = idSchema.safeParse(obraId);
+  if (!id.success || !ehDataValida(data)) return [];
+  return dados().naEmpresa(sessao, async (repos) => {
+    const obra = await repos.obras.buscar(id.data);
+    if (!obra || obra.arquivadaEm) return [];
+    return (await repos.arquivos.listarDoDia(obra.id, data)).map(fotoDaTela);
+  });
 }
 
 export type MaisDias = { ok: true; dias: DiaDaLinha[]; proximaAntesDe: string | undefined } | { ok: false };

@@ -7,11 +7,11 @@ import { IconeAlerta, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
 import type { Clima } from '@/domain/entities';
 import { CLIMAS, SERVICOS_MAXIMO } from '@/domain/rules/diary';
 import { diaEMes } from '@/lib/dates';
-import { diaTemRegistro, salvarDia, type EstadoDoDia } from './actions';
+import { diaTemRegistro, photosOfDate, salvarDia, type EstadoDoDia } from './actions';
 import { CampoDaData } from './date-field';
 import type { FotoDaTela } from '../fotos/texts';
 import type { EquipeDoFormulario } from './load';
-import { FotosDoDia } from './day-photos';
+import { FotosDoDia, serverPhotosForDate } from './day-photos';
 import { IconeDoClima } from './weather-icon';
 import { QuemVeioHoje } from './who-came-today';
 import { avisoDeLetras, climaPelaTecla, contagemDeLetras, type DiaDaLinha } from './texts';
@@ -52,6 +52,11 @@ export function FormularioDoDia({
   const [servicos, setServicos] = useState(edicao?.servicos ?? '');
   const [ocupado, setOcupado] = useState<string>();
   const [fotoSubindo, setFotoSubindo] = useState(false);
+  // Photos of the date picked after opening (new day only, issue 145).
+  const [fotosDaData, setFotosDaData] = useState<{ date: string; photos: FotoDaTela[] }>({
+    date: hoje,
+    photos: fotos,
+  });
 
   const dataRef = useRef<HTMLInputElement>(null);
   const climaRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -86,8 +91,19 @@ export function FormularioDoDia({
   async function trocarData(nova: string) {
     setData(nova);
     setOcupado(undefined);
-    if (nova === edicao?.data) return;
     ultimaConsulta.current = nova;
+    // New day: the photos shown belong to the picked date, so load that date's own.
+    if (!edicao && nova !== fotosDaData.date) {
+      void photosOfDate(obraId, nova).then(
+        (photos) => {
+          if (ultimaConsulta.current === nova) setFotosDaData({ date: nova, photos });
+        },
+        () => {
+          // No answer: the date shows no photos and the server still links only what is sent.
+        },
+      );
+    }
+    if (nova === edicao?.data) return;
     try {
       const tem = await diaTemRegistro(obraId, nova);
       // Só vale a resposta da última data escolhida.
@@ -246,7 +262,17 @@ export function FormularioDoDia({
         </fieldset>
 
         {/* Fora do fieldset: a foto que está subindo continua enquanto o dia salva. */}
-        <FotosDoDia obraId={obraId} data={data} fotos={fotos} aoMudarEnvio={setFotoSubindo} />
+        <FotosDoDia
+          obraId={obraId}
+          data={data}
+          fotos={serverPhotosForDate({
+            followsTheDay: edicao !== undefined,
+            loaded: fotos,
+            fetched: fotosDaData,
+            date: data,
+          })}
+          aoMudarEnvio={setFotoSubindo}
+        />
 
         <div className="barra-acoes">
           <button

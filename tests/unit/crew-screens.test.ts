@@ -3,14 +3,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  AVISOS_DA_EQUIPE,
   avisoDaEquipe,
   iniciais,
   lerOrigem,
   naEquipe,
-  quantasPessoas,
   voltarDaEquipe,
-} from '@/app/(app)/obras/[id]/equipe/texts';
+} from '@/app/(app)/obras/[id]/equipe/crew-helpers';
+import { team } from '@/i18n/pt-BR/team';
 
 vi.mock('@/app/(app)/obras/[id]/equipe/actions', () => ({
   salvarPessoa: async () => ({}),
@@ -32,8 +31,8 @@ describe('textos da equipe (#73)', () => {
   });
 
   it('conta pessoas no singular e no plural', () => {
-    expect(quantasPessoas(1)).toBe('1 pessoa');
-    expect(quantasPessoas(7)).toBe('7 pessoas');
+    expect(team.peopleCount(1)).toBe('1 pessoa');
+    expect(team.peopleCount(7)).toBe('7 pessoas');
   });
 
   it('volta para o formulário de onde veio, ou para o diário', () => {
@@ -47,7 +46,7 @@ describe('textos da equipe (#73)', () => {
   it('o endereço guarda só a origem e o aviso, nunca o nome', () => {
     expect(naEquipe(OBRA, '', undefined)).toBe(`/obras/${OBRA}/equipe`);
     expect(naEquipe(OBRA, '/nova', 'hoje', 'outra')).toBe(`/obras/${OBRA}/equipe/nova?de=hoje&outra=1`);
-    expect(avisoDaEquipe({ salva: '1' })).toBe(AVISOS_DA_EQUIPE.salva);
+    expect(avisoDaEquipe({ salva: '1' })).toBe(team.notices.salva);
     expect(avisoDaEquipe({ salva: 'Zé' })).toBeUndefined();
     expect(avisoDaEquipe({})).toBeUndefined();
   });

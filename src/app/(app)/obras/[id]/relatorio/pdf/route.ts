@@ -1,6 +1,7 @@
 import 'server-only';
 import { exigirSessao } from '@/auth/require-session';
 import { relatorioDaObra } from '@/domain/rules/report';
+import { report as T } from '@/i18n/pt-BR/report';
 import { dados } from '@/infra/data';
 import { hojeEmSaoPaulo } from '@/lib/dates';
 import { gerarPdfFinanceiro } from '../financial-pdf';
@@ -25,14 +26,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const busca = Object.fromEntries(new URL(request.url).searchParams);
   const pedido = pedidoDoRelatorio.safeParse(busca);
-  if (!pedido.success) return texto('Período inválido.', 400);
+  if (!pedido.success) return texto(T.errors.invalidPeriod, 400);
 
   const { periodo: escolha, de, ate } = pedido.data;
   const achado = await dados().naEmpresa(sessao, (repos) =>
     relatorioDaObra(repos, id, { escolha, de, ate }, hojeEmSaoPaulo(), new Date()),
   );
-  if (!achado) return texto('Essa obra não está mais aqui.', 404);
-  if ('erro' in achado) return texto('Período inválido.', 400);
+  if (!achado) return texto(T.errors.noProject, 404);
+  if ('erro' in achado) return texto(T.errors.invalidPeriod, 400);
 
   const pdf = await gerarPdfFinanceiro(achado.relatorio);
   const nome = `obramed-relatorio-${achado.periodo.sufixoDoArquivo}.pdf`;

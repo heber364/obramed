@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { IconeVoltar } from '@/app/icons';
+import { team as T } from '@/i18n/pt-BR/team';
 import { carregarEquipe } from '../load';
 import { PorDeVolta } from '../bring-back';
-import { iniciais, lerOrigem, naEquipe } from '../texts';
+import { iniciais, lerOrigem, naEquipe } from '../crew-helpers';
 
 /** Quem foi tirado da equipe, com "Pôr de volta". */
 export default async function ForaDaEquipe({
@@ -19,19 +20,19 @@ export default async function ForaDaEquipe({
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={naEquipe(obra.id, '', de)} aria-label="Voltar para a equipe">
+        <Link className="botao-icone" href={naEquipe(obra.id, '', de)} aria-label={T.backToTeam}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Fora da equipe</h1>
+          <h1>{T.out.title}</h1>
           <p className="cabecalho-tela__sub">{obra.nome}</p>
         </div>
       </header>
 
       <div className="pilha">
-        <p className="campo__ajuda">Os dias em que essas pessoas vieram continuam no diário.</p>
+        <p className="campo__ajuda">{T.out.hint}</p>
         {fora.length === 0 ? (
-          <p>Ninguém fora da equipe.</p>
+          <p>{T.out.empty}</p>
         ) : (
           <ul className="equipe">
             {fora.map((p) => (

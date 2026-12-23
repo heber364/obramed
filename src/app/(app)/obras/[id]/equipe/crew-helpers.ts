@@ -1,6 +1,7 @@
+import { team as T } from '@/i18n/pt-BR/team';
 import { ehDataValida } from '@/lib/dates';
 
-// Textos das telas da equipe (#73). Sem nome de pessoa em endereço ou aviso
+// Funções das telas da equipe (#73); o texto fica em src/i18n/pt-BR/team.ts. Sem nome de pessoa em endereço ou aviso
 // de URL: o aviso depois de salvar é genérico.
 
 /** "ZC" para "Zé Carlos"; "A" para "Ana". Só letras. */
@@ -12,10 +13,6 @@ export function iniciais(nome: string): string {
     .filter((c): c is string => c !== undefined);
   const escolhidas = partes.length > 1 ? [partes[0], partes[partes.length - 1]] : partes.slice(0, 1);
   return escolhidas.join('').toLocaleUpperCase('pt-BR');
-}
-
-export function quantasPessoas(n: number): string {
-  return n === 1 ? '1 pessoa' : `${n} pessoas`;
 }
 
 /**
@@ -44,27 +41,10 @@ export function naEquipe(obraId: string, caminho: string, de: Origem, aviso?: st
   return `/obras/${obraId}/equipe${caminho}${q ? `?${q}` : ''}`;
 }
 
-export const AVISOS_DA_EQUIPE = {
-  salva: 'Pessoa salva na equipe.',
-  outra: 'Pessoa salva. Agora a próxima.',
-  tirada: 'Pessoa tirada da equipe. Os dias em que ela veio continuam no diário.',
-  voltou: 'Pessoa de volta na equipe.',
-} as const;
-
-export type AvisoDaEquipe = keyof typeof AVISOS_DA_EQUIPE;
+export type AvisoDaEquipe = keyof typeof T.notices;
 
 export function avisoDaEquipe(busca: Record<string, unknown>): string | undefined {
-  for (const chave of Object.keys(AVISOS_DA_EQUIPE) as AvisoDaEquipe[])
-    if (busca[chave] === '1') return AVISOS_DA_EQUIPE[chave];
+  for (const chave of Object.keys(T.notices) as AvisoDaEquipe[])
+    if (busca[chave] === '1') return T.notices[chave];
   return undefined;
 }
-
-export const TEXTOS_DA_EQUIPE = {
-  semEquipeTitulo: 'Ninguém na equipe ainda',
-  semEquipe:
-    'Cadastre uma vez o nome e a função de quem trabalha com você. No diário, é só marcar quem veio.',
-  valeParaTodas: 'A equipe vale para todas as suas obras.',
-  equipeCheia: 'A equipe já tem o máximo de pessoas. Tire alguém antes de pôr outra.',
-  semPessoa: 'Essa pessoa não está mais na equipe.',
-  falha: 'Não deu para salvar. Nada se perdeu. Tente de novo.',
-} as const;

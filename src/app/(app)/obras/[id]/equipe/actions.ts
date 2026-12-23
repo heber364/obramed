@@ -11,7 +11,8 @@ import {
   MENSAGENS_DA_PESSOA,
   type ErrosDaPessoa,
 } from '@/app/(app)/equipe/validation';
-import { lerOrigem, naEquipe, TEXTOS_DA_EQUIPE } from './texts';
+import { team as T } from '@/i18n/pt-BR/team';
+import { lerOrigem, naEquipe } from './crew-helpers';
 
 // Ações da equipe (#73). Mesmo padrão das outras features: exigirSessao(),
 // zod, e só dados().naEmpresa(sessao, ...). A equipe é da empresa da sessão; a
@@ -23,22 +24,21 @@ export interface EstadoDaPessoa {
 }
 
 const idSchema = z.uuid();
-const SEM_OBRA = 'Essa obra não está mais aqui.';
 
 function resumo(erros: ErrosDaPessoa): string {
   if (erros.nome === MENSAGENS_DA_PESSOA.nome && !erros.funcao && !erros.funcaoOutra)
     return MENSAGENS_DA_PESSOA.faltaNome;
-  return 'Confira os campos marcados.';
+  return T.errors.checkFields;
 }
 
 /** Nova pessoa (sem pessoaId) ou edição. depois=outra volta para "Nova pessoa". */
 export async function salvarPessoa(_anterior: EstadoDaPessoa, form: FormData): Promise<EstadoDaPessoa> {
   const sessao = await exigirSessao();
   const obraId = idSchema.safeParse(form.get('obraId'));
-  if (!obraId.success) return { erro: SEM_OBRA };
+  if (!obraId.success) return { erro: T.errors.noProject };
   const bruto = form.get('pessoaId');
   const pessoaId = typeof bruto === 'string' && bruto !== '' ? idSchema.safeParse(bruto) : undefined;
-  if (pessoaId && !pessoaId.success) return { erro: TEXTOS_DA_EQUIPE.semPessoa };
+  if (pessoaId && !pessoaId.success) return { erro: T.errors.noPerson };
   const lido = lerFormularioDaPessoa(form);
   if (!lido.ok) return { erro: resumo(lido.erros), erros: lido.erros };
 
@@ -47,11 +47,11 @@ export async function salvarPessoa(_anterior: EstadoDaPessoa, form: FormData): P
   );
   switch (resultado.situacao) {
     case 'invalida':
-      return { erro: 'Confira os campos marcados.' };
+      return { erro: T.errors.checkFields };
     case 'equipe_cheia':
-      return { erro: TEXTOS_DA_EQUIPE.equipeCheia };
+      return { erro: T.errors.full };
     case 'sem_pessoa':
-      return { erro: TEXTOS_DA_EQUIPE.semPessoa };
+      return { erro: T.errors.noPerson };
     case 'salva': {
       const de = lerOrigem(form.get('de'));
       revalidatePath(`/obras/${obraId.data}`, 'layout');
@@ -66,9 +66,9 @@ export async function tirarPessoa(_anterior: EstadoDaPessoa, form: FormData): Pr
   const sessao = await exigirSessao();
   const obraId = idSchema.safeParse(form.get('obraId'));
   const pessoaId = idSchema.safeParse(form.get('pessoaId'));
-  if (!obraId.success || !pessoaId.success) return { erro: TEXTOS_DA_EQUIPE.semPessoa };
+  if (!obraId.success || !pessoaId.success) return { erro: T.errors.noPerson };
   const tirada = await dados().naEmpresa(sessao, (repos) => tirarDaEquipe(repos, pessoaId.data));
-  if (!tirada) return { erro: TEXTOS_DA_EQUIPE.semPessoa };
+  if (!tirada) return { erro: T.errors.noPerson };
   revalidatePath(`/obras/${obraId.data}`, 'layout');
   redirect(naEquipe(obraId.data, '', lerOrigem(form.get('de')), 'tirada'));
 }
@@ -78,10 +78,10 @@ export async function porDeVolta(_anterior: EstadoDaPessoa, form: FormData): Pro
   const sessao = await exigirSessao();
   const obraId = idSchema.safeParse(form.get('obraId'));
   const pessoaId = idSchema.safeParse(form.get('pessoaId'));
-  if (!obraId.success || !pessoaId.success) return { erro: TEXTOS_DA_EQUIPE.semPessoa };
+  if (!obraId.success || !pessoaId.success) return { erro: T.errors.noPerson };
   const resultado = await dados().naEmpresa(sessao, (repos) => porDeVoltaNaEquipe(repos, pessoaId.data));
-  if (resultado === 'equipe_cheia') return { erro: TEXTOS_DA_EQUIPE.equipeCheia };
-  if (resultado === 'sem_pessoa') return { erro: TEXTOS_DA_EQUIPE.semPessoa };
+  if (resultado === 'equipe_cheia') return { erro: T.errors.full };
+  if (resultado === 'sem_pessoa') return { erro: T.errors.noPerson };
   revalidatePath(`/obras/${obraId.data}`, 'layout');
   redirect(naEquipe(obraId.data, '', lerOrigem(form.get('de')), 'voltou'));
 }

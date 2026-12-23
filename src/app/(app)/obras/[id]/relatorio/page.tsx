@@ -3,6 +3,7 @@ import { IconeVoltar } from '@/app/icons';
 import { planoDaTela } from '@/app/plans/load';
 import { exigirSessao } from '@/auth/require-session';
 import { dados } from '@/infra/data';
+import { report as T } from '@/i18n/pt-BR/report';
 import { deslocarMes, hojeEmSaoPaulo, mesDe, nomeDoMes, nomeDoMesMinusculo } from '@/lib/dates';
 import { buscarObraAtiva } from '../find-project';
 import { GerarRelatorio, type OpcaoDePeriodo } from './generate-report';
@@ -19,24 +20,29 @@ export default async function Relatorio({ params }: { params: Promise<{ id: stri
   const mes = mesDe(hoje);
   const anterior = deslocarMes(mes, -1);
   const opcoes: OpcaoDePeriodo[] = [
-    { valor: 'mes', rotulo: nomeDoMes(mes), detalhe: 'este mês', noAviso: `de ${nomeDoMesMinusculo(mes)}` },
-    { valor: 'mes-anterior', rotulo: nomeDoMes(anterior), noAviso: `de ${nomeDoMesMinusculo(anterior)}` },
-    { valor: 'inicio', rotulo: 'Desde o início da obra', noAviso: 'da obra inteira' },
-    { valor: 'datas', rotulo: 'Escolher datas', noAviso: 'do período' },
+    {
+      valor: 'mes',
+      rotulo: nomeDoMes(mes),
+      detalhe: T.options.thisMonthDetail,
+      noAviso: T.options.ofMonth(nomeDoMesMinusculo(mes)),
+    },
+    {
+      valor: 'mes-anterior',
+      rotulo: nomeDoMes(anterior),
+      noAviso: T.options.ofMonth(nomeDoMesMinusculo(anterior)),
+    },
+    { valor: 'inicio', rotulo: T.options.sinceStart, noAviso: T.options.wholeProject },
+    { valor: 'datas', rotulo: T.options.pickDates, noAviso: T.options.thePeriod },
   ];
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link
-          className="botao-icone"
-          href={`/obras/${obra.id}/financeiro`}
-          aria-label="Voltar para Financeiro"
-        >
+        <Link className="botao-icone" href={`/obras/${obra.id}/financeiro`} aria-label={T.backToFinance}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Relatório</h1>
+          <h1>{T.title}</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
       </header>

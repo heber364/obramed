@@ -6,8 +6,9 @@ import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 
 import { IconeErro, IconeFechar, IconeOk } from '@/app/icons';
 import { FUNCAO_OUTRA, funcaoNaTela } from '@/app/(app)/equipe/validation';
 import { FUNCAO_MAXIMO, FUNCOES_SUGERIDAS, NOME_MAXIMO } from '@/domain/rules/crew';
+import { team as T } from '@/i18n/pt-BR/team';
 import { salvarPessoa, type EstadoDaPessoa } from './actions';
-import { naEquipe, TEXTOS_DA_EQUIPE, type Origem } from './texts';
+import { naEquipe, type Origem } from './crew-helpers';
 import { TirarDaEquipe } from './remove-from-crew';
 
 interface Estado extends EstadoDaPessoa {
@@ -18,7 +19,7 @@ interface Estado extends EstadoDaPessoa {
 const OPCOES = [...FUNCOES_SUGERIDAS, FUNCAO_OUTRA] as const;
 
 function rotuloDaOpcao(opcao: string): string {
-  return opcao === FUNCAO_OUTRA ? 'Outra' : opcao;
+  return opcao === FUNCAO_OUTRA ? T.form.other : opcao;
 }
 
 /**
@@ -78,7 +79,7 @@ export function FormularioDaPessoa({
   }
 
   const erros = estado.erros ?? {};
-  const erroGeral = estado.falha ? TEXTOS_DA_EQUIPE.falha : estado.erro;
+  const erroGeral = estado.falha ? T.errors.failed : estado.erro;
   const lista = naEquipe(obraId, '', de);
   const escolhida = OPCOES.findIndex((o) => o === funcao);
 
@@ -86,10 +87,10 @@ export function FormularioDaPessoa({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>{pessoa ? 'Editar pessoa' : 'Nova pessoa'}</h1>
+          <h1>{pessoa ? T.form.editTitle : T.form.newTitle}</h1>
           <p className="cabecalho-tela__sub">{obraNome}</p>
         </div>
-        <Link className="botao-icone" href={lista} aria-label="Fechar sem salvar">
+        <Link className="botao-icone" href={lista} aria-label={T.form.closeWithoutSaving}>
           <IconeFechar />
         </Link>
       </header>
@@ -114,11 +115,11 @@ export function FormularioDaPessoa({
         <input type="hidden" name="funcao" value={funcao} />
 
         <fieldset className="pilha" disabled={enviando}>
-          <legend className="so-leitor">Pessoa da equipe</legend>
+          <legend className="so-leitor">{T.form.legend}</legend>
 
           <div className="campo">
             <label className="campo__rotulo" htmlFor="pessoa-nome">
-              Nome
+              {T.form.name}
             </label>
             <input
               ref={nomeRef}
@@ -129,7 +130,7 @@ export function FormularioDaPessoa({
               autoCapitalize="words"
               enterKeyHint="next"
               maxLength={NOME_MAXIMO}
-              placeholder="Como chamam na obra"
+              placeholder={T.form.namePlaceholder}
               value={nome}
               aria-required="true"
               aria-invalid={erros.nome ? true : undefined}
@@ -142,13 +143,13 @@ export function FormularioDaPessoa({
               </p>
             )}
             <p id="pessoa-nome-ajuda" className="campo__ajuda">
-              Pode ser o apelido. Ex.: Zé Carlos.
+              {T.form.nameHint}
             </p>
           </div>
 
           <div className="campo">
             <p className="campo__rotulo" id="pessoa-funcao-rotulo">
-              Função
+              {T.form.role}
             </p>
             <div
               className="funcoes"
@@ -186,7 +187,7 @@ export function FormularioDaPessoa({
           {funcao === FUNCAO_OUTRA && (
             <div className="campo">
               <label className="campo__rotulo" htmlFor="pessoa-funcao-outra">
-                Qual função?
+                {T.form.whichRole}
               </label>
               <input
                 ref={outraRef}
@@ -195,7 +196,7 @@ export function FormularioDaPessoa({
                 className="campo__entrada"
                 autoComplete="off"
                 maxLength={FUNCAO_MAXIMO}
-                placeholder="Ex.: Gesseiro"
+                placeholder={T.form.rolePlaceholder}
                 value={funcaoOutra}
                 aria-required="true"
                 aria-invalid={erros.funcaoOutra ? true : undefined}
@@ -220,7 +221,7 @@ export function FormularioDaPessoa({
             disabled={enviando}
             aria-busy={enviando || undefined}
           >
-            {enviando ? 'Salvando…' : estado.falha ? 'Tentar de novo' : 'Salvar pessoa'}
+            {enviando ? T.form.saving : estado.falha ? T.form.retry : T.form.save}
           </button>
           {!pessoa && (
             <button
@@ -230,7 +231,7 @@ export function FormularioDaPessoa({
               className="botao botao--secundario"
               disabled={enviando}
             >
-              Salvar e adicionar outra
+              {T.form.saveAndAddAnother}
             </button>
           )}
         </div>

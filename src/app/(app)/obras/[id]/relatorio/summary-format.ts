@@ -1,7 +1,8 @@
 import type { LinhaPorEtapa } from '@/domain/rules/expense-by-stage';
+import { report as T } from '@/i18n/pt-BR/report';
 
-// Textos do card "Despesas de [mês]" da tela do relatório (issue 105). Funções
-// puras, testadas em tests/unit/report-summary.test.ts.
+// Funções do card "Despesas de [mês]" da tela do relatório (issue 105); o texto
+// fica em src/i18n/pt-BR/report.ts. Testadas em tests/unit/report-summary.test.ts.
 
 /** 284 → "28,4%". */
 export function percentualDoResumo(decimos: number): string {
@@ -10,17 +11,15 @@ export function percentualDoResumo(decimos: number): string {
 
 /** "1 lançamento", "3 lançamentos". */
 export function lancamentosDoResumo(quantidade: number): string {
-  return `${quantidade} ${quantidade === 1 ? 'lançamento' : 'lançamentos'}`;
+  return T.summary.entries(quantidade);
 }
 
 /** O nome da linha por etapa: "Reboco (arquivada)" quando a etapa foi arquivada. */
 export function nomeDaLinhaDeEtapa(l: Pick<LinhaPorEtapa, 'nome' | 'arquivada'>): string {
-  return l.arquivada ? `${l.nome} (arquivada)` : l.nome;
+  return l.arquivada ? T.summary.archivedStage(l.nome) : l.nome;
 }
 
 /** O texto embaixo do período: no Pro, o PDF traz também os totais por etapa. */
 export function textoDoPdf(pro: boolean): string {
-  return pro
-    ? 'O PDF traz os totais por categoria e por etapa e a lista de lançamentos do período. Não traz as fotos dos comprovantes.'
-    : 'O PDF traz os totais por categoria e a lista de lançamentos do período. Não traz as fotos dos comprovantes.';
+  return pro ? T.pdfNote.pro : T.pdfNote.free;
 }

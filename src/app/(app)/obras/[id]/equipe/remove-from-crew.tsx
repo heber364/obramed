@@ -3,8 +3,9 @@
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useRef } from 'react';
 import { IconeErro } from '@/app/icons';
+import { team as T } from '@/i18n/pt-BR/team';
 import { tirarPessoa, type EstadoDaPessoa } from './actions';
-import { TEXTOS_DA_EQUIPE, type Origem } from './texts';
+import { type Origem } from './crew-helpers';
 
 /** "Tirar da equipe" com confirmação (D2-pessoa-sair). Não apaga os dias antigos. */
 export function TirarDaEquipe({
@@ -27,7 +28,7 @@ export function TirarDaEquipe({
         return await tirarPessoa({}, form);
       } catch (erro) {
         unstable_rethrow(erro);
-        return { erro: TEXTOS_DA_EQUIPE.falha };
+        return { erro: T.errors.failed };
       }
     },
     {},
@@ -41,7 +42,7 @@ export function TirarDaEquipe({
   return (
     <div className="pilha depois-da-barra">
       <button type="button" className="botao botao--perigo" onClick={abrir}>
-        Tirar da equipe
+        {T.remove.button}
       </button>
 
       <dialog
@@ -54,11 +55,9 @@ export function TirarDaEquipe({
           <input type="hidden" name="obraId" value={obraId} />
           <input type="hidden" name="pessoaId" value={pessoaId} />
           {de && <input type="hidden" name="de" value={de} />}
-          <h2 id="dialogo-tirar-titulo">Tirar {nome} da equipe?</h2>
-          <p id="dialogo-tirar-texto">
-            Sai da lista de quem veio. Os dias em que esteve na obra continuam no diário com o nome.
-          </p>
-          <p className="campo__ajuda">Dá para pôr de volta em “Fora da equipe”.</p>
+          <h2 id="dialogo-tirar-titulo">{T.remove.title(nome)}</h2>
+          <p id="dialogo-tirar-texto">{T.remove.text}</p>
+          <p className="campo__ajuda">{T.remove.hint}</p>
           {estado.erro && (
             <div className="aviso aviso--erro" role="alert">
               <IconeErro />
@@ -71,7 +70,7 @@ export function TirarDaEquipe({
             disabled={tirando}
             aria-busy={tirando || undefined}
           >
-            {tirando ? 'Tirando…' : 'Tirar da equipe'}
+            {tirando ? T.remove.removing : T.remove.button}
           </button>
           <button
             ref={cancelarRef}
@@ -80,7 +79,7 @@ export function TirarDaEquipe({
             disabled={tirando}
             onClick={() => dialogoRef.current?.close()}
           >
-            Cancelar
+            {T.remove.cancel}
           </button>
         </form>
       </dialog>

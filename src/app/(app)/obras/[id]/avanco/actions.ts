@@ -11,6 +11,7 @@ import {
   type ResultadoDaLista,
 } from '@/domain/rules/stages';
 import { dados } from '@/infra/data';
+import { progress as T } from '@/i18n/pt-BR/progress';
 import { lerFormularioDeAndamento, lerFormularioDeEtapas, type ErroDaEtapa } from './validation';
 
 // Ações do avanço físico (issue #16). Mesmo padrão das outras features:
@@ -19,9 +20,9 @@ import { lerFormularioDeAndamento, lerFormularioDeEtapas, type ErroDaEtapa } fro
 // repositório só aceita obra e etapa da empresa da sessão.
 
 const idSchema = z.uuid();
-const SEM_OBRA = 'Essa obra não está mais aqui.';
-const MUDOU = 'Outra pessoa mudou as etapas agora há pouco. Abra a tela de novo para ver a lista atual.';
-const SUMIU = 'Essa etapa não está mais aqui.';
+const SEM_OBRA = T.errors.noProject;
+const MUDOU = T.errors.changedMeanwhile;
+const SUMIU = T.errors.noStage;
 
 function atualizarTelas(obraId: string) {
   revalidatePath(`/obras/${obraId}`, 'layout');
@@ -37,8 +38,8 @@ export interface EstadoDasEtapas {
 function erroDaLista(r: Exclude<ResultadoDaLista, { ok: true }>): EstadoDasEtapas {
   if (r.motivo === 'lista') return { erro: r.aviso };
   if (r.motivo === 'mudou') return { erro: MUDOU };
-  if (r.motivo === 'ja_tem_etapas') return { erro: 'Essa obra já tem etapas.' };
-  if (r.motivo === 'so_no_pro') return { erro: 'Criar etapas e mudar pesos é do plano Pro.' };
+  if (r.motivo === 'ja_tem_etapas') return { erro: T.errors.alreadyHasStages };
+  if (r.motivo === 'so_no_pro') return { erro: T.errors.onlyPro };
   return { erro: SEM_OBRA };
 }
 
@@ -47,7 +48,7 @@ export async function salvarEtapas(_anterior: EstadoDasEtapas, form: FormData): 
   const obraId = idSchema.safeParse(form.get('obraId'));
   if (!obraId.success) return { erro: SEM_OBRA };
   const lido = lerFormularioDeEtapas(form);
-  if (!lido.ok) return { erro: lido.erros[0]?.mensagem ?? 'Confira as etapas.', erros: lido.erros };
+  if (!lido.ok) return { erro: lido.erros[0]?.mensagem ?? T.errors.checkStages, erros: lido.erros };
 
   const r = await dados().naEmpresa(sessao, (repos) =>
     salvarEtapasDaObraAtiva(repos, obraId.data, lido.lista),
@@ -86,7 +87,7 @@ export interface EstadoDoAndamento {
   mudouAntes?: { percentual: number; porNome: string | null };
 }
 
-const FALHOU = 'Não deu para salvar. Tente de novo.';
+const FALHOU = T.errors.saveFailed;
 
 /** Botão "Salvar" da folha de atualizar uma etapa. */
 export async function atualizarAndamento(

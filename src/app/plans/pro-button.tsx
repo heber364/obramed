@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { ConviteDoPro } from './pro-invite';
 import { SeloPro } from './pro-badge';
-import type { MotivoDoConvite } from './texts';
+import type { MotivoDoConvite } from './helpers';
 
 /**
  * Recurso do Pro mostrado no Grátis: botão tracejado com o selo PRO. Tocar

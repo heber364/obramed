@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { AVISO_PARA_QUEM_NAO_E_DONO, type MeuPlano, type SituacaoDoMeuPlano } from '@/domain/rules/my-plan';
 import { SeloPro } from '@/app/plans/pro-badge';
-import { caminhoDaAcao } from '@/app/plans/texts';
+import { plans } from '@/i18n/pt-BR/plans';
+import { caminhoDaAcao } from '@/app/plans/helpers';
+
+const T = plans.myPlan;
 
 const COR_DA_ETIQUETA: Record<SituacaoDoMeuPlano, string> = {
   gratis: '',
@@ -16,7 +19,7 @@ export function CorpoDoMeuPlano({ plano }: { plano: MeuPlano }) {
   const { botao } = plano;
   return (
     <div className="pilha">
-      <section className="card meu-plano__topo" aria-label="Situação do plano">
+      <section className="card meu-plano__topo" aria-label={T.status}>
         {plano.etiqueta && (
           <div className="meu-plano__selos">
             <SeloPro />
@@ -28,7 +31,7 @@ export function CorpoDoMeuPlano({ plano }: { plano: MeuPlano }) {
 
       <section className="card meu-plano__uso" aria-labelledby="uso-titulo">
         <h2 id="uso-titulo" className="card__rotulo">
-          Uso
+          {T.usage}
         </h2>
         <dl>
           {plano.uso.map((linha) => (

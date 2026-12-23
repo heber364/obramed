@@ -6,7 +6,8 @@ import { exigirSessao } from '@/auth/require-session';
 import { IconeCadeado } from '@/app/icons';
 import { planoDaEmpresa } from '@/domain/rules/projects';
 import { dados } from '@/infra/data';
-import { ROTA_DO_PLANO, SO_CONSULTA } from './texts';
+import { plans as T } from '@/i18n/pt-BR/plans';
+import { ROTA_DO_PLANO, SO_CONSULTA } from './helpers';
 
 // Obra só para consulta (#75, Pl-so-consulta): depois de voltar ao Grátis, as
 // obras além da 3ª ficam para ver, sem mudar nada. O banco já recusa a
@@ -31,7 +32,7 @@ export function FaixaSoConsulta() {
       <IconeCadeado />
       <div className="faixa-do-plano__texto">
         <p>{SO_CONSULTA}</p>
-        <Link href={ROTA_DO_PLANO}>Ver meu plano</Link>
+        <Link href={ROTA_DO_PLANO}>{T.viewMyPlan}</Link>
       </div>
     </div>
   );

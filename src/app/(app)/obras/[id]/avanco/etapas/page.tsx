@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { IconeEditar, IconeInfo, IconeMais, IconeVoltar } from '@/app/icons';
 import { BotaoDoPro } from '@/app/plans/pro-button';
+import { progress as T } from '@/i18n/pt-BR/progress';
 import { carregarAvanco } from '../load';
 import { EditorDeEtapas } from './stage-editor';
 
@@ -15,11 +16,11 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}/avanco`} aria-label="Voltar para o avanço">
+        <Link className="botao-icone" href={`/obras/${obra.id}/avanco`} aria-label={T.backToProgress}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Etapas</h1>
+          <h1>{T.stages.title}</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
       </header>
@@ -39,8 +40,8 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
           <div className="aviso" role="status">
             <IconeInfo />
             <div>
-              <p className="aviso__titulo">Modelo padrão de casa térrea</p>
-              <p>Você atualiza o % de cada etapa normalmente, de 5 em 5 ou digitando.</p>
+              <p className="aviso__titulo">{T.stages.defaultTemplate}</p>
+              <p>{T.stages.defaultTemplateHint}</p>
             </div>
           </div>
           <ul className="etapas">
@@ -48,7 +49,7 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
               <li key={e.id} className="etapas__item">
                 <span className="etapas__linha">
                   <span className="etapas__nome">{e.nome}</span>
-                  <span className="etapas__peso">peso {e.peso}%</span>
+                  <span className="etapas__peso">{T.weight(e.peso)}</span>
                 </span>
               </li>
             ))}
@@ -56,14 +57,14 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
           <div className="botoes-do-pro">
             <BotaoDoPro
               motivo="etapas"
-              rotulo="Nova etapa"
+              rotulo={T.stages.newStage}
               icone={<IconeMais />}
               testeUsado={plano.testeUsado}
               podeAssinar={plano.podeAssinar}
             />
             <BotaoDoPro
               motivo="pesos"
-              rotulo="Pesos"
+              rotulo={T.stages.weights}
               icone={<IconeEditar />}
               testeUsado={plano.testeUsado}
               podeAssinar={plano.podeAssinar}

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { TAMANHO_MAXIMO } from '@/domain/rules/photos';
 import { ehDataValida } from '@/lib/dates';
-import { MENSAGEM_DE_FOTOS_DO_PLANO } from '@/app/plans/texts';
+import { MENSAGEM_DE_FOTOS_DO_PLANO } from '@/app/plans/helpers';
 import { limparImagem, type ImagemLimpa, type MotivoDaRecusa } from '@/lib/images';
 
 /** Corpo inteiro do envio: a Vercel recusa acima de 4,5 MB. */

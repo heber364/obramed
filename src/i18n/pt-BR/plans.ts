@@ -1,0 +1,95 @@
+// Plans and billing screens (issues 75, 76, 79): the Pro invite, the free-plan
+// notices, "Meu plano" and the payment screens. Prices and limits come from
+// the domain as arguments, so they change in one place only.
+
+const askOwner = 'Para usar esta função, peça ao responsável pela conta para assinar o Pro.';
+
+export const plans = {
+  proBadge: { label: 'do plano Pro', text: 'PRO' },
+  viewMyPlan: 'Ver meu plano',
+  payNow: 'Pagar agora',
+  tryAgain: 'Tentar de novo',
+  close: 'Fechar',
+  notNow: 'Agora não',
+  subscribePro: 'Assinar o Pro',
+  startTrial: (days: number) => `Testar o Pro por ${days} dias`,
+  invites: {
+    projects: {
+      title: (limit: number) => `Você já tem ${limit} obras ativas`,
+      text: (limit: number) =>
+        `No plano grátis dá para ter até ${limit} obras ao mesmo tempo. No Pro você toca quantas obras quiser, sem pagar a mais por obra.`,
+      noPermission: 'Para criar mais obras, peça ao responsável pela conta para assinar o Pro.',
+    },
+    photos: {
+      title: (limit: number) => `Esta obra chegou a ${limit} fotos`,
+      text: (limit: number) =>
+        `No plano grátis cada obra guarda até ${limit} fotos. No Pro você continua registrando o dia a dia com fotos, sem esse limite.`,
+      noPermission: 'Para subir mais fotos, peça ao responsável pela conta para assinar o Pro.',
+    },
+    stages: {
+      title: 'Monte as etapas do seu jeito no Pro',
+      text: 'No plano grátis a obra usa a lista padrão de etapas. No Pro você inclui, renomeia, tira e muda a ordem das etapas, para a lista ficar igual à sua obra.',
+      noPermission: askOwner,
+    },
+    weights: {
+      title: 'Defina o peso de cada etapa no Pro',
+      text: 'No plano grátis o % da obra usa os pesos do modelo padrão. No Pro você decide quanto cada etapa vale no % da obra, para ele mostrar o andamento como você mede.',
+      noPermission: askOwner,
+    },
+    expenseByStage: {
+      title: 'Saiba quanto você investiu em cada etapa com o Pro',
+      text: 'No plano grátis a despesa fica só com a categoria. No Pro você liga cada despesa a uma etapa da obra e vê no relatório quanto foi gasto em cada uma.',
+      noPermission: askOwner,
+    },
+    pdf: {
+      title: 'Diário da obra em PDF no Pro',
+      text: 'No Pro você gera o diário da obra em PDF, com fotos, para guardar ou mandar a quem precisar. No plano grátis o dono da obra acompanha o diário pelo link.',
+      noPermission: askOwner,
+    },
+  },
+  photosLeft: (left: number) =>
+    left === 1
+      ? 'Falta 1 foto nesta obra no plano grátis.'
+      : `Faltam ${left} fotos nesta obra no plano grátis.`,
+  readOnly: 'Esta obra está só para consulta no plano grátis. Você vê tudo, mas não pode mudar nada.',
+  photoLimit: 'A obra chegou ao limite de fotos do plano grátis. As fotos que já estão continuam.',
+  myPlan: {
+    title: 'Meu plano',
+    backToProject: 'Voltar para a obra',
+    status: 'Situação do plano',
+    usage: 'Uso',
+  },
+  billing: {
+    back: 'Voltar',
+    summary: 'Resumo',
+    summaryTitle: (cycle: string) => `Resumo · ${cycle}`,
+    errors: {
+      asaas: 'Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.',
+      off: 'O pagamento ainda não está ligado nesta versão do app.',
+    },
+    continueToPayment: 'Continuar para o pagamento',
+    subscribeNotice: 'Você paga na página segura do Asaas, nosso parceiro de pagamento, com cartão ou Pix.',
+    keepPro: 'Manter o Pro',
+    cancelTrial: 'Cancelar o teste',
+    cancelSubscription: 'Cancelar assinatura',
+    payTitle: 'Pagar o Pro',
+    payNotice: (price: string) =>
+      `Você paga ${price} na página segura do Asaas, nosso parceiro de pagamento, com Pix ou cartão. Lá ele pede o seu CPF ou CNPJ para a cobrança.`,
+    pixQrAlt: 'QR code do Pix',
+    validUntil: (date: string) => `Vale até ${date}.`,
+  },
+  trial: {
+    cardTitle: 'Teste o Pro por 14 dias',
+    pixTitle: 'Teste o Pro com Pix',
+    preferPix: 'Prefiro pagar por Pix',
+    preferCard: 'Prefiro cartão',
+    start: 'Começar o teste',
+    today: 'Hoje',
+    todayAmount: 'R$ 0,00',
+    trialUntil: 'Teste até',
+    firstCharge: 'Primeira cobrança',
+    firstPix: 'Primeiro Pix',
+    payUntil: 'Pague até',
+    priceOn: (price: string, date: string) => `${price} em ${date}`,
+  },
+} as const;

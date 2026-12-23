@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { ESCOLHA } from '@/domain/rules/plan-notices';
 import { podeAbrirCheckout } from '@/domain/rules/billing';
 import { IconeCadeado } from '@/app/icons';
+import { plans } from '@/i18n/pt-BR/plans';
 import { irParaOPagamento } from '../actions';
 import {
   AvisoDeErro,
@@ -11,6 +12,8 @@ import {
   EscolhaDoCiclo,
   lerErro,
 } from '../billing-screens';
+
+const T = plans.billing;
 
 // Assinar o Pro sem teste, ou voltar a assinar (#79): anual ou mensal e a
 // página de pagamento do Asaas (cartão ou Pix, cobrado hoje).
@@ -26,13 +29,11 @@ export default async function PaginaAssinar({ searchParams }: { searchParams: Pr
         <input type="hidden" name="comTeste" value="0" />
         <AvisoDeErro erro={erro} />
         <EscolhaDoCiclo marcado={cobranca.ciclo ?? 'anual'} />
-        <p className="texto-suave">
-          Você paga na página segura do Asaas, nosso parceiro de pagamento, com cartão ou Pix.
-        </p>
+        <p className="texto-suave">{T.subscribeNotice}</p>
         <BarraDaCobranca>
           <button className="botao" type="submit">
             <IconeCadeado />
-            Continuar para o pagamento
+            {T.continueToPayment}
           </button>
         </BarraDaCobranca>
       </form>

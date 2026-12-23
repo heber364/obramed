@@ -5,6 +5,7 @@ import { dataNoTexto, PIX, precoNoTexto } from '@/domain/rules/plan-notices';
 import { podeAbrirCheckout } from '@/domain/rules/billing';
 import { gatewayDeCobranca } from '@/infra/billing';
 import { IconeCadeado } from '@/app/icons';
+import { plans } from '@/i18n/pt-BR/plans';
 import { irParaOPagamento } from '../actions';
 import {
   AvisoDeErro,
@@ -14,6 +15,8 @@ import {
   lerErro,
 } from '../billing-screens';
 import { CodigoPix } from './pix-code';
+
+const T = plans.billing;
 
 const EM_ABERTO = new Set<CobrancaNoGateway['situacao']>(['pendente', 'atrasada']);
 
@@ -53,11 +56,11 @@ export default async function PaginaPagar({ searchParams }: { searchParams: Prom
           <img
             className="pix__qr"
             src={`data:image/png;base64,${pix.imagemPngBase64}`}
-            alt="QR code do Pix"
+            alt={T.pixQrAlt}
             width={240}
             height={240}
           />
-          {pix.expiraEm && <p className="texto-suave">Vale até {dataNoTexto(pix.expiraEm)}.</p>}
+          {pix.expiraEm && <p className="texto-suave">{T.validUntil(dataNoTexto(pix.expiraEm))}</p>}
           <CodigoPix codigo={pix.copiaECola} />
         </div>
       </main>
@@ -68,11 +71,11 @@ export default async function PaginaPagar({ searchParams }: { searchParams: Prom
     if (erro) {
       return (
         <main>
-          <CabecalhoDaCobranca titulo="Pagar o Pro" voltar="/plano" />
+          <CabecalhoDaCobranca titulo={T.payTitle} voltar="/plano" />
           <div className="pilha">
             <AvisoDeErro erro={erro} />
             <Link className="botao botao--secundario" href="/plano/pagar">
-              Tentar de novo
+              {plans.tryAgain}
             </Link>
           </div>
         </main>
@@ -84,20 +87,17 @@ export default async function PaginaPagar({ searchParams }: { searchParams: Prom
   const ciclo = cobranca.ciclo ?? 'mensal';
   return (
     <main>
-      <CabecalhoDaCobranca titulo="Pagar o Pro" voltar="/plano" />
+      <CabecalhoDaCobranca titulo={T.payTitle} voltar="/plano" />
       <form className="pilha" action={irParaOPagamento}>
         <input type="hidden" name="ciclo" value={ciclo} />
         <input type="hidden" name="comTeste" value="0" />
         <input type="hidden" name="tela" value="pagar" />
         <AvisoDeErro erro={erro} />
-        <p>
-          Você paga {precoNoTexto(ciclo)} na página segura do Asaas, nosso parceiro de pagamento, com Pix ou
-          cartão. Lá ele pede o seu CPF ou CNPJ para a cobrança.
-        </p>
+        <p>{T.payNotice(precoNoTexto(ciclo))}</p>
         <BarraDaCobranca>
           <button className="botao" type="submit">
             <IconeCadeado />
-            Continuar para o pagamento
+            {T.continueToPayment}
           </button>
         </BarraDaCobranca>
       </form>

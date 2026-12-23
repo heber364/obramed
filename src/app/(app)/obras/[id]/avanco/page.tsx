@@ -3,9 +3,10 @@ import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icons';
 import { BotaoDoPro } from '@/app/plans/pro-button';
 import { FaixaSoConsulta } from '@/app/plans/read-only';
 import { textoDasProntas } from '@/domain/rules/stages';
+import { progress as T } from '@/i18n/pt-BR/progress';
 import { carregarAvanco, idDaUrl } from './load';
 import { FolhaDaEtapa } from './stage-sheet';
-import { avisoDeAtualizada, rotuloDaEtapa } from './texts';
+import { avisoDeAtualizada, rotuloDaEtapa } from './notices';
 
 // Avanço físico da obra (issue #16). A folha de atualizar abre com
 // ?etapa=[id], para o Voltar do celular fechar a folha.
@@ -30,14 +31,14 @@ export default async function Avanco({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>Avanço</h1>
+          <h1>{T.title}</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
         {etapas.length > 0 && !plano.soConsulta && (
           <Link
             className="botao-icone"
             href={`${base}/etapas`}
-            aria-label={plano.plano === 'pro' ? 'Editar etapas' : 'Ver etapas'}
+            aria-label={plano.plano === 'pro' ? T.editStages : T.viewStages}
           >
             <IconeEditar />
           </Link>
@@ -49,13 +50,13 @@ export default async function Avanco({
         {busca.criadas && etapas.length > 0 && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>{etapas.length} etapas criadas. Toque numa etapa para dizer quanto já foi feito.</p>
+            <p>{T.stagesCreated(etapas.length)}</p>
           </div>
         )}
         {busca.salvas === '1' && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>Etapas salvas.</p>
+            <p>{T.stagesSaved}</p>
           </div>
         )}
         {atualizada && (
@@ -70,26 +71,22 @@ export default async function Avanco({
             <span className="vazio__icone">
               <IconeAvanco />
             </span>
-            <p className="vazio__titulo">Ainda sem etapas</p>
-            <p>O % da obra sai das etapas: cada uma tem um peso, e você diz quanto dela já foi feito.</p>
-            <p>
-              {plano.plano === 'pro'
-                ? 'Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos. Dá para mudar tudo depois.'
-                : 'Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos.'}
-            </p>
+            <p className="vazio__titulo">{T.empty.title}</p>
+            <p>{T.empty.intro}</p>
+            <p>{plano.plano === 'pro' ? T.empty.startPro : T.empty.startFree}</p>
             {!plano.soConsulta && (
               <Link className="botao" href={`${base}/modelo`}>
-                Usar modelo de casa térrea
+                {T.empty.useTemplate}
               </Link>
             )}
             {plano.soConsulta ? null : plano.plano === 'pro' ? (
               <Link className="botao botao--secundario" href={`${base}/etapas`}>
-                Criar do zero
+                {T.empty.fromScratch}
               </Link>
             ) : (
               <BotaoDoPro
                 motivo="etapas"
-                rotulo="Criar do zero"
+                rotulo={T.empty.fromScratch}
                 testeUsado={plano.testeUsado}
                 podeAssinar={plano.podeAssinar}
               />
@@ -97,16 +94,16 @@ export default async function Avanco({
           </div>
         ) : (
           <>
-            <section className="card" aria-label="Avanço da obra">
+            <section className="card" aria-label={T.card.label}>
               <div className="card__topo">
-                <p className="card__rotulo">Obra pronta</p>
+                <p className="card__rotulo">{T.card.ready}</p>
                 <p className="card__legenda">{textoDasProntas(etapas)}</p>
               </div>
               <p className="card__numero card__numero--avanco">{percentual ?? 0}%</p>
               <div
                 className="progresso progresso--grossa"
                 role="progressbar"
-                aria-label="Obra pronta"
+                aria-label={T.card.ready}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={percentual ?? 0}
@@ -127,12 +124,12 @@ export default async function Avanco({
                     <span className="etapas__linha">
                       <span className="etapas__texto">
                         <span className="etapas__nome">{e.nome}</span>
-                        <span className="etapas__peso">peso {e.peso}%</span>
+                        <span className="etapas__peso">{T.weight(e.peso)}</span>
                       </span>
                       {pronta ? (
                         <span className="etiqueta etiqueta--sucesso">
                           <IconeOk />
-                          Pronta
+                          {T.card.stageReady}
                         </span>
                       ) : (
                         <span className="etapas__valor">{e.percentualConcluido}%</span>

@@ -4,7 +4,7 @@ import {
   avisoDeMudouAntes,
   efeitoNaObra,
   rotuloDaEtapa,
-} from '@/app/(app)/obras/[id]/avanco/texts';
+} from '@/app/(app)/obras/[id]/avanco/notices';
 import type { MudancaDeAndamento } from '@/domain/entities';
 import { percentualNoInicioDoDia, variacaoDoDia } from '@/domain/rules/stages';
 import { diaEHora, inicioDoDiaEmSaoPaulo } from '@/lib/dates';

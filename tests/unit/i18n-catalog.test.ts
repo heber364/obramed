@@ -11,6 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const CATALOG = path.join(ROOT, 'src', 'i18n', 'pt-BR');
 const MIGRATED = [
   'src/app/(app)/primeiros-passos',
+  'src/app/(app)/obras/[id]/avanco',
   'src/app/(app)/obras/[id]/lancar',
   'src/app/(app)/obras/[id]/dinheiro',
   'src/app/(app)/obras/[id]/financeiro',

@@ -9,7 +9,7 @@ import type { RepositoriosDaEmpresa } from '@/domain/repositories';
 import { dados } from '@/infra/data';
 import { planoDaTela } from '@/app/plans/load';
 import { fotoDaTela } from '../fotos/load';
-import type { FotoDaTela } from '../fotos/texts';
+import type { FotoDaTela } from '../fotos/photo-helpers';
 import { ehDataValida, formatarData, hojeEmSaoPaulo } from '@/lib/dates';
 
 // Leituras das telas do diário (#14). Obra arquivada, de outra empresa ou que

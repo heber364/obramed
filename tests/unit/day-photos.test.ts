@@ -4,7 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { lerFotosDoDia } from '@/app/(app)/obras/[id]/diario/validation';
 import { fotosNaTela, serverPhotosForDate } from '@/app/(app)/obras/[id]/diario/day-photos';
-import { DIA_CHEIO, contagemDoDia, faixaDoItem, vagasNoDia } from '@/app/(app)/obras/[id]/fotos/texts';
+import {
+  DIA_CHEIO,
+  contagemDoDia,
+  faixaDoItem,
+  vagasNoDia,
+} from '@/app/(app)/obras/[id]/fotos/photo-helpers';
 import { FOTOS_POR_DIA } from '@/domain/rules/photos';
 
 const foto = (id: string, dataDoDiario = '2026-12-16') => ({

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { IconeFechar } from '@/app/icons';
 import { exigirObraEditavel } from '@/app/plans/read-only';
+import { money as T } from '@/i18n/pt-BR/money';
 import { carregarEscolha } from './load-screens';
 import { EscolhaDeCategoria } from './category-picker';
 
@@ -26,13 +27,13 @@ export default async function Lancar({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>{lancamento ? 'Trocar categoria' : 'Lançar'}</h1>
+          <h1>{lancamento ? T.flow.changeCategoryTitle : T.flow.title}</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
         </div>
         <Link
           className="botao-icone"
           href={fechar}
-          aria-label={lancamento ? 'Voltar sem trocar' : 'Fechar sem salvar'}
+          aria-label={lancamento ? T.flow.backWithoutChanging : T.flow.closeWithoutSaving}
         >
           <IconeFechar />
         </Link>

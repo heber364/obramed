@@ -1,4 +1,5 @@
 import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icons';
+import { money } from '@/i18n/pt-BR/money';
 import { CHIPS } from './chips';
 import { IconeParado, SubDaObra, Texto } from '../project-skeleton';
 
@@ -9,7 +10,7 @@ export default function CarregandoFinanceiro() {
     <main aria-busy="true">
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>Financeiro</h1>
+          <h1>{money.list.title}</h1>
           <SubDaObra classe="cabecalho-tela__titulo-curto" />
         </div>
         <IconeParado>
@@ -18,7 +19,7 @@ export default function CarregandoFinanceiro() {
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">
-          Carregando lançamentos…
+          {money.list.loading}
         </p>
         <div className="seletor-mes" aria-hidden="true">
           <span className="seletor-mes__seta">
@@ -46,7 +47,7 @@ export default function CarregandoFinanceiro() {
         <div className="chips" aria-hidden="true">
           <span className="chips__chip" aria-current="true">
             <IconeOk />
-            Todas
+            {money.list.all}
           </span>
           {CHIPS.map((c) => (
             <span key={c.rotulo} className="chips__chip">

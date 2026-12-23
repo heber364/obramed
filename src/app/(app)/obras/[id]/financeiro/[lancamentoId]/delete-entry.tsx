@@ -4,6 +4,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useRef } from 'react';
 import { IconeErro } from '@/app/icons';
 import type { TipoDeLancamento } from '@/domain/entities';
+import { money as T } from '@/i18n/pt-BR/money';
 import { excluirLancamento, type EstadoDoLancamento } from '../actions';
 
 interface Estado extends EstadoDoLancamento {
@@ -22,7 +23,7 @@ export function ExcluirLancamento({
 }) {
   const dialogoRef = useRef<HTMLDialogElement>(null);
   const cancelarRef = useRef<HTMLButtonElement>(null);
-  const nome = tipo === 'receita' ? 'receita' : 'despesa';
+  const nome = tipo === 'receita' ? T.kind.income.lower : T.kind.expense.lower;
 
   const [estado, enviar, excluindo] = useActionState(
     async (_anterior: Estado, form: FormData): Promise<Estado> => {
@@ -44,22 +45,22 @@ export function ExcluirLancamento({
     cancelarRef.current?.focus();
   }
 
-  const mensagem = estado.erro ?? (estado.falha ? 'Não deu para excluir. Tente de novo.' : undefined);
+  const mensagem = estado.erro ?? (estado.falha ? T.detail.deleteFailed : undefined);
 
   return (
     <>
       <button type="button" className="botao botao--perigo" onClick={abrir}>
-        Excluir {nome}
+        {T.detail.deleteTitle(nome)}
       </button>
 
       <dialog ref={dialogoRef} className="dialogo" aria-labelledby="dialogo-excluir-titulo">
         <form action={enviar} className="pilha">
           <input type="hidden" name="id" value={id} />
-          <h2 id="dialogo-excluir-titulo">Excluir esta {nome}?</h2>
+          <h2 id="dialogo-excluir-titulo">{T.detail.deleteDialogTitle(nome)}</h2>
           <p>
             <strong>{resumo}</strong>
           </p>
-          <p>O saldo e o total gasto mudam na hora. Fica registrado quem excluiu e quando.</p>
+          <p>{T.detail.deleteHint}</p>
           {mensagem && (
             <div className="aviso aviso--erro" role="alert">
               <IconeErro />
@@ -72,7 +73,7 @@ export function ExcluirLancamento({
             disabled={excluindo}
             aria-busy={excluindo || undefined}
           >
-            {excluindo ? 'Excluindo…' : `Excluir ${nome}`}
+            {excluindo ? T.detail.deleting : T.detail.deleteTitle(nome)}
           </button>
           <button
             ref={cancelarRef}
@@ -81,7 +82,7 @@ export function ExcluirLancamento({
             disabled={excluindo}
             onClick={() => dialogoRef.current?.close()}
           >
-            Cancelar
+            {T.cancel}
           </button>
         </form>
       </dialog>

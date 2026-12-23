@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type { Categoria, TipoDeLancamento } from '@/domain/entities';
 import { ehCategoriaDoTipo, VALOR_MAXIMO_CENTAVOS } from '@/domain/rules/entries';
+import { money } from '@/i18n/pt-BR/money';
 import { ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
+
+const T = money.validation;
 
 // O teclado manda o valor já em centavos, só dígitos. A data vem do botão
 // Data; sem data, vale hoje no fuso de São Paulo.
@@ -15,35 +18,35 @@ const vazioVira = (padrao: () => unknown) => (v: unknown) =>
 
 export const lancamentoSchema = z
   .object({
-    tipo: z.enum(['despesa', 'receita'], { message: 'Escolha despesa ou receita.' }),
+    tipo: z.enum(['despesa', 'receita'], { message: T.chooseKind }),
     categoria: z.string(),
     valorCentavos: z
       .string()
-      .regex(/^\d{1,10}$/, 'Digite o valor.')
+      .regex(/^\d{1,10}$/, T.typeAmount)
       .transform(Number)
-      .refine((v) => v > 0, 'Digite o valor.')
-      .refine((v) => v <= VALOR_MAXIMO_CENTAVOS, 'O valor vai até R$ 9.999.999,99.'),
+      .refine((v) => v > 0, T.typeAmount)
+      .refine((v) => v <= VALOR_MAXIMO_CENTAVOS, T.amountMax),
     data: z.preprocess(
       vazioVira(() => hojeEmSaoPaulo()),
-      z.string().trim().refine(ehDataValida, 'Escolha uma data válida.'),
+      z.string().trim().refine(ehDataValida, T.chooseDate),
     ),
     descricao: z.preprocess(
       vazioVira(() => null),
-      z.string().trim().max(120, 'Use até 120 letras na descrição.').nullable(),
+      z.string().trim().max(120, T.descriptionMax).nullable(),
     ),
     etapaId: z
-      .union([z.literal(''), z.uuid({ message: 'Escolha uma etapa da lista.' })], {
-        message: 'Escolha uma etapa da lista.',
+      .union([z.literal(''), z.uuid({ message: T.chooseStage })], {
+        message: T.chooseStage,
       })
       .nullish()
       .transform((v) => (v === null || v === undefined ? undefined : v === '' ? null : v)),
   })
   .superRefine((v, ctx) => {
     if (!ehCategoriaDoTipo(v.tipo, v.categoria)) {
-      ctx.addIssue({ code: 'custom', path: ['categoria'], message: 'Escolha uma categoria.' });
+      ctx.addIssue({ code: 'custom', path: ['categoria'], message: T.chooseCategory });
     }
     if (v.tipo === 'receita' && typeof v.etapaId === 'string') {
-      ctx.addIssue({ code: 'custom', path: ['etapaId'], message: 'Receita não tem etapa.' });
+      ctx.addIssue({ code: 'custom', path: ['etapaId'], message: T.incomeHasNoStage });
     }
   });
 

@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { textoDoLancado } from '@/app/(app)/obras/[id]/financeiro/texts';
+import { textoDoLancado } from '@/app/(app)/obras/[id]/financeiro/entry-format';
 import { CampoDaEtapa } from '@/app/(app)/obras/[id]/lancar/valor/stage-field';
 import { CONVITES } from '@/app/plans/helpers';
 

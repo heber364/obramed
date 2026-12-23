@@ -9,7 +9,7 @@ import { CLIMAS, SERVICOS_MAXIMO } from '@/domain/rules/diary';
 import { diaEMes } from '@/lib/dates';
 import { diaTemRegistro, photosOfDate, salvarDia, type EstadoDoDia } from './actions';
 import { CampoDaData } from './date-field';
-import type { FotoDaTela } from '../fotos/texts';
+import type { FotoDaTela } from '../fotos/photo-helpers';
 import type { EquipeDoFormulario } from './load';
 import { FotosDoDia, serverPhotosForDate } from './day-photos';
 import { IconeDoClima } from './weather-icon';

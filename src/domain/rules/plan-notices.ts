@@ -1,5 +1,6 @@
 import type { Assinatura, CicloDoPro, DadosDaCobranca } from '../entities';
 import { formatarData, hojeEmSaoPaulo } from '@/lib/dates';
+import { billing as T } from '@/i18n/pt-BR/billing';
 import { fimDoDia, somarDias } from './billing';
 import { DIAS_DE_CARENCIA, DIAS_DE_TESTE, planoVigente } from './plans';
 
@@ -30,37 +31,29 @@ export function pagueAte(pagoAte: Date): Date {
 }
 
 export const ESCOLHA = {
-  titulo: 'Escolha como pagar o Pro',
-  anual: { rotulo: 'Anual', texto: 'R$ 799 por ano. Você economiza R$ 159,80, o mesmo que dois meses.' },
-  mensal: { rotulo: 'Mensal', texto: 'R$ 79,90 por mês. Cancele quando quiser.' },
-  botao: 'Continuar',
+  titulo: T.choice.title,
+  anual: { rotulo: T.choice.annual.label, texto: T.choice.annual.text },
+  mensal: { rotulo: T.choice.monthly.label, texto: T.choice.monthly.text },
+  botao: T.choice.button,
 } as const;
 
 export function textoDoTesteComCartao(ciclo: CicloDoPro, fim: Date): string {
-  return (
-    'Você cadastra o cartão agora, na página segura do Asaas, nosso parceiro de pagamento. ' +
-    'O OBRAMED não vê o número do seu cartão. ' +
-    `A primeira cobrança de ${precoNoTexto(ciclo)} só acontece em ${dataNoTexto(fim)}. ` +
-    'Cancele antes e não paga nada.'
-  );
+  return T.trial.withCard(precoNoTexto(ciclo), dataNoTexto(fim));
 }
 
 export function textoDoTesteComPix(ciclo: CicloDoPro, fim: Date): string {
-  return (
-    `Você começa agora, sem cartão. Em ${dataNoTexto(fim)}, no fim do teste, aparece aqui no app um Pix de ` +
-    `${precoNoTexto(ciclo)} para continuar no Pro. Se não pagar, sua conta volta para o grátis, sem perder nada.`
-  );
+  return T.trial.withPix(precoNoTexto(ciclo), dataNoTexto(fim));
 }
 
 export function textoDoCancelar(noTeste: boolean, ate: Date): { titulo: string; texto: string } {
   return noTeste
     ? {
-        titulo: 'Cancelar o teste do Pro?',
-        texto: `Você não será cobrado. O Pro continua até ${dataNoTexto(ate)}, o fim dos ${DIAS_DE_TESTE} dias, e depois sua conta volta para o grátis, sem perder nada.`,
+        titulo: T.cancel.trialTitle,
+        texto: T.cancel.trialText(dataNoTexto(ate), DIAS_DE_TESTE),
       }
     : {
-        titulo: 'Cancelar a assinatura do Pro?',
-        texto: `O Pro vale até ${dataNoTexto(ate)}, o fim do período pago. Depois sua conta volta para o grátis, sem perder nada.`,
+        titulo: T.cancel.subscriptionTitle,
+        texto: T.cancel.subscriptionText(dataNoTexto(ate)),
       };
 }
 
@@ -75,15 +68,14 @@ export function telaDoCancelar(
 }
 
 export function confirmacaoDoCancelar(ate: Date): string {
-  return `Assinatura cancelada. O Pro vale até ${dataNoTexto(ate)}.`;
+  return T.cancel.confirmation(dataNoTexto(ate));
 }
 
 export const PIX = {
-  titulo: 'Pague com Pix',
-  texto:
-    'Copie o código ou leia o QR code no app do seu banco. Quando o pagamento for confirmado, o Pro continua sem você fazer mais nada.',
-  copiar: 'Copiar código Pix',
-  copiado: 'Código copiado',
+  titulo: T.pix.title,
+  texto: T.pix.text,
+  copiar: T.pix.copy,
+  copiado: T.pix.copied,
 } as const;
 
 export type TipoDaFaixa = 'fim-do-teste' | 'pix-pronto' | 'atrasado' | 'voltou-ao-gratis';
@@ -112,7 +104,7 @@ export function faixaDoPlano(
     if (a.plano !== 'pro') return null;
     return {
       tipo: 'voltou-ao-gratis',
-      texto: 'Sua conta voltou para o plano grátis. Nada foi apagado.',
+      texto: T.banner.backToFree,
       acao: null,
     };
   }
@@ -124,7 +116,7 @@ export function faixaDoPlano(
   if (a.situacao === 'atrasada' && c.formaDePagamento !== 'pix' && a.pagoAte) {
     return {
       tipo: 'atrasado',
-      texto: `Não conseguimos receber o pagamento do Pro. Pague por Pix ou cartão até ${dataNoTexto(pagueAte(a.pagoAte))} para continuar no Pro.`,
+      texto: T.banner.overdue(dataNoTexto(pagueAte(a.pagoAte))),
       acao: 'pagar',
     };
   }
@@ -135,7 +127,7 @@ export function faixaDoPlano(
   if (c.formaDePagamento === 'pix' && a.pagoAte && (pixDoFimDoTeste || c.cobrancaPendenteId)) {
     return {
       tipo: 'pix-pronto',
-      texto: `Seu Pix de ${preco} está pronto. Pague até ${dataNoTexto(pagueAte(a.pagoAte))} para continuar no Pro.`,
+      texto: T.banner.pixReady(preco, dataNoTexto(pagueAte(a.pagoAte))),
       acao: 'pagar',
     };
   }
@@ -151,9 +143,7 @@ export function faixaDoPlano(
     return {
       tipo: 'fim-do-teste',
       texto:
-        c.formaDePagamento === 'pix'
-          ? `Seu teste do Pro termina em ${fim}. Nesse dia aparece aqui o Pix de ${preco} para continuar no Pro.`
-          : `Seu teste do Pro termina em ${fim}. Nesse dia cobramos ${preco} no cartão que você cadastrou.`,
+        c.formaDePagamento === 'pix' ? T.banner.trialEndsPix(fim, preco) : T.banner.trialEndsCard(fim, preco),
       acao: 'ver',
     };
   }
@@ -175,33 +165,33 @@ export function avisoDaVolta(volta: VoltaDoGateway, a: Assinatura, c: Cobranca, 
     return planoVigente(a, agora) === 'pro'
       ? {
           tom: 'alerta',
-          texto: 'O pagamento não foi concluído. Nada mudou no seu plano.',
+          texto: T.comeBack.unfinishedPro,
           tentarDeNovo: false,
         }
       : {
           tom: 'alerta',
-          texto: 'O cartão não foi cadastrado, então o teste não começou. Você continua no plano grátis.',
+          texto: T.comeBack.unfinishedFree,
           tentarDeNovo: true,
         };
   }
   if (a.situacao === 'teste' && a.testeAte && a.testeAte.getTime() > agora.getTime()) {
     return {
       tom: 'sucesso',
-      texto: `Pronto, o teste do Pro começou. Ele vai até ${dataNoTexto(a.testeAte)}.`,
+      texto: T.comeBack.trialStarted(dataNoTexto(a.testeAte)),
       tentarDeNovo: false,
     };
   }
   if (a.situacao === 'ativa' && a.pagoAte) {
     const texto =
       c.formaDePagamento === 'pix'
-        ? `Pagamento recebido. Seu Pro está ativo até ${dataNoTexto(a.pagoAte)}.`
-        : `Sua assinatura do Pro está ativa. A próxima cobrança de ${precoNoTexto(c.ciclo)} é em ${dataNoTexto(a.pagoAte)}.`;
+        ? T.comeBack.paidPix(dataNoTexto(a.pagoAte))
+        : T.comeBack.activeCard(precoNoTexto(c.ciclo), dataNoTexto(a.pagoAte));
     return { tom: 'sucesso', texto, tentarDeNovo: false };
   }
   // O aviso do Asaas ainda não chegou: o Pro aparece assim que ele confirmar.
   return {
     tom: 'sucesso',
-    texto: 'Recebemos sua volta do Asaas. Assim que ele confirmar, o Pro aparece aqui.',
+    texto: T.comeBack.waiting,
     tentarDeNovo: false,
   };
 }

@@ -49,6 +49,27 @@ export function fotosNaTela(
 }
 
 /**
+ * Server photos the form shows for the chosen date (issue 145).
+ * - Editing a day: the photos follow the record, so they stay when its date changes.
+ * - New day: the photos belong to the date they were loaded for. Another date
+ *   shows that date's own photos (or none until they arrive), never today's.
+ */
+export function serverPhotosForDate({
+  followsTheDay,
+  loaded,
+  fetched,
+  date,
+}: {
+  followsTheDay: boolean;
+  loaded: readonly FotoDaTela[];
+  fetched: { date: string; photos: readonly FotoDaTela[] };
+  date: string;
+}): FotoDaTela[] {
+  if (followsTheDay) return [...loaded];
+  return fetched.date === date ? [...fetched.photos] : [];
+}
+
+/**
  * "Fotos do dia" no formulário do diário (#72). Cada foto sobe na hora,
  * ligada à data escolhida no formulário; ao salvar, as fotos mostradas aqui
  * vão com o dia (também se a data mudou). Até 10 por dia.

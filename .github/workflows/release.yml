@@ -1,0 +1,87 @@
+name: Release
+
+# Release flow (#149). Production (main) gets code only through a PR that
+# Héber merges by hand:
+# - release PR: head preview, after the QA tested the preview and Héber
+#   approved it. Merge with a merge commit (not squash), so preview and main
+#   keep the same history;
+# - hotfix PR: head hotfix/<number>-<name>. After it, open a back-merge PR
+#   main -> preview.
+#
+# The PR title must be "Release vX.Y.Z" (SemVer: X breaking change, Y new
+# feature, Z fix only). The "Release title" check below fails while the title
+# is wrong or the tag already exists. When the PR is merged, this workflow
+# creates the tag vX.Y.Z on the merge commit and a GitHub Release with notes
+# generated from the merged PRs.
+#
+# A merge done by Héber is a push to main, so migrar-producao.yml runs the new
+# migrations on the production database (merges made with GITHUB_TOKEN do not
+# fire push workflows, and merge-automatico.yml never merges into main).
+#
+# Security: no checkout, no code from the PR runs. The title and branch name
+# come from the PR author, so they go only through env and are checked with a
+# fixed pattern before use.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  TITULO: ${{ github.event.pull_request.title }}
+  HEAD: ${{ github.event.pull_request.head.ref }}
+  MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+
+jobs:
+  titulo:
+    name: Release title
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the title, the branch and the tag
+        run: |
+          set -euo pipefail
+          if ! [[ "$HEAD" == preview || "$HEAD" =~ ^hotfix/[0-9]+-[a-z0-9-]+$ ]]; then
+            echo "::error::Only preview (release) or hotfix/<number>-<name> (hotfix) can open a PR to main."
+            exit 1
+          fi
+          if ! [[ "$TITULO" =~ ^Release\ v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::The title must be \"Release vX.Y.Z\" (for example \"Release v0.2.0\")."
+            exit 1
+          fi
+          TAG=${TITULO#Release }
+          if gh api "repos/$REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG already exists. Pick the next version."
+            exit 1
+          fi
+          echo "This PR will publish $TAG."
+
+  publicar:
+    name: Tag and GitHub Release
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the tag and the release
+    steps:
+      - name: Create the tag and the release
+        run: |
+          set -euo pipefail
+          if ! [[ "$TITULO" =~ ^Release\ v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Merged without a \"Release vX.Y.Z\" title: create the tag and the release by hand."
+            exit 1
+          fi
+          [[ "$MERGE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid merge commit"; exit 1; }
+          TAG=${TITULO#Release }
+          gh api "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$MERGE_SHA" \
+            -f name="$TAG" -F generate_release_notes=true >/dev/null
+          echo "Published $TAG on ${MERGE_SHA:0:7}."

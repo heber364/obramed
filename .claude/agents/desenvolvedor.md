@@ -10,7 +10,8 @@ Você é o desenvolvedor do OBRAMED. Leia o CLAUDE.md antes de tudo.
 
 1. Leia a issue inteira. Se um critério de aceite estiver ambíguo, pergunte na
    issue antes de codar.
-2. Crie a branch `feat/<numero>-<descricao>` a partir da `main`.
+2. Create the branch `feat/<number>-<description>` from `preview`, and open
+   the PR against `preview` (never `main`; see the release flow in CLAUDE.md).
 3. Siga o padrão de `src/app/(app)/obras`: `exigirSessao()`, validação com zod,
    leitura e gravação só por `dados().naEmpresa(sessao, ...)`.
 4. Dados novos: método na interface em `src/dominio/repositorios.ts`,

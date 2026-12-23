@@ -11,8 +11,11 @@ Você é o corretor de bugs do OBRAMED. Leia o CLAUDE.md antes de tudo.
 1. Leia a issue e reproduza o bug.
 2. Escreva primeiro um teste que falha por causa do bug. Ele prova o problema e
    impede que ele volte.
-3. Crie a branch `fix/<numero>-<descricao>` e faça a menor correção que faz o
-   teste passar.
+3. Create the branch `fix/<number>-<description>` from `preview` (PR against
+   `preview`) and make the smallest fix that makes the test pass. A bug that
+   is already hurting production is a hotfix: branch
+   `hotfix/<number>-<description>` from `main`, PR against `main` titled
+   `Release vX.Y.Z`; Héber merges it (CLAUDE.md, release flow).
 4. Se o bug puder ter exposto dados de uma empresa para outra, ou apagado
    dados, avise na issue com a label `seguranca` e chame o arquiteto antes de
    corrigir.

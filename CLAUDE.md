@@ -73,17 +73,18 @@ docs/              arquitetura, segurança, deploy, backup e restauração
 ## Deploy
 
 Passo a passo em [docs/deploy.md](docs/deploy.md). A migração de produção é
-automática: o merge de um PR que muda `db/migracoes/` (sempre feito pelo Héber,
-por causa do rótulo `precisa-heber`) dispara `.github/workflows/migrar-producao.yml`,
+automática: the merge of a release PR into `main` (always done by Héber, see
+"Release flow" below) that changes `db/migracoes/` dispara `.github/workflows/migrar-producao.yml`,
 que roda `npm run db:migrar` (host direto, login dono) e `npm run db:verificar`
 (login da app), enquanto a Vercel publica o mesmo commit. O login dono das
 tabelas fica só no ambiente `producao` do GitHub e nunca vai para a Vercel.
 
-**Migração passa primeiro pelo preview.** O ambiente de teste
-(`obramed-preview.vercel.app`, branch `preview`) tem um banco próprio no Neon,
-com o mesmo login sem BYPASSRLS. PR com migração só entra na `main` depois do
-ensaio (`.github/workflows/preview.yml`, status `ensaio-preview` verde) e do ok
-do QA. Detalhes em [docs/deploy.md](docs/deploy.md), passo 7.
+**Migrations run on the preview first.** The test environment
+(`obramed-preview.vercel.app`, branch `preview`) has its own Neon database, with
+the same non-BYPASSRLS login. Every PR lands on `preview` first, and
+`.github/workflows/preview.yml` runs its migrations on the test database. A
+migration reaches production only in a release that the QA tested and Héber
+approved. Details in [docs/deploy.md](docs/deploy.md), step 7.
 
 **Toda migração precisa funcionar com o código anterior (expandir antes de
 contrair).** A migração roda junto com a troca de versão, então por um instante
@@ -176,21 +177,30 @@ empresa no adaptador vira a única proteção. Detalhes em
 4. O **arquiteto** revisa todo PR, com foco em segurança, banco, isolamento
    entre empresas e risco de perda de dados. Ele aponta o problema e devolve
    para quem abriu o PR; não escreve a feature.
-5. O **merge é automático** quando a CI do PR fica verde (decisão do Héber em
-   16/12/2026, para acelerar o começo). O workflow
-   `.github/workflows/merge-automatico.yml` faz o squash na main e apaga a
-   branch. A Vercel constrói a versão, o workflow de migração aplica as
-   migrações e só então a versão vai ao ar.
-6. **Partes sensíveis esperam o Héber.** PR que mexe em migração
-   (`db/migracoes/`), login e sessões (`src/auth/`), isolamento entre empresas
-   (`src/infra/`, `tests/integracao/`, `tests/contrato/`), scripts de banco,
-   CI (`.github/`), regras dos agentes (`CLAUDE.md`, `.claude/`), dependências
-   (`package.json`, lockfile), `next.config` ou `src/lib/env.ts` ganha o
-   rótulo `precisa-heber` e só entra com o merge dele. O mesmo rótulo, posto à
-   mão, segura qualquer PR. Deploy em produção com dados reais e qualquer uso
-   de dados reais são decisões só dele.
-7. **CI vermelha vira issue.** Quando a CI de um PR, a CI da main, a migração
-   de produção ou o preview falha, o workflow `aviso-ci.yml` abre uma issue com o rótulo
+5. **Release flow (Héber's decision on 22/12/2026, #149).**
+   - Branch from `preview` and open the PR against `preview`. When its CI is
+     green, `.github/workflows/merge-automatico.yml` squash-merges it with no
+     approval, deletes the branch and runs the migrations on the test
+     database. Vercel publishes `obramed-preview.vercel.app`.
+   - The QA tests the preview. When Héber approves, a **release PR**
+     `preview` -> `main` titled `Release vX.Y.Z` (SemVer) is opened. Only
+     Héber merges it, with a merge commit. `.github/workflows/release.yml`
+     then creates the tag and the GitHub Release, the production migration
+     runs and Vercel publishes `main`.
+   - **Hotfix:** branch `hotfix/<number>-<name>` from `main`, PR to `main`
+     titled `Release vX.Y.Z`, merged by Héber. Then a back-merge PR `main` ->
+     `preview` (auto-merged with a merge commit).
+   - The auto-merge never merges into `main`.
+6. **CI and agent rules wait for Héber.** A PR that touches CI (`.github/`)
+   or the agents' rules (`CLAUDE.md`, `.claude/`) gets the `precisa-heber`
+   label and lands only with his merge. The same label, set by hand, holds any
+   PR. Migrations, login, isolation, scripts, dependencies, `next.config` and
+   `src/lib/env.ts` go to `preview` on their own, but still get the
+   architect's review, and reach production only in a release Héber merges.
+   Production deploys with real data and any use of real data are his
+   decisions only.
+7. **CI vermelha vira issue.** Quando a CI de um PR, a CI da main ou da
+   preview, a migração de produção ou o preview falha, o workflow `aviso-ci.yml` abre uma issue com o rótulo
    `ci-falhou` (ou comenta na que já existe) e a fecha quando voltar a passar.
    Erro do código do PR é de quem abriu o PR; erro da CI, do merge automático
    ou da migração é do arquiteto.
@@ -200,8 +210,8 @@ repositório ou recebe chaves de produção.
 
 **Limite do merge automático:** o repositório é privado no plano grátis do
 GitHub, que não tem proteção de branch nem o merge automático nativo. Por isso
-o merge é feito pelo workflow, e um push direto na main não é bloqueado:
-agentes sempre abrem PR. A revisão do arquiteto pode chegar depois do merge num
+o merge é feito pelo workflow, e um push direto na main ou na preview não é
+bloqueado: agentes sempre abrem PR. A revisão do arquiteto pode chegar depois do merge num
 PR não sensível; problema encontrado assim vira um PR de correção na hora.
 
 Os papéis completos estão em [.claude/agents/](.claude/agents/). O agente de

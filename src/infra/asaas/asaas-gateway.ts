@@ -8,6 +8,7 @@ import {
   type SituacaoDaCobrancaNoGateway,
 } from '@/domain/billing';
 import type { CicloDoPro, FormaDePagamento } from '@/domain/entities';
+import { billing } from '@/i18n/pt-BR/billing';
 import { IMAGEM_DO_ITEM_BASE64 } from './item-image';
 
 /**
@@ -159,8 +160,9 @@ export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): Gatewa
         },
         items: [
           {
-            name: 'OBRAMED Pro',
-            description: pedido.ciclo === 'anual' ? 'Plano Pro, por ano' : 'Plano Pro, por mês',
+            name: billing.checkoutItem.name,
+            description:
+              pedido.ciclo === 'anual' ? billing.checkoutItem.yearly : billing.checkoutItem.monthly,
             imageBase64: IMAGEM_DO_ITEM_BASE64,
             quantity: 1,
             value: pedido.valorEmCentavos / 100,

@@ -107,4 +107,11 @@ export const billing = {
       megabytes: (mb: number) => `${mb} MB`,
     },
   },
+
+  /** The item the Asaas checkout shows on the payment page and on the invoice. */
+  checkoutItem: {
+    name: 'OBRAMED Pro',
+    yearly: 'Plano Pro, por ano',
+    monthly: 'Plano Pro, por mês',
+  },
 } as const;

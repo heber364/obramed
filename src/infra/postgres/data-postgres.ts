@@ -40,6 +40,16 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
       async markEmailVerified(userId, at) {
         await db.updateTable('usuarios').set({ email_verified_at: at }).where('id', '=', userId).execute();
       },
+      async resetPassword(userId, passwordHash, at) {
+        await db
+          .updateTable('usuarios')
+          .set((eb) => ({
+            senha_hash: passwordHash,
+            email_verified_at: eb.fn.coalesce('email_verified_at', eb.val(at)),
+          }))
+          .where('id', '=', userId)
+          .execute();
+      },
     },
 
     sessions: {
@@ -71,6 +81,9 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
       },
       async remove(idHash) {
         await db.deleteFrom('sessoes').where('id_hash', '=', idHash).execute();
+      },
+      async removeAllOfUser(userId) {
+        await db.deleteFrom('sessoes').where('usuario_id', '=', userId).execute();
       },
     },
 

@@ -55,6 +55,11 @@ export interface UsersRepository {
   findById(id: string): Promise<User | undefined>;
   /** Marks the email as confirmed. */
   markEmailVerified(userId: string, at: Date): Promise<void>;
+  /**
+   * Stores a new password hash (issue 212). Typing the code from the email proves the
+   * person reads it, so the email is marked as confirmed too (keeps an earlier date).
+   */
+  resetPassword(userId: string, passwordHash: string, at: Date): Promise<void>;
 }
 
 export type EmailCodePurpose = 'confirm_email' | 'reset_password';
@@ -91,6 +96,8 @@ export interface SessionsRepository {
   create(session: Session): Promise<void>;
   find(idHash: string): Promise<Session | undefined>;
   remove(idHash: string): Promise<void>;
+  /** Deletes every session of the user (after a password reset). */
+  removeAllOfUser(userId: string): Promise<void>;
 }
 
 export interface LoginAttemptsRepository {

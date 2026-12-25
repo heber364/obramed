@@ -31,6 +31,29 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
+  // Email through Resend (issue 210). Optional: without the key, the in-memory
+  // adapter is used (local and CI). While there is no own domain, Resend only
+  // sends from onboarding@resend.dev to the account owner, so the allow-list
+  // (comma-separated) keeps every other address from being sent. Unset or blank
+  // means no filter. Héber sets the key on Vercel as Sensitive, Preview only.
+  RESEND_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  EMAIL_FROM: z
+    .string()
+    .optional()
+    .transform((v) => v || 'OBRAMED <onboarding@resend.dev>'),
+  EMAIL_ALLOWED_RECIPIENTS: z
+    .string()
+    .optional()
+    .transform((v) => {
+      const list = (v ?? '')
+        .split(',')
+        .map((a) => a.trim())
+        .filter(Boolean);
+      return list.length > 0 ? list : undefined;
+    }),
 });
 
 type Env = z.infer<typeof schema>;

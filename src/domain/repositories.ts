@@ -52,6 +52,39 @@ import type {
 
 export interface UsersRepository {
   findByEmail(email: string): Promise<User | undefined>;
+  findById(id: string): Promise<User | undefined>;
+  /** Marks the email as confirmed. */
+  markEmailVerified(userId: string, at: Date): Promise<void>;
+}
+
+export type EmailCodePurpose = 'confirmar_email' | 'redefinir_senha';
+
+export interface EmailCode {
+  id: string;
+  userId: string;
+  purpose: EmailCodePurpose;
+  /** sha256 of the code plus the row id. The plain code is never stored. */
+  codeHash: string;
+  expiresAt: Date;
+  attempts: number;
+  createdAt: Date;
+}
+
+export type NewEmailCode = Pick<EmailCode, 'id' | 'userId' | 'purpose' | 'codeHash' | 'expiresAt'>;
+
+/** One-time codes sent by email (issue 211; the password reset reuses them). Global, like users. */
+export interface EmailCodesRepository {
+  /**
+   * Cancels the earlier unused codes of the same user and purpose, deletes expired
+   * rows and stores the new code. All together.
+   */
+  issue(code: NewEmailCode, now: Date): Promise<void>;
+  /** The newest code of the user and purpose that is not used and not expired. */
+  findActive(userId: string, purpose: EmailCodePurpose, now: Date): Promise<EmailCode | undefined>;
+  /** Counts one more wrong try on the code and returns how many it has now. */
+  addAttempt(id: string): Promise<number>;
+  /** Marks the code as used. false if it was already used: a code works once. */
+  use(id: string, now: Date): Promise<boolean>;
 }
 
 export interface SessionsRepository {
@@ -317,6 +350,7 @@ export interface Data {
   users: UsersRepository;
   sessions: SessionsRepository;
   loginAttempts: LoginAttemptsRepository;
+  emailCodes: EmailCodesRepository;
   publicReader: PublicReader;
   /** Only for the billing gateway webhook (#79). */
   billing: BillingRepository;

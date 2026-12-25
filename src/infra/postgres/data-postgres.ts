@@ -24,10 +24,21 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
       async findByEmail(email): Promise<User | undefined> {
         const row = await db
           .selectFrom('usuarios')
-          .select(['id', 'email', 'nome', 'senha_hash'])
+          .select(['id', 'email', 'nome', 'senha_hash', 'email_verificado_em'])
           .where('email', '=', email)
           .executeTakeFirst();
-        return row && { id: row.id, email: row.email, name: row.nome, passwordHash: row.senha_hash };
+        return row && toUser(row);
+      },
+      async findById(id): Promise<User | undefined> {
+        const row = await db
+          .selectFrom('usuarios')
+          .select(['id', 'email', 'nome', 'senha_hash', 'email_verificado_em'])
+          .where('id', '=', id)
+          .executeTakeFirst();
+        return row && toUser(row);
+      },
+      async markEmailVerified(userId, at) {
+        await db.updateTable('usuarios').set({ email_verificado_em: at }).where('id', '=', userId).execute();
       },
     },
 
@@ -103,6 +114,72 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
             .executeTakeFirstOrThrow();
           return Number(row.total);
         });
+      },
+    },
+    emailCodes: {
+      async issue(code, now) {
+        await db.transaction().execute(async (trx) => {
+          await trx
+            .updateTable('codigos_de_email')
+            .set({ usado_em: now })
+            .where('usuario_id', '=', code.userId)
+            .where('finalidade', '=', code.purpose)
+            .where('usado_em', 'is', null)
+            .execute();
+          await trx.deleteFrom('codigos_de_email').where('expira_em', '<', now).execute();
+          await trx
+            .insertInto('codigos_de_email')
+            .values({
+              id: code.id,
+              usuario_id: code.userId,
+              finalidade: code.purpose,
+              codigo_hash: code.codeHash,
+              expira_em: code.expiresAt,
+              criado_em: now,
+            })
+            .execute();
+        });
+      },
+      async findActive(userId, purpose, now) {
+        const row = await db
+          .selectFrom('codigos_de_email')
+          .selectAll()
+          .where('usuario_id', '=', userId)
+          .where('finalidade', '=', purpose)
+          .where('usado_em', 'is', null)
+          .where('expira_em', '>', now)
+          .orderBy('criado_em', 'desc')
+          .executeTakeFirst();
+        return (
+          row && {
+            id: row.id,
+            userId: row.usuario_id,
+            purpose: row.finalidade,
+            codeHash: row.codigo_hash,
+            expiresAt: new Date(row.expira_em),
+            attempts: row.tentativas,
+            createdAt: new Date(row.criado_em),
+          }
+        );
+      },
+      async addAttempt(id) {
+        const row = await db
+          .updateTable('codigos_de_email')
+          .set((eb) => ({ tentativas: eb('tentativas', '+', 1) }))
+          .where('id', '=', id)
+          .returning('tentativas')
+          .executeTakeFirst();
+        return row?.tentativas ?? 0;
+      },
+      async use(id, now) {
+        const row = await db
+          .updateTable('codigos_de_email')
+          .set({ usado_em: now })
+          .where('id', '=', id)
+          .where('usado_em', 'is', null)
+          .returning('id')
+          .executeTakeFirst();
+        return row !== undefined;
       },
     },
     publicReader: publicReaderFor(db),
@@ -772,4 +849,20 @@ function toStage(l: StageRow): Stage {
 export async function currentCompanyOutsideTransaction(db: Kysely<ObramedDatabase>): Promise<string | null> {
   const r = await sql<{ empresa: string | null }>`select empresa_atual() as empresa`.execute(db);
   return r.rows[0]?.empresa ?? null;
+}
+
+function toUser(row: {
+  id: string;
+  email: string;
+  nome: string;
+  senha_hash: string;
+  email_verificado_em: Date | null;
+}): User {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.nome,
+    passwordHash: row.senha_hash,
+    emailVerifiedAt: row.email_verificado_em ? new Date(row.email_verificado_em) : null,
+  };
 }

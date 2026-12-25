@@ -4,7 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { data } from '@/infra/data';
+import { emailSender } from '@/infra/email';
+import { env } from '@/lib/env';
 import { auth } from '@/i18n/pt-BR/auth';
+import { sendEmailCode } from './email-code';
 import { clearLoginFailures, canTryLogin, recordLoginFailure } from './rate-limit';
 import { clientIp } from './ip';
 import { verifyPassword, hashPassword, dummyHashForUnknownEmail } from './password';
@@ -47,6 +50,12 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
 
   await clearLoginFailures(repo.loginAttempts, email);
   await createSession(user.id, companyId);
+  // Accounts that existed before the confirmation (or never confirmed) get a code on
+  // the next login. The send result does not matter here: the screen has "Enviar outro código".
+  if (env.EMAIL_VERIFICATION_REQUIRED && !user.emailVerifiedAt) {
+    await sendEmailCode({ data: repo, sender: emailSender(), user, ip });
+    redirect('/confirmar-email');
+  }
   redirect('/obras');
 }
 
@@ -73,6 +82,15 @@ export async function signUp(_previous: FormState, form: FormData): Promise<Form
   if (result === 'email_em_uso') return { error: auth.server.emailInUse };
 
   await createSession(userId, companyId);
+  if (env.EMAIL_VERIFICATION_REQUIRED) {
+    await sendEmailCode({
+      data: data(),
+      sender: emailSender(),
+      user: { id: userId, email },
+      ip: await requestIp(),
+    });
+    redirect('/confirmar-email');
+  }
   redirect('/obras');
 }
 

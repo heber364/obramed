@@ -31,6 +31,13 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
+  // Email confirmation with a 6-digit code (issue 211). Off by default: while there
+  // is no own domain, Resend only delivers to Héber, so requiring it in production
+  // would block every other sign-up. "true" only on the Vercel Preview.
+  EMAIL_VERIFICATION_REQUIRED: z
+    .string()
+    .optional()
+    .transform((v) => v?.trim().toLowerCase() === 'true'),
   // Email through Resend (issue 210). Optional: without the key, the in-memory
   // adapter is used (local and CI). While there is no own domain, Resend only
   // sends from onboarding@resend.dev to the account owner, so the allow-list

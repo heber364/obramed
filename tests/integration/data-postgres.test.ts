@@ -2,6 +2,7 @@ import { afterAll } from 'vitest';
 import { createDb } from '@/infra/postgres/client';
 import { createPostgresData } from '@/infra/postgres/data-postgres';
 import { testDataContract } from '../contract/data.contract';
+import { testEmailCodesContract } from '../contract/email-codes.contract';
 import { changeSubscription } from './test-plan';
 
 // Same contract as the in-memory adapter, now against real Postgres,
@@ -20,3 +21,5 @@ testDataContract(
       pago_ate: a.paidUntil?.toISOString() ?? null,
     }),
 );
+
+testEmailCodesContract('Postgres', () => createPostgresData(db));

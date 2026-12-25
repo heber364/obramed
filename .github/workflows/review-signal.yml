@@ -29,4 +29,6 @@ jobs:
       - name: Hand over to auto-merge.yml
         env:
           PR: ${{ github.event.pull_request.number }}
-        run: echo "Revisor review on PR #$PR recorded; auto-merge.yml decides."
+        # Block scalar: in a plain YAML value, " #" would start a comment.
+        run: |
+          echo "Revisor review on PR #$PR recorded; auto-merge.yml decides."

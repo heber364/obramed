@@ -1,7 +1,8 @@
 name: Merge automático
 
-# Release flow (#149). When the CI of a PR to the preview branch ends green,
-# this workflow merges it (squash), deletes the branch and dispatches
+# Release flow (#149). When a PR to the preview branch has green CI and an
+# "OK TO MERGE" review from the Revisor agent for its head commit, this
+# workflow merges it (squash), deletes the branch and dispatches
 # preview.yml, which runs the new migrations on the test database. Vercel
 # deploys the preview branch to https://obramed-preview.vercel.app.
 #
@@ -12,6 +13,15 @@ name: Merge automático
 # them gets the "needs-human-review" label and Héber merges it. The same label,
 # set by hand, holds any PR. The old name "precisa-heber" still holds a PR too,
 # so nothing slips through while the label is being renamed.
+#
+# Revisor gate: the Revisor agent (another model) reviews every PR. Its review
+# first line is "Revisor (<model>) — commit <sha> — <verdict>". The merge needs
+# the latest such review to be "OK TO MERGE" and to be made on the PR's current
+# head commit (the review's commit_id, set by GitHub). A new commit therefore
+# needs a new review. CI and the review can end in any order: this workflow
+# runs after CI and after review-signal.yml, and the second run merges.
+# The repository is public, so anyone can post a review: only reviews by the
+# accounts in TRUSTED_REVIEWERS count (the agents' GitHub App and Héber).
 #
 # Closing issues: a merge made with GITHUB_TOKEN does not fire GitHub's
 # "Closes #N" automation, so after the merge this workflow closes the open
@@ -25,7 +35,7 @@ name: Merge automático
 # itself: a PR that touches .github/ is sensitive and waits for Héber.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Revisor review]
     types: [completed]
 
 permissions:
@@ -40,7 +50,8 @@ jobs:
     name: Merge do PR com CI verde
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'pull_request' &&
+      (github.event.workflow_run.event == 'pull_request' ||
+       github.event.workflow_run.event == 'pull_request_review') &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -52,11 +63,13 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
-      SHA: ${{ github.event.workflow_run.head_sha }}
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       BASE: preview
       ROTULO: needs-human-review
       ROTULO_ANTIGO: precisa-heber # old name, kept as a safety net (remove later)
+      VERDICT: '— OK TO MERGE'
+      # Logins whose reviews count for the gate, separated by spaces.
+      TRUSTED_REVIEWERS: 'openbotgit[bot] heber364'
       # CI, workflows and repository settings, and the agents' rules.
       PADRAO: '^(\.github/|\.claude/|CLAUDE\.md$)'
     steps:
@@ -77,10 +90,8 @@ jobs:
             echo "PR #$numero is not for $BASE: Héber merges it."
             exit 0
           fi
-          if [ "$(jq -r .head.sha <<<"$pr")" != "$SHA" ]; then
-            echo "PR #$numero got a commit after this CI; the next run decides."
-            exit 0
-          fi
+          # The PR's current head commit is the one that must pass both checks.
+          SHA=$(jq -r .head.sha <<<"$pr")
           if [ "$(jq -r .draft <<<"$pr")" = true ]; then
             echo "PR #$numero is a draft."
             exit 0
@@ -88,6 +99,36 @@ jobs:
           if jq -e --arg r "$ROTULO" --arg a "$ROTULO_ANTIGO" \
             '.labels[] | select(.name == $r or .name == $a)' <<<"$pr" >/dev/null; then
             echo "PR #$numero has the $ROTULO label: Héber merges it."
+            exit 0
+          fi
+
+          # CI: the latest CI run of this exact commit must be green.
+          ci=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" \
+            -f head_sha="$SHA" -f event=pull_request -f per_page=20 \
+            --jq '.workflow_runs | sort_by(.created_at) | last | .conclusion // empty')
+          if [ "$ci" != success ]; then
+            echo "PR #$numero: CI of $SHA is not green yet (${ci:-running}); the next run decides."
+            exit 0
+          fi
+
+          # Revisor: the latest Revisor review by a trusted account must say
+          # OK TO MERGE for this commit.
+          review=$(gh api "repos/$REPO/pulls/$numero/reviews?per_page=100" --paginate --jq '.[]' |
+            jq -s --arg trusted "$TRUSTED_REVIEWERS" '
+              ($trusted | split(" ")) as $t
+              | map(select((.user.login as $l | $t | index($l)) and ((.body // "") | startswith("Revisor ("))))
+              | last // empty
+              | {commit_id, line: (.body | split("\n")[0] | rtrimstr("\r") | rtrimstr(" "))}')
+          if [ -z "$review" ]; then
+            echo "PR #$numero: waiting for the Revisor review."
+            exit 0
+          fi
+          if [ "$(jq -r .commit_id <<<"$review")" != "$SHA" ]; then
+            echo "PR #$numero: the last Revisor review is for an older commit; waiting for a new one."
+            exit 0
+          fi
+          if ! jq -e --arg v "$VERDICT" '.line | endswith($v)' <<<"$review" >/dev/null; then
+            echo "PR #$numero: the Revisor did not say OK TO MERGE; the author fixes it first."
             exit 0
           fi
 

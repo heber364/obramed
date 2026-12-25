@@ -6,7 +6,7 @@ import type { Data } from '@/domain/repositories';
 
 const state = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
-  dados: undefined as unknown as Data,
+  data: undefined as unknown as Data,
   sender: undefined as unknown as { send: (m: never) => Promise<void>; sent: { text: string; to: string }[] },
   flag: true,
   pending: [] as Promise<unknown>[],
@@ -37,7 +37,7 @@ vi.mock('next/navigation', () => ({
     throw new Redirected(destination);
   },
 }));
-vi.mock('@/infra/data', () => ({ data: () => state.dados }));
+vi.mock('@/infra/data', () => ({ data: () => state.data }));
 vi.mock('@/lib/env', () => ({
   env: {
     get EMAIL_VERIFICATION_REQUIRED() {
@@ -84,11 +84,11 @@ describe('password reset flow (issue 212)', () => {
     state.cookies.clear();
     state.flag = true;
     state.pending = [];
-    state.dados = createMemoryData();
+    state.data = createMemoryData();
     state.sender = createMemoryEmailSender() as unknown as typeof state.sender;
     userId = crypto.randomUUID();
     companyId = crypto.randomUUID();
-    await state.dados.createAccount({
+    await state.data.createAccount({
       userId,
       companyId,
       email: 'ana@exemplo.invalid',
@@ -117,7 +117,7 @@ describe('password reset flow (issue 212)', () => {
 
   it('the new password is saved, old sessions end, a new one starts and a notice is sent', async () => {
     const oldHash = 'sessao-antiga';
-    await state.dados.sessions.create({
+    await state.data.sessions.create({
       idHash: oldHash,
       userId,
       companyId,
@@ -128,15 +128,15 @@ describe('password reset flow (issue 212)', () => {
 
     expect(
       await destinationOf(
-        saveNewPassword({}, form({ codigo: code, senha: NEW_PASSWORD, confirmacao: NEW_PASSWORD })),
+        saveNewPassword({}, form({ code: code, password: NEW_PASSWORD, confirmation: NEW_PASSWORD })),
       ),
     ).toBe('/obras');
     await Promise.all(state.pending.splice(0));
 
-    expect(await state.dados.sessions.find(oldHash)).toBeUndefined();
+    expect(await state.data.sessions.find(oldHash)).toBeUndefined();
     expect((await currentSession())?.userId).toBe(userId);
     expect(state.sender.sent.at(-1)!.text).toContain('alterada');
-    expect((await state.dados.users.findById(userId))!.emailVerifiedAt).not.toBeNull();
+    expect((await state.data.users.findById(userId))!.emailVerifiedAt).not.toBeNull();
 
     // The new password logs in; the old one does not.
     state.cookies.clear();
@@ -150,7 +150,7 @@ describe('password reset flow (issue 212)', () => {
   it('a wrong code and an unknown email show the same message', async () => {
     await ask('ana@exemplo.invalid');
     const wrong = codeSent() === '000000' ? '000001' : '000000';
-    const fields = { codigo: wrong, senha: NEW_PASSWORD, confirmacao: NEW_PASSWORD };
+    const fields = { code: wrong, password: NEW_PASSWORD, confirmation: NEW_PASSWORD };
     const known = await saveNewPassword({}, form(fields));
 
     state.cookies.clear();
@@ -163,12 +163,12 @@ describe('password reset flow (issue 212)', () => {
   it('refuses a code that is not 6 digits, a short password and two different passwords', async () => {
     await ask('ana@exemplo.invalid');
     const code = codeSent();
-    const base = { codigo: code, senha: NEW_PASSWORD, confirmacao: NEW_PASSWORD };
-    expect((await saveNewPassword({}, form({ ...base, codigo: '12ab' }))).error).toContain('6 números');
+    const base = { code: code, password: NEW_PASSWORD, confirmation: NEW_PASSWORD };
+    expect((await saveNewPassword({}, form({ ...base, code: '12ab' }))).error).toContain('6 números');
     expect(
-      (await saveNewPassword({}, form({ ...base, senha: 'curta', confirmacao: 'curta' }))).error,
+      (await saveNewPassword({}, form({ ...base, password: 'curta', confirmation: 'curta' }))).error,
     ).toContain('10 caracteres');
-    expect((await saveNewPassword({}, form({ ...base, confirmacao: 'outra-senha-longa' }))).error).toContain(
+    expect((await saveNewPassword({}, form({ ...base, confirmation: 'outra-senha-longa' }))).error).toContain(
       'iguais',
     );
     // The code was not spent by those mistakes.
@@ -178,7 +178,7 @@ describe('password reset flow (issue 212)', () => {
   it('without the cookie from step 1, step 2 goes back to step 1', async () => {
     expect(
       await destinationOf(
-        saveNewPassword({}, form({ codigo: '123456', senha: NEW_PASSWORD, confirmacao: NEW_PASSWORD })),
+        saveNewPassword({}, form({ code: '123456', password: NEW_PASSWORD, confirmation: NEW_PASSWORD })),
       ),
     ).toBe('/esqueci-a-senha');
   });

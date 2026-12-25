@@ -57,7 +57,15 @@ export async function requestPasswordReset(options: {
 
   const user = await data.users.findByEmail(email);
   if (!user) return 'ignored';
-  const result = await sendEmailCode({ data, sender, user, ip, purpose: 'reset_password', now });
+  const result = await sendEmailCode({
+    data,
+    sender,
+    user,
+    ip,
+    purpose: 'reset_password',
+    now,
+    skipHourlyLimit: true,
+  });
   return result === 'sent' ? 'sent' : 'ignored';
 }
 

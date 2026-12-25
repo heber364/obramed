@@ -8,6 +8,9 @@ import { AskForCodeForm } from './ask-for-code-form';
 
 const T = passwordReset.request;
 
+// Reads the flag at request time, never at build time (no DATABASE_URL in the build).
+export const dynamic = 'force-dynamic';
+
 // Step 1 of the password reset (issue 212): the email. Only behind the same flag as the
 // email confirmation (issue 211).
 export default function ForgotPasswordPage() {

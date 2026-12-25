@@ -24,6 +24,7 @@ const MIGRATED = [
   'src/app/plans',
   'src/app/d/[token]',
   'src/app/entrar',
+  'src/app/esqueci-a-senha',
   'src/app/cadastro',
   'src/app/sign-in-form.tsx',
   'src/app/sign-up-form.tsx',

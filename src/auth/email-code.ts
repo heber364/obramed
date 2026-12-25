@@ -40,6 +40,8 @@ export interface SendOptions {
   purpose?: EmailCodePurpose;
   now?: Date;
   random?: (max: number) => number;
+  /** The caller already applies its own limits (the password reset does); keeps only the 60 s wait. */
+  skipHourlyLimit?: boolean;
 }
 
 /**
@@ -54,12 +56,14 @@ export async function sendEmailCode(options: SendOptions): Promise<SendResult> {
   const last = await data.emailCodes.findActive(user.id, purpose, now);
   if (last && now.getTime() - last.createdAt.getTime() < RESEND_COOLDOWN_MS) return 'wait';
 
-  const since = new Date(now.getTime() - HOUR_MS);
-  const [byUser, byIp] = await Promise.all([
-    data.loginAttempts.recordAndCount(`code-user:${user.id}`, since),
-    data.loginAttempts.recordAndCount(`code-ip:${ip}`, since),
-  ]);
-  if (byUser > MAX_CODES_PER_HOUR || byIp > MAX_CODES_PER_HOUR) return 'too_many';
+  if (!options.skipHourlyLimit) {
+    const since = new Date(now.getTime() - HOUR_MS);
+    const [byUser, byIp] = await Promise.all([
+      data.loginAttempts.recordAndCount(`code-user:${user.id}`, since),
+      data.loginAttempts.recordAndCount(`code-ip:${ip}`, since),
+    ]);
+    if (byUser > MAX_CODES_PER_HOUR || byIp > MAX_CODES_PER_HOUR) return 'too_many';
+  }
 
   const id = randomUUID();
   const code = generateCode(options.random);

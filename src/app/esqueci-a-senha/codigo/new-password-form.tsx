@@ -36,8 +36,8 @@ export function NewPasswordForm({
         </div>
       )}
       <TextField
-        id={`${id}-codigo`}
-        name="codigo"
+        id={`${id}-code`}
+        name="code"
         label={T.codeLabel}
         help={T.codeHelp}
         value={code}
@@ -48,8 +48,8 @@ export function NewPasswordForm({
         readOnly={sending}
       />
       <PasswordField
-        id={`${id}-senha`}
-        name="senha"
+        id={`${id}-password`}
+        name="password"
         label={T.passwordLabel}
         help={T.passwordHelp}
         autoComplete="new-password"
@@ -59,8 +59,8 @@ export function NewPasswordForm({
         readOnly={sending}
       />
       <PasswordField
-        id={`${id}-confirmacao`}
-        name="confirmacao"
+        id={`${id}-confirmation`}
+        name="confirmation"
         label={T.confirmLabel}
         autoComplete="new-password"
         maxLength={128}
@@ -68,7 +68,7 @@ export function NewPasswordForm({
         onChange={setConfirmation}
         readOnly={sending}
       />
-      <SubmitButton text={T.submit} sendingText={T.submitting} sending={sending} />
+      <SubmitButton text={T.submit} sendingText={T.submitting} sending={sending} disabled={sending} />
     </form>
   );
 }

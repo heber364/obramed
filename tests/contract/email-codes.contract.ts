@@ -216,6 +216,25 @@ export function testEmailCodesContract(name: string, create: () => Data): void {
         expect(sender.sent).toHaveLength(1);
       });
 
+      it('skipHourlyLimit keeps the 60 s wait but not the hourly count', async () => {
+        const { d, sender, user, ip } = await setup();
+        let now = new Date();
+        for (let i = 0; i < MAX_CODES_PER_HOUR + 2; i++) {
+          expect(await sendEmailCode({ data: d, sender, user, ip, now, skipHourlyLimit: true })).toBe('sent');
+          expect(
+            await sendEmailCode({
+              data: d,
+              sender,
+              user,
+              ip,
+              now: new Date(now.getTime() + 1000),
+              skipHourlyLimit: true,
+            }),
+          ).toBe('wait');
+          now = new Date(now.getTime() + RESEND_COOLDOWN_MS + 1000);
+        }
+      });
+
       it('refuses the 6th code in an hour for the same user', async () => {
         const { d, sender, user, ip } = await setup();
         let now = new Date();

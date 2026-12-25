@@ -9,6 +9,9 @@ import { NewPasswordForm } from './new-password-form';
 
 const T = passwordReset.code;
 
+// Reads the flag at request time, never at build time (no DATABASE_URL in the build).
+export const dynamic = 'force-dynamic';
+
 // Step 2 of the password reset (issue 212): code + new password. The email comes from a
 // short cookie set in step 1, never from the URL. The text is the same for any email.
 export default async function NewPasswordPage() {

@@ -39,7 +39,7 @@ export function AskForCodeForm({
         onChange={setEmail}
         readOnly={sending}
       />
-      <SubmitButton text={T.submit} sendingText={T.submitting} sending={sending} />
+      <SubmitButton text={T.submit} sendingText={T.submitting} sending={sending} disabled={sending} />
     </form>
   );
 }

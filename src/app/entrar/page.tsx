@@ -6,6 +6,9 @@ import { auth } from '@/i18n/pt-BR/auth';
 
 const T = auth.signIn;
 
+// Reads the flag at request time, never at build time (no DATABASE_URL in the build).
+export const dynamic = 'force-dynamic';
+
 // Login with the OBRAMED brand (issue 67, "Site sign" direction).
 export default function SignInPage() {
   return (

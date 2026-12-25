@@ -53,11 +53,11 @@ export async function saveNewPassword(_previous: ResetState, form: FormData): Pr
   const email = await readResetEmail();
   if (!email) redirect('/esqueci-a-senha');
 
-  const code = codeSchema.safeParse(String(form.get('codigo') ?? '').trim());
+  const code = codeSchema.safeParse(String(form.get('code') ?? '').trim());
   if (!code.success) return { error: T.invalidCode };
-  const password = passwordSchema.safeParse(form.get('senha'));
+  const password = passwordSchema.safeParse(form.get('password'));
   if (!password.success) return { error: password.error.issues[0]?.message ?? T.badCode };
-  if (form.get('confirmacao') !== password.data) return { error: T.mismatch };
+  if (form.get('confirmation') !== password.data) return { error: T.mismatch };
 
   const repo = data();
   const result = await resetPassword({

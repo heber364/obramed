@@ -42,6 +42,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/infra/data', () => ({ data: () => state.dados }));
+// Email confirmation (issue 211) is off here: this file is about the session only.
+vi.mock('@/lib/env', () => ({ env: { EMAIL_VERIFICATION_REQUIRED: false } }));
+vi.mock('@/infra/email', () => ({ emailSender: () => ({ send: async () => {} }) }));
 
 const { signIn, signOut } = await import('@/auth/actions');
 const { SESSION_COOKIE, createSession, currentSession } = await import('@/auth/session');

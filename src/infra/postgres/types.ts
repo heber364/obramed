@@ -8,6 +8,7 @@ export interface UsersTable {
   email: string;
   nome: string;
   senha_hash: string;
+  email_verified_at: Date | null;
   criado_em: Generated<Date>;
 }
 
@@ -23,6 +24,17 @@ export interface LoginAttemptsTable {
   id: Generated<string>;
   chave: string;
   criado_em: Generated<Date>;
+}
+
+export interface EmailCodesTable {
+  id: string;
+  user_id: string;
+  purpose: 'confirm_email' | 'reset_password';
+  code_hash: string;
+  expires_at: Date;
+  attempts: Generated<number>;
+  used_at: Date | null;
+  created_at: Generated<Date>;
 }
 
 export interface CompaniesTable {
@@ -214,6 +226,7 @@ export interface ObramedDatabase {
   usuarios: UsersTable;
   sessoes: SessionsTable;
   tentativas_login: LoginAttemptsTable;
+  email_codes: EmailCodesTable;
   empresas: CompaniesTable;
   membros: MembersTable;
   obras: ProjectsTable;

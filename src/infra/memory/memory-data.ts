@@ -38,6 +38,7 @@ import type {
   Data,
   DiaryRepository,
   CrewRepository,
+  EmailCode,
   StagesRepository,
 } from '@/domain/repositories';
 
@@ -56,6 +57,7 @@ export interface MemoryData extends Data {
 export function createMemoryData(): MemoryData {
   const users = new Map<string, User>();
   const sessions = new Map<string, Session>();
+  const emailCodes: (EmailCode & { usedAt: Date | null })[] = [];
   const attempts: { key: string; at: Date }[] = [];
   const members: { companyId: string; userId: string; role: Role; at: number }[] = [];
   const companies = new Map<string, string>();
@@ -143,7 +145,54 @@ export function createMemoryData(): MemoryData {
     },
     users: {
       async findByEmail(email) {
-        return [...users.values()].find((u) => u.email === email);
+        const user = [...users.values()].find((u) => u.email === email);
+        return user && { ...user };
+      },
+      async findById(id) {
+        const user = users.get(id);
+        return user && { ...user };
+      },
+      async markEmailVerified(userId, at) {
+        const user = users.get(userId);
+        if (user) user.emailVerifiedAt = at;
+      },
+    },
+    emailCodes: {
+      async issue(code, now) {
+        for (const c of emailCodes) {
+          if (c.userId === code.userId && c.purpose === code.purpose && !c.usedAt) c.usedAt = now;
+        }
+        for (let i = emailCodes.length - 1; i >= 0; i--) {
+          if (emailCodes[i]!.expiresAt < now) emailCodes.splice(i, 1);
+        }
+        emailCodes.push({ ...code, attempts: 0, createdAt: now, usedAt: null });
+      },
+      async findActive(userId, purpose, now) {
+        const found = emailCodes
+          .filter((c) => c.userId === userId && c.purpose === purpose && !c.usedAt && c.expiresAt > now)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+        if (!found) return undefined;
+        return {
+          id: found.id,
+          userId: found.userId,
+          purpose: found.purpose,
+          codeHash: found.codeHash,
+          expiresAt: found.expiresAt,
+          attempts: found.attempts,
+          createdAt: found.createdAt,
+        };
+      },
+      async addAttempt(id, max) {
+        const c = emailCodes.find((x) => x.id === id);
+        if (!c || c.attempts >= max) return max;
+        c.attempts += 1;
+        return c.attempts;
+      },
+      async use(id, now) {
+        const c = emailCodes.find((x) => x.id === id);
+        if (!c || c.usedAt) return false;
+        c.usedAt = now;
+        return true;
       },
     },
     sessions: {
@@ -256,7 +305,13 @@ export function createMemoryData(): MemoryData {
     },
     async createAccount(c) {
       if ([...users.values()].some((u) => u.email === c.email)) return 'email_em_uso';
-      users.set(c.userId, { id: c.userId, email: c.email, name: c.name, passwordHash: c.passwordHash });
+      users.set(c.userId, {
+        id: c.userId,
+        email: c.email,
+        name: c.name,
+        passwordHash: c.passwordHash,
+        emailVerifiedAt: null,
+      });
       companies.set(c.companyId, c.companyName);
       subscriptions.set(c.companyId, { plan: 'free', status: null, trialEndsAt: null, paidUntil: null });
       members.push({ companyId: c.companyId, userId: c.userId, role: 'dono', at: clock++ });

@@ -8,6 +8,8 @@ export interface User {
   email: string;
   name: string;
   passwordHash: string;
+  /** null until the person confirms the email with the 6-digit code (issue 211). */
+  emailVerifiedAt: Date | null;
 }
 
 export interface Session {

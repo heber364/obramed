@@ -4,12 +4,25 @@ import { randomUUID } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { data } from '@/infra/data';
+import { emailSender } from '@/infra/email';
+import { env } from '@/lib/env';
 import { auth } from '@/i18n/pt-BR/auth';
+import { sendEmailCode } from './email-code';
 import { clearLoginFailures, canTryLogin, recordLoginFailure } from './rate-limit';
 import { clientIp } from './ip';
 import { verifyPassword, hashPassword, dummyHashForUnknownEmail } from './password';
 import { createSession, endSession } from './session';
 import { signUpSchema, signInSchema } from './validation';
+
+// The session already exists when the code is sent. If the email provider fails, the
+// person still goes to the code screen, which has "Enviar outro código". No 500.
+async function trySendEmailCode(send: () => Promise<unknown>): Promise<void> {
+  try {
+    await send();
+  } catch {
+    // Nothing is logged here: the guarded sender already logs only type and result.
+  }
+}
 
 export interface FormState {
   error?: string;
@@ -47,6 +60,12 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
 
   await clearLoginFailures(repo.loginAttempts, email);
   await createSession(user.id, companyId);
+  // Accounts that existed before the confirmation (or never confirmed) get a code on
+  // the next login. The send result does not matter here: the screen has "Enviar outro código".
+  if (env.EMAIL_VERIFICATION_REQUIRED && !user.emailVerifiedAt) {
+    await trySendEmailCode(() => sendEmailCode({ data: repo, sender: emailSender(), user, ip }));
+    redirect('/confirmar-email');
+  }
   redirect('/obras');
 }
 
@@ -73,6 +92,13 @@ export async function signUp(_previous: FormState, form: FormData): Promise<Form
   if (result === 'email_em_uso') return { error: auth.server.emailInUse };
 
   await createSession(userId, companyId);
+  if (env.EMAIL_VERIFICATION_REQUIRED) {
+    const ip = await requestIp();
+    await trySendEmailCode(() =>
+      sendEmailCode({ data: data(), sender: emailSender(), user: { id: userId, email }, ip }),
+    );
+    redirect('/confirmar-email');
+  }
   redirect('/obras');
 }
 

@@ -125,10 +125,10 @@ docs: explain the release flow
 
 Current names stay until one PR updates the workflows that read them:
 
-| Label           | Meaning                                            |
-| --------------- | -------------------------------------------------- |
-| `feature`       | new behavior                                       |
-| `bug`           | something broken                                   |
-| `seguranca`     | security risk (future name: `security`)            |
-| `precisa-heber` | Héber merges it (future name: `needs-heber`)       |
-| `ci-falhou`     | red CI, opened by a workflow (future: `ci-failed`) |
+| Label                | Meaning                                              |
+| -------------------- | ---------------------------------------------------- |
+| `feature`            | new behavior                                         |
+| `bug`                | something broken                                     |
+| `seguranca`          | security risk (future name: `security`)              |
+| `needs-human-review` | a person reviews and merges it (was `precisa-heber`) |
+| `ci-falhou`          | red CI, opened by a workflow (future: `ci-failed`)   |

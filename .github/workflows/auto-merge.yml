@@ -9,8 +9,13 @@ name: Merge automático
 # (preview -> main) or a hotfix PR, both merged by Héber (release.yml).
 #
 # Only CI and agent rules wait for Héber (list in PADRAO): a PR that touches
-# them gets the "precisa-heber" label and Héber merges it. The same label, set
-# by hand, holds any PR.
+# them gets the "needs-human-review" label and Héber merges it. The same label,
+# set by hand, holds any PR. The old name "precisa-heber" still holds a PR too,
+# so nothing slips through while the label is being renamed.
+#
+# Closing issues: a merge made with GITHUB_TOKEN does not fire GitHub's
+# "Closes #N" automation, so after the merge this workflow closes the open
+# issues the PR is linked to (closingIssuesReferences) itself.
 #
 # Back-merge after a hotfix: a PR main -> preview is merged with a merge commit
 # (not squash), and the main branch is never deleted.
@@ -42,6 +47,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write # close the issues the PR fixes after the merge
       actions: write # dispatch preview.yml after the merge
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,7 +55,8 @@ jobs:
       SHA: ${{ github.event.workflow_run.head_sha }}
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       BASE: preview
-      ROTULO: precisa-heber
+      ROTULO: needs-human-review
+      ROTULO_ANTIGO: precisa-heber # old name, kept as a safety net (remove later)
       # CI, workflows and repository settings, and the agents' rules.
       PADRAO: '^(\.github/|\.claude/|CLAUDE\.md$)'
     steps:
@@ -78,7 +85,8 @@ jobs:
             echo "PR #$numero is a draft."
             exit 0
           fi
-          if jq -e --arg r "$ROTULO" '.labels[] | select(.name == $r)' <<<"$pr" >/dev/null; then
+          if jq -e --arg r "$ROTULO" --arg a "$ROTULO_ANTIGO" \
+            '.labels[] | select(.name == $r or .name == $a)' <<<"$pr" >/dev/null; then
             echo "PR #$numero has the $ROTULO label: Héber merges it."
             exit 0
           fi
@@ -102,6 +110,27 @@ jobs:
           # sha makes sure exactly the commit that passed CI goes in.
           gh api -X PUT "repos/$REPO/pulls/$numero/merge" -f merge_method="$metodo" -f sha="$SHA"
           echo "PR #$numero merged into $BASE."
+
+          # Merges made with GITHUB_TOKEN do not fire "Closes #N", so close the
+          # linked open issues here. A failure only warns: the merge is done.
+          issues=$(gh api graphql -f owner="${REPO%%/*}" -f name="${REPO#*/}" -F number="$numero" \
+            -f query='query($owner: String!, $name: String!, $number: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) {
+                  closingIssuesReferences(first: 25) { nodes { number state } }
+                }
+              }
+            }' \
+            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[] | select(.state == "OPEN") | .number' ||
+            echo "")
+          for issue in $issues; do
+            if gh api -X PATCH "repos/$REPO/issues/$issue" -f state=closed -f state_reason=completed >/dev/null; then
+              gh api "repos/$REPO/issues/$issue/comments" -f body="Closed by #$numero (merged into \`$BASE\`)." >/dev/null || true
+              echo "Issue #$issue closed."
+            else
+              echo "::warning::Could not close issue #$issue; close it by hand."
+            fi
+          done
 
           case "$BRANCH" in
             main | preview) ;; # long-lived branches are never deleted

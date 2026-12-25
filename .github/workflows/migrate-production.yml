@@ -4,7 +4,7 @@ name: Migrar banco de produção
 #
 # Como dispara:
 # 1. Push na main que muda db/migrations/ (o merge de um PR com migração). Todo
-#    PR com migração ganha o rótulo precisa-heber e é o Héber quem faz o merge,
+#    PR com migração ganha o rótulo needs-human-review e é o Héber quem faz o merge,
 #    com a conta dele, e merge feito por pessoa dispara workflow de push. O
 #    merge automático usa o GITHUB_TOKEN, que não dispara push, mas ele nunca
 #    faz merge de PR com migração. Um teste (tests/unit/migracao-no-merge)

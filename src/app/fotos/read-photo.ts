@@ -1,8 +1,8 @@
 import 'server-only';
 import { requireSession } from '@/auth/require-session';
 import { photoToRead } from '@/domain/rules/photos';
-import { armazenamento } from '@/infra/storage';
-import { dados } from '@/infra/data';
+import { storage } from '@/infra/storage';
+import { data } from '@/infra/data';
 
 // Leitura das fotos pela própria app (#13): a autorização roda em toda
 // leitura, a tela não recebe chave nem endereço do armazenamento, e a CSP
@@ -20,9 +20,9 @@ function naoAchou(): Response {
 export async function lerFoto(id: string, versao: 'foto' | 'miniatura'): Promise<Response> {
   const sessao = await requireSession();
   if (!UUID.test(id)) return naoAchou();
-  const loja = armazenamento();
+  const loja = storage();
   if (!loja) return naoAchou();
-  const arquivo = await dados().forCompany(sessao, (repos) => photoToRead(repos, id));
+  const arquivo = await data().forCompany(sessao, (repos) => photoToRead(repos, id));
   if (!arquivo) return naoAchou();
   const objeto = await loja.read(versao === 'foto' ? arquivo.key : arquivo.thumbnailKey);
   if (!objeto) return naoAchou();

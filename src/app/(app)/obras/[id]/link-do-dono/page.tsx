@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireSession } from '@/auth/require-session';
 import { IconeVoltar } from '@/app/icons';
 import { linkExpired } from '@/domain/rules/owner-link';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { notFound } from 'next/navigation';
 import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
 import { LinkDoDono } from './owner-link';
@@ -12,7 +12,7 @@ export const metadata = { title: T.metaTitle };
 export default async function TelaDoLinkDoDono({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const sessao = await requireSession();
-  const achado = await dados().forCompany(sessao, async (repos) => {
+  const achado = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(id);
     if (!obra || obra.archivedAt) return undefined;
     return { obra, link: await repos.ownerLinks.current(obra.id) };

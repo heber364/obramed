@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { GatewayUnavailable, type GatewayCharge, type ChargePix } from '@/domain/billing';
 import { dateInText, PIX, priceInText } from '@/domain/rules/plan-notices';
 import { canOpenCheckout } from '@/domain/rules/billing';
-import { gatewayDeCobranca } from '@/infra/billing';
+import { billingGateway } from '@/infra/billing';
 import { IconeCadeado } from '@/app/icons';
 import { plans } from '@/i18n/pt-BR/plans';
 import { irParaOPagamento } from '../actions';
@@ -27,7 +27,7 @@ const EM_ABERTO = new Set<GatewayCharge['status']>(['pendente', 'atrasada']);
 export default async function PaginaPagar({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { assinatura, cobranca } = await carregarParaODono();
   let erro = lerErro((await searchParams).erro);
-  const gateway = gatewayDeCobranca();
+  const gateway = billingGateway();
 
   let pix: ChargePix | null = null;
   if (cobranca.pendingChargeId && gateway) {

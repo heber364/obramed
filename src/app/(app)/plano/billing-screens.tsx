@@ -6,7 +6,7 @@ import { requireSession } from '@/auth/require-session';
 import type { Subscription, ProBillingCycle, BillingData, Session } from '@/domain/entities';
 import { canChangePlan } from '@/domain/rules/plans';
 import { CHOICE } from '@/domain/rules/plan-notices';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { IconeErro, IconeVoltar } from '@/app/icons';
 import { plans } from '@/i18n/pt-BR/plans';
 
@@ -24,7 +24,7 @@ export interface SituacaoDaCobranca {
 /** Só o dono chega às telas de pagar e cancelar; os outros voltam a Meu plano. */
 export async function carregarParaODono(): Promise<SituacaoDaCobranca> {
   const sessao = await requireSession();
-  const { papel, assinatura, cobranca } = await dados().forCompany(sessao, async (repos) => ({
+  const { papel, assinatura, cobranca } = await data().forCompany(sessao, async (repos) => ({
     papel: await repos.members.myRole(),
     assinatura: await repos.subscription.forCompany(),
     cobranca: await repos.subscription.billing(),

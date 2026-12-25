@@ -1,8 +1,8 @@
 import 'server-only';
 import { requireSession } from '@/auth/require-session';
 import { readPdfPhotos, buildPdfDiary, resolvePdfPeriod, type PdfPhoto } from '@/domain/rules/diary-pdf';
-import { armazenamento } from '@/infra/storage';
-import { dados } from '@/infra/data';
+import { storage } from '@/infra/storage';
+import { data } from '@/infra/data';
 import { gerarPdfDoDiario, nomeDoArquivo } from '../diary-pdf';
 import { MENSAGENS_DO_PDF, pedidoDoPdfDoDiario } from '../validation';
 
@@ -41,7 +41,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if ('error' in periodo) return texto(ERROS_DO_PERIODO[periodo.error], 400);
   const opcoes = { photos: pedido.data.fotos === '1', names: pedido.data.nomes === '1' };
 
-  const resultado = await dados().forCompany(sessao, (repos) =>
+  const resultado = await data().forCompany(sessao, (repos) =>
     buildPdfDiary(repos, id, periodo, opcoes, new Date()),
   );
   if (resultado.status === 'so_pro') return texto(MENSAGENS_DO_PDF.soPro, 403);
@@ -50,7 +50,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { diary: diario } = resultado;
   let fotos = new Map<string, PdfPhoto>();
   if (diario.totalPhotos > 0) {
-    const loja = armazenamento();
+    const loja = storage();
     // Sem o armazenamento ligado, o PDF sai com o quadro "Foto indisponível".
     if (loja)
       fotos = await readPdfPhotos(

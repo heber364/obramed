@@ -3,41 +3,41 @@ import { del, get, put } from '@vercel/blob';
 import type { FileStorage } from '@/domain/storage';
 
 /**
- * Adaptador da porta ArmazenamentoDeArquivos no Vercel Blob privado (#13).
- * Store privado: nenhum objeto tem link público, e a leitura passa sempre pela
- * rota da app, que confere a sessão e a tabela arquivos.
+ * Adapter for the FileStorage port on private Vercel Blob (#13). Private store:
+ * no object has a public link, and reads always go through the app route, which
+ * checks the session and the arquivos table.
  *
- * As credenciais vêm do ambiente, lidas pelo próprio SDK: BLOB_READ_WRITE_TOKEN,
- * que a Vercel cria ao ligar o store ao projeto, ou VERCEL_OIDC_TOKEN com
- * BLOB_STORE_ID. Nada de token no código.
+ * Credentials come from the environment, read by the SDK itself:
+ * BLOB_READ_WRITE_TOKEN, which Vercel creates when the store is linked to the
+ * project, or VERCEL_OIDC_TOKEN with BLOB_STORE_ID. No token in the code.
  */
-export interface SdkDoBlob {
+export interface BlobSdk {
   put: typeof put;
   get: typeof get;
   del: typeof del;
 }
 
-export function criarArmazenamentoBlob(sdk: SdkDoBlob = { put, get, del }): FileStorage {
+export function createBlobStorage(sdk: BlobSdk = { put, get, del }): FileStorage {
   return {
-    async write(chave, bytes, tipo) {
-      // Sem sufixo aleatório (a chave já é aleatória e é a que a tabela guarda)
-      // e sem sobrescrever: chave repetida dá erro, como a porta pede.
-      await sdk.put(chave, Buffer.from(bytes), {
+    async write(key, bytes, type) {
+      // No random suffix (the key is already random and is the one the table stores)
+      // and no overwriting: a repeated key is an error, as the port requires.
+      await sdk.put(key, Buffer.from(bytes), {
         access: 'private',
         addRandomSuffix: false,
         allowOverwrite: false,
-        contentType: tipo,
+        contentType: type,
       });
     },
 
-    async read(chave) {
-      const achado = await sdk.get(chave, { access: 'private' });
-      if (!achado || achado.statusCode !== 200) return null;
-      return { bytes: achado.stream, size: achado.blob.size };
+    async read(key) {
+      const found = await sdk.get(key, { access: 'private' });
+      if (!found || found.statusCode !== 200) return null;
+      return { bytes: found.stream, size: found.blob.size };
     },
 
-    async delete(chave) {
-      await sdk.del(chave);
+    async delete(key) {
+      await sdk.del(key);
     },
   };
 }

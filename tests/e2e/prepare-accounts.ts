@@ -7,8 +7,8 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { hashPassword } from '@/auth/password';
-import { criarBanco } from '@/infra/postgres/client';
-import { criarDadosPostgres } from '@/infra/postgres/data-postgres';
+import { createDb } from '@/infra/postgres/client';
+import { createPostgresData } from '@/infra/postgres/data-postgres';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { CONTAS, SENHA_DE_TESTE, type ContaDeTeste } from './accounts';
 
@@ -17,8 +17,8 @@ async function main(): Promise<void> {
   if (!url || !/teste/.test(new URL(url).pathname)) {
     throw new Error('DATABASE_URL precisa apontar para um banco de teste (nome com "teste").');
   }
-  const db = criarBanco(url);
-  const dados = criarDadosPostgres(db);
+  const db = createDb(url);
+  const dados = createPostgresData(db);
   const senhaHash = await hashPassword(SENHA_DE_TESTE);
   const hoje = todayInSaoPaulo();
   // Um sufixo por rodada: o mesmo banco pode receber o teste mais de uma vez.

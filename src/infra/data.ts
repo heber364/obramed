@@ -1,17 +1,17 @@
 import 'server-only';
 import type { Data } from '@/domain/repositories';
-import { banco } from './postgres/client';
-import { criarDadosPostgres } from './postgres/data-postgres';
+import { database } from './postgres/client';
+import { createPostgresData } from './postgres/data-postgres';
 
 /**
- * Ponto único onde o app escolhe o adaptador de dados ("composition root").
- * Trocar de banco no futuro é trocar esta linha por outro adaptador que passe
- * nos testes de contrato. Trocar Neon por um Postgres numa VPS nem passa por
- * aqui: é só mudar a DATABASE_URL.
+ * Single place where the app chooses the data adapter ("composition root").
+ * Switching databases later means replacing this line with another adapter that
+ * passes the contract tests. Moving from Neon to Postgres on a VPS does not even
+ * touch this file: just change DATABASE_URL.
  */
-let instancia: Data | undefined;
+let instance: Data | undefined;
 
-export function dados(): Data {
-  instancia ??= criarDadosPostgres(banco());
-  return instancia;
+export function data(): Data {
+  instance ??= createPostgresData(database());
+  return instance;
 }

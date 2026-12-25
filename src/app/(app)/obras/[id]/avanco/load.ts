@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
 import type { Stage, ProgressChange, Project } from '@/domain/entities';
 import { projectPercent, percentAtStartOfDay, dayVariation } from '@/domain/rules/stages';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { startOfDayInSaoPaulo } from '@/lib/dates';
 import { planoDaTela, type PlanoDaTela } from '@/app/plans/load';
 
@@ -38,7 +38,7 @@ export async function carregarAvanco(
   atualizadaId: string | undefined,
 ): Promise<TelaDoAvanco> {
   const sessao = await requireSession();
-  const tela = await dados().forCompany(sessao, async (repos) => {
+  const tela = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(obraId);
     if (!obra || obra.archivedAt) return undefined;
     const etapas = await repos.stages.list(obra.id);
@@ -75,7 +75,7 @@ export interface TelaDoHistorico {
 /** A etapa ativa da obra ativa e o histórico dela, do mais novo para o mais antigo. */
 export async function carregarHistorico(obraId: string, etapaId: string): Promise<TelaDoHistorico> {
   const sessao = await requireSession();
-  const tela = await dados().forCompany(sessao, async (repos) => {
+  const tela = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(obraId);
     if (!obra || obra.archivedAt) return undefined;
     const etapa = await repos.stages.find(etapaId);

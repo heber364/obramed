@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createProjectWithinLimit, companyPlan, canCreateProject } from '@/domain/rules/projects';
 import { ACTIVE_PROJECTS_ON_FREE } from '@/domain/rules/plans';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 const DIA = 24 * 60 * 60 * 1000;
 
 async function empresaDeTeste() {
-  const d = criarDadosEmMemoria();
+  const d = createMemoryData();
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -54,7 +54,7 @@ describe('regras de obras', () => {
 
   it('no Pro cria a 4ª obra', async () => {
     const { d, ctx, companyId } = await empresaDeTeste();
-    d.mudarAssinatura(companyId, {
+    d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'ativa',
       trialEndsAt: null,
@@ -68,7 +68,7 @@ describe('regras de obras', () => {
 
   it('quando o Pro acaba, as obras além da 3ª ficam só para consulta', async () => {
     const { d, ctx, companyId } = await empresaDeTeste();
-    d.mudarAssinatura(companyId, {
+    d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'ativa',
       trialEndsAt: null,
@@ -86,7 +86,7 @@ describe('regras de obras', () => {
       trialUsed: false,
     });
 
-    d.mudarAssinatura(companyId, {
+    d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'cancelada',
       trialEndsAt: null,
@@ -103,7 +103,7 @@ describe('regras de obras', () => {
   it('marca o teste como usado quando a empresa já teve o teste do Pro', async () => {
     const { d, ctx, companyId } = await empresaDeTeste();
     expect((await d.forCompany(ctx, (r) => companyPlan(r))).trialUsed).toBe(false);
-    d.mudarAssinatura(companyId, {
+    d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'cancelada',
       trialEndsAt: new Date(Date.now() - 20 * DIA),

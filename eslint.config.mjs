@@ -8,18 +8,18 @@ export default defineConfig([
   {
     // Arquitetura por interfaces: o app (src/app, src/auth, src/domain) não
     // conhece o banco. Ele usa as portas de src/domain e pega a implementação
-    // em @/infra/dados. Só src/infra, scripts/ e tests/ falam com o banco.
+    // em @/infra/data. Só src/infra, scripts/ e tests/ falam com o banco.
     rules: {
       'no-restricted-imports': [
         'error',
         {
           paths: [
-            { name: 'pg', message: 'Acesso ao banco só em src/infra. Use dados() de @/infra/dados.' },
-            { name: 'kysely', message: 'Acesso ao banco só em src/infra. Use dados() de @/infra/dados.' },
+            { name: 'pg', message: 'Acesso ao banco só em src/infra. Use data() de @/infra/data.' },
+            { name: 'kysely', message: 'Acesso ao banco só em src/infra. Use data() de @/infra/data.' },
             {
               name: '@vercel/blob',
               message:
-                'Fotos só pela porta de @/domain/armazenamento. Use armazenamento() de @/infra/armazenamento.',
+                'Fotos só pela porta de @/domain/storage. Use storage() de @/infra/storage.',
             },
           ],
           patterns: [
@@ -35,7 +35,7 @@ export default defineConfig([
                 '**/infra/asaas/*',
               ],
               message:
-                'Dependa das interfaces de @/domain e de dados() em @/infra/dados, não de um adaptador.',
+                'Dependa das interfaces de @/domain e de data() em @/infra/data, não de um adaptador.',
             },
           ],
         },

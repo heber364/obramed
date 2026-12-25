@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { clientIp } from '@/auth/ip';
 import { LINK_HEADERS, visitWithinLimit, type Visit } from '@/domain/rules/owner-link';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 
 // Per-IP limit for the owner page (issue 15). Runs before any response on
 // /d/*, including invalid links and preview images, so that anyone testing
@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (pathname === WAIT_PATH) return NextResponse.next();
   const visit: Visit = /^\/d\/[^/]+\/foto\//.test(pathname) ? 'foto' : 'pagina';
   const withinLimit = await visitWithinLimit(
-    dados().loginAttempts,
+    data().loginAttempts,
     clientIp(request.headers),
     new Date(),
     visit,

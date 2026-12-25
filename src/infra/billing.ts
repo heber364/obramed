@@ -1,19 +1,19 @@
 import 'server-only';
 import type { BillingGateway } from '@/domain/billing';
 import { env } from '@/lib/env';
-import { criarGatewayAsaas } from './asaas/asaas-gateway';
+import { createAsaasGateway } from './asaas/asaas-gateway';
 
 /**
- * Ponto único onde o app escolhe o gateway de cobrança (#79). Hoje o Asaas
- * sandbox, quando ASAAS_API_KEY existe. Sem a chave, devolve undefined e as
- * telas dizem que a assinatura ainda não está ligada. Uma chave de produção do
- * Asaas (prefixo $aact_prod_) também desliga: por enquanto, só sandbox.
+ * Single place where the app chooses the billing gateway (#79). Today that is the
+ * Asaas sandbox, when ASAAS_API_KEY exists. Without the key it returns undefined
+ * and the screens say the subscription is not enabled yet. An Asaas production
+ * key (prefix $aact_prod_) also turns it off: sandbox only for now.
  */
-let instancia: BillingGateway | undefined;
+let instance: BillingGateway | undefined;
 
-export function gatewayDeCobranca(): BillingGateway | undefined {
-  const chave = env.ASAAS_API_KEY;
-  if (!chave || chave.startsWith('$aact_prod_')) return undefined;
-  instancia ??= criarGatewayAsaas(chave);
-  return instancia;
+export function billingGateway(): BillingGateway | undefined {
+  const key = env.ASAAS_API_KEY;
+  if (!key || key.startsWith('$aact_prod_')) return undefined;
+  instance ??= createAsaasGateway(key);
+  return instance;
 }

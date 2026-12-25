@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { pedidoDoRelatorio } from '@/app/(app)/obras/[id]/relatorio/validation';
 import type { NewEntry } from '@/domain/entities';
 import { projectReport } from '@/domain/rules/report';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 const HOJE = '2026-12-16';
 const AGORA = new Date('2026-12-16T15:00:00Z');
 
-async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>, nome: string) {
+async function criarEmpresa(d: ReturnType<typeof createMemoryData>, nome: string) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -23,7 +23,7 @@ async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>, nome: str
 }
 
 async function cenario() {
-  const d = criarDadosEmMemoria();
+  const d = createMemoryData();
   const a = await criarEmpresa(d, 'Empresa A');
   const obra = await d.forCompany(a, (r) =>
     r.projects.create({ name: 'Casa Teste', startDate: '2026-11-02' }),

@@ -1,6 +1,6 @@
-import { criarDadosEmMemoria, type DadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData, type MemoryData } from '@/infra/memory/memory-data';
 import { testarContratoDeDados } from '../contract/data.contract';
 
-testarContratoDeDados('em memória', criarDadosEmMemoria, async (d, companyId, a) =>
-  (d as DadosEmMemoria).mudarAssinatura(companyId, a),
+testarContratoDeDados('em memória', createMemoryData, async (d, companyId, a) =>
+  (d as MemoryData).changeSubscription(companyId, a),
 );

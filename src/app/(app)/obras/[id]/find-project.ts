@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
 import type { Stage, Project } from '@/domain/entities';
 import { summarizeTotals, type Summary } from '@/domain/rules/entries';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { obraEstaSoConsulta } from '@/app/plans/read-only';
 
 /**
@@ -13,7 +13,7 @@ import { obraEstaSoConsulta } from '@/app/plans/read-only';
  */
 export async function buscarObraAtiva(id: string): Promise<Project> {
   const sessao = await requireSession();
-  const obra = await dados().forCompany(sessao, (repos) => repos.projects.find(id));
+  const obra = await data().forCompany(sessao, (repos) => repos.projects.find(id));
   if (!obra || obra.archivedAt) notFound();
   return obra;
 }
@@ -26,7 +26,7 @@ export async function buscarObraAtivaComResumo(
   id: string,
 ): Promise<{ obra: Project; resumo: Summary; etapas: Stage[]; fotos: number }> {
   const sessao = await requireSession();
-  const achado = await dados().forCompany(sessao, async (repos) => {
+  const achado = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(id);
     if (!obra || obra.archivedAt) return undefined;
     const totais = await repos.entries.totalsByCategory({ projectId: obra.id });
@@ -48,7 +48,7 @@ export async function carregarBarraDaObra(
   id: string,
 ): Promise<{ obraId: string; soConsulta: boolean } | null> {
   const sessao = await requireSession();
-  const obra = await dados().forCompany(sessao, (repos) => repos.projects.find(id));
+  const obra = await data().forCompany(sessao, (repos) => repos.projects.find(id));
   if (!obra || obra.archivedAt) return null;
   return { obraId: obra.id, soConsulta: await obraEstaSoConsulta(obra.id) };
 }

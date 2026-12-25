@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { IconeVoltar } from '@/app/icons';
 import { planoDaTela } from '@/app/plans/load';
 import { requireSession } from '@/auth/require-session';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { report as T } from '@/i18n/pt-BR/report';
 import { shiftMonth, todayInSaoPaulo, monthOf, monthName, lowercaseMonthName } from '@/lib/dates';
 import { buscarObraAtiva } from '../find-project';
@@ -15,7 +15,7 @@ export default async function Relatorio({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const obra = await buscarObraAtiva(id);
   const sessao = await requireSession();
-  const plano = await dados().forCompany(sessao, (repos) => planoDaTela(repos, obra.id));
+  const plano = await data().forCompany(sessao, (repos) => planoDaTela(repos, obra.id));
   const hoje = todayInSaoPaulo();
   const mes = monthOf(hoje);
   const anterior = shiftMonth(mes, -1);

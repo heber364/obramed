@@ -41,29 +41,29 @@ import type {
   StagesRepository,
 } from '@/domain/repositories';
 
-/** O adaptador em memória, com o que só os testes usam. */
-export interface DadosEmMemoria extends Data {
-  /** Faz o papel da cobrança (#79): muda a assinatura de uma empresa. */
-  mudarAssinatura(companyId: string, assinatura: Subscription): void;
+/** The in-memory adapter, with what only tests use. */
+export interface MemoryData extends Data {
+  /** Plays the role of billing (#79): changes a company's subscription. */
+  changeSubscription(companyId: string, subscription: Subscription): void;
 }
 
 /**
- * Adaptador em memória das mesmas portas. Serve para testes rápidos e como
- * prova de que as interfaces não dependem do Postgres: ele passa nos mesmos
- * testes de contrato. Não tem RLS, então o isolamento vem só do filtro por
- * companyId, como teria de ser em qualquer banco sem RLS.
+ * In-memory adapter for the same ports. It serves fast tests and proves that the
+ * interfaces do not depend on Postgres: it passes the same contract tests. It has
+ * no RLS, so isolation comes only from the companyId filter, as it would have to be
+ * on any database without RLS.
  */
-export function criarDadosEmMemoria(): DadosEmMemoria {
-  const usuarios = new Map<string, User>();
-  const sessoes = new Map<string, Session>();
-  const tentativas: { chave: string; em: Date }[] = [];
-  const membros: { companyId: string; userId: string; papel: Role; em: number }[] = [];
-  const empresas = new Map<string, string>();
-  const assinaturas = new Map<string, Subscription>();
-  // Espelho das colunas da cobrança (migração 0011) e dos eventos processados.
-  const cobrancas = new Map<string, BillingData & { checkoutId: string | null; customerId: string | null }>();
-  const eventosProcessados = new Set<string>();
-  const cobrancaVazia = () => ({
+export function createMemoryData(): MemoryData {
+  const users = new Map<string, User>();
+  const sessions = new Map<string, Session>();
+  const attempts: { key: string; at: Date }[] = [];
+  const members: { companyId: string; userId: string; role: Role; at: number }[] = [];
+  const companies = new Map<string, string>();
+  const subscriptions = new Map<string, Subscription>();
+  // Mirror of the billing columns (migration 0011) and of the processed events.
+  const charges = new Map<string, BillingData & { checkoutId: string | null; customerId: string | null }>();
+  const processedEvents = new Set<string>();
+  const emptyBilling = () => ({
     cycle: null,
     paymentMethod: null,
     cardLast4: null,
@@ -74,22 +74,22 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
     checkoutId: null,
     customerId: null,
   });
-  const cobrancaDa = (companyId: string) => {
-    let c = cobrancas.get(companyId);
+  const billingOf = (companyId: string) => {
+    let c = charges.get(companyId);
     if (!c) {
-      c = cobrancaVazia();
-      cobrancas.set(companyId, c);
+      c = emptyBilling();
+      charges.set(companyId, c);
     }
     return c;
   };
-  const obras: Project[] = [];
-  const lancamentos: (Entry & { deletedAt: Date | null; deletedBy: string | null })[] = [];
-  const etapas: (Stage & { archivedAt: Date | null; createdAt: Date })[] = [];
-  const historico: (ProgressChange & { companyId: string })[] = [];
-  const diario: DiaryEntry[] = [];
-  const pessoas: (CrewMember & { companyId: string })[] = [];
-  const presencas: (DayAttendance & { companyId: string; entryId: string })[] = [];
-  const arquivos: (Photo & { deletedAt: Date | null; deletedBy: string | null })[] = [];
+  const projects: Project[] = [];
+  const entries: (Entry & { deletedAt: Date | null; deletedBy: string | null })[] = [];
+  const stages: (Stage & { archivedAt: Date | null; createdAt: Date })[] = [];
+  const history: (ProgressChange & { companyId: string })[] = [];
+  const diary: DiaryEntry[] = [];
+  const people: (CrewMember & { companyId: string })[] = [];
+  const attendances: (DayAttendance & { companyId: string; entryId: string })[] = [];
+  const files: (Photo & { deletedAt: Date | null; deletedBy: string | null })[] = [];
   const links: {
     id: string;
     companyId: string;
@@ -100,34 +100,33 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
     createdAt: Date;
     revokedAt: Date | null;
   }[] = [];
-  let relogio = 0;
-  // Relógio que só anda para frente: duas coisas criadas no mesmo
-  // milissegundo ainda ficam em ordem.
-  const agora = () => new Date(Date.now() + relogio++);
+  let clock = 0;
+  // Clock that only moves forward: two things created in the same millisecond
+  // still stay in order.
+  const now = () => new Date(Date.now() + clock++);
   const hex = (hash: Uint8Array) => Buffer.from(hash).toString('hex');
-  const linkQueVale = (hash: Uint8Array) =>
+  const validLink = (hash: Uint8Array) =>
     hash.length === 32
       ? links.find((l) => l.tokenHash === hex(hash) && l.revokedAt === null && l.validUntil > new Date())
       : undefined;
 
   return {
     billing: {
-      // Espelho de aplicar_evento_de_cobranca (migração 0011).
+      // Mirror of aplicar_evento_de_cobranca (migration 0011).
       async applyEvent(e) {
-        const chave = `${e.gateway}\u0000${e.eventId}`;
-        const achar = (campo: 'gatewaySubscriptionId' | 'checkoutId', valor: string | null) =>
-          valor === null
+        const key = `${e.gateway}\u0000${e.eventId}`;
+        const find = (field: 'gatewaySubscriptionId' | 'checkoutId', value: string | null) =>
+          value === null
             ? undefined
-            : [...cobrancas.entries()].find(([, c]) => c.gateway === e.gateway && c[campo] === valor)?.[0];
-        const companyId =
-          achar('gatewaySubscriptionId', e.subscriptionId) ?? achar('checkoutId', e.checkoutId);
-        if (eventosProcessados.has(chave)) return 'repetido';
-        eventosProcessados.add(chave);
+            : [...charges.entries()].find(([, c]) => c.gateway === e.gateway && c[field] === value)?.[0];
+        const companyId = find('gatewaySubscriptionId', e.subscriptionId) ?? find('checkoutId', e.checkoutId);
+        if (processedEvents.has(key)) return 'repetido';
+        processedEvents.add(key);
         if (companyId === undefined) return 'sem_empresa';
 
         const m = e.change;
-        const a = assinaturas.get(companyId)!;
-        const c = cobrancaDa(companyId);
+        const a = subscriptions.get(companyId)!;
+        const c = billingOf(companyId);
         if (e.subscriptionId !== null) c.gatewaySubscriptionId = e.subscriptionId;
         if (e.customerId !== null) c.customerId = e.customerId;
         if (m.plan !== undefined) a.plan = m.plan;
@@ -144,110 +143,109 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
     },
     users: {
       async findByEmail(email) {
-        return [...usuarios.values()].find((u) => u.email === email);
+        return [...users.values()].find((u) => u.email === email);
       },
     },
     sessions: {
       async create(s) {
-        sessoes.set(s.idHash, { ...s });
+        sessions.set(s.idHash, { ...s });
       },
       async find(idHash) {
-        const s = sessoes.get(idHash);
+        const s = sessions.get(idHash);
         return s && { ...s };
       },
       async remove(idHash) {
-        sessoes.delete(idHash);
+        sessions.delete(idHash);
       },
     },
     loginAttempts: {
-      async countSince(chaves, desde) {
+      async countSince(keys, since) {
         return Object.fromEntries(
-          chaves.map((c) => [c, tentativas.filter((t) => t.chave === c && t.em > desde).length]),
+          keys.map((c) => [c, attempts.filter((t) => t.key === c && t.at > since).length]),
         );
       },
-      async record(chaves) {
-        for (const chave of chaves) tentativas.push({ chave, em: new Date() });
+      async record(keys) {
+        for (const key of keys) attempts.push({ key: key, at: new Date() });
       },
-      async clear(chave) {
-        for (let i = tentativas.length - 1; i >= 0; i--)
-          if (tentativas[i]?.chave === chave) tentativas.splice(i, 1);
+      async clear(key) {
+        for (let i = attempts.length - 1; i >= 0; i--) if (attempts[i]?.key === key) attempts.splice(i, 1);
       },
-      async recordAndCount(chave, desde) {
-        for (let i = tentativas.length - 1; i >= 0; i--) {
-          const t = tentativas[i];
-          if (t?.chave === chave && t.em <= desde) tentativas.splice(i, 1);
+      async recordAndCount(key, since) {
+        for (let i = attempts.length - 1; i >= 0; i--) {
+          const t = attempts[i];
+          if (t?.key === key && t.at <= since) attempts.splice(i, 1);
         }
-        tentativas.push({ chave, em: new Date() });
-        return tentativas.filter((t) => t.chave === chave && t.em > desde).length;
+        attempts.push({ key: key, at: new Date() });
+        return attempts.filter((t) => t.key === key && t.at > since).length;
       },
     },
     publicReader: {
-      // A mesma regra das funções obra_do_link e foto_do_link (migração 0007).
-      async projectForLink(tokenHash, diasAntes) {
-        const link = linkQueVale(tokenHash);
-        if (!link || (diasAntes !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(diasAntes))) return undefined;
-        const obra = obras.find((o) => o.id === link.projectId && o.companyId === link.companyId);
-        if (!obra || obra.archivedAt !== null) return undefined;
-        const daObra = <T extends { companyId: string; projectId: string }>(x: T) =>
+      // Same rule as the obra_do_link and foto_do_link functions (migration 0007).
+      async projectForLink(tokenHash, daysBefore) {
+        const link = validLink(tokenHash);
+        if (!link || (daysBefore !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(daysBefore))) return undefined;
+        const project = projects.find((o) => o.id === link.projectId && o.companyId === link.companyId);
+        if (!project || project.archivedAt !== null) return undefined;
+        const ofProject = <T extends { companyId: string; projectId: string }>(x: T) =>
           x.companyId === link.companyId && x.projectId === link.projectId;
 
-        const lancamentosAtivos = lancamentos.filter((l) => daObra(l) && l.deletedAt === null);
-        const etapasAtivas = etapas.filter((e) => daObra(e) && e.archivedAt === null);
-        const registros = diario.filter(daObra);
-        const fotos = arquivos.filter((a) => daObra(a) && a.deletedAt === null);
-        const momentos = [
-          ...lancamentosAtivos.map((l) => l.updatedAt ?? l.createdAt),
-          ...registros.map((d) => d.updatedAt ?? d.createdAt),
-          ...etapasAtivas.map((e) => e.updatedAt ?? e.createdAt),
-          ...fotos.map((a) => a.createdAt),
+        const activeEntries = entries.filter((l) => ofProject(l) && l.deletedAt === null);
+        const activeStages = stages.filter((e) => ofProject(e) && e.archivedAt === null);
+        const diaryEntries = diary.filter(ofProject);
+        const photos = files.filter((a) => ofProject(a) && a.deletedAt === null);
+        const moments = [
+          ...activeEntries.map((l) => l.updatedAt ?? l.createdAt),
+          ...diaryEntries.map((d) => d.updatedAt ?? d.createdAt),
+          ...activeStages.map((e) => e.updatedAt ?? e.createdAt),
+          ...photos.map((a) => a.createdAt),
         ].map((d) => d.getTime());
 
-        const hoje = todayInSaoPaulo();
-        const amanha = new Date(Date.parse(`${hoje}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-        const antes = diasAntes === undefined || diasAntes > amanha ? amanha : diasAntes;
-        const pagina =
-          antes <= '2000-01-01'
+        const today = todayInSaoPaulo();
+        const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+        const before = daysBefore === undefined || daysBefore > tomorrow ? tomorrow : daysBefore;
+        const page =
+          before <= '2000-01-01'
             ? []
-            : registros
-                .filter((d) => d.date < antes)
+            : diaryEntries
+                .filter((d) => d.date < before)
                 .sort((a, b) => (a.date < b.date ? 1 : -1))
                 .slice(0, 11);
-        const dias: OwnerLinkDay[] = pagina.slice(0, 10).map((d) => ({
+        const days: OwnerLinkDay[] = page.slice(0, 10).map((d) => ({
           date: d.date,
           weather: d.weather,
           crewSize: d.crewSize,
           services: d.services,
-          jobTitles: funcoesDoDia(presencas.filter((p) => p.entryId === d.id)),
-          photos: fotos
+          jobTitles: dayJobTitles(attendances.filter((p) => p.entryId === d.id)),
+          photos: photos
             .filter((a) => a.diaryDate === d.date)
             .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
             .map((a) => a.id),
         }));
         return {
-          project: obra.name,
-          company: empresas.get(link.companyId) ?? '',
-          startDate: obra.startDate,
-          percent: projectPercent(etapasAtivas),
-          totalSpentCents: lancamentosAtivos
+          project: project.name,
+          company: companies.get(link.companyId) ?? '',
+          startDate: project.startDate,
+          percent: projectPercent(activeStages),
+          totalSpentCents: activeEntries
             .filter((l) => l.type === 'despesa')
             .reduce((s, l) => s + l.amountCents, 0),
-          updatedAt: momentos.length > 0 ? new Date(Math.max(...momentos)) : null,
-          days: dias,
-          hasMoreDays: pagina.length > 10,
+          updatedAt: moments.length > 0 ? new Date(Math.max(...moments)) : null,
+          days: days,
+          hasMoreDays: page.length > 10,
         };
       },
       async photoForLink(tokenHash, photoId) {
-        const link = linkQueVale(tokenHash);
+        const link = validLink(tokenHash);
         if (!link) return undefined;
-        const obra = obras.find((o) => o.id === link.projectId && o.companyId === link.companyId);
-        const a = arquivos.find(
+        const project = projects.find((o) => o.id === link.projectId && o.companyId === link.companyId);
+        const a = files.find(
           (x) =>
             x.id === photoId &&
             x.companyId === link.companyId &&
             x.projectId === link.projectId &&
             x.deletedAt === null,
         );
-        if (!obra || obra.archivedAt !== null || !a) return undefined;
+        if (!project || project.archivedAt !== null || !a) return undefined;
         return {
           key: a.key,
           type: a.type,
@@ -257,48 +255,49 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
       },
     },
     async createAccount(c) {
-      if ([...usuarios.values()].some((u) => u.email === c.email)) return 'email_em_uso';
-      usuarios.set(c.userId, { id: c.userId, email: c.email, name: c.name, passwordHash: c.passwordHash });
-      empresas.set(c.companyId, c.companyName);
-      assinaturas.set(c.companyId, { plan: 'free', status: null, trialEndsAt: null, paidUntil: null });
-      membros.push({ companyId: c.companyId, userId: c.userId, papel: 'dono', em: relogio++ });
+      if ([...users.values()].some((u) => u.email === c.email)) return 'email_em_uso';
+      users.set(c.userId, { id: c.userId, email: c.email, name: c.name, passwordHash: c.passwordHash });
+      companies.set(c.companyId, c.companyName);
+      subscriptions.set(c.companyId, { plan: 'free', status: null, trialEndsAt: null, paidUntil: null });
+      members.push({ companyId: c.companyId, userId: c.userId, role: 'dono', at: clock++ });
       return 'criada';
     },
-    mudarAssinatura(companyId, assinatura) {
-      if (!empresas.has(companyId)) throw new Error('empresa não existe');
-      assinaturas.set(companyId, { ...assinatura });
+    changeSubscription(companyId, subscription) {
+      if (!companies.has(companyId)) throw new Error('empresa não existe');
+      subscriptions.set(companyId, { ...subscription });
     },
     async companiesOfUser(userId) {
-      return membros
+      return members
         .filter((m) => m.userId === userId)
-        .sort((a, b) => a.em - b.em)
+        .sort((a, b) => a.at - b.at)
         .map((m) => m.companyId);
     },
     async forCompany(ctx, fn) {
       const { companyId, userId } = ctx;
-      const daEmpresa = (id: string) => obras.find((o) => o.id === id && o.companyId === companyId);
+      const ofCompany = (id: string) => projects.find((o) => o.id === id && o.companyId === companyId);
 
-      // Espelho dos gatilhos do plano (migração 0010): criar além do limite dá
-      // LimiteDoPlano (OB001); mudar obra só consulta, ou algo dela, dá
-      // ObraSoConsulta (OB002). Arquivar e ler continuam livres.
-      const assinaturaDaEmpresa = (): Subscription =>
-        assinaturas.get(companyId) ?? { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
-      const limiteAgora = () => projectLimit(currentPlan(assinaturaDaEmpresa(), new Date()));
-      const exigirDono = () => {
-        const m = membros.find((x) => x.companyId === companyId && x.userId === userId);
-        if (m?.papel !== 'dono') throw new OnlyOwnerChangesPlan();
+      // Mirror of the plan triggers (migration 0010): creating beyond the limit gives
+      // PlanLimit (OB001); changing a read-only project, or something of it, gives
+      // ReadOnlyProject (OB002). Archiving and reading stay free.
+      const companySubscription = (): Subscription =>
+        subscriptions.get(companyId) ?? { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
+      const currentLimit = () => projectLimit(currentPlan(companySubscription(), new Date()));
+      const requireOwner = () => {
+        const m = members.find((x) => x.companyId === companyId && x.userId === userId);
+        if (m?.role !== 'dono') throw new OnlyOwnerChangesPlan();
       };
-      const ativasDaEmpresa = () => obras.filter((o) => o.companyId === companyId && o.archivedAt === null);
-      const exigirEditavel = (projectId: string) => {
-        if (readOnlyProjects(ativasDaEmpresa(), limiteAgora()).has(projectId)) throw new ReadOnlyProject();
+      const activeOfCompany = () =>
+        projects.filter((o) => o.companyId === companyId && o.archivedAt === null);
+      const requireEditable = (projectId: string) => {
+        if (readOnlyProjects(activeOfCompany(), currentLimit()).has(projectId)) throw new ReadOnlyProject();
       };
-      const nomeDe = (id: string | null) => (id ? (usuarios.get(id)?.name ?? null) : null);
-      const copia = (o: Project): Project => ({ ...o, createdByName: nomeDe(o.createdBy) });
-      const maisNovaPrimeiro = (a: Project, b: Project) => b.createdAt.getTime() - a.createdAt.getTime();
+      const nameOf = (id: string | null) => (id ? (users.get(id)?.name ?? null) : null);
+      const copy = (o: Project): Project => ({ ...o, createdByName: nameOf(o.createdBy) });
+      const newestFirst = (a: Project, b: Project) => b.createdAt.getTime() - a.createdAt.getTime();
 
-      const lancamentoAtivo = (id: string) =>
-        lancamentos.find((l) => l.id === id && l.companyId === companyId && l.deletedAt === null);
-      const copiaLancamento = (l: Entry): Entry => ({
+      const activeEntry = (id: string) =>
+        entries.find((l) => l.id === id && l.companyId === companyId && l.deletedAt === null);
+      const copyEntry = (l: Entry): Entry => ({
         id: l.id,
         companyId: l.companyId,
         projectId: l.projectId,
@@ -308,20 +307,20 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
         date: l.date,
         description: l.description,
         stageId: l.stageId,
-        // Nome atual, mesmo de etapa arquivada (issue 105).
+        // Current name, even for an archived stage (issue 105).
         stageName:
           l.stageId === null
             ? null
-            : (etapas.find((e) => e.id === l.stageId && e.companyId === companyId)?.name ?? null),
+            : (stages.find((e) => e.id === l.stageId && e.companyId === companyId)?.name ?? null),
         createdBy: l.createdBy,
-        createdByName: nomeDe(l.createdBy),
+        createdByName: nameOf(l.createdBy),
         createdAt: l.createdAt,
         updatedBy: l.updatedBy,
-        updatedByName: nomeDe(l.updatedBy),
+        updatedByName: nameOf(l.updatedBy),
         updatedAt: l.updatedAt,
       });
-      const filtrados = (f: EntryFilter) =>
-        lancamentos.filter(
+      const filtered = (f: EntryFilter) =>
+        entries.filter(
           (l) =>
             l.companyId === companyId &&
             l.deletedAt === null &&
@@ -332,17 +331,17 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
             (f.category === undefined || l.category === f.category),
         );
 
-      const etapaAtiva = (id: string) =>
-        etapas.find((e) => e.id === id && e.companyId === companyId && e.archivedAt === null);
-      // A chave composta da 0012: etapa da mesma empresa e da mesma obra, ativa ou não.
-      const etapaEhDaObra = (stageId: string, projectId: string) =>
-        etapas.some((e) => e.id === stageId && e.companyId === companyId && e.projectId === projectId);
-      // O check lancamentos_etapa_so_em_despesa da 0012.
-      const exigirEtapaSoEmDespesa = (tipo: string, stageId: string | null) => {
-        if (stageId !== null && tipo !== 'despesa')
+      const activeStage = (id: string) =>
+        stages.find((e) => e.id === id && e.companyId === companyId && e.archivedAt === null);
+      // The composite key from 0012: stage of the same company and project, active or not.
+      const stageBelongsToProject = (stageId: string, projectId: string) =>
+        stages.some((e) => e.id === stageId && e.companyId === companyId && e.projectId === projectId);
+      // The lancamentos_etapa_so_em_despesa check from 0012.
+      const requireStageOnlyOnExpense = (type: string, stageId: string | null) => {
+        if (stageId !== null && type !== 'despesa')
           throw new Error('violates check constraint "lancamentos_etapa_so_em_despesa"');
       };
-      const copiaEtapa = (e: Stage): Stage => ({
+      const copyStage = (e: Stage): Stage => ({
         id: e.id,
         companyId: e.companyId,
         projectId: e.projectId,
@@ -351,87 +350,91 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
         weight: e.weight,
         percentComplete: e.percentComplete,
         updatedBy: e.updatedBy,
-        updatedByName: nomeDe(e.updatedBy),
+        updatedByName: nameOf(e.updatedBy),
         updatedAt: e.updatedAt,
       });
-      const listarEtapas = (projectId: string) =>
-        etapas
+      const listStages = (projectId: string) =>
+        stages
           .filter((e) => e.companyId === companyId && e.projectId === projectId && e.archivedAt === null)
           .sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime())
-          .map(copiaEtapa);
+          .map(copyStage);
 
-      const repoDeEtapas: StagesRepository = {
+      const stagesRepo: StagesRepository = {
         async list(projectId) {
-          return listarEtapas(projectId);
+          return listStages(projectId);
         },
         async find(id) {
-          const e = etapaAtiva(id);
-          return e && copiaEtapa(e);
+          const e = activeStage(id);
+          return e && copyStage(e);
         },
-        async saveList(projectId, lista) {
-          if (!daEmpresa(projectId)) return undefined;
-          exigirEditavel(projectId);
-          const atuais = etapas.filter(
+        async saveList(projectId, items) {
+          if (!ofCompany(projectId)) return undefined;
+          requireEditable(projectId);
+          const existing = stages.filter(
             (e) => e.companyId === companyId && e.projectId === projectId && e.archivedAt === null,
           );
-          // Confere tudo antes de mudar qualquer coisa.
-          const mantidas = lista.flatMap((e) => (e.id === undefined ? [] : [e.id]));
-          if (new Set(mantidas).size !== mantidas.length) return undefined;
-          if (mantidas.some((id) => !atuais.some((e) => e.id === id))) return undefined;
+          // Check everything before changing anything.
+          const kept = items.flatMap((e) => (e.id === undefined ? [] : [e.id]));
+          if (new Set(kept).size !== kept.length) return undefined;
+          if (kept.some((id) => !existing.some((e) => e.id === id))) return undefined;
 
-          for (const e of atuais) if (!mantidas.includes(e.id)) e.archivedAt = new Date();
-          for (const [ordem, item] of lista.entries()) {
-            const atual = atuais.find((e) => e.id === item.id);
-            if (!atual) {
-              etapas.push({
+          for (const e of existing) if (!kept.includes(e.id)) e.archivedAt = new Date();
+          for (const [order, item] of items.entries()) {
+            const current = existing.find((e) => e.id === item.id);
+            if (!current) {
+              stages.push({
                 id: randomUUID(),
                 companyId: companyId,
                 projectId: projectId,
                 name: item.name,
-                position: ordem,
+                position: order,
                 weight: item.weight,
                 percentComplete: 0,
                 updatedBy: null,
                 updatedByName: null,
                 updatedAt: null,
                 archivedAt: null,
-                createdAt: agora(),
+                createdAt: now(),
               });
-            } else if (atual.name !== item.name || atual.weight !== item.weight || atual.position !== ordem) {
-              atual.name = item.name;
-              atual.weight = item.weight;
-              atual.position = ordem;
-              atual.updatedBy = userId;
-              atual.updatedAt = new Date();
+            } else if (
+              current.name !== item.name ||
+              current.weight !== item.weight ||
+              current.position !== order
+            ) {
+              current.name = item.name;
+              current.weight = item.weight;
+              current.position = order;
+              current.updatedBy = userId;
+              current.updatedAt = new Date();
             }
           }
-          return listarEtapas(projectId);
+          return listStages(projectId);
         },
-        async updateProgress(id, percentual, esperado) {
-          const e = etapaAtiva(id);
+        async updateProgress(id, percent, expected) {
+          const e = activeStage(id);
           if (!e) return undefined;
-          exigirEditavel(e.projectId);
-          const de = e.percentComplete;
-          if (esperado !== undefined && esperado !== de)
-            return { status: 'mudou_antes', stage: copiaEtapa(e) };
-          if (de === percentual) return { status: 'sem_mudanca', stage: copiaEtapa(e) };
-          e.percentComplete = percentual;
+          requireEditable(e.projectId);
+          const previousPercent = e.percentComplete;
+          if (expected !== undefined && expected !== previousPercent)
+            return { status: 'mudou_antes', stage: copyStage(e) };
+          if (previousPercent === percent) return { status: 'sem_mudanca', stage: copyStage(e) };
+          e.percentComplete = percent;
           e.updatedBy = userId;
           e.updatedAt = new Date();
-          historico.push({
+          history.push({
             id: randomUUID(),
             companyId,
             stageId: id,
-            from: de,
-            to: percentual,
+            from: previousPercent,
+            to: percent,
             createdBy: userId,
             createdByName: null,
-            createdAt: agora(),
+            createdAt: now(),
           });
-          return { status: 'salvo', stage: copiaEtapa(e) };
+          return { status: 'salvo', stage: copyStage(e) };
         },
         async history(stageId) {
-          return historico
+          return history
             .filter((h) => h.companyId === companyId && h.stageId === stageId)
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
             .map((h) => ({
@@ -440,43 +443,43 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
               from: h.from,
               to: h.to,
               createdBy: h.createdBy,
-              createdByName: nomeDe(h.createdBy),
+              createdByName: nameOf(h.createdBy),
               createdAt: h.createdAt,
             }));
         },
       };
 
-      const copiaRegistro = (r: DiaryEntry): DiaryEntry => ({
+      const copyDiaryEntry = (r: DiaryEntry): DiaryEntry => ({
         ...r,
-        createdByName: nomeDe(r.createdBy),
-        updatedByName: nomeDe(r.updatedBy),
+        createdByName: nameOf(r.createdBy),
+        updatedByName: nameOf(r.updatedBy),
       });
-      const registroDoDia = (projectId: string, data: string) =>
-        diario.find((r) => r.companyId === companyId && r.projectId === projectId && r.date === data);
+      const diaryEntryOfDay = (projectId: string, date: string) =>
+        diary.find((r) => r.companyId === companyId && r.projectId === projectId && r.date === date);
 
-      const repoDoDiario: DiaryRepository = {
-        async list(projectId, pagina = {}) {
-          if (pagina.before !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(pagina.before)) return [];
-          const limite = Math.min(Math.max(Math.trunc(pagina.limit ?? 20), 1), 100);
-          return diario
+      const diaryRepo: DiaryRepository = {
+        async list(projectId, page = {}) {
+          if (page.before !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(page.before)) return [];
+          const limit = Math.min(Math.max(Math.trunc(page.limit ?? 20), 1), 100);
+          return diary
             .filter(
               (r) =>
                 r.companyId === companyId &&
                 r.projectId === projectId &&
-                (pagina.before === undefined || r.date < pagina.before),
+                (page.before === undefined || r.date < page.before),
             )
             .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-            .slice(0, limite)
-            .map(copiaRegistro);
+            .slice(0, limit)
+            .map(copyDiaryEntry);
         },
-        async findByDate(projectId, data) {
-          const r = registroDoDia(projectId, data);
-          return r && copiaRegistro(r);
+        async findByDate(projectId, date) {
+          const r = diaryEntryOfDay(projectId, date);
+          return r && copyDiaryEntry(r);
         },
         async create(d) {
-          if (!daEmpresa(d.projectId)) return undefined;
-          exigirEditavel(d.projectId);
-          if (registroDoDia(d.projectId, d.date)) return { status: 'dia_ja_registrado' };
+          if (!ofCompany(d.projectId)) return undefined;
+          requireEditable(d.projectId);
+          if (diaryEntryOfDay(d.projectId, d.date)) return { status: 'dia_ja_registrado' };
           const r: DiaryEntry = {
             id: randomUUID(),
             companyId: companyId,
@@ -487,166 +490,165 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
             services: d.services,
             createdBy: userId,
             createdByName: null,
-            createdAt: agora(),
+            createdAt: now(),
             updatedBy: null,
             updatedByName: null,
             updatedAt: null,
           };
-          diario.push(r);
-          return { status: 'salvo', entry: copiaRegistro(r) };
+          diary.push(r);
+          return { status: 'salvo', entry: copyDiaryEntry(r) };
         },
         async update(id, d) {
-          const r = diario.find((x) => x.id === id && x.companyId === companyId);
+          const r = diary.find((x) => x.id === id && x.companyId === companyId);
           if (!r) return undefined;
-          const mudancas = Object.entries(d).filter(([, v]) => v !== undefined);
-          if (mudancas.length === 0) return { status: 'salvo', entry: copiaRegistro(r) };
-          exigirEditavel(r.projectId);
-          if (d.date !== undefined && d.date !== r.date && registroDoDia(r.projectId, d.date))
+          const changes = Object.entries(d).filter(([, v]) => v !== undefined);
+          if (changes.length === 0) return { status: 'salvo', entry: copyDiaryEntry(r) };
+          requireEditable(r.projectId);
+          if (d.date !== undefined && d.date !== r.date && diaryEntryOfDay(r.projectId, d.date))
             return { status: 'dia_ja_registrado' };
           if (d.date !== undefined) r.date = d.date;
           if (d.weather !== undefined) r.weather = d.weather;
           if (d.crewSize !== undefined) r.crewSize = d.crewSize;
           if (d.services !== undefined) r.services = d.services;
           r.updatedBy = userId;
-          r.updatedAt = agora();
-          return { status: 'salvo', entry: copiaRegistro(r) };
+          r.updatedAt = now();
+          return { status: 'salvo', entry: copyDiaryEntry(r) };
         },
       };
 
-      const pessoaDaEmpresa = (id: string) => pessoas.find((p) => p.id === id && p.companyId === companyId);
-      const copiaPessoa = (p: (typeof pessoas)[number]): CrewMember => ({
+      const companyMember = (id: string) => people.find((p) => p.id === id && p.companyId === companyId);
+      const copyMember = (p: (typeof people)[number]): CrewMember => ({
         id: p.id,
         name: p.name,
         jobTitle: p.jobTitle,
         createdAt: p.createdAt,
         archivedAt: p.archivedAt,
       });
-      const porNome = (a: { name: string; id: string }, b: { name: string; id: string }) => {
+      const byName = (a: { name: string; id: string }, b: { name: string; id: string }) => {
         const x = a.name.toLowerCase();
         const y = b.name.toLowerCase();
         return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : 1;
       };
-      const presencasDe = (entryId: string): DayAttendance[] =>
-        presencas
+      const attendanceOf = (entryId: string): DayAttendance[] =>
+        attendances
           .filter((p) => p.companyId === companyId && p.entryId === entryId)
-          .map((p) => ({ p, pessoa: pessoaDaEmpresa(p.memberId)! }))
-          .sort((a, b) => porNome(a.pessoa, b.pessoa))
+          .map((p) => ({ p, pessoa: companyMember(p.memberId)! }))
+          .sort((a, b) => byName(a.pessoa, b.pessoa))
           .map(({ p }) => ({ memberId: p.memberId, jobTitle: p.jobTitle }));
-      const repoDaEquipe: CrewRepository = {
-        async list(opcoes = {}) {
-          return pessoas
-            .filter((p) => p.companyId === companyId && (opcoes.withArchived || p.archivedAt === null))
-            .sort(porNome)
-            .map(copiaPessoa);
+      const crewRepo: CrewRepository = {
+        async list(options = {}) {
+          return people
+            .filter((p) => p.companyId === companyId && (options.withArchived || p.archivedAt === null))
+            .sort(byName)
+            .map(copyMember);
         },
         async find(id) {
-          const p = pessoaDaEmpresa(id);
-          return p && copiaPessoa(p);
+          const p = companyMember(id);
+          return p && copyMember(p);
         },
-        async create(dados) {
+        async create(input) {
           const p = {
             id: randomUUID(),
             companyId,
-            name: dados.name,
-            jobTitle: dados.jobTitle,
-            createdAt: agora(),
+            name: input.name,
+            jobTitle: input.jobTitle,
+            createdAt: now(),
             archivedAt: null,
           };
-          pessoas.push(p);
-          return copiaPessoa(p);
+          people.push(p);
+          return copyMember(p);
         },
-        async update(id, dados) {
-          const p = pessoaDaEmpresa(id);
+        async update(id, input) {
+          const p = companyMember(id);
           if (!p || p.archivedAt !== null) return undefined;
-          if (dados.name !== undefined) p.name = dados.name;
-          if (dados.jobTitle !== undefined) p.jobTitle = dados.jobTitle;
-          return copiaPessoa(p);
+          if (input.name !== undefined) p.name = input.name;
+          if (input.jobTitle !== undefined) p.jobTitle = input.jobTitle;
+          return copyMember(p);
         },
         async archive(id) {
-          const p = pessoaDaEmpresa(id);
+          const p = companyMember(id);
           if (!p || p.archivedAt !== null) return false;
-          p.archivedAt = agora();
+          p.archivedAt = now();
           return true;
         },
         async restore(id) {
-          const p = pessoaDaEmpresa(id);
+          const p = companyMember(id);
           if (!p || p.archivedAt === null) return false;
           p.archivedAt = null;
           return true;
         },
         async attendanceForEntry(entryId) {
-          return presencasDe(entryId);
+          return attendanceOf(entryId);
         },
-        async saveAttendance(entryId, pessoaIds) {
-          const registro = diario.find((d) => d.id === entryId && d.companyId === companyId);
-          const ids = [...new Set(pessoaIds)];
-          if (!registro || !ids.every((id) => pessoaDaEmpresa(id))) return false;
-          for (let i = presencas.length - 1; i >= 0; i--) {
-            const p = presencas[i]!;
+        async saveAttendance(entryId, memberIds) {
+          const diaryEntry = diary.find((d) => d.id === entryId && d.companyId === companyId);
+          const ids = [...new Set(memberIds)];
+          if (!diaryEntry || !ids.every((id) => companyMember(id))) return false;
+          for (let i = attendances.length - 1; i >= 0; i--) {
+            const p = attendances[i]!;
             if (p.companyId === companyId && p.entryId === entryId && !ids.includes(p.memberId))
-              presencas.splice(i, 1);
+              attendances.splice(i, 1);
           }
           for (const id of ids) {
-            const ja = presencas.some(
+            const already = attendances.some(
               (p) => p.companyId === companyId && p.entryId === entryId && p.memberId === id,
             );
-            if (!ja)
-              presencas.push({ companyId, entryId, memberId: id, jobTitle: pessoaDaEmpresa(id)!.jobTitle });
+            if (!already)
+              attendances.push({ companyId, entryId, memberId: id, jobTitle: companyMember(id)!.jobTitle });
           }
           return true;
         },
-        async previousAttendance(projectId, data) {
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return [];
-          const anterior = diario
+        async previousAttendance(projectId, date) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+          const previous = diary
             .filter(
               (d) =>
                 d.companyId === companyId &&
                 d.projectId === projectId &&
-                d.date < data &&
-                presencas.some((p) => p.companyId === companyId && p.entryId === d.id),
+                d.date < date &&
+                attendances.some((p) => p.companyId === companyId && p.entryId === d.id),
             )
             .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-          return anterior ? presencasDe(anterior.id).map((p) => p.memberId) : [];
+          return previous ? attendanceOf(previous.id).map((p) => p.memberId) : [];
         },
       };
 
       const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      const arquivoVisivel = (a: (typeof arquivos)[number]) =>
-        a.companyId === companyId && a.deletedAt === null;
-      const copiaArquivo = (a: (typeof arquivos)[number]): Photo => {
-        const copia: Photo & { deletedAt?: Date | null; deletedBy?: string | null } = {
+      const visibleFile = (a: (typeof files)[number]) => a.companyId === companyId && a.deletedAt === null;
+      const copyFile = (a: (typeof files)[number]): Photo => {
+        const copy: Photo & { deletedAt?: Date | null; deletedBy?: string | null } = {
           ...a,
-          createdByName: nomeDe(a.createdBy),
+          createdByName: nameOf(a.createdBy),
         };
-        delete copia.deletedAt;
-        delete copia.deletedBy;
-        return copia;
+        delete copy.deletedAt;
+        delete copy.deletedBy;
+        return copy;
       };
-      const repoDeArquivos: PhotosRepository = {
+      const filesRepo: PhotosRepository = {
         async list(projectId) {
-          return arquivos
-            .filter((a) => arquivoVisivel(a) && a.projectId === projectId)
+          return files
+            .filter((a) => visibleFile(a) && a.projectId === projectId)
             .sort(
               (a, b) =>
                 b.diaryDate.localeCompare(a.diaryDate) || b.createdAt.getTime() - a.createdAt.getTime(),
             )
-            .map(copiaArquivo);
+            .map(copyFile);
         },
-        async listForDay(projectId, data) {
-          return arquivos
-            .filter((a) => arquivoVisivel(a) && a.projectId === projectId && a.diaryDate === data)
+        async listForDay(projectId, date) {
+          return files
+            .filter((a) => visibleFile(a) && a.projectId === projectId && a.diaryDate === date)
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-            .map(copiaArquivo);
+            .map(copyFile);
         },
         async find(id) {
-          const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
-          return a && copiaArquivo(a);
+          const a = files.find((x) => x.id === id && visibleFile(x));
+          return a && copyFile(a);
         },
         async create(d) {
-          if (!UUID.test(d.projectId) || !daEmpresa(d.projectId)) return undefined;
-          exigirEditavel(d.projectId);
-          // Como a restrição única do banco: chave repetida é erro, não resultado.
-          if (arquivos.some((a) => a.key === d.key || a.thumbnailKey === d.thumbnailKey))
+          if (!UUID.test(d.projectId) || !ofCompany(d.projectId)) return undefined;
+          requireEditable(d.projectId);
+          // Like the database unique constraint: a repeated key is an error, not a result.
+          if (files.some((a) => a.key === d.key || a.thumbnailKey === d.thumbnailKey))
             throw new Error('chave de arquivo repetida');
           const a = {
             id: randomUUID(),
@@ -654,62 +656,62 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
             ...d,
             createdBy: userId,
             createdByName: null,
-            createdAt: agora(),
+            createdAt: now(),
             deletedAt: null,
             deletedBy: null,
           };
-          arquivos.push(a);
-          return copiaArquivo(a);
+          files.push(a);
+          return copyFile(a);
         },
         async delete(id) {
-          const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
+          const a = files.find((x) => x.id === id && visibleFile(x));
           if (!a) return false;
-          exigirEditavel(a.projectId);
-          a.deletedAt = agora();
+          requireEditable(a.projectId);
+          a.deletedAt = now();
           a.deletedBy = userId;
           return true;
         },
-        async moveToDay(id, data) {
-          const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
-          if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
-          exigirEditavel(a.projectId);
-          a.diaryDate = data;
+        async moveToDay(id, date) {
+          const a = files.find((x) => x.id === id && visibleFile(x));
+          if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+          requireEditable(a.projectId);
+          a.diaryDate = date;
           return true;
         },
         async usedSpace() {
-          return arquivos.filter(arquivoVisivel).reduce((soma, a) => soma + a.size + a.thumbnailSize, 0);
+          return files.filter(visibleFile).reduce((sum, a) => sum + a.size + a.thumbnailSize, 0);
         },
       };
 
-      const linkAtual = (projectId: string) =>
+      const currentLink = (projectId: string) =>
         links.find((l) => l.companyId === companyId && l.projectId === projectId && l.revokedAt === null);
-      const revogarLink = (projectId: string) => {
-        const l = linkAtual(projectId);
+      const revokeLink = (projectId: string) => {
+        const l = currentLink(projectId);
         if (l) l.revokedAt = new Date();
         return l !== undefined;
       };
-      const copiaDoLink = (l: (typeof links)[number]) => ({
+      const copyLink = (l: (typeof links)[number]) => ({
         id: l.id,
         projectId: l.projectId,
         validUntil: l.validUntil,
         createdAt: l.createdAt,
-        createdByName: nomeDe(l.createdBy),
+        createdByName: nameOf(l.createdBy),
       });
 
       return fn({
         ownerLinks: {
           async current(projectId) {
-            const l = linkAtual(projectId);
-            return l && copiaDoLink(l);
+            const l = currentLink(projectId);
+            return l && copyLink(l);
           },
           async generate(projectId, tokenHash, validUntil) {
-            const o = daEmpresa(projectId);
+            const o = ofCompany(projectId);
             if (!o || o.archivedAt !== null || tokenHash.length !== 32) return undefined;
-            const createdAt = agora();
+            const createdAt = now();
             if (validUntil <= createdAt || validUntil.getTime() > createdAt.getTime() + 366 * 86_400_000)
               throw new Error('validade fora da regra');
             if (links.some((l) => l.tokenHash === hex(tokenHash))) throw new Error('token repetido');
-            revogarLink(projectId);
+            revokeLink(projectId);
             const l = {
               id: randomUUID(),
               companyId,
@@ -721,95 +723,95 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
               revokedAt: null,
             };
             links.push(l);
-            return copiaDoLink(l);
+            return copyLink(l);
           },
           async revoke(projectId) {
-            return revogarLink(projectId);
+            return revokeLink(projectId);
           },
         },
         subscription: {
           async forCompany() {
-            return { ...assinaturaDaEmpresa() };
+            return { ...companySubscription() };
           },
           async billing() {
-            const { checkoutId: _c, customerId: _cl, ...dados } = cobrancaDa(companyId);
+            const { checkoutId: _c, customerId: _cl, ...rest } = billingOf(companyId);
             void _c;
             void _cl;
-            return { ...dados };
+            return { ...rest };
           },
-          // Espelhos das funções da migração 0011.
-          async startCheckout(gateway, checkoutId, comTeste) {
-            exigirDono();
-            if (comTeste && assinaturaDaEmpresa().trialEndsAt !== null) throw new TrialAlreadyUsed();
-            const c = cobrancaDa(companyId);
+          // Mirrors of the migration 0011 functions.
+          async startCheckout(gateway, checkoutId, withTrial) {
+            requireOwner();
+            if (withTrial && companySubscription().trialEndsAt !== null) throw new TrialAlreadyUsed();
+            const c = billingOf(companyId);
             c.gateway = gateway;
             c.checkoutId = checkoutId;
           },
           async startPixTrial(cycle) {
-            exigirDono();
-            const a = assinaturaDaEmpresa();
+            requireOwner();
+            const a = companySubscription();
             if (a.trialEndsAt !== null) throw new TrialAlreadyUsed();
             if (currentPlan(a, new Date()) === 'pro') throw new SubscriptionInOtherStatus();
-            const fim = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
-            assinaturas.set(companyId, { plan: 'pro', status: 'teste', trialEndsAt: fim, paidUntil: fim });
-            Object.assign(cobrancaDa(companyId), {
-              nextChargeAt: fim,
+            const end = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+            subscriptions.set(companyId, { plan: 'pro', status: 'teste', trialEndsAt: end, paidUntil: end });
+            Object.assign(billingOf(companyId), {
+              nextChargeAt: end,
               cycle,
               paymentMethod: 'pix',
               cardLast4: null,
               pendingChargeId: null,
             });
-            return fim;
+            return end;
           },
           async cancel() {
-            exigirDono();
-            const a = assinaturaDaEmpresa();
+            requireOwner();
+            const a = companySubscription();
             if (a.plan !== 'pro' || a.status === null || a.status === 'cancelada') {
               throw new SubscriptionInOtherStatus();
             }
-            const ate = (a.status === 'teste' ? a.trialEndsAt : a.paidUntil) as Date;
-            assinaturas.set(companyId, { ...a, status: 'cancelada', paidUntil: ate });
-            Object.assign(cobrancaDa(companyId), {
+            const until = (a.status === 'teste' ? a.trialEndsAt : a.paidUntil) as Date;
+            subscriptions.set(companyId, { ...a, status: 'cancelada', paidUntil: until });
+            Object.assign(billingOf(companyId), {
               nextChargeAt: null,
               pendingChargeId: null,
               checkoutId: null,
             });
-            return ate;
+            return until;
           },
         },
         members: {
           async myRole() {
-            return membros.find((m) => m.companyId === companyId && m.userId === userId)?.papel;
+            return members.find((m) => m.companyId === companyId && m.userId === userId)?.role;
           },
         },
-        stages: repoDeEtapas,
-        diary: repoDoDiario,
-        crew: repoDaEquipe,
-        photos: repoDeArquivos,
+        stages: stagesRepo,
+        diary: diaryRepo,
+        crew: crewRepo,
+        photos: filesRepo,
         projects: {
           async list() {
-            return obras
+            return projects
               .filter((o) => o.companyId === companyId)
-              .sort(maisNovaPrimeiro)
-              .map(copia);
+              .sort(newestFirst)
+              .map(copy);
           },
           async listActive() {
-            return obras
+            return projects
               .filter((o) => o.companyId === companyId && o.archivedAt === null)
-              .sort(maisNovaPrimeiro)
-              .map(copia);
+              .sort(newestFirst)
+              .map(copy);
           },
           async countActive() {
-            return obras.filter((o) => o.companyId === companyId && o.archivedAt === null).length;
+            return projects.filter((o) => o.companyId === companyId && o.archivedAt === null).length;
           },
           async find(id) {
-            const o = daEmpresa(id);
-            return o && copia(o);
+            const o = ofCompany(id);
+            return o && copy(o);
           },
           async create(d) {
-            const limite = limiteAgora();
-            if (limite !== null && ativasDaEmpresa().length >= limite) throw new PlanLimit();
-            const obra: Project = {
+            const limit = currentLimit();
+            if (limit !== null && activeOfCompany().length >= limit) throw new PlanLimit();
+            const project: Project = {
               id: randomUUID(),
               companyId: companyId,
               name: d.name,
@@ -818,48 +820,48 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
               plannedValueCents: d.plannedValueCents ?? null,
               createdBy: userId,
               createdByName: null,
-              createdAt: agora(),
+              createdAt: now(),
               archivedAt: null,
             };
-            obras.push(obra);
-            return copia(obra);
+            projects.push(project);
+            return copy(project);
           },
           async update(id, d) {
-            const o = daEmpresa(id);
+            const o = ofCompany(id);
             if (!o) return undefined;
-            if (o.archivedAt === null) exigirEditavel(o.id);
+            if (o.archivedAt === null) requireEditable(o.id);
             if (d.name !== undefined) o.name = d.name;
             if (d.address !== undefined) o.address = d.address;
             if (d.startDate !== undefined) o.startDate = d.startDate;
             if (d.plannedValueCents !== undefined) o.plannedValueCents = d.plannedValueCents;
-            return copia(o);
+            return copy(o);
           },
           async archive(id) {
-            const o = daEmpresa(id);
+            const o = ofCompany(id);
             if (!o || o.archivedAt !== null) return false;
             o.archivedAt = new Date();
             return true;
           },
         },
         entries: {
-          async list(filtro) {
-            return filtrados(filtro)
+          async list(filter) {
+            return filtered(filter)
               .sort((a, b) =>
                 a.date === b.date ? b.createdAt.getTime() - a.createdAt.getTime() : a.date < b.date ? 1 : -1,
               )
-              .map(copiaLancamento);
+              .map(copyEntry);
           },
           async find(id) {
-            const l = lancamentoAtivo(id);
-            return l && copiaLancamento(l);
+            const l = activeEntry(id);
+            return l && copyEntry(l);
           },
           async create(d) {
-            if (!daEmpresa(d.projectId)) return undefined;
-            exigirEditavel(d.projectId);
+            if (!ofCompany(d.projectId)) return undefined;
+            requireEditable(d.projectId);
             const stageId = d.stageId ?? null;
-            if (stageId !== null && !etapaEhDaObra(stageId, d.projectId)) return undefined;
-            exigirEtapaSoEmDespesa(d.type, stageId);
-            const l: (typeof lancamentos)[number] = {
+            if (stageId !== null && !stageBelongsToProject(stageId, d.projectId)) return undefined;
+            requireStageOnlyOnExpense(d.type, stageId);
+            const l: (typeof entries)[number] = {
               id: randomUUID(),
               companyId: companyId,
               projectId: d.projectId,
@@ -872,23 +874,27 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
               stageName: null,
               createdBy: userId,
               createdByName: null,
-              createdAt: agora(),
+              createdAt: now(),
               updatedBy: null,
               updatedByName: null,
               updatedAt: null,
               deletedAt: null,
               deletedBy: null,
             };
-            lancamentos.push(l);
-            return copiaLancamento(l);
+            entries.push(l);
+            return copyEntry(l);
           },
           async update(id, d) {
-            const l = lancamentoAtivo(id);
+            const l = activeEntry(id);
             if (!l) return undefined;
-            exigirEditavel(l.projectId);
-            if (d.stageId !== undefined && d.stageId !== null && !etapaEhDaObra(d.stageId, l.projectId))
+            requireEditable(l.projectId);
+            if (
+              d.stageId !== undefined &&
+              d.stageId !== null &&
+              !stageBelongsToProject(d.stageId, l.projectId)
+            )
               return undefined;
-            exigirEtapaSoEmDespesa(d.type ?? l.type, d.stageId === undefined ? l.stageId : d.stageId);
+            requireStageOnlyOnExpense(d.type ?? l.type, d.stageId === undefined ? l.stageId : d.stageId);
             if (d.type !== undefined) l.type = d.type;
             if (d.category !== undefined) l.category = d.category;
             if (d.amountCents !== undefined) l.amountCents = d.amountCents;
@@ -899,21 +905,21 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
               l.updatedBy = userId;
               l.updatedAt = new Date();
             }
-            return copiaLancamento(l);
+            return copyEntry(l);
           },
           async delete(id) {
-            const l = lancamentoAtivo(id);
+            const l = activeEntry(id);
             if (!l) return false;
-            exigirEditavel(l.projectId);
+            requireEditable(l.projectId);
             l.deletedAt = new Date();
             l.deletedBy = userId;
             return true;
           },
-          async totalsByCategory(filtro) {
-            const totais = new Map<string, TotalByCategory>();
-            for (const l of filtrados(filtro)) {
-              const chave = `${l.type}:${l.category}`;
-              const t = totais.get(chave) ?? {
+          async totalsByCategory(filter) {
+            const totals = new Map<string, TotalByCategory>();
+            for (const l of filtered(filter)) {
+              const key = `${l.type}:${l.category}`;
+              const t = totals.get(key) ?? {
                 type: l.type,
                 category: l.category,
                 count: 0,
@@ -921,35 +927,35 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
               };
               t.count += 1;
               t.totalCents += l.amountCents;
-              totais.set(chave, t);
+              totals.set(key, t);
             }
-            return [...totais.values()].sort((a, b) =>
+            return [...totals.values()].sort((a, b) =>
               a.type === b.type ? a.category.localeCompare(b.category) : a.type.localeCompare(b.type),
             );
           },
-          async totalsByStage(filtro) {
-            const totais = new Map<string | null, TotalByStage>();
-            for (const l of filtrados({ ...filtro, type: 'despesa' })) {
-              const etapa =
+          async totalsByStage(filter) {
+            const totals = new Map<string | null, TotalByStage>();
+            for (const l of filtered({ ...filter, type: 'despesa' })) {
+              const stage =
                 l.stageId === null
                   ? undefined
-                  : etapas.find((e) => e.id === l.stageId && e.companyId === companyId);
-              const t = totais.get(l.stageId) ?? {
+                  : stages.find((e) => e.id === l.stageId && e.companyId === companyId);
+              const t = totals.get(l.stageId) ?? {
                 stageId: l.stageId,
-                name: etapa?.name ?? null,
-                position: etapa?.position ?? null,
-                archived: etapa ? etapa.archivedAt !== null : false,
+                name: stage?.name ?? null,
+                position: stage?.position ?? null,
+                archived: stage ? stage.archivedAt !== null : false,
                 count: 0,
                 totalCents: 0,
               };
               t.count += 1;
               t.totalCents += l.amountCents;
-              totais.set(l.stageId, t);
+              totals.set(l.stageId, t);
             }
-            return [...totais.values()].sort(orderOfTotalsByStage);
+            return [...totals.values()].sort(orderOfTotalsByStage);
           },
           async lastExpenseStage(projectId) {
-            const ultima = lancamentos
+            const last = entries
               .filter(
                 (l) =>
                   l.companyId === companyId &&
@@ -958,8 +964,8 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
                   l.deletedAt === null,
               )
               .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-            if (!ultima || ultima.stageId === null) return null;
-            return etapaAtiva(ultima.stageId) ? ultima.stageId : null;
+            if (!last || last.stageId === null) return null;
+            return activeStage(last.stageId) ? last.stageId : null;
           },
         },
       });
@@ -967,11 +973,11 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
   };
 }
 
-/** O mesmo agrupamento da função obra_do_link (migração 0009): mais numerosa primeiro, empate por nome. */
-function funcoesDoDia(presencas: readonly DayAttendance[]): JobTitleCount[] {
-  const contagem = new Map<string, number>();
-  for (const p of presencas) contagem.set(p.jobTitle, (contagem.get(p.jobTitle) ?? 0) + 1);
-  return [...contagem]
+/** Same grouping as the obra_do_link function (migration 0009): most numerous first, ties by name. */
+function dayJobTitles(attendances: readonly DayAttendance[]): JobTitleCount[] {
+  const counts = new Map<string, number>();
+  for (const p of attendances) counts.set(p.jobTitle, (counts.get(p.jobTitle) ?? 0) + 1);
+  return [...counts]
     .map(([jobTitle, count]) => ({ jobTitle, count }))
     .sort((a, b) => b.count - a.count || (a.jobTitle < b.jobTitle ? -1 : 1));
 }

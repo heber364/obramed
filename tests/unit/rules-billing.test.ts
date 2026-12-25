@@ -22,16 +22,16 @@ import {
   TrialAlreadyUsed,
 } from '@/domain/rules/plans';
 import { todayInSaoPaulo } from '@/lib/dates';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
-import { criarGatewayEmMemoria, type GatewayEmMemoria } from '@/infra/memory/memory-gateway';
+import { createMemoryData } from '@/infra/memory/memory-data';
+import { createMemoryGateway, type MemoryGateway } from '@/infra/memory/memory-gateway';
 
 const ORIGEM = 'https://obramed.teste';
 const DIA = 24 * 60 * 60 * 1000;
 const hoje = todayInSaoPaulo();
 
 async function cenario() {
-  const d = criarDadosEmMemoria();
-  const g = criarGatewayEmMemoria();
+  const d = createMemoryData();
+  const g = createMemoryGateway();
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -88,7 +88,7 @@ function cobrancaNoGateway(assinaturaId: string, c: Partial<GatewayCharge> = {})
 /** Abre o checkout e põe no gateway a assinatura que a pessoa fez lá. */
 async function assinou(
   d: Data,
-  g: GatewayEmMemoria,
+  g: MemoryGateway,
   ctx: CompanyContext,
   comTeste: boolean,
   a: Partial<GatewaySubscription> = {},
@@ -99,7 +99,7 @@ async function assinou(
     nextChargeDate: comTeste ? addDays(hoje, 14) : hoje,
     ...a,
   });
-  g.assinaturas.set(sub.id, sub);
+  g.subscriptions.set(sub.id, sub);
   expect(
     await processNotice(aviso({ type: 'SUBSCRIPTION_CREATED', subscriptionId: sub.id }), g, d.billing),
   ).toBe('aplicado');
@@ -227,7 +227,7 @@ describe('avisos do webhook (#79)', () => {
     const sub = await assinou(d, g, ctx, false);
     expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toMatchObject({ plan: 'free' });
     const pay = cobrancaNoGateway(sub.id);
-    g.cobrancas.set(pay.id, pay);
+    g.charges.set(pay.id, pay);
     expect(await processNotice(aviso({ type: 'PAYMENT_CONFIRMED', chargeId: pay.id }), g, d.billing)).toBe(
       'aplicado',
     );
@@ -251,8 +251,8 @@ describe('avisos do webhook (#79)', () => {
     const sub = await assinou(d, g, ctx, false);
     const pendente = cobrancaNoGateway(sub.id, { status: 'pendente' });
     const barata = cobrancaNoGateway(sub.id, { amountCents: 100 });
-    g.cobrancas.set(pendente.id, pendente);
-    g.cobrancas.set(barata.id, barata);
+    g.charges.set(pendente.id, pendente);
+    g.charges.set(barata.id, barata);
     for (const c of [pendente, barata]) {
       expect(await processNotice(aviso({ type: 'PAYMENT_RECEIVED', chargeId: c.id }), g, d.billing)).toBe(
         'ignorado',
@@ -264,9 +264,9 @@ describe('avisos do webhook (#79)', () => {
   it('pagamento de uma assinatura que não é de nenhuma empresa daqui não muda nada', async () => {
     const { d, g } = await cenario();
     const sub = assinaturaNoGateway('chk_de_outra_conta');
-    g.assinaturas.set(sub.id, sub);
+    g.subscriptions.set(sub.id, sub);
     const pay = cobrancaNoGateway(sub.id);
-    g.cobrancas.set(pay.id, pay);
+    g.charges.set(pay.id, pay);
     expect(await processNotice(aviso({ type: 'PAYMENT_CONFIRMED', chargeId: pay.id }), g, d.billing)).toBe(
       'sem_empresa',
     );
@@ -276,7 +276,7 @@ describe('avisos do webhook (#79)', () => {
     const { d, g, ctx } = await cenario();
     const sub = await assinou(d, g, ctx, true);
     const recusada = cobrancaNoGateway(sub.id, { status: 'pendente', dueDate: addDays(hoje, 14) });
-    g.cobrancas.set(recusada.id, recusada);
+    g.charges.set(recusada.id, recusada);
     expect(
       await processNotice(
         aviso({ type: 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED', chargeId: recusada.id }),
@@ -299,7 +299,7 @@ describe('avisos do webhook (#79)', () => {
       await processNotice(aviso({ type: 'SUBSCRIPTION_DELETED', subscriptionId: sub.id }), g, d.billing),
     ).toBe('aplicado');
     expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).status).toBe('teste');
-    g.assinaturas.set(sub.id, { ...sub, active: false });
+    g.subscriptions.set(sub.id, { ...sub, active: false });
     await processNotice(aviso({ type: 'SUBSCRIPTION_DELETED', subscriptionId: sub.id }), g, d.billing);
     expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).status).toBe('cancelada');
   });
@@ -308,10 +308,10 @@ describe('avisos do webhook (#79)', () => {
     const { d, g, ctx } = await cenario();
     const sub = await assinou(d, g, ctx, false, { method: 'pix' });
     const pay = cobrancaNoGateway(sub.id, { method: 'pix', status: 'pendente', cardLast4: null });
-    g.cobrancas.set(pay.id, pay);
+    g.charges.set(pay.id, pay);
     await processNotice(aviso({ type: 'PAYMENT_CREATED', chargeId: pay.id }), g, d.billing);
     expect((await d.forCompany(ctx, (r) => r.subscription.billing())).pendingChargeId).toBe(pay.id);
-    g.cobrancas.set(pay.id, { ...pay, status: 'paga' });
+    g.charges.set(pay.id, { ...pay, status: 'paga' });
     await processNotice(aviso({ type: 'PAYMENT_RECEIVED', chargeId: pay.id }), g, d.billing);
     expect(await d.forCompany(ctx, (r) => r.subscription.billing())).toMatchObject({
       pendingChargeId: null,
@@ -327,7 +327,7 @@ describe('avisos do webhook (#79)', () => {
 
   it('gateway fora do ar sobe o erro, para o webhook pedir reenvio', async () => {
     const { d, g } = await cenario();
-    g.foraDoAr = true;
+    g.down = true;
     await expect(
       processNotice(aviso({ type: 'PAYMENT_CONFIRMED', chargeId: 'pay_x' }), g, d.billing),
     ).rejects.toBeInstanceOf(GatewayUnavailable);
@@ -339,7 +339,7 @@ describe('cancelar o Pro (#79)', () => {
     const { d, g, ctx } = await cenario();
     const sub = await assinou(d, g, ctx, true);
     const ate = await cancelPro(d, ctx, g);
-    expect(g.canceladas).toEqual([sub.id]);
+    expect(g.canceled).toEqual([sub.id]);
     expect(ate).toEqual(endOfDay(addDays(hoje, 14)));
     expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toMatchObject({
       status: 'cancelada',
@@ -350,7 +350,7 @@ describe('cancelar o Pro (#79)', () => {
   it('gateway fora do ar: nada muda', async () => {
     const { d, g, ctx } = await cenario();
     await assinou(d, g, ctx, true);
-    g.foraDoAr = true;
+    g.down = true;
     await expect(cancelPro(d, ctx, g)).rejects.toBeInstanceOf(GatewayUnavailable);
     expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).status).toBe('teste');
   });
@@ -360,7 +360,7 @@ describe('cancelar o Pro (#79)', () => {
     await expect(cancelPro(d, ctx, g)).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
     await d.forCompany(ctx, (r) => r.subscription.startPixTrial('anual'));
     await cancelPro(d, ctx, g);
-    expect(g.canceladas).toEqual([]);
+    expect(g.canceled).toEqual([]);
     expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).status).toBe('cancelada');
   });
 
@@ -370,6 +370,6 @@ describe('cancelar o Pro (#79)', () => {
     await assinou(a.d, a.g, a.ctx, true);
     const deFora = { companyId: a.ctx.companyId, userId: b.ctx.userId };
     await expect(cancelPro(a.d, deFora, a.g)).rejects.toBeInstanceOf(OnlyOwnerChangesPlan);
-    expect(a.g.canceladas).toEqual([]);
+    expect(a.g.canceled).toEqual([]);
   });
 });

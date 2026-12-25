@@ -1,9 +1,9 @@
 import type { ColumnType, Generated } from 'kysely';
 
-// Tipos das tabelas para o Kysely. Mantenha em sincronia com db/migrations.
-type Data = ColumnType<Date, Date | string | undefined, Date | string>;
+// Table types for Kysely. Keep in sync with db/migrations.
+type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 
-export interface TabelaUsuarios {
+export interface UsersTable {
   id: Generated<string>;
   email: string;
   nome: string;
@@ -11,65 +11,65 @@ export interface TabelaUsuarios {
   criado_em: Generated<Date>;
 }
 
-export interface TabelaSessoes {
+export interface SessionsTable {
   id_hash: string;
   usuario_id: string;
   empresa_id: string;
-  expira_em: Data;
+  expira_em: Timestamp;
   criado_em: Generated<Date>;
 }
 
-export interface TabelaTentativasLogin {
+export interface LoginAttemptsTable {
   id: Generated<string>;
   chave: string;
   criado_em: Generated<Date>;
 }
 
-export interface TabelaEmpresas {
+export interface CompaniesTable {
   id: Generated<string>;
   nome: string;
   criado_em: Generated<Date>;
 }
 
-export interface TabelaMembros {
+export interface MembersTable {
   empresa_id: string;
   usuario_id: string;
   papel: 'dono' | 'admin' | 'membro';
   criado_em: Generated<Date>;
 }
 
-export interface TabelaObras {
+export interface ProjectsTable {
   id: Generated<string>;
-  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  // Filled by the database with empresa_atual(); RLS rejects any other value.
   empresa_id: Generated<string>;
   nome: string;
   endereco: ColumnType<string | null, string | null | undefined, string | null>;
-  // date: lida com to_char(...) como AAAA-MM-DD, para não passar por fuso.
+  // date: read with to_char(...) as YYYY-MM-DD, to avoid time zone shifts.
   inicio: ColumnType<Date | null, string | null | undefined, string | null>;
-  // bigint chega do pg como texto; o adaptador converte para number.
+  // bigint arrives from pg as text; the adapter converts it to number.
   valor_previsto_centavos: ColumnType<string | null, number | null | undefined, number | null>;
-  // Preenchida pelo banco com usuario_atual().
+  // Filled by the database with usuario_atual().
   criada_por: ColumnType<string | null, never, never>;
   criado_em: Generated<Date>;
   arquivada_em: ColumnType<Date | null, never, Date>;
 }
 
-export interface TabelaLancamentos {
+export interface EntriesTable {
   id: Generated<string>;
-  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  // Filled by the database with empresa_atual(); RLS rejects any other value.
   empresa_id: Generated<string>;
   obra_id: string;
   tipo: 'despesa' | 'receita';
   categoria: string;
-  // bigint chega do pg como texto; o adaptador converte para number.
+  // bigint arrives from pg as text; the adapter converts it to number.
   valor_centavos: ColumnType<string, number, number>;
-  // date: lida com to_char(...) como AAAA-MM-DD, para não passar por fuso.
+  // date: read with to_char(...) as YYYY-MM-DD, to avoid time zone shifts.
   data: ColumnType<Date, string, string>;
   descricao: ColumnType<string | null, string | null | undefined, string | null>;
-  // Issue 105: etapa da despesa (só despesa; null = "Sem etapa"). A chave composta
-  // (empresa_id, obra_id, etapa_id) amarra a etapa à mesma obra e empresa.
+  // Issue 105: the expense's stage (expenses only; null = "Sem etapa"). The composite key
+  // (empresa_id, obra_id, etapa_id) ties the stage to the same project and company.
   etapa_id: ColumnType<string | null, string | null | undefined, string | null>;
-  // Preenchida pelo banco com usuario_atual().
+  // Filled by the database with usuario_atual().
   criado_por: ColumnType<string | null, never, never>;
   criado_em: Generated<Date>;
   alterado_por: ColumnType<string | null, never, string | null>;
@@ -78,16 +78,16 @@ export interface TabelaLancamentos {
   excluido_em: ColumnType<Date | null, never, Date>;
 }
 
-export interface TabelaEtapas {
+export interface StagesTable {
   id: Generated<string>;
-  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  // Filled by the database with empresa_atual(); RLS rejects any other value.
   empresa_id: Generated<string>;
   obra_id: string;
   nome: string;
   ordem: number;
   peso: number;
   percentual_concluido: Generated<number>;
-  // Preenchida pelo banco com usuario_atual().
+  // Filled by the database with usuario_atual().
   criado_por: ColumnType<string | null, never, never>;
   criado_em: Generated<Date>;
   alterado_por: ColumnType<string | null, never, string | null>;
@@ -96,7 +96,7 @@ export interface TabelaEtapas {
   arquivada_em: ColumnType<Date | null, never, Date>;
 }
 
-export interface TabelaEtapasHistorico {
+export interface StageHistoryTable {
   id: Generated<string>;
   empresa_id: Generated<string>;
   etapa_id: string;
@@ -106,26 +106,26 @@ export interface TabelaEtapasHistorico {
   criado_em: Generated<Date>;
 }
 
-export interface TabelaDiarioRegistros {
+export interface DiaryEntriesTable {
   id: Generated<string>;
-  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  // Filled by the database with empresa_atual(); RLS rejects any other value.
   empresa_id: Generated<string>;
   obra_id: string;
-  // date: lida com to_char(...) como AAAA-MM-DD, para não passar por fuso.
+  // date: read with to_char(...) as YYYY-MM-DD, to avoid time zone shifts.
   data: ColumnType<Date, string, string>;
   clima: 'sol' | 'nublado' | 'chuva' | 'chuva_forte';
   equipe: number;
   servicos: string;
-  // Preenchida pelo banco com usuario_atual().
+  // Filled by the database with usuario_atual().
   criado_por: ColumnType<string | null, never, never>;
   criado_em: Generated<Date>;
   alterado_por: ColumnType<string | null, never, string | null>;
   alterado_em: ColumnType<Date | null, never, Date>;
 }
 
-export interface TabelaEquipePessoas {
+export interface CrewMembersTable {
   id: Generated<string>;
-  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  // Filled by the database with empresa_atual(); RLS rejects any other value.
   empresa_id: Generated<string>;
   nome: string;
   funcao: string;
@@ -133,17 +133,17 @@ export interface TabelaEquipePessoas {
   arquivada_em: ColumnType<Date | null, never, Date | null>;
 }
 
-export interface TabelaDiarioPresencas {
-  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+export interface AttendanceTable {
+  // Filled by the database with empresa_atual(); RLS rejects any other value.
   empresa_id: Generated<string>;
   registro_id: string;
   pessoa_id: string;
   funcao: string;
 }
 
-export interface TabelaArquivos {
+export interface FilesTable {
   id: Generated<string>;
-  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  // Filled by the database with empresa_atual(); RLS rejects any other value.
   empresa_id: Generated<string>;
   obra_id: ColumnType<string, string, never>;
   chave: ColumnType<string, string, never>;
@@ -162,36 +162,36 @@ export interface TabelaArquivos {
   tamanho_miniatura: ColumnType<number, number, never>;
   largura: ColumnType<number, number, never>;
   altura: ColumnType<number, number, never>;
-  // Preenchida pelo banco com usuario_atual().
+  // Filled by the database with usuario_atual().
   criado_por: ColumnType<string | null, never, never>;
   criado_em: Generated<Date>;
-  // As únicas colunas que a aplicação pode mudar (grant por coluna).
+  // The only columns the app can change (per-column grant).
   excluido_por: ColumnType<string | null, never, string | null>;
   excluido_em: ColumnType<Date | null, never, Date>;
-  // date: lida com to_char(...) como AAAA-MM-DD, para não passar por fuso.
-  // A app também pode mudar (mover a foto para outro dia, #72).
+  // date: read with to_char(...) as YYYY-MM-DD, to avoid time zone shifts.
+  // The app can also change it (move the photo to another day, #72).
   data_do_diario: ColumnType<Date, string | undefined, string>;
 }
 
-export interface TabelaLinksDoDono {
+export interface OwnerLinksTable {
   id: Generated<string>;
-  // Preenchida pelo banco com empresa_atual(); o RLS rejeita outro valor.
+  // Filled by the database with empresa_atual(); RLS rejects any other value.
   empresa_id: Generated<string>;
   obra_id: ColumnType<string, string, never>;
-  // sha256 do token (32 bytes). O token em si nunca é gravado.
+  // sha256 of the token (32 bytes). The token itself is never stored.
   token_hash: ColumnType<Buffer, Buffer, never>;
   vale_ate: ColumnType<Date, Date, never>;
-  // Preenchida pelo banco com usuario_atual().
+  // Filled by the database with usuario_atual().
   criado_por: ColumnType<string | null, never, never>;
   criado_em: Generated<Date>;
-  // As únicas colunas que a aplicação pode mudar (grant por coluna).
+  // The only columns the app can change (per-column grant).
   revogado_por: ColumnType<string | null, never, string | null>;
   revogado_em: ColumnType<Date | null, never, Date>;
 }
 
-// A aplicação só lê a assinatura (select). Quem muda é a cobrança (#79), com o
-// papel obramed_cobranca; a linha nasce no banco junto com a empresa.
-export interface TabelaAssinaturas {
+// The app only reads the subscription (select). Billing (#79) changes it, with the
+// obramed_cobranca role; the row is created in the database together with the company.
+export interface SubscriptionsTable {
   empresa_id: ColumnType<string, never, never>;
   plano: ColumnType<'free' | 'pro', never, never>;
   situacao: ColumnType<'teste' | 'ativa' | 'atrasada' | 'cancelada', never, never>;
@@ -201,7 +201,7 @@ export interface TabelaAssinaturas {
   gateway_cliente_id: ColumnType<string | null, never, never>;
   gateway_assinatura_id: ColumnType<string | null, never, never>;
   atualizado_em: ColumnType<Date, never, never>;
-  // Migração 0011 (#79). A app só lê; quem grava são as funções do banco.
+  // Migration 0011 (#79). The app only reads; database functions write.
   ciclo: ColumnType<'mensal' | 'anual' | null, never, never>;
   forma_de_pagamento: ColumnType<'cartao' | 'pix' | null, never, never>;
   final_do_cartao: ColumnType<string | null, never, never>;
@@ -210,20 +210,20 @@ export interface TabelaAssinaturas {
   gateway_checkout_id: ColumnType<string | null, never, never>;
 }
 
-export interface BancoObramed {
-  usuarios: TabelaUsuarios;
-  sessoes: TabelaSessoes;
-  tentativas_login: TabelaTentativasLogin;
-  empresas: TabelaEmpresas;
-  membros: TabelaMembros;
-  obras: TabelaObras;
-  lancamentos: TabelaLancamentos;
-  etapas: TabelaEtapas;
-  etapas_historico: TabelaEtapasHistorico;
-  diario_registros: TabelaDiarioRegistros;
-  equipe_pessoas: TabelaEquipePessoas;
-  diario_presencas: TabelaDiarioPresencas;
-  arquivos: TabelaArquivos;
-  links_do_dono: TabelaLinksDoDono;
-  assinaturas: TabelaAssinaturas;
+export interface ObramedDatabase {
+  usuarios: UsersTable;
+  sessoes: SessionsTable;
+  tentativas_login: LoginAttemptsTable;
+  empresas: CompaniesTable;
+  membros: MembersTable;
+  obras: ProjectsTable;
+  lancamentos: EntriesTable;
+  etapas: StagesTable;
+  etapas_historico: StageHistoryTable;
+  diario_registros: DiaryEntriesTable;
+  equipe_pessoas: CrewMembersTable;
+  diario_presencas: AttendanceTable;
+  arquivos: FilesTable;
+  links_do_dono: OwnerLinksTable;
+  assinaturas: SubscriptionsTable;
 }

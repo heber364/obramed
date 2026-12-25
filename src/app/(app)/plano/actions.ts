@@ -8,8 +8,8 @@ import { requireSession } from '@/auth/require-session';
 import { GatewayUnavailable } from '@/domain/billing';
 import { openCheckout, cancelPro } from '@/domain/rules/billing';
 import { SubscriptionInOtherStatus, OnlyOwnerChangesPlan, TrialAlreadyUsed } from '@/domain/rules/plans';
-import { gatewayDeCobranca } from '@/infra/billing';
-import { dados } from '@/infra/data';
+import { billingGateway } from '@/infra/billing';
+import { data } from '@/infra/data';
 
 // Ações da cobrança do Pro (#79). A empresa vem sempre da sessão; do
 // formulário só vêm o ciclo e se é com teste. Quem não é dono é recusado no
@@ -43,12 +43,12 @@ export async function irParaOPagamento(form: FormData): Promise<void> {
   if (!lido.success) redirect('/plano');
   const { ciclo, comTeste, tela } = lido.data;
   const volta = comTeste ? `/plano/testar/cartao?ciclo=${ciclo}&` : `/plano/${tela}?`;
-  const gateway = gatewayDeCobranca();
+  const gateway = billingGateway();
   if (!gateway) redirect(`${volta}erro=desligado`);
 
   let link: string;
   try {
-    link = await openCheckout(dados(), sessao, gateway, {
+    link = await openCheckout(data(), sessao, gateway, {
       cycle: ciclo,
       withTrial: comTeste,
       origin: await origemDaApp(),
@@ -68,7 +68,7 @@ export async function comecarOTesteComPix(form: FormData): Promise<void> {
   const lido = soOCiclo.safeParse({ ciclo: form.get('ciclo') });
   if (!lido.success) redirect('/plano');
   try {
-    await dados().forCompany(sessao, (repos) => repos.subscription.startPixTrial(lido.data.ciclo));
+    await data().forCompany(sessao, (repos) => repos.subscription.startPixTrial(lido.data.ciclo));
   } catch (erro) {
     if (erro instanceof TrialAlreadyUsed) redirect('/plano/assinar');
     if (erro instanceof OnlyOwnerChangesPlan || erro instanceof SubscriptionInOtherStatus) redirect('/plano');
@@ -81,10 +81,10 @@ export async function comecarOTesteComPix(form: FormData): Promise<void> {
 /** Cancela o teste ou a assinatura. */
 export async function cancelarOPro(): Promise<void> {
   const sessao = await requireSession();
-  const gateway = gatewayDeCobranca();
+  const gateway = billingGateway();
   try {
     // Sem gateway ligado só o teste com Pix cancela: ele não passa pelo Asaas.
-    await cancelPro(dados(), sessao, gateway ?? semGateway);
+    await cancelPro(data(), sessao, gateway ?? semGateway);
   } catch (erro) {
     if (erro instanceof GatewayUnavailable) redirect('/plano/cancelar?erro=asaas');
     if (erro instanceof OnlyOwnerChangesPlan || erro instanceof SubscriptionInOtherStatus) redirect('/plano');

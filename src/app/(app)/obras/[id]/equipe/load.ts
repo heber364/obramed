@@ -2,7 +2,7 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
 import type { Project, CrewMember } from '@/domain/entities';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 
 // Leituras das telas da equipe (#73). A equipe é da empresa da sessão; a obra
 // só dá o nome do cabeçalho e o caminho de volta ao diário. Obra arquivada ou
@@ -12,7 +12,7 @@ export async function carregarEquipe(
   obraId: string,
 ): Promise<{ obra: Project; naEquipe: CrewMember[]; fora: CrewMember[] }> {
   const sessao = await requireSession();
-  const achado = await dados().forCompany(sessao, async (repos) => {
+  const achado = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(obraId);
     if (!obra || obra.archivedAt) return undefined;
     const todas = await repos.crew.list({ withArchived: true });
@@ -32,7 +32,7 @@ export async function carregarPessoa(
   pessoaId: string,
 ): Promise<{ obra: Project; pessoa: CrewMember }> {
   const sessao = await requireSession();
-  const achado = await dados().forCompany(sessao, async (repos) => {
+  const achado = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(obraId);
     if (!obra || obra.archivedAt) return undefined;
     const pessoa = await repos.crew.find(pessoaId);

@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Data } from '@/domain/repositories';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 const estado = vi.hoisted(() => ({
   dados: undefined as unknown as Data,
@@ -27,8 +27,8 @@ vi.mock('next/cache', () => ({
 }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@/auth/require-session', () => ({ requireSession: async () => estado.sessao }));
-vi.mock('@/infra/data', () => ({ dados: () => estado.dados }));
-vi.mock('@/infra/billing', () => ({ gatewayDeCobranca: () => undefined }));
+vi.mock('@/infra/data', () => ({ data: () => estado.dados }));
+vi.mock('@/infra/billing', () => ({ billingGateway: () => undefined }));
 
 const { cancelarOPro, comecarOTesteComPix } = await import('@/app/(app)/plano/actions');
 const { companyPlan: planoDaEmpresa } = await import('@/domain/rules/projects');
@@ -51,7 +51,7 @@ function formulario(campos: Record<string, string>): FormData {
 const plano = () => estado.dados.forCompany(estado.sessao, (r) => planoDaEmpresa(r));
 
 beforeEach(async () => {
-  estado.dados = criarDadosEmMemoria();
+  estado.dados = createMemoryData();
   estado.sessao = { companyId: randomUUID(), userId: randomUUID() };
   estado.revalidados = [];
   await estado.dados.createAccount({

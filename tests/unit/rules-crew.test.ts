@@ -14,14 +14,14 @@ import {
   restoreCrewMember,
   removeCrewMember,
 } from '@/domain/rules/crew';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 // Regras da equipe da conta e de "Quem veio hoje" (#73).
 
 const HOJE = '2026-12-16';
 
 async function cenario() {
-  const d = criarDadosEmMemoria();
+  const d = createMemoryData();
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({

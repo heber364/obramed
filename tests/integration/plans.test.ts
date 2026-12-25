@@ -8,12 +8,12 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { GRACE_DAYS, ACTIVE_PROJECTS_ON_FREE, currentPlan } from '@/domain/rules/plans';
-import { repositorioDeAssinaturas } from '@/infra/postgres/subscriptions-postgres';
-import { criarBanco } from '@/infra/postgres/client';
-import { comEmpresa, type Trx } from '@/infra/postgres/context';
+import { subscriptionsRepository } from '@/infra/postgres/subscriptions-postgres';
+import { createDb } from '@/infra/postgres/client';
+import { withCompany, type Trx } from '@/infra/postgres/context';
 import { ligarPro, mudarAssinatura } from './test-plan';
 
-const db = criarBanco(process.env.DATABASE_URL!);
+const db = createDb(process.env.DATABASE_URL!);
 
 afterAll(async () => {
   await db.destroy();
@@ -23,7 +23,7 @@ type Contexto = { companyId: string; userId: string };
 
 async function novaEmpresa(): Promise<Contexto> {
   const ctx = { companyId: randomUUID(), userId: randomUUID() };
-  await comEmpresa(
+  await withCompany(
     ctx,
     async (trx) => {
       await trx
@@ -56,7 +56,7 @@ const criarObra = (trx: Trx, nome: string) =>
 
 async function obras(ctx: Contexto, n: number): Promise<string[]> {
   const ids: string[] = [];
-  for (let i = 1; i <= n; i++) ids.push(await comEmpresa(ctx, (trx) => criarObra(trx, `Obra ${i}`), db));
+  for (let i = 1; i <= n; i++) ids.push(await withCompany(ctx, (trx) => criarObra(trx, `Obra ${i}`), db));
   return ids;
 }
 
@@ -67,13 +67,13 @@ const codigoDoErro = (p: Promise<unknown>) =>
   );
 
 const arquivar = (ctx: Contexto, id: string) =>
-  comEmpresa(
+  withCompany(
     ctx,
     (trx) => trx.updateTable('obras').set({ arquivada_em: new Date() }).where('id', '=', id).execute(),
     db,
   );
 const desarquivar = (ctx: Contexto, id: string) =>
-  comEmpresa(
+  withCompany(
     ctx,
     (trx) =>
       trx
@@ -84,13 +84,13 @@ const desarquivar = (ctx: Contexto, id: string) =>
     db,
   );
 const renomear = (ctx: Contexto, id: string) =>
-  comEmpresa(
+  withCompany(
     ctx,
     (trx) => trx.updateTable('obras').set({ nome: 'Nome novo' }).where('id', '=', id).execute(),
     db,
   );
 const lancar = (ctx: Contexto, obraId: string) =>
-  comEmpresa(
+  withCompany(
     ctx,
     (trx) =>
       trx
@@ -107,11 +107,11 @@ const lancar = (ctx: Contexto, obraId: string) =>
   );
 
 async function minhaAssinatura(ctx: Contexto) {
-  return comEmpresa(ctx, (trx) => trx.selectFrom('assinaturas').selectAll().execute(), db);
+  return withCompany(ctx, (trx) => trx.selectFrom('assinaturas').selectAll().execute(), db);
 }
 
 async function planoNoBanco(ctx: Contexto) {
-  return comEmpresa(
+  return withCompany(
     ctx,
     async (trx) =>
       (
@@ -139,7 +139,7 @@ describe('assinatura de cada empresa', () => {
     expect((await minhaAssinatura(a)).map((s) => s.empresa_id)).toEqual([a.companyId]);
     // Sem enxergar a linha da B, a função diz free para a B.
     expect(
-      await comEmpresa(
+      await withCompany(
         a,
         async (trx) =>
           (await sql<{ p: string }>`select plano_vigente(${b.companyId}::uuid) as p`.execute(trx)).rows[0]?.p,
@@ -152,7 +152,7 @@ describe('assinatura de cada empresa', () => {
     const ctx = await novaEmpresa();
     expect(
       await codigoDoErro(
-        comEmpresa(
+        withCompany(
           ctx,
           (trx) =>
             trx
@@ -163,12 +163,12 @@ describe('assinatura de cada empresa', () => {
         ),
       ),
     ).toBe('42501');
-    expect(await codigoDoErro(comEmpresa(ctx, (trx) => trx.deleteFrom('assinaturas').execute(), db))).toBe(
+    expect(await codigoDoErro(withCompany(ctx, (trx) => trx.deleteFrom('assinaturas').execute(), db))).toBe(
       '42501',
     );
     expect(
       await codigoDoErro(
-        comEmpresa(
+        withCompany(
           ctx,
           (trx) => trx.insertInto('assinaturas').values({ empresa_id: ctx.companyId }).execute(),
           db,
@@ -176,11 +176,11 @@ describe('assinatura de cada empresa', () => {
       ),
     ).toBe('42501');
     expect(
-      await codigoDoErro(comEmpresa(ctx, (trx) => sql`select * from eventos_de_cobranca`.execute(trx), db)),
+      await codigoDoErro(withCompany(ctx, (trx) => sql`select * from eventos_de_cobranca`.execute(trx), db)),
     ).toBe('42501');
     expect(
       await codigoDoErro(
-        comEmpresa(ctx, (trx) => sql`select 1 from assinaturas for update`.execute(trx), db),
+        withCompany(ctx, (trx) => sql`select 1 from assinaturas for update`.execute(trx), db),
       ),
     ).toBe('42501');
     expect(await minhaAssinatura(ctx)).toMatchObject([{ plano: 'free' }]);
@@ -222,8 +222,8 @@ describe('limite de obras ativas', () => {
   it(`o free cria até ${ACTIVE_PROJECTS_ON_FREE} obras; a seguinte é recusada pelo banco`, async () => {
     const ctx = await novaEmpresa();
     await obras(ctx, ACTIVE_PROJECTS_ON_FREE);
-    expect(await codigoDoErro(comEmpresa(ctx, (trx) => criarObra(trx, 'Uma a mais'), db))).toBe('OB001');
-    const ativas = await comEmpresa(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
+    expect(await codigoDoErro(withCompany(ctx, (trx) => criarObra(trx, 'Uma a mais'), db))).toBe('OB001');
+    const ativas = await withCompany(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
     expect(ativas).toHaveLength(ACTIVE_PROJECTS_ON_FREE);
   });
 
@@ -233,7 +233,7 @@ describe('limite de obras ativas', () => {
     // Cada pedido segura a transação aberta depois de inserir: sem a trava da
     // assinatura, os dois contariam 2 obras e passariam.
     const pedido = (nome: string) =>
-      comEmpresa(
+      withCompany(
         ctx,
         async (trx) => {
           const id = await criarObra(trx, nome);
@@ -246,7 +246,7 @@ describe('limite de obras ativas', () => {
     expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const recusado = resultados.find((r) => r.status === 'rejected');
     expect((recusado as PromiseRejectedResult).reason).toMatchObject({ code: 'OB001' });
-    const ativas = await comEmpresa(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
+    const ativas = await withCompany(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
     expect(ativas).toHaveLength(3);
   });
 
@@ -254,7 +254,7 @@ describe('limite de obras ativas', () => {
     const ctx = await novaEmpresa();
     const [primeira] = await obras(ctx, 3);
     await arquivar(ctx, primeira!);
-    await comEmpresa(ctx, (trx) => criarObra(trx, 'Na vaga da arquivada'), db);
+    await withCompany(ctx, (trx) => criarObra(trx, 'Na vaga da arquivada'), db);
     expect(await codigoDoErro(desarquivar(ctx, primeira!))).toBe('OB001');
   });
 
@@ -278,7 +278,7 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
     await mudarAssinatura(ctx.companyId, { plano: 'free', situacao: 'cancelada' });
 
     // Nada sumiu.
-    const contagem = await comEmpresa(
+    const contagem = await withCompany(
       ctx,
       async (trx) => ({
         obras: (await trx.selectFrom('obras').select('id').where('arquivada_em', 'is', null).execute())
@@ -297,7 +297,7 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
     expect(await codigoDoErro(lancar(ctx, ids[4]!))).toBe('OB002');
     expect(
       await codigoDoErro(
-        comEmpresa(
+        withCompany(
           ctx,
           (trx) =>
             trx
@@ -309,7 +309,7 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
         ),
       ),
     ).toBe('OB002');
-    const leitura = await comEmpresa(
+    const leitura = await withCompany(
       ctx,
       (trx) => trx.selectFrom('lancamentos').select('id').where('obra_id', '=', ids[4]!).execute(),
       db,
@@ -348,7 +348,7 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
     for (const caso of casos) {
       const ctx = await novaEmpresa();
       await mudarAssinatura(ctx.companyId, caso);
-      const { doBanco, limite, assinatura } = await comEmpresa(
+      const { doBanco, limite, assinatura } = await withCompany(
         ctx,
         async (trx) => {
           const { rows } = await sql<{ plano: string; limite: number | null }>`
@@ -357,7 +357,7 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
           return {
             doBanco: rows[0]!.plano,
             limite: rows[0]!.limite,
-            assinatura: await repositorioDeAssinaturas(trx, ctx.companyId).forCompany(),
+            assinatura: await subscriptionsRepository(trx, ctx.companyId).forCompany(),
           };
         },
         db,

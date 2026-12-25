@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { z } from 'zod';
 import { hashLinkToken, LINK_TOKEN_FORMAT } from '@/auth/token';
 import type { OwnerLinkProject } from '@/domain/entities';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { isValidDate } from '@/lib/dates';
 
 // Leitura da página do dono (#15): sem sessão. O formato do token é conferido
@@ -26,6 +26,6 @@ export const obraDoToken = cache(
   async (token: string, antes?: string): Promise<OwnerLinkProject | undefined> => {
     const hash = hashDoToken(token);
     if (!hash) return undefined;
-    return dados().publicReader.projectForLink(hash, antes);
+    return data().publicReader.projectForLink(hash, antes);
   },
 );

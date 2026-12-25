@@ -14,10 +14,10 @@ import {
   type ImagemConferida,
 } from '@/domain/rules/photos';
 import { PHOTOS_PER_PROJECT_ON_FREE } from '@/domain/rules/plans';
-import { criarArmazenamentoEmMemoria } from '@/infra/memory/memory-storage';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryStorage } from '@/infra/memory/memory-storage';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
-async function conta(d: ReturnType<typeof criarDadosEmMemoria>) {
+async function conta(d: ReturnType<typeof createMemoryData>) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -32,8 +32,8 @@ async function conta(d: ReturnType<typeof criarDadosEmMemoria>) {
 }
 
 async function cenario() {
-  const d = criarDadosEmMemoria();
-  const loja = criarArmazenamentoEmMemoria();
+  const d = createMemoryData();
+  const loja = createMemoryStorage();
   const ctx = await conta(d);
   const obra = await d.forCompany(ctx, (r) => r.projects.create({ name: 'Casa Teste' }));
   return { d, loja, ctx, obra };
@@ -66,11 +66,11 @@ describe('enviar foto', () => {
         ),
       );
     for (let i = 0; i < PHOTOS_PER_PROJECT_ON_FREE; i++) expect((await enviar()).status).toBe('enviada');
-    const chavesAntes = loja.chaves().length;
+    const chavesAntes = loja.keys().length;
     expect(await enviar()).toEqual({ status: 'limite_do_plano', limit: PHOTOS_PER_PROJECT_ON_FREE });
-    expect(loja.chaves()).toHaveLength(chavesAntes);
+    expect(loja.keys()).toHaveLength(chavesAntes);
 
-    d.mudarAssinatura(ctx.companyId, {
+    d.changeSubscription(ctx.companyId, {
       plan: 'pro',
       status: 'teste',
       trialEndsAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -94,7 +94,7 @@ describe('enviar foto', () => {
     expect(r.photoRecord).toMatchObject({ projectId: obra.id, size: 3000, thumbnailSize: 200, width: 2048 });
     expect(r.photoRecord.key).toMatch(/^f\/[A-Za-z0-9_-]{43}$/);
     expect(r.photoRecord.thumbnailKey).toBe(`${r.photoRecord.key}-m`);
-    expect(loja.chaves().sort()).toEqual([r.photoRecord.key, r.photoRecord.thumbnailKey].sort());
+    expect(loja.keys().sort()).toEqual([r.photoRecord.key, r.photoRecord.thumbnailKey].sort());
     const objeto = await loja.read(r.photoRecord.key);
     expect(objeto?.size).toBe(3000);
     expect(await ler(objeto!.bytes)).toEqual(new Uint8Array(3000).fill(7));
@@ -116,7 +116,7 @@ describe('enviar foto', () => {
       );
       expect(r).toEqual({ status: 'sem_obra' });
     }
-    expect(loja.chaves()).toEqual([]);
+    expect(loja.keys()).toEqual([]);
   });
 
   it('recusa miniatura maior que 512 px ou maior que a foto', async () => {
@@ -132,7 +132,7 @@ describe('enviar foto', () => {
       );
       expect(r).toEqual({ status: 'miniatura_invalida' });
     }
-    expect(loja.chaves()).toEqual([]);
+    expect(loja.keys()).toEqual([]);
   });
 
   it('recusa quando a foto passaria da cota da empresa, contando a miniatura', async () => {
@@ -162,7 +162,7 @@ describe('enviar foto', () => {
         ),
       );
     expect(await enviar(900, 101)).toEqual({ status: 'cota_cheia' });
-    expect(loja.chaves()).toEqual([]);
+    expect(loja.keys()).toEqual([]);
     expect((await enviar(900, 100)).status).toBe('enviada');
   });
 
@@ -185,7 +185,7 @@ describe('enviar foto', () => {
         ),
       ),
     ).rejects.toThrow('fora do ar');
-    expect(loja.chaves()).toEqual([]);
+    expect(loja.keys()).toEqual([]);
     expect(await d.forCompany(ctx, (repos) => repos.photos.list(obra.id))).toEqual([]);
   });
 
@@ -254,9 +254,9 @@ describe('ler e excluir foto', () => {
     if (r.status !== 'enviada') throw new Error(r.status);
     const outra = await conta(d);
     expect(await d.forCompany(outra, (repos) => deletePhoto(repos, loja, r.photoRecord.id))).toBe(false);
-    expect(loja.chaves()).toHaveLength(2);
+    expect(loja.keys()).toHaveLength(2);
     expect(await d.forCompany(ctx, (repos) => deletePhoto(repos, loja, r.photoRecord.id))).toBe(true);
-    expect(loja.chaves()).toEqual([]);
+    expect(loja.keys()).toEqual([]);
     expect(await d.forCompany(ctx, (repos) => photoToRead(repos, r.photoRecord.id))).toBeUndefined();
     expect(await d.forCompany(ctx, (repos) => deletePhoto(repos, loja, r.photoRecord.id))).toBe(false);
   });
@@ -264,7 +264,7 @@ describe('ler e excluir foto', () => {
 
 describe('limite de envios', () => {
   it(`deixa ${UPLOADS_PER_WINDOW} envios por pessoa na janela e libera depois`, async () => {
-    const d = criarDadosEmMemoria();
+    const d = createMemoryData();
     const pessoa = randomUUID();
     const outra = randomUUID();
     for (let i = 0; i < UPLOADS_PER_WINDOW; i++) {
@@ -301,7 +301,7 @@ describe('foto ligada ao dia do diário (#72)', () => {
       const r = await d.forCompany(ctx, (repos) => uploadPhoto(repos, loja, envio(obra.id, dia), novaChave));
       expect(r).toEqual({ status: 'dia_invalido' });
     }
-    expect(loja.chaves()).toEqual([]);
+    expect(loja.keys()).toEqual([]);
   });
 
   it('move a foto para outro dia da mesma obra', async () => {

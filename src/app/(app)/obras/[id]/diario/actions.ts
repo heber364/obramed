@@ -7,7 +7,7 @@ import { requireSession } from '@/auth/require-session';
 import { editDiaryEntry, timeline, createDiaryEntry, entryOfActiveProject } from '@/domain/rules/diary';
 import { saveAttendance } from '@/domain/rules/crew';
 import { attachPhotosToDay } from '@/domain/rules/photos';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { dayAndMonth, isValidDate, todayInSaoPaulo } from '@/lib/dates';
 import { fotoDaTela } from '../fotos/load';
@@ -44,8 +44,8 @@ class QuemVeioMudou extends Error {}
 const QUEM_VEIO_MUDOU = T.crewChanged;
 const SEM_OBRA = T.projectGone;
 
-function avisoDeDiaRegistrado(data: string): EstadoDoDia {
-  return { erro: T.dayTaken(dayAndMonth(data)), diaJaRegistrado: data };
+function avisoDeDiaRegistrado(date: string): EstadoDoDia {
+  return { erro: T.dayTaken(dayAndMonth(date)), diaJaRegistrado: date };
 }
 
 /**
@@ -75,7 +75,7 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
   const hoje = todayInSaoPaulo();
   let resultado;
   try {
-    resultado = await dados().forCompany(sessao, async (repos) => {
+    resultado = await data().forCompany(sessao, async (repos) => {
       const salvo =
         dataOriginal === undefined
           ? await createDiaryEntry(repos, { projectId: obraId.data, ...dia }, hoje)
@@ -105,10 +105,10 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
     case 'dia_ja_registrado':
       return avisoDeDiaRegistrado(lido.dia.data);
     case 'salvo': {
-      const { projectId: id, date: data } = resultado.entry;
+      const { projectId: id, date: date } = resultado.entry;
       revalidatePath(`/obras/${id}`, 'layout');
       const aviso = dataOriginal === undefined ? 'registrado' : 'atualizado';
-      redirect(`/obras/${id}/diario?${aviso}=${data}`);
+      redirect(`/obras/${id}/diario?${aviso}=${date}`);
     }
   }
 }
@@ -117,11 +117,11 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
  * Ao trocar a data no formulário: a data já tem registro? A tela mostra o
  * aviso e desativa Salvar antes de a pessoa preencher tudo.
  */
-export async function diaTemRegistro(obraId: string, data: string): Promise<boolean> {
+export async function diaTemRegistro(obraId: string, date: string): Promise<boolean> {
   const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
-  if (!id.success || !isValidDate(data)) return false;
-  const registro = await dados().forCompany(sessao, (repos) => entryOfActiveProject(repos, id.data, data));
+  if (!id.success || !isValidDate(date)) return false;
+  const registro = await data().forCompany(sessao, (repos) => entryOfActiveProject(repos, id.data, date));
   return registro !== undefined;
 }
 
@@ -129,14 +129,14 @@ export async function diaTemRegistro(obraId: string, data: string): Promise<bool
  * Photos already on a date, for the form when the person picks another date
  * (issue 145). Project from another company, archived or invalid date: none.
  */
-export async function photosOfDate(obraId: string, data: string): Promise<FotoDaTela[]> {
+export async function photosOfDate(obraId: string, date: string): Promise<FotoDaTela[]> {
   const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
-  if (!id.success || !isValidDate(data)) return [];
-  return dados().forCompany(sessao, async (repos) => {
+  if (!id.success || !isValidDate(date)) return [];
+  return data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(id.data);
     if (!obra || obra.archivedAt) return [];
-    return (await repos.photos.listForDay(obra.id, data)).map(fotoDaTela);
+    return (await repos.photos.listForDay(obra.id, date)).map(fotoDaTela);
   });
 }
 
@@ -147,7 +147,7 @@ export async function maisDias(obraId: string, antesDe: string): Promise<MaisDia
   const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
   if (!id.success || !isValidDate(antesDe)) return { ok: false };
-  const pagina = await dados().forCompany(sessao, (repos) => timeline(repos, id.data, antesDe));
+  const pagina = await data().forCompany(sessao, (repos) => timeline(repos, id.data, antesDe));
   if (!pagina) return { ok: false };
   return { ok: true, dias: pagina.entries.map(diaDaLinha), proximaAntesDe: pagina.nextBefore };
 }

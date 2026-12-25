@@ -1,7 +1,7 @@
 import 'server-only';
 import { LINK_HEADERS } from '@/domain/rules/owner-link';
-import { armazenamento } from '@/infra/storage';
-import { dados } from '@/infra/data';
+import { storage } from '@/infra/storage';
+import { data } from '@/infra/data';
 import { hashDoToken } from '../read';
 
 // Foto da página do dono (#15): o banco confere que o link vale e que a foto é
@@ -23,9 +23,9 @@ export async function lerFotoDoLink(
 ): Promise<Response> {
   const hash = hashDoToken(token);
   if (!hash || !UUID.test(id)) return naoAchou();
-  const loja = armazenamento();
+  const loja = storage();
   if (!loja) return naoAchou();
-  const foto = await dados().publicReader.photoForLink(hash, id);
+  const foto = await data().publicReader.photoForLink(hash, id);
   if (!foto) return naoAchou();
   const objeto = await loja.read(versao === 'foto' ? foto.key : foto.thumbnailKey);
   if (!objeto) return naoAchou();

@@ -9,7 +9,7 @@ import {
 } from '@/domain/rules/expense-by-stage';
 import { updateEntryOfActiveProject, postToActiveProject } from '@/domain/rules/entries';
 import { projectReport, expensesSummary } from '@/domain/rules/report';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 // Despesa ligada a uma etapa (issue 105): só no Pro, com a regra no servidor.
 
@@ -24,7 +24,7 @@ const PRO: Subscription = {
 const GRATIS: Subscription = { plan: 'free', status: 'ativa', trialEndsAt: null, paidUntil: null };
 
 async function obraComEtapas(assinatura: Subscription = PRO) {
-  const d = criarDadosEmMemoria();
+  const d = createMemoryData();
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -49,8 +49,8 @@ async function obraComEtapas(assinatura: Subscription = PRO) {
   const [daOutraObra] = (await d.forCompany(ctx, (r) =>
     r.stages.saveList(outraObra.id, [{ name: 'Cobertura', weight: 100 }]),
   ))!;
-  d.mudarAssinatura(companyId, assinatura);
-  const mudarPlano = (a: Subscription) => d.mudarAssinatura(companyId, a);
+  d.changeSubscription(companyId, assinatura);
+  const mudarPlano = (a: Subscription) => d.changeSubscription(companyId, a);
   return { d, ctx, obra, fundacao: fundacao!, alvenaria: alvenaria!, daOutraObra: daOutraObra!, mudarPlano };
 }
 

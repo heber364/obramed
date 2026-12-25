@@ -9,30 +9,30 @@ import {
 } from '@/domain/billing';
 import type { ProBillingCycle, PaymentMethod } from '@/domain/entities';
 import { billing } from '@/i18n/pt-BR/billing';
-import { IMAGEM_DO_ITEM_BASE64 } from './item-image';
+import { ITEM_IMAGE_BASE64 } from './item-image';
 
 /**
- * Adaptador da porta GatewayDeCobranca no Asaas (#79). Só o sandbox: o
- * endereço é fixo aqui, e uma chave de produção nem autentica nele. Nada de
- * cobrança real até o Héber decidir.
+ * Adapter for the BillingGateway port on Asaas (#79). Sandbox only: the address is
+ * fixed here, and a production key does not even authenticate against it. No real
+ * billing until Héber decides.
  *
- * A chave vem do ambiente (ASAAS_API_KEY) e vai só no cabeçalho access_token.
- * Nenhuma resposta do Asaas é gravada em log: elas trazem dados do cliente.
+ * The key comes from the environment (ASAAS_API_KEY) and goes only in the
+ * access_token header. No Asaas response is logged: they carry customer data.
  */
-export const BASE_DO_SANDBOX = 'https://api-sandbox.asaas.com/v3';
+export const SANDBOX_BASE = 'https://api-sandbox.asaas.com/v3';
 
-/** Só o necessário de fetch, para os testes trocarem. */
-export type Buscar = (url: string, init: RequestInit) => Promise<Response>;
+/** Only what is needed from fetch, so tests can swap it. */
+export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
-const ESPERA_MS = 10_000;
+const TIMEOUT_MS = 10_000;
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
-const DATA = /^\d{4}-\d{2}-\d{2}/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}/;
 
-const CICLOS: Record<string, ProBillingCycle> = { MONTHLY: 'mensal', YEARLY: 'anual' };
-const FORMAS: Record<string, PaymentMethod> = { CREDIT_CARD: 'cartao', PIX: 'pix' };
-const PARA_O_ASAAS: Record<PaymentMethod, string> = { cartao: 'CREDIT_CARD', pix: 'PIX' };
+const CYCLES: Record<string, ProBillingCycle> = { MONTHLY: 'mensal', YEARLY: 'anual' };
+const METHODS: Record<string, PaymentMethod> = { CREDIT_CARD: 'cartao', PIX: 'pix' };
+const TO_ASAAS: Record<PaymentMethod, string> = { cartao: 'CREDIT_CARD', pix: 'PIX' };
 
-function situacaoDaCobranca(status: string): GatewayChargeStatus {
+function chargeStatus(status: string): GatewayChargeStatus {
   if (['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(status)) return 'paga';
   if (['PENDING', 'AWAITING_RISK_ANALYSIS'].includes(status)) return 'pendente';
   if (status === 'OVERDUE') return 'atrasada';
@@ -40,44 +40,44 @@ function situacaoDaCobranca(status: string): GatewayChargeStatus {
   return 'outra';
 }
 
-const texto = z.string().min(1).max(200);
-const opcional = texto.nullish().transform((v) => v ?? null);
-const dia = z
+const text = z.string().min(1).max(200);
+const optional = text.nullish().transform((v) => v ?? null);
+const day = z
   .string()
-  .regex(DATA)
+  .regex(DATE_PATTERN)
   .transform((v) => v.slice(0, 10));
 
-function noAsaas(v: string): boolean {
+function toAsaas(v: string): boolean {
   const u = new URL(v);
   return u.protocol === 'https:' && (u.hostname === 'asaas.com' || u.hostname.endsWith('.asaas.com'));
 }
 
-const linkDoAsaas = z.string().url().refine(noAsaas, 'link fora do domínio do Asaas');
+const asaasLink = z.string().url().refine(toAsaas, 'link fora do domínio do Asaas');
 
-const checkoutCriado = z.object({ id: texto, link: linkDoAsaas });
+const createdCheckout = z.object({ id: text, link: asaasLink });
 
-const assinatura = z.object({
-  id: texto,
-  customer: opcional,
-  checkoutSession: opcional,
+const subscription = z.object({
+  id: text,
+  customer: optional,
+  checkoutSession: optional,
   cycle: z.string(),
   value: z.number().nonnegative(),
   billingType: z.string().nullish(),
-  dateCreated: dia.nullish(),
-  nextDueDate: dia.nullish(),
+  dateCreated: day.nullish(),
+  nextDueDate: day.nullish(),
   status: z.string(),
   deleted: z.boolean().nullish(),
 });
 
-const cobranca = z.object({
-  id: texto,
-  subscription: opcional,
-  checkoutSession: opcional,
-  customer: opcional,
+const charge = z.object({
+  id: text,
+  subscription: optional,
+  checkoutSession: optional,
+  customer: optional,
   value: z.number().nonnegative(),
   billingType: z.string().nullish(),
   status: z.string(),
-  dueDate: dia,
+  dueDate: day,
   deleted: z.boolean().nullish(),
   creditCard: z.object({ creditCardNumber: z.string().nullish() }).nullish(),
   invoiceUrl: z.string().nullish(),
@@ -89,58 +89,58 @@ const pix = z.object({
   expirationDate: z.string().nullish(),
 });
 
-const centavos = (reais: number) => Math.round(reais * 100);
+const cents = (reais: number) => Math.round(reais * 100);
 
-export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): BillingGateway {
-  async function chamar(metodo: string, caminho: string, corpo?: unknown): Promise<unknown | null> {
-    let resposta: Response;
+export function createAsaasGateway(key: string, find: Fetch = fetch): BillingGateway {
+  async function call(method: string, path: string, body?: unknown): Promise<unknown | null> {
+    let response: Response;
     try {
-      resposta = await buscar(`${BASE_DO_SANDBOX}${caminho}`, {
-        method: metodo,
+      response = await find(`${SANDBOX_BASE}${path}`, {
+        method: method,
         headers: {
-          access_token: chave,
+          access_token: key,
           'Content-Type': 'application/json',
           'User-Agent': 'obramed',
         },
-        body: corpo === undefined ? undefined : JSON.stringify(corpo),
-        signal: AbortSignal.timeout(ESPERA_MS),
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
         cache: 'no-store',
       });
     } catch {
       throw new GatewayUnavailable('sem resposta');
     }
-    if (resposta.status === 404) return null;
-    if (!resposta.ok) throw new GatewayUnavailable(`HTTP ${resposta.status}`);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new GatewayUnavailable(`HTTP ${response.status}`);
     try {
-      return await resposta.json();
+      return await response.json();
     } catch {
       throw new GatewayUnavailable('resposta inválida');
     }
   }
 
-  function ler<T>(esquema: z.ZodType<T>, valor: unknown): T {
-    const lido = esquema.safeParse(valor);
-    if (!lido.success) throw new GatewayUnavailable('resposta fora do formato');
-    return lido.data;
+  function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) throw new GatewayUnavailable('resposta fora do formato');
+    return parsed.data;
   }
 
-  async function buscarCobranca(id: string): Promise<GatewayCharge | null> {
+  async function findCharge(id: string): Promise<GatewayCharge | null> {
     if (!ID.test(id)) return null;
-    const corpo = await chamar('GET', `/payments/${id}`);
-    if (corpo === null) return null;
-    const c = ler(cobranca, corpo);
-    const final = c.creditCard?.creditCardNumber?.slice(-4) ?? null;
+    const body = await call('GET', `/payments/${id}`);
+    if (body === null) return null;
+    const c = parse(charge, body);
+    const last4 = c.creditCard?.creditCardNumber?.slice(-4) ?? null;
     return {
       id: c.id,
       subscriptionId: c.subscription,
       checkoutId: c.checkoutSession,
       customerId: c.customer,
-      amountCents: centavos(c.value),
-      method: FORMAS[c.billingType ?? ''] ?? null,
-      status: situacaoDaCobranca(c.status),
+      amountCents: cents(c.value),
+      method: METHODS[c.billingType ?? ''] ?? null,
+      status: chargeStatus(c.status),
       dueDate: c.dueDate,
-      cardLast4: final && /^\d{4}$/.test(final) ? final : null,
-      invoiceUrl: c.invoiceUrl && linkDoAsaas.safeParse(c.invoiceUrl).success ? c.invoiceUrl : null,
+      cardLast4: last4 && /^\d{4}$/.test(last4) ? last4 : null,
+      invoiceUrl: c.invoiceUrl && asaasLink.safeParse(c.invoiceUrl).success ? c.invoiceUrl : null,
       removed: c.deleted === true,
     };
   }
@@ -148,75 +148,75 @@ export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): Billin
   return {
     name: 'asaas',
 
-    async createCheckout(pedido) {
-      const corpo = await chamar('POST', '/checkouts', {
-        billingTypes: pedido.methods.map((f) => PARA_O_ASAAS[f]),
+    async createCheckout(request) {
+      const body = await call('POST', '/checkouts', {
+        billingTypes: request.methods.map((f) => TO_ASAAS[f]),
         chargeTypes: ['RECURRENT'],
         minutesToExpire: 60,
         callback: {
-          successUrl: pedido.returnUrls.success,
-          cancelUrl: pedido.returnUrls.cancelled,
-          expiredUrl: pedido.returnUrls.expired,
+          successUrl: request.returnUrls.success,
+          cancelUrl: request.returnUrls.cancelled,
+          expiredUrl: request.returnUrls.expired,
         },
         items: [
           {
             name: billing.checkoutItem.name,
             description:
-              pedido.cycle === 'anual' ? billing.checkoutItem.yearly : billing.checkoutItem.monthly,
-            imageBase64: IMAGEM_DO_ITEM_BASE64,
+              request.cycle === 'anual' ? billing.checkoutItem.yearly : billing.checkoutItem.monthly,
+            imageBase64: ITEM_IMAGE_BASE64,
             quantity: 1,
-            value: pedido.amountCents / 100,
+            value: request.amountCents / 100,
           },
         ],
         subscription: {
-          cycle: pedido.cycle === 'anual' ? 'YEARLY' : 'MONTHLY',
-          nextDueDate: pedido.firstChargeDate,
+          cycle: request.cycle === 'anual' ? 'YEARLY' : 'MONTHLY',
+          nextDueDate: request.firstChargeDate,
         },
       });
-      if (corpo === null) throw new GatewayUnavailable('HTTP 404');
-      return ler(checkoutCriado, corpo);
+      if (body === null) throw new GatewayUnavailable('HTTP 404');
+      return parse(createdCheckout, body);
     },
 
     async findSubscription(id): Promise<GatewaySubscription | null> {
       if (!ID.test(id)) return null;
-      const corpo = await chamar('GET', `/subscriptions/${id}`);
-      if (corpo === null) return null;
-      const a = ler(assinatura, corpo);
+      const body = await call('GET', `/subscriptions/${id}`);
+      if (body === null) return null;
+      const a = parse(subscription, body);
       return {
         id: a.id,
         customerId: a.customer,
         checkoutId: a.checkoutSession,
-        cycle: CICLOS[a.cycle] ?? null,
-        amountCents: centavos(a.value),
-        method: FORMAS[a.billingType ?? ''] ?? null,
+        cycle: CYCLES[a.cycle] ?? null,
+        amountCents: cents(a.value),
+        method: METHODS[a.billingType ?? ''] ?? null,
         createdOn: a.dateCreated ?? null,
         nextChargeDate: a.nextDueDate ?? null,
         active: a.status === 'ACTIVE' && a.deleted !== true,
       };
     },
 
-    findCharge: buscarCobranca,
+    findCharge: findCharge,
 
     async chargePix(id) {
-      const c = await buscarCobranca(id);
+      const c = await findCharge(id);
       if (!c || c.removed || c.method !== 'pix' || c.status === 'paga' || c.status === 'estornada') {
         return null;
       }
-      const corpo = await chamar('GET', `/payments/${id}/pixQrCode`);
-      if (corpo === null) return null;
-      const p = ler(pix, corpo);
-      const expira = p.expirationDate ? new Date(`${p.expirationDate.replace(' ', 'T')}-03:00`) : null;
+      const body = await call('GET', `/payments/${id}/pixQrCode`);
+      if (body === null) return null;
+      const p = parse(pix, body);
+      const expires = p.expirationDate ? new Date(`${p.expirationDate.replace(' ', 'T')}-03:00`) : null;
       return {
         copyPaste: p.payload,
         qrCodePngBase64: p.encodedImage,
-        expiresAt: expira && !Number.isNaN(expira.getTime()) ? expira : null,
+        expiresAt: expires && !Number.isNaN(expires.getTime()) ? expires : null,
       };
     },
 
     async cancelSubscription(id) {
       if (!ID.test(id)) throw new GatewayUnavailable('assinatura inválida');
-      // 404: já não existe no Asaas, então não há o que cobrar.
-      await chamar('DELETE', `/subscriptions/${id}`);
+      // 404: it no longer exists on Asaas, so there is nothing to charge.
+      await call('DELETE', `/subscriptions/${id}`);
     },
   };
 }

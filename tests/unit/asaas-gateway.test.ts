@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { GatewayUnavailable } from '@/domain/billing';
-import { BASE_DO_SANDBOX, criarGatewayAsaas, type Buscar } from '@/infra/asaas/asaas-gateway';
+import { SANDBOX_BASE, createAsaasGateway, type Fetch } from '@/infra/asaas/asaas-gateway';
 
 // Chave de mentira: o adaptador só a repassa no cabeçalho.
 const CHAVE = 'chave-de-teste';
 
 function falso(respostas: Record<string, { status?: number; corpo?: unknown }>) {
   const chamadas: { url: string; init: RequestInit }[] = [];
-  const buscar: Buscar = async (url, init) => {
+  const buscar: Fetch = async (url, init) => {
     chamadas.push({ url, init });
-    const chave = `${init.method} ${url.replace(BASE_DO_SANDBOX, '')}`;
+    const chave = `${init.method} ${url.replace(SANDBOX_BASE, '')}`;
     const r = respostas[chave];
     if (!r) return new Response('{}', { status: 404 });
     return new Response(JSON.stringify(r.corpo ?? {}), { status: r.status ?? 200 });
@@ -36,7 +36,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
         corpo: { id: 'chk_1', link: 'https://sandbox.asaas.com/checkoutSession/show?id=chk_1' },
       },
     });
-    const criado = await criarGatewayAsaas(CHAVE, buscar).createCheckout(pedido);
+    const criado = await createAsaasGateway(CHAVE, buscar).createCheckout(pedido);
     expect(criado).toEqual({ id: 'chk_1', link: 'https://sandbox.asaas.com/checkoutSession/show?id=chk_1' });
     const { url, init } = chamadas[0]!;
     expect(url).toBe('https://api-sandbox.asaas.com/v3/checkouts');
@@ -57,7 +57,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
     const { buscar } = falso({
       'POST /checkouts': { corpo: { id: 'chk_1', link: 'https://asaas.com.exemplo.invalid/pagar' } },
     });
-    await expect(criarGatewayAsaas(CHAVE, buscar).createCheckout(pedido)).rejects.toBeInstanceOf(
+    await expect(createAsaasGateway(CHAVE, buscar).createCheckout(pedido)).rejects.toBeInstanceOf(
       GatewayUnavailable,
     );
   });
@@ -93,7 +93,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
         },
       },
     });
-    const g = criarGatewayAsaas(CHAVE, buscar);
+    const g = createAsaasGateway(CHAVE, buscar);
     expect(await g.findSubscription('sub_1')).toEqual({
       id: 'sub_1',
       customerId: 'cus_1',
@@ -118,7 +118,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
 
   it('o que não existe volta null; id estranho nem vai à rede', async () => {
     const { buscar, chamadas } = falso({});
-    const g = criarGatewayAsaas(CHAVE, buscar);
+    const g = createAsaasGateway(CHAVE, buscar);
     expect(await g.findCharge('pay_nao_existe')).toBeNull();
     expect(await g.findSubscription('../customers')).toBeNull();
     expect(chamadas).toHaveLength(1);
@@ -129,13 +129,13 @@ describe('gateway do Asaas sandbox (#79)', () => {
       'GET /payments/pay_1': { status: 500 },
       'GET /payments/pay_2': { corpo: { id: 'pay_2' } },
     });
-    const g = criarGatewayAsaas(CHAVE, buscar);
+    const g = createAsaasGateway(CHAVE, buscar);
     await expect(g.findCharge('pay_1')).rejects.toBeInstanceOf(GatewayUnavailable);
     await expect(g.findCharge('pay_2')).rejects.toBeInstanceOf(GatewayUnavailable);
-    const semRede: Buscar = async () => {
+    const semRede: Fetch = async () => {
       throw new TypeError('fetch failed');
     };
-    await expect(criarGatewayAsaas(CHAVE, semRede).findCharge('pay_1')).rejects.toBeInstanceOf(
+    await expect(createAsaasGateway(CHAVE, semRede).findCharge('pay_1')).rejects.toBeInstanceOf(
       GatewayUnavailable,
     );
   });
@@ -151,7 +151,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
         corpo: { id: 'pay_2', status: 'RECEIVED', invoiceUrl: 'https://exemplo.invalid/fatura', ...base },
       },
     });
-    const g = criarGatewayAsaas(CHAVE, buscar);
+    const g = createAsaasGateway(CHAVE, buscar);
     expect(await g.chargePix('pay_1')).toEqual({
       copyPaste: '00020126',
       qrCodePngBase64: 'iVBOR',
@@ -164,7 +164,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
 
   it('cancelar remove a assinatura; se ela já não existe, tudo bem', async () => {
     const { buscar, chamadas } = falso({ 'DELETE /subscriptions/sub_1': { corpo: { deleted: true } } });
-    const g = criarGatewayAsaas(CHAVE, buscar);
+    const g = createAsaasGateway(CHAVE, buscar);
     await g.cancelSubscription('sub_1');
     await g.cancelSubscription('sub_2');
     expect(chamadas.map((c) => `${c.init.method} ${c.url}`)).toEqual([

@@ -10,10 +10,10 @@ import {
   categoryLabel,
   totalsOfType,
 } from '@/domain/rules/entries';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 async function empresaComObra() {
-  const d = criarDadosEmMemoria();
+  const d = createMemoryData();
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({

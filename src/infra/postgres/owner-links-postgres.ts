@@ -3,20 +3,20 @@ import { z } from 'zod';
 import type { OwnerLinkPhoto, OwnerLink, OwnerLinkProject } from '@/domain/entities';
 import type { PublicReader, OwnerLinksRepository } from '@/domain/repositories';
 import type { Trx } from './context';
-import type { BancoObramed } from './types';
+import type { ObramedDatabase } from './types';
 
-// Adaptador Postgres do link do dono (#15). A tabela segue o padrão dos outros
-// repositórios (RLS e filtro por empresa_id). A leitura pública chama as
-// funções obra_do_link e foto_do_link (migração 0007), as únicas que leem sem
-// empresa no contexto.
+// Postgres adapter for the owner link (#15). The table follows the pattern of the
+// other repositories (RLS and empresa_id filter). The public read calls the
+// functions obra_do_link and foto_do_link (migration 0007), the only ones that
+// read with no company in the context.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export function repositorioDeLinksDoDono(trx: Trx, companyId: string): OwnerLinksRepository {
-  async function atual(obraId: string): Promise<OwnerLink | undefined> {
-    if (!UUID.test(obraId)) return undefined;
-    const linha = await trx
+export function ownerLinksRepository(trx: Trx, companyId: string): OwnerLinksRepository {
+  async function current(projectId: string): Promise<OwnerLink | undefined> {
+    if (!UUID.test(projectId)) return undefined;
+    const row = await trx
       .selectFrom('links_do_dono')
       .leftJoin('usuarios as criador', 'criador.id', 'links_do_dono.criado_por')
       .select([
@@ -27,102 +27,103 @@ export function repositorioDeLinksDoDono(trx: Trx, companyId: string): OwnerLink
         'criador.nome as criado_por_nome',
       ])
       .where('links_do_dono.empresa_id', '=', companyId)
-      .where('links_do_dono.obra_id', '=', obraId)
+      .where('links_do_dono.obra_id', '=', projectId)
       .where('links_do_dono.revogado_em', 'is', null)
       .executeTakeFirst();
     return (
-      linha && {
-        id: linha.id,
-        projectId: linha.obra_id,
-        validUntil: linha.vale_ate,
-        createdAt: linha.criado_em,
-        createdByName: linha.criado_por_nome,
+      row && {
+        id: row.id,
+        projectId: row.obra_id,
+        validUntil: row.vale_ate,
+        createdAt: row.criado_em,
+        createdByName: row.criado_por_nome,
       }
     );
   }
 
-  async function revogar(obraId: string): Promise<boolean> {
-    if (!UUID.test(obraId)) return false;
+  async function revoke(projectId: string): Promise<boolean> {
+    if (!UUID.test(projectId)) return false;
     const r = await trx
       .updateTable('links_do_dono')
       .set({ revogado_em: sql<Date>`now()`, revogado_por: sql<string | null>`usuario_atual()` })
       .where('empresa_id', '=', companyId)
-      .where('obra_id', '=', obraId)
+      .where('obra_id', '=', projectId)
       .where('revogado_em', 'is', null)
       .executeTakeFirst();
     return r.numUpdatedRows > 0n;
   }
 
   return {
-    current: atual,
-    revoke: revogar,
-    async generate(obraId, tokenHash, valeAte) {
-      if (!UUID.test(obraId) || tokenHash.length !== 32) return undefined;
-      const obra = await trx
+    current: current,
+    revoke: revoke,
+    async generate(projectId, tokenHash, validUntil) {
+      if (!UUID.test(projectId) || tokenHash.length !== 32) return undefined;
+      const project = await trx
         .selectFrom('obras')
         .select('id')
-        .where('id', '=', obraId)
+        .where('id', '=', projectId)
         .where('empresa_id', '=', companyId)
         .where('arquivada_em', 'is', null)
-        // Duas pessoas gerando ao mesmo tempo: uma espera a outra.
+        // Two people generating at the same time: one waits for the other.
         .forUpdate()
         .executeTakeFirst();
-      if (!obra) return undefined;
-      await revogar(obraId);
+      if (!project) return undefined;
+      await revoke(projectId);
       await trx
         .insertInto('links_do_dono')
-        .values({ obra_id: obraId, token_hash: Buffer.from(tokenHash), vale_ate: valeAte })
+        .values({ obra_id: projectId, token_hash: Buffer.from(tokenHash), vale_ate: validUntil })
         .execute();
-      return atual(obraId);
+      return current(projectId);
     },
   };
 }
 
-// O JSON vem do banco, mas é conferido de novo: se a função mudar e mandar um
-// campo a mais, ele não chega à página.
-const diaSchema = z.object({
-  data: z.string().regex(DATA),
+// The JSON comes from the database, but it is checked again: if the function
+// changes and sends an extra field, it does not reach the page.
+const daySchema = z.object({
+  data: z.string().regex(DATE_PATTERN),
   clima: z.enum(['sol', 'nublado', 'chuva', 'chuva_forte']),
   equipe: z.number().int().min(0),
   servicos: z.string(),
-  // Só função e quantidade (#73). Sem default: se faltar, a função do banco
-  // está velha e a página não deve sair pela metade.
+  // Only job title and count (#73). No default: if missing, the database function
+  // is outdated and the page must not come out half-built.
   funcoes: z.array(z.object({ funcao: z.string(), quantidade: z.number().int().min(1) })),
   fotos: z.array(z.string().regex(UUID)),
 });
 
-const obraDoLinkSchema = z.object({
+const linkProjectSchema = z.object({
   obra: z.string(),
   empresa: z.string(),
-  inicio: z.string().regex(DATA).nullable(),
+  inicio: z.string().regex(DATE_PATTERN).nullable(),
   percentual: z.number().int().min(0).max(100).nullable(),
   totalGastoCentavos: z.number().int().min(0),
   atualizadoEm: z.string().nullable(),
-  dias: z.array(diaSchema),
+  dias: z.array(daySchema),
   maisDias: z.boolean(),
 });
 
-const tipoSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
-const fotoDoLinkSchema = z.object({
+const typeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+const linkPhotoSchema = z.object({
   chave: z.string(),
-  tipo: tipoSchema,
+  tipo: typeSchema,
   chaveMiniatura: z.string(),
-  tipoMiniatura: tipoSchema,
+  tipoMiniatura: typeSchema,
 });
 
-export function leituraPublica(db: Kysely<BancoObramed>): PublicReader {
+export function publicReaderFor(db: Kysely<ObramedDatabase>): PublicReader {
   return {
-    async projectForLink(tokenHash, diasAntes): Promise<OwnerLinkProject | undefined> {
-      if (tokenHash.length !== 32 || (diasAntes !== undefined && !DATA.test(diasAntes))) return undefined;
-      // Transação própria, sem empresa no contexto: o set_config da função
-      // não vaza para outra requisição do pool.
+    async projectForLink(tokenHash, daysBefore): Promise<OwnerLinkProject | undefined> {
+      if (tokenHash.length !== 32 || (daysBefore !== undefined && !DATE_PATTERN.test(daysBefore)))
+        return undefined;
+      // Own transaction, no company in the context: the function's set_config does
+      // not leak into another pool request.
       const r = await db.transaction().execute(async (trx) => {
         const { rows } = await sql<{ r: unknown }>`
-          select obra_do_link(${Buffer.from(tokenHash)}, ${diasAntes ?? null}::date) as r`.execute(trx);
+          select obra_do_link(${Buffer.from(tokenHash)}, ${daysBefore ?? null}::date) as r`.execute(trx);
         return rows[0]?.r ?? null;
       });
       if (r === null) return undefined;
-      const o = obraDoLinkSchema.parse(r);
+      const o = linkProjectSchema.parse(r);
       return {
         project: o.obra,
         company: o.empresa,
@@ -141,15 +142,15 @@ export function leituraPublica(db: Kysely<BancoObramed>): PublicReader {
         hasMoreDays: o.maisDias,
       };
     },
-    async photoForLink(tokenHash, arquivoId): Promise<OwnerLinkPhoto | undefined> {
-      if (tokenHash.length !== 32 || !UUID.test(arquivoId)) return undefined;
+    async photoForLink(tokenHash, fileId): Promise<OwnerLinkPhoto | undefined> {
+      if (tokenHash.length !== 32 || !UUID.test(fileId)) return undefined;
       const r = await db.transaction().execute(async (trx) => {
         const { rows } = await sql<{ r: unknown }>`
-          select foto_do_link(${Buffer.from(tokenHash)}, ${arquivoId}::uuid) as r`.execute(trx);
+          select foto_do_link(${Buffer.from(tokenHash)}, ${fileId}::uuid) as r`.execute(trx);
         return rows[0]?.r ?? null;
       });
       if (r === null) return undefined;
-      const f = fotoDoLinkSchema.parse(r);
+      const f = linkPhotoSchema.parse(r);
       return { key: f.chave, type: f.tipo, thumbnailKey: f.chaveMiniatura, thumbnailType: f.tipoMiniatura };
     },
   };

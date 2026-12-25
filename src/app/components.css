@@ -2644,6 +2644,22 @@ body:has(.pagina-publica) {
   font-weight: var(--fonte-peso-forte);
 }
 
+/* Test-environment strip (only on the Vercel preview, issue 136). It stays in the
+   flow, at the top, and follows the scroll without covering anything: it pushes the
+   screen down instead of floating over it. Ink with light text: contrast above AA. */
+.test-environment-strip {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  padding: var(--espaco-1) var(--espaco-2);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+  line-height: var(--altura-linha-texto-curto);
+  text-align: center;
+}
+
 /* ---------- Login e cadastro: placa de obra (issue #67) ---------- */
 
 /* Faixa de obra: listras amarelas e pretas a 45 graus. Só em faixa fina; em área

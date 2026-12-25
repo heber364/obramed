@@ -7,6 +7,9 @@ import { z } from 'zod';
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().startsWith('postgres'),
+  // Set by Vercel on each deployment. "preview" shows the test-environment strip and
+  // asks search engines not to index (issue 136). Absent locally.
+  VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional().catch(undefined),
   // Private Vercel Blob for photos (issue 13). Optional: with neither set, in
   // production the photo upload answers that it is not turned on yet.
   BLOB_READ_WRITE_TOKEN: z

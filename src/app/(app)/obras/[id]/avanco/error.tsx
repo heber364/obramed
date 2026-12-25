@@ -3,7 +3,7 @@
 import { IconeErro } from '@/app/icons';
 import { progress as T } from '@/i18n/pt-BR/progress';
 
-export default function ErroNoAvanco({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ProgressError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main>
       <header className="cabecalho-tela">

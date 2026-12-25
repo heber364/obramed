@@ -1,5 +1,5 @@
-// Textos e números da tela inicial da obra (especificação na issue #11).
-// Funções puras: os totais vêm dos lançamentos (issue #12).
+// Texts and numbers of the project's home screen (specification in issue #11).
+// Pure functions: the totals come from the entries (issue #12).
 
 import { projectDay, formatDate } from '@/lib/dates';
 import { formatReais } from '@/lib/money';
@@ -7,77 +7,77 @@ import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.summary;
 
-/** "Dia 3 · começou em 02/09/2026", "Dia 1 · começou hoje" ou "Começa em 10/09/2026". */
-export function subtituloDaObra(inicio: string | null, hoje: string): string | null {
-  if (!inicio) return null;
-  if (inicio > hoje) return T.startsOn(formatDate(inicio));
-  if (inicio === hoje) return T.startedToday;
-  return T.dayStartedOn(projectDay(inicio, hoje), formatDate(inicio));
+/** "Dia 3 · começou em 02/09/2026", "Dia 1 · começou hoje" or "Começa em 10/09/2026". */
+export function projectSubtitle(startDate: string | null, today: string): string | null {
+  if (!startDate) return null;
+  if (startDate > today) return T.startsOn(formatDate(startDate));
+  if (startDate === today) return T.startedToday;
+  return T.dayStartedOn(projectDay(startDate, today), formatDate(startDate));
 }
 
-/** Número acima de 10 caracteres usa a fonte menor, para nunca quebrar linha. */
-export function numeroLongo(texto: string): boolean {
-  return texto.length > 10;
+/** A number above 10 characters uses the smaller font, to never break a line. */
+export function longNumber(text: string): boolean {
+  return text.length > 10;
 }
 
-export interface TotalGasto {
-  numero: string;
-  legenda: string;
-  acimaDoPrevisto: boolean;
+export interface TotalSpent {
+  number: string;
+  caption: string;
+  aboveExpected: boolean;
 }
 
-export function totalGasto(gastoCentavos: number, previstoCentavos: number | null): TotalGasto {
-  const numero = formatReais(gastoCentavos);
-  const previsto = previstoCentavos ? `R$ ${formatReais(previstoCentavos)}` : null;
-  if (gastoCentavos === 0) {
+export function totalSpent(spentCents: number, expectedCents: number | null): TotalSpent {
+  const number = formatReais(spentCents);
+  const expected = expectedCents ? `R$ ${formatReais(expectedCents)}` : null;
+  if (spentCents === 0) {
     return {
-      numero,
-      legenda: previsto ? T.noExpenseYetWithExpected(previsto) : T.noExpenseYet,
-      acimaDoPrevisto: false,
+      number,
+      caption: expected ? T.noExpenseYetWithExpected(expected) : T.noExpenseYet,
+      aboveExpected: false,
     };
   }
-  if (!previstoCentavos) return { numero, legenda: T.noExpected, acimaDoPrevisto: false };
-  const pct = Math.round((gastoCentavos / previstoCentavos) * 100);
+  if (!expectedCents) return { number, caption: T.noExpected, aboveExpected: false };
+  const pct = Math.round((spentCents / expectedCents) * 100);
   return {
-    numero,
-    legenda: T.percentOfExpected(pct, previsto!),
-    acimaDoPrevisto: gastoCentavos > previstoCentavos,
+    number,
+    caption: T.percentOfExpected(pct, expected!),
+    aboveExpected: spentCents > expectedCents,
   };
 }
 
-export interface Saldo {
-  numero: string;
-  negativo: boolean;
-  /** Texto para leitor de tela, com "menos" no lugar do sinal. */
-  rotuloAcessivel: string;
-  legenda: string;
+export interface Balance {
+  number: string;
+  negative: boolean;
+  /** Screen reader text, with "menos" in place of the sign. */
+  labelAccessible: string;
+  caption: string;
 }
 
-export function saldo(entrouCentavos: number, saiuCentavos: number): Saldo {
-  const valor = entrouCentavos - saiuCentavos;
-  const numero = formatReais(valor);
-  const negativo = valor < 0;
-  const rotuloAcessivel = `${negativo ? `${T.minus} ` : ''}R$ ${numero}`;
-  if (entrouCentavos === 0 && saiuCentavos === 0) {
+export function balance(enteredCents: number, leftCents: number): Balance {
+  const amount = enteredCents - leftCents;
+  const number = formatReais(amount);
+  const negative = amount < 0;
+  const labelAccessible = `${negative ? `${T.minus} ` : ''}R$ ${number}`;
+  if (enteredCents === 0 && leftCents === 0) {
     return {
-      numero,
-      negativo,
-      rotuloAcessivel,
-      legenda: T.balanceEmpty,
+      number,
+      negative,
+      labelAccessible,
+      caption: T.balanceEmpty,
     };
   }
-  if (negativo) {
+  if (negative) {
     return {
-      numero,
-      negativo,
-      rotuloAcessivel,
-      legenda: T.balanceNegative,
+      number,
+      negative,
+      labelAccessible,
+      caption: T.balanceNegative,
     };
   }
   return {
-    numero,
-    negativo,
-    rotuloAcessivel,
-    legenda: T.balanceInOut(formatReais(entrouCentavos), formatReais(saiuCentavos)),
+    number,
+    negative,
+    labelAccessible,
+    caption: T.balanceInOut(formatReais(enteredCents), formatReais(leftCents)),
   };
 }

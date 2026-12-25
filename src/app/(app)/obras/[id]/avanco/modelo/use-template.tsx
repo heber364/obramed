@@ -4,33 +4,33 @@ import { unstable_rethrow } from 'next/navigation';
 import { useActionState } from 'react';
 import { IconeErro } from '@/app/icons';
 import { progress as T } from '@/i18n/pt-BR/progress';
-import { usarModeloDeCasaTerrea, type EstadoDasEtapas } from '../actions';
+import { applySingleStoryHouseTemplate, type StagesState } from '../actions';
 
-export function UsarModelo({ obraId }: { obraId: string }) {
-  const [estado, enviar, salvando] = useActionState(
-    async (_anterior: EstadoDasEtapas, form: FormData): Promise<EstadoDasEtapas> => {
+export function UseTemplate({ projectId }: { projectId: string }) {
+  const [state, send, saving] = useActionState(
+    async (previous: StagesState, form: FormData): Promise<StagesState> => {
       try {
-        return await usarModeloDeCasaTerrea({}, form);
-      } catch (erro) {
-        // O redirect depois de criar chega como exceção do Next: deixa passar.
-        unstable_rethrow(erro);
-        return { erro: T.template.createFailed };
+        return await applySingleStoryHouseTemplate({}, form);
+      } catch (error) {
+        // The redirect after creating arrives as a Next exception: let it through.
+        unstable_rethrow(error);
+        return { error: T.template.createFailed };
       }
     },
     {},
   );
 
   return (
-    <form action={enviar} className="barra-acoes">
-      <input type="hidden" name="obraId" value={obraId} />
-      {estado.erro && (
+    <form action={send} className="barra-acoes">
+      <input type="hidden" name="obraId" value={projectId} />
+      {state.error && (
         <div className="aviso aviso--erro" role="alert">
           <IconeErro />
-          <p>{estado.erro}</p>
+          <p>{state.error}</p>
         </div>
       )}
-      <button type="submit" className="botao" disabled={salvando} aria-busy={salvando || undefined}>
-        {salvando ? T.saving : T.template.use}
+      <button type="submit" className="botao" disabled={saving} aria-busy={saving || undefined}>
+        {saving ? T.saving : T.template.use}
       </button>
     </form>
   );

@@ -4,40 +4,40 @@ import { requireSession } from '@/auth/require-session';
 import type { Project, CrewMember } from '@/domain/entities';
 import { data } from '@/infra/data';
 
-// Leituras das telas da equipe (#73). A equipe é da empresa da sessão; a obra
-// só dá o nome do cabeçalho e o caminho de volta ao diário. Obra arquivada ou
-// de outra empresa dá a tela "Essa obra não está mais aqui".
+// Reads of the crew screens (#73). The crew belongs to the session's company; the project
+// only gives the header name and the way back to the diary. A project that is archived or
+// from another company gives the screen "Essa obra não está mais aqui".
 
-export async function carregarEquipe(
-  obraId: string,
-): Promise<{ obra: Project; naEquipe: CrewMember[]; fora: CrewMember[] }> {
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(obraId);
-    if (!obra || obra.archivedAt) return undefined;
-    const todas = await repos.crew.list({ withArchived: true });
+export async function loadCrew(
+  projectId: string,
+): Promise<{ project: Project; inCrew: CrewMember[]; outside: CrewMember[] }> {
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(projectId);
+    if (!project || project.archivedAt) return undefined;
+    const all = await repos.crew.list({ withArchived: true });
     return {
-      obra,
-      naEquipe: todas.filter((p) => p.archivedAt === null),
-      fora: todas.filter((p) => p.archivedAt !== null),
+      project,
+      inCrew: all.filter((p) => p.archivedAt === null),
+      outside: all.filter((p) => p.archivedAt !== null),
     };
   });
-  if (!achado) notFound();
-  return achado;
+  if (!found) notFound();
+  return found;
 }
 
-/** Pessoa que está na equipe, para editar. Tirada ou de outra empresa: não encontrado. */
-export async function carregarPessoa(
-  obraId: string,
-  pessoaId: string,
-): Promise<{ obra: Project; pessoa: CrewMember }> {
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(obraId);
-    if (!obra || obra.archivedAt) return undefined;
-    const pessoa = await repos.crew.find(pessoaId);
-    return pessoa && pessoa.archivedAt === null ? { obra, pessoa } : undefined;
+/** A person who is in the crew, to edit. Removed or from another company: not found. */
+export async function loadMember(
+  projectId: string,
+  memberId: string,
+): Promise<{ project: Project; member: CrewMember }> {
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(projectId);
+    if (!project || project.archivedAt) return undefined;
+    const member = await repos.crew.find(memberId);
+    return member && member.archivedAt === null ? { project, member } : undefined;
   });
-  if (!achado) notFound();
-  return achado;
+  if (!found) notFound();
+  return found;
 }

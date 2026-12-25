@@ -1,21 +1,21 @@
 import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icons';
 import { money } from '@/i18n/pt-BR/money';
 import { CHIPS } from './chips';
-import { IconeParado, SubDaObra, Texto } from '../project-skeleton';
+import { StoppedIcon, ProjectSubtitle, Text } from '../project-skeleton';
 
-// Mesmo cabeçalho, seletor do mês, totais e chips do Financeiro (issue 129).
+// Same header, month selector, totals and chips as Financeiro (issue 129).
 
-export default function CarregandoFinanceiro() {
+export default function LoadingFinance() {
   return (
     <main aria-busy="true">
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
           <h1>{money.list.title}</h1>
-          <SubDaObra classe="cabecalho-tela__titulo-curto" />
+          <ProjectSubtitle className="cabecalho-tela__titulo-curto" />
         </div>
-        <IconeParado>
+        <StoppedIcon>
           <IconeRelatorio />
-        </IconeParado>
+        </StoppedIcon>
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">
@@ -26,7 +26,7 @@ export default function CarregandoFinanceiro() {
             <IconeVoltar />
           </span>
           <p className="seletor-mes__nome">
-            <Texto largura="curta" />
+            <Text width="curta" />
           </p>
           <span className="seletor-mes__seta" aria-disabled="true">
             <IconeAvancar />
@@ -36,10 +36,10 @@ export default function CarregandoFinanceiro() {
           {[1, 2, 3].map((n) => (
             <div key={n} className={`totais-mes__item${n === 3 ? ' totais-mes__item--saldo' : ''}`}>
               <p className="card__rotulo">
-                <Texto largura="curta" />
+                <Text width="curta" />
               </p>
               <p className="totais-mes__numero">
-                <Texto />
+                <Text />
               </p>
             </div>
           ))}
@@ -50,8 +50,8 @@ export default function CarregandoFinanceiro() {
             {money.list.all}
           </span>
           {CHIPS.map((c) => (
-            <span key={c.rotulo} className="chips__chip">
-              {c.rotulo}
+            <span key={c.label} className="chips__chip">
+              {c.label}
             </span>
           ))}
         </div>

@@ -7,114 +7,114 @@ import { IconeErro, IconeFechar, IconeOk } from '@/app/icons';
 import { FUNCAO_OUTRA, funcaoNaTela } from '@/app/(app)/equipe/validation';
 import { JOB_TITLE_MAX, SUGGESTED_JOB_TITLES, NAME_MAX } from '@/domain/rules/crew';
 import { team as T } from '@/i18n/pt-BR/team';
-import { salvarPessoa, type EstadoDaPessoa } from './actions';
-import { naEquipe, type Origem } from './crew-helpers';
-import { TirarDaEquipe } from './remove-from-crew';
+import { saveMember, type MemberState } from './actions';
+import { inCrew, type Origin } from './crew-helpers';
+import { RemoveFromCrew } from './remove-from-crew';
 
-interface Estado extends EstadoDaPessoa {
-  falha?: boolean;
-  tentativa: number;
+interface State extends MemberState {
+  failure?: boolean;
+  attempt: number;
 }
 
-const OPCOES = [...SUGGESTED_JOB_TITLES, FUNCAO_OUTRA] as const;
+const OPTIONS = [...SUGGESTED_JOB_TITLES, FUNCAO_OUTRA] as const;
 
-function rotuloDaOpcao(opcao: string): string {
-  return opcao === FUNCAO_OUTRA ? T.form.other : opcao;
+function optionLabel(option: string): string {
+  return option === FUNCAO_OUTRA ? T.form.other : option;
 }
 
 /**
- * "Nova pessoa" e "Editar" da equipe (#73, D2-pessoa e D2-pessoa-erro). Os
- * campos guardam o que foi digitado se o envio falhar.
+ * "Nova pessoa" and "Editar" of the crew (#73, D2-pessoa and D2-pessoa-erro). The
+ * fields keep what was typed if the submit fails.
  */
-export function FormularioDaPessoa({
-  obraId,
-  obraNome,
-  de,
-  pessoa,
-  aviso,
+export function MemberForm({
+  projectId,
+  projectName,
+  from,
+  member,
+  notice,
 }: {
-  obraId: string;
-  obraNome: string;
-  de: Origem;
-  pessoa?: { id: string; nome: string; funcao: string };
-  aviso?: string;
+  projectId: string;
+  projectName: string;
+  from: Origin;
+  member?: { id: string; name: string; jobTitle: string };
+  notice?: string;
 }) {
-  const inicial = pessoa ? funcaoNaTela(pessoa.funcao) : { funcao: '', funcaoOutra: '' };
-  const [nome, setNome] = useState(pessoa?.nome ?? '');
-  const [funcao, setFuncao] = useState(inicial.funcao);
-  const [funcaoOutra, setFuncaoOutra] = useState(inicial.funcaoOutra);
-  const nomeRef = useRef<HTMLInputElement>(null);
-  const funcaoRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const outraRef = useRef<HTMLInputElement>(null);
+  const initial = member ? funcaoNaTela(member.jobTitle) : { funcao: '', funcaoOutra: '' };
+  const [name, setName] = useState(member?.name ?? '');
+  const [jobTitle, setJobTitle] = useState(initial.funcao);
+  const [otherJobTitle, setJobTitleOther] = useState(initial.funcaoOutra);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const jobTitleRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const otherRef = useRef<HTMLInputElement>(null);
 
-  const [estado, enviar, enviando] = useActionState(
-    async (anterior: Estado, form: FormData): Promise<Estado> => {
-      const tentativa = anterior.tentativa + 1;
+  const [state, send, sending] = useActionState(
+    async (previous: State, form: FormData): Promise<State> => {
+      const attempt = previous.attempt + 1;
       try {
-        return { ...(await salvarPessoa({}, form)), tentativa };
-      } catch (erro) {
-        unstable_rethrow(erro);
-        return { falha: true, tentativa };
+        return { ...(await saveMember({}, form)), attempt };
+      } catch (error) {
+        unstable_rethrow(error);
+        return { failure: true, attempt };
       }
     },
-    { tentativa: 0 },
+    { attempt: 0 },
   );
 
   useEffect(() => {
-    const erros = estado.erros;
-    if (!erros) return;
-    if (erros.nome) nomeRef.current?.focus();
-    else if (erros.funcao) funcaoRefs.current[0]?.focus();
-    else if (erros.funcaoOutra) outraRef.current?.focus();
-  }, [estado]);
+    const errors = state.errors;
+    if (!errors) return;
+    if (errors.nome) nameRef.current?.focus();
+    else if (errors.funcao) jobTitleRefs.current[0]?.focus();
+    else if (errors.funcaoOutra) otherRef.current?.focus();
+  }, [state]);
 
-  function teclaNaFuncao(evento: KeyboardEvent<HTMLDivElement>) {
-    const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[evento.key];
-    if (!passo) return;
-    evento.preventDefault();
-    const atual = OPCOES.findIndex((o) => o === funcao);
-    const proximo = (atual + passo + OPCOES.length) % OPCOES.length;
-    setFuncao(OPCOES[proximo]!);
-    funcaoRefs.current[proximo]?.focus();
+  function keyOnJobTitle(event: KeyboardEvent<HTMLDivElement>) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const current = OPTIONS.findIndex((o) => o === jobTitle);
+    const next = (current + step + OPTIONS.length) % OPTIONS.length;
+    setJobTitle(OPTIONS[next]!);
+    jobTitleRefs.current[next]?.focus();
   }
 
-  const erros = estado.erros ?? {};
-  const erroGeral = estado.falha ? T.errors.failed : estado.erro;
-  const lista = naEquipe(obraId, '', de);
-  const escolhida = OPCOES.findIndex((o) => o === funcao);
+  const errors = state.errors ?? {};
+  const generalError = state.failure ? T.errors.failed : state.error;
+  const list = inCrew(projectId, '', from);
+  const chosen = OPTIONS.findIndex((o) => o === jobTitle);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>{pessoa ? T.form.editTitle : T.form.newTitle}</h1>
-          <p className="cabecalho-tela__sub">{obraNome}</p>
+          <h1>{member ? T.form.editTitle : T.form.newTitle}</h1>
+          <p className="cabecalho-tela__sub">{projectName}</p>
         </div>
-        <Link className="botao-icone" href={lista} aria-label={T.form.closeWithoutSaving}>
+        <Link className="botao-icone" href={list} aria-label={T.form.closeWithoutSaving}>
           <IconeFechar />
         </Link>
       </header>
 
-      <form action={enviar} noValidate aria-busy={enviando || undefined} className="pilha">
-        {aviso && !erroGeral && (
+      <form action={send} noValidate aria-busy={sending || undefined} className="pilha">
+        {notice && !generalError && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>{aviso}</p>
+            <p>{notice}</p>
           </div>
         )}
-        {erroGeral && (
+        {generalError && (
           <div className="aviso aviso--erro" role="alert">
             <IconeErro />
-            <p>{erroGeral}</p>
+            <p>{generalError}</p>
           </div>
         )}
 
-        <input type="hidden" name="obraId" value={obraId} />
-        {pessoa && <input type="hidden" name="pessoaId" value={pessoa.id} />}
-        {de && <input type="hidden" name="de" value={de} />}
-        <input type="hidden" name="funcao" value={funcao} />
+        <input type="hidden" name="obraId" value={projectId} />
+        {member && <input type="hidden" name="pessoaId" value={member.id} />}
+        {from && <input type="hidden" name="de" value={from} />}
+        <input type="hidden" name="funcao" value={jobTitle} />
 
-        <fieldset className="pilha" disabled={enviando}>
+        <fieldset className="pilha" disabled={sending}>
           <legend className="so-leitor">{T.form.legend}</legend>
 
           <div className="campo">
@@ -122,7 +122,7 @@ export function FormularioDaPessoa({
               {T.form.name}
             </label>
             <input
-              ref={nomeRef}
+              ref={nameRef}
               id="pessoa-nome"
               name="nome"
               className="campo__entrada"
@@ -131,15 +131,15 @@ export function FormularioDaPessoa({
               enterKeyHint="next"
               maxLength={NAME_MAX}
               placeholder={T.form.namePlaceholder}
-              value={nome}
+              value={name}
               aria-required="true"
-              aria-invalid={erros.nome ? true : undefined}
-              aria-describedby={`pessoa-nome-ajuda${erros.nome ? ' pessoa-erro-nome' : ''}`}
-              onChange={(e) => setNome(e.currentTarget.value)}
+              aria-invalid={errors.nome ? true : undefined}
+              aria-describedby={`pessoa-nome-ajuda${errors.nome ? ' pessoa-erro-nome' : ''}`}
+              onChange={(e) => setName(e.currentTarget.value)}
             />
-            {erros.nome && (
+            {errors.nome && (
               <p id="pessoa-erro-nome" className="campo__erro">
-                {erros.nome}
+                {errors.nome}
               </p>
             )}
             <p id="pessoa-nome-ajuda" className="campo__ajuda">
@@ -156,80 +156,80 @@ export function FormularioDaPessoa({
               role="radiogroup"
               aria-labelledby="pessoa-funcao-rotulo"
               aria-required="true"
-              aria-invalid={erros.funcao ? true : undefined}
-              aria-describedby={erros.funcao ? 'pessoa-erro-funcao' : undefined}
-              onKeyDown={teclaNaFuncao}
+              aria-invalid={errors.funcao ? true : undefined}
+              aria-describedby={errors.funcao ? 'pessoa-erro-funcao' : undefined}
+              onKeyDown={keyOnJobTitle}
             >
-              {OPCOES.map((opcao, i) => (
+              {OPTIONS.map((option, i) => (
                 <button
-                  key={opcao}
+                  key={option}
                   ref={(el) => {
-                    funcaoRefs.current[i] = el;
+                    jobTitleRefs.current[i] = el;
                   }}
                   type="button"
                   role="radio"
                   className="funcoes__opcao"
-                  aria-checked={opcao === funcao}
-                  tabIndex={opcao === funcao || (escolhida < 0 && i === 0) ? 0 : -1}
-                  onClick={() => setFuncao(opcao)}
+                  aria-checked={option === jobTitle}
+                  tabIndex={option === jobTitle || (chosen < 0 && i === 0) ? 0 : -1}
+                  onClick={() => setJobTitle(option)}
                 >
-                  {rotuloDaOpcao(opcao)}
+                  {optionLabel(option)}
                 </button>
               ))}
             </div>
-            {erros.funcao && (
+            {errors.funcao && (
               <p id="pessoa-erro-funcao" className="campo__erro">
-                {erros.funcao}
+                {errors.funcao}
               </p>
             )}
           </div>
 
-          {funcao === FUNCAO_OUTRA && (
+          {jobTitle === FUNCAO_OUTRA && (
             <div className="campo">
               <label className="campo__rotulo" htmlFor="pessoa-funcao-outra">
                 {T.form.whichRole}
               </label>
               <input
-                ref={outraRef}
+                ref={otherRef}
                 id="pessoa-funcao-outra"
                 name="funcao_outra"
                 className="campo__entrada"
                 autoComplete="off"
                 maxLength={JOB_TITLE_MAX}
                 placeholder={T.form.rolePlaceholder}
-                value={funcaoOutra}
+                value={otherJobTitle}
                 aria-required="true"
-                aria-invalid={erros.funcaoOutra ? true : undefined}
-                aria-describedby={erros.funcaoOutra ? 'pessoa-erro-funcao-outra' : undefined}
-                onChange={(e) => setFuncaoOutra(e.currentTarget.value)}
+                aria-invalid={errors.funcaoOutra ? true : undefined}
+                aria-describedby={errors.funcaoOutra ? 'pessoa-erro-funcao-outra' : undefined}
+                onChange={(e) => setJobTitleOther(e.currentTarget.value)}
               />
-              {erros.funcaoOutra && (
+              {errors.funcaoOutra && (
                 <p id="pessoa-erro-funcao-outra" className="campo__erro">
-                  {erros.funcaoOutra}
+                  {errors.funcaoOutra}
                 </p>
               )}
             </div>
           )}
         </fieldset>
 
-        <div className={`barra-acoes barra-acoes--empilhada${pessoa ? ' barra-acoes--antes-do-fim' : ''}`}>
+        <div className={`barra-acoes barra-acoes--empilhada${member ? ' barra-acoes--antes-do-fim' : ''}`}>
           <button
             type="submit"
             name="depois"
             value="lista"
             className="botao"
-            disabled={enviando}
-            aria-busy={enviando || undefined}
+            disabled={sending}
+            aria-busy={sending || undefined}
           >
-            {enviando ? T.form.saving : estado.falha ? T.form.retry : T.form.save}
+            {sending ? T.form.saving : state.failure ? T.form.retry : T.form.save}
           </button>
-          {!pessoa && (
+          {!member && (
             <button
               type="submit"
               name="depois"
               value="outra"
               className="botao botao--secundario"
-              disabled={enviando}
+              disabled={sending}
             >
               {T.form.saveAndAddAnother}
             </button>
@@ -237,7 +237,7 @@ export function FormularioDaPessoa({
         </div>
       </form>
 
-      {pessoa && <TirarDaEquipe obraId={obraId} pessoaId={pessoa.id} nome={pessoa.nome} de={de} />}
+      {member && <RemoveFromCrew projectId={projectId} memberId={member.id} name={member.name} from={from} />}
     </main>
   );
 }

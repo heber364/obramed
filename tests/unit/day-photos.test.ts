@@ -2,43 +2,38 @@
 // leitura dos ids no servidor e a lista que a tela mostra.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { lerFotosDoDia } from '@/app/(app)/obras/[id]/diario/validation';
-import { fotosNaTela, serverPhotosForDate } from '@/app/(app)/obras/[id]/diario/day-photos';
-import {
-  DIA_CHEIO,
-  contagemDoDia,
-  faixaDoItem,
-  vagasNoDia,
-} from '@/app/(app)/obras/[id]/fotos/photo-helpers';
+import { readDayPhotos } from '@/app/(app)/obras/[id]/diario/validation';
+import { photosOnScreen, serverPhotosForDate } from '@/app/(app)/obras/[id]/diario/day-photos';
+import { FULL_DAY, dayCount, itemBand, slotsOnDay } from '@/app/(app)/obras/[id]/fotos/photo-helpers';
 import { PHOTOS_PER_DAY } from '@/domain/rules/photos';
 
-const foto = (id: string, dataDoDiario = '2026-12-16') => ({
+const foto = (id: string, diaryDate = '2026-12-16') => ({
   id,
-  criadoEm: '2026-12-16T12:00:00.000Z',
-  criadoPorNome: null,
-  dataDoDiario,
+  createdAt: '2026-12-16T12:00:00.000Z',
+  createdByName: null,
+  diaryDate,
 });
 
 describe('textos do "Fotos do dia"', () => {
   it('conta até 10 por dia', () => {
     expect(PHOTOS_PER_DAY).toBe(10);
-    expect(contagemDoDia(4)).toBe('4 de 10');
-    expect(DIA_CHEIO).toBe('O dia já tem 10 fotos.');
+    expect(dayCount(4)).toBe('4 de 10');
+    expect(FULL_DAY).toBe('O dia já tem 10 fotos.');
   });
 
   it('as vagas descontam as que estão no dia e as que estão subindo', () => {
-    expect(vagasNoDia(4, 0)).toBe(6);
-    expect(vagasNoDia(4, 3)).toBe(3);
-    expect(vagasNoDia(9, 1)).toBe(0);
+    expect(slotsOnDay(4, 0)).toBe(6);
+    expect(slotsOnDay(4, 3)).toBe(3);
+    expect(slotsOnDay(9, 1)).toBe(0);
     // A galeria pode ter posto mais de 10 no dia: nunca fica negativo.
-    expect(vagasNoDia(12, 0)).toBe(0);
+    expect(slotsOnDay(12, 0)).toBe(0);
   });
 
   it('a faixa diz em que pé está o envio', () => {
-    const item = { uid: 1, nome: 'a.jpg', previa: 'blob:x', progresso: 40, erro: undefined };
-    expect(faixaDoItem({ ...item, estado: 'fila' })).toBe('Na fila');
-    expect(faixaDoItem({ ...item, estado: 'enviando' })).toBe('Enviando 40%');
-    expect(faixaDoItem({ ...item, estado: 'falhou' })).toBe('Não enviou');
+    const item = { uid: 1, name: 'a.jpg', preview: 'blob:x', progress: 40, error: undefined };
+    expect(itemBand({ ...item, state: 'fila' })).toBe('Na fila');
+    expect(itemBand({ ...item, state: 'enviando' })).toBe('Enviando 40%');
+    expect(itemBand({ ...item, state: 'falhou' })).toBe('Não enviou');
   });
 });
 
@@ -47,7 +42,7 @@ describe('lista que a tela mostra', () => {
     const a = foto('a');
     const b = foto('b');
     const c = foto('c', '2026-12-15');
-    expect(fotosNaTela([a, b], [b, c], new Set(['a'])).map((f) => f.id)).toEqual(['b', 'c']);
+    expect(photosOnScreen([a, b], [b, c], new Set(['a'])).map((f) => f.id)).toEqual(['b', 'c']);
   });
 });
 
@@ -110,13 +105,13 @@ describe('ids das fotos no formulário', () => {
 
   it('lê os ids sem repetir', () => {
     const id = randomUUID();
-    expect(lerFotosDoDia(form([id, id]))).toEqual([id]);
-    expect(lerFotosDoDia(form([]))).toEqual([]);
+    expect(readDayPhotos(form([id, id]))).toEqual([id]);
+    expect(readDayPhotos(form([]))).toEqual([]);
   });
 
   it('id inválido ou lista grande demais: nenhuma foto muda de dia', () => {
-    expect(lerFotosDoDia(form([randomUUID(), 'não é id']))).toEqual([]);
-    expect(lerFotosDoDia(form(Array.from({ length: 101 }, () => randomUUID())))).toEqual([]);
+    expect(readDayPhotos(form([randomUUID(), 'não é id']))).toEqual([]);
+    expect(readDayPhotos(form(Array.from({ length: 101 }, () => randomUUID())))).toEqual([]);
   });
 });
 
@@ -124,16 +119,16 @@ describe('tela do "Fotos do dia"', () => {
   async function tela(n: number) {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const { FotosDoDia } = await import('@/app/(app)/obras/[id]/diario/day-photos');
+    const { DayPhotos: FotosDoDia } = await import('@/app/(app)/obras/[id]/diario/day-photos');
     const fotos = Array.from({ length: n }, () => foto(randomUUID()));
     return {
       fotos,
       html: renderToStaticMarkup(
         createElement(FotosDoDia, {
-          obraId: randomUUID(),
-          data: '2026-12-16',
-          fotos,
-          aoMudarEnvio: () => {},
+          projectId: randomUUID(),
+          date: '2026-12-16',
+          photos: fotos,
+          onChangeUpload: () => {},
         }),
       ),
     };

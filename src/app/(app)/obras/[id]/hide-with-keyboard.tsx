@@ -1,57 +1,57 @@
 'use client';
 
 import { useEffect } from 'react';
-import { abreTeclado, alturaDoTeclado, tecladoAberto } from './keyboard-open';
+import { opensKeyboard, keyboardHeight, keyboardOpen } from './keyboard-open';
 
-// Marca <html data-teclado="aberto"> enquanto o teclado está aberto, para o CSS
-// esconder a barra flutuante (ela cobriria o campo e o botão de salvar), e põe
-// a altura do teclado em --teclado-altura, para a folha do Lançar subir junto
-// e o Salvar ficar acima do teclado.
+// Sets <html data-teclado="aberto"> while the keyboard is open, so the CSS
+// hides the floating bar (it would cover the field and the save button), and sets
+// the keyboard height in --teclado-altura, so the Post sheet rises along
+// and Save stays above the keyboard.
 
-export function EsconderComTeclado() {
+export function HideWithKeyboard() {
   useEffect(() => {
-    const tela = window.visualViewport;
-    if (!tela) return;
-    const raiz = document.documentElement;
-    let larguraVista = tela.width;
-    let alturaSemTeclado = tela.height;
+    const screen = window.visualViewport;
+    if (!screen) return;
+    const root = document.documentElement;
+    let visibleWidth = screen.width;
+    let heightNoKeyboard = screen.height;
 
-    const conferir = () => {
-      // Girar o celular muda a altura de verdade: começa a contar de novo.
-      if (Math.abs(tela.width - larguraVista) > 1) {
-        larguraVista = tela.width;
-        alturaSemTeclado = tela.height;
+    const check = () => {
+      // Rotating the phone really changes the height: start counting again.
+      if (Math.abs(screen.width - visibleWidth) > 1) {
+        visibleWidth = screen.width;
+        heightNoKeyboard = screen.height;
       }
-      alturaSemTeclado = Math.max(alturaSemTeclado, tela.height);
-      const aberto = tecladoAberto({
-        alturaVisivel: tela.height,
-        alturaSemTeclado,
-        editando: abreTeclado(document.activeElement as HTMLInputElement | null),
+      heightNoKeyboard = Math.max(heightNoKeyboard, screen.height);
+      const open = keyboardOpen({
+        visibleHeight: screen.height,
+        heightNoKeyboard,
+        editing: opensKeyboard(document.activeElement as HTMLInputElement | null),
       });
-      if (aberto) {
-        raiz.dataset.teclado = 'aberto';
-        const altura = alturaDoTeclado({
-          alturaDaJanela: window.innerHeight,
-          alturaVisivel: tela.height,
-          deslocamento: tela.offsetTop,
+      if (open) {
+        root.dataset.teclado = 'aberto';
+        const height = keyboardHeight({
+          windowHeight: window.innerHeight,
+          visibleHeight: screen.height,
+          offset: screen.offsetTop,
         });
-        raiz.style.setProperty('--teclado-altura', `${altura}px`);
+        root.style.setProperty('--teclado-altura', `${height}px`);
       } else {
-        delete raiz.dataset.teclado;
-        raiz.style.removeProperty('--teclado-altura');
+        delete root.dataset.teclado;
+        root.style.removeProperty('--teclado-altura');
       }
     };
 
-    tela.addEventListener('resize', conferir);
-    document.addEventListener('focusin', conferir);
-    document.addEventListener('focusout', conferir);
-    conferir();
+    screen.addEventListener('resize', check);
+    document.addEventListener('focusin', check);
+    document.addEventListener('focusout', check);
+    check();
     return () => {
-      tela.removeEventListener('resize', conferir);
-      document.removeEventListener('focusin', conferir);
-      document.removeEventListener('focusout', conferir);
-      delete raiz.dataset.teclado;
-      raiz.style.removeProperty('--teclado-altura');
+      screen.removeEventListener('resize', check);
+      document.removeEventListener('focusin', check);
+      document.removeEventListener('focusout', check);
+      delete root.dataset.teclado;
+      root.style.removeProperty('--teclado-altura');
     };
   }, []);
   return null;

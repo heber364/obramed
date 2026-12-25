@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  avisoDeAtualizada,
-  avisoDeMudouAntes,
-  efeitoNaObra,
-  rotuloDaEtapa,
+  updatedNotice,
+  changedBeforeNotice,
+  projectEffect,
+  stageLabel,
 } from '@/app/(app)/obras/[id]/avanco/notices';
 import type { ProgressChange } from '@/domain/entities';
 import { percentAtStartOfDay, dayVariation } from '@/domain/rules/stages';
@@ -11,22 +11,22 @@ import { dayAndTime, startOfDayInSaoPaulo } from '@/lib/dates';
 
 describe('textos do avanço', () => {
   it('nome da linha para leitor de tela', () => {
-    expect(rotuloDaEtapa('Revestimentos', 50, 12)).toBe('Revestimentos, 50% feito, peso 12% da obra');
-    expect(rotuloDaEtapa('Fundação', 100, 10)).toBe('Fundação, pronta, peso 10% da obra');
+    expect(stageLabel('Revestimentos', 50, 12)).toBe('Revestimentos, 50% feito, peso 12% da obra');
+    expect(stageLabel('Fundação', 100, 10)).toBe('Fundação, pronta, peso 10% da obra');
   });
 
   it('aviso depois de salvar e efeito antes de salvar', () => {
-    expect(avisoDeAtualizada('Revestimentos', 60, 63)).toBe('Revestimentos em 60%. A obra está em 63%.');
-    expect(efeitoNaObra(62, 63)).toBe('A obra vai de 62% para 63%.');
-    expect(efeitoNaObra(62, 62)).toBe('A obra continua em 62%.');
-    expect(efeitoNaObra(null, null)).toBeNull();
+    expect(updatedNotice('Revestimentos', 60, 63)).toBe('Revestimentos em 60%. A obra está em 63%.');
+    expect(projectEffect(62, 63)).toBe('A obra vai de 62% para 63%.');
+    expect(projectEffect(62, 62)).toBe('A obra continua em 62%.');
+    expect(projectEffect(null, null)).toBeNull();
   });
 
   it('aviso de quem mudou antes usa o primeiro nome', () => {
-    expect(avisoDeMudouAntes('Revestimentos', 60, 'Paulo Lima')).toBe(
+    expect(changedBeforeNotice('Revestimentos', 60, 'Paulo Lima')).toBe(
       'Paulo mudou Revestimentos para 60% agora há pouco. Confira antes de salvar.',
     );
-    expect(avisoDeMudouAntes('Pisos', 30, null)).toBe(
+    expect(changedBeforeNotice('Pisos', 30, null)).toBe(
       'Outra pessoa mudou Pisos para 30% agora há pouco. Confira antes de salvar.',
     );
   });

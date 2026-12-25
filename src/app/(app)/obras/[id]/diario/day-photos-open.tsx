@@ -2,53 +2,53 @@
 
 import { useRef } from 'react';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { rotuloDaFoto, type FotoDaTela } from '../fotos/photo-helpers';
-import { VisorDeFotos, type ControleDoVisor } from '../fotos/photo-viewer';
+import { photoLabel, type ScreenPhoto } from '../fotos/photo-helpers';
+import { PhotosViewer, type ViewerControl } from '../fotos/photo-viewer';
 
-/** As fotos do dia aberto (#72): grade de 3 colunas; tocar abre o visualizador. */
-export function FotosDoDiaAberto({
-  obraId,
-  fotos,
-  podeApagar = true,
+/** Photos of the open day (#72): 3-column grid; tapping opens the viewer. */
+export function OpenDayPhotos({
+  projectId,
+  photos,
+  canDelete = true,
 }: {
-  obraId: string;
-  fotos: FotoDaTela[];
-  /** Obra só para consulta (#75): sem o botão de apagar no visor. */
-  podeApagar?: boolean;
+  projectId: string;
+  photos: ScreenPhoto[];
+  /** Read-only project (#75): no delete button in the viewer. */
+  canDelete?: boolean;
 }) {
-  const visor = useRef<ControleDoVisor>(null);
-  const miniaturas = useRef(new Map<string, HTMLButtonElement>());
+  const viewer = useRef<ViewerControl>(null);
+  const thumbnails = useRef(new Map<string, HTMLButtonElement>());
 
   return (
     <section className="pilha pilha--estreita" aria-labelledby="dia-fotos">
       <h2 id="dia-fotos" className="grupo-dia__titulo">
-        {T.day.photos(fotos.length)}
+        {T.day.photos(photos.length)}
       </h2>
       <ul className="fotos-grade">
-        {fotos.map((foto, i) => (
-          <li key={foto.id}>
+        {photos.map((photo, i) => (
+          <li key={photo.id}>
             <button
               ref={(el) => {
-                if (el) miniaturas.current.set(foto.id, el);
-                else miniaturas.current.delete(foto.id);
+                if (el) thumbnails.current.set(photo.id, el);
+                else thumbnails.current.delete(photo.id);
               }}
               type="button"
               className="foto-miniatura"
-              aria-label={rotuloDaFoto(i + 1, foto)}
-              onClick={() => visor.current?.abrir(i)}
+              aria-label={photoLabel(i + 1, photo)}
+              onClick={() => viewer.current?.openAt(i)}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- rota da app com sessão, sem otimização */}
-              <img src={`/fotos/${foto.id}/miniatura`} alt="" loading="lazy" decoding="async" />
+              {/* eslint-disable-next-line @next/next/no-img-element -- app route with a session, no optimization */}
+              <img src={`/fotos/${photo.id}/miniatura`} alt="" loading="lazy" decoding="async" />
             </button>
           </li>
         ))}
       </ul>
-      <VisorDeFotos
-        ref={visor}
-        obraId={obraId}
-        fotos={fotos}
-        aoFechar={(foto) => foto && miniaturas.current.get(foto.id)?.focus()}
-        podeApagar={podeApagar}
+      <PhotosViewer
+        ref={viewer}
+        projectId={projectId}
+        photos={photos}
+        onClose={(photo) => photo && thumbnails.current.get(photo.id)?.focus()}
+        canDelete={canDelete}
       />
     </section>
   );

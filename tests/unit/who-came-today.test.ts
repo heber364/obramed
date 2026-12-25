@@ -2,37 +2,37 @@
 import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { QuemVeioHoje } from '@/app/(app)/obras/[id]/diario/who-came-today';
-import { semCadastro, totalDoDia, totalNaObra } from '@/app/(app)/obras/[id]/diario/diary-helpers';
+import { WhoCameToday } from '@/app/(app)/obras/[id]/diario/who-came-today';
+import { noSignup, dayTotal, projectTotal } from '@/app/(app)/obras/[id]/diario/diary-helpers';
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 const ZE = '22222222-2222-4222-8222-222222222222';
 const ANA = '33333333-3333-4333-8333-333333333333';
 
-function tela(equipe: Parameters<typeof QuemVeioHoje>[0]['equipe']) {
+function tela(equipe: Parameters<typeof WhoCameToday>[0]['crew']) {
   return renderToStaticMarkup(
-    createElement(QuemVeioHoje, {
-      obraId: OBRA,
-      origem: 'hoje',
-      equipe,
-      avulsosRef: createRef<HTMLInputElement>(),
+    createElement(WhoCameToday, {
+      projectId: OBRA,
+      origin: 'hoje',
+      crew: equipe,
+      oneOffRef: createRef<HTMLInputElement>(),
     }),
   );
 }
 
 describe('textos do "Quem veio hoje" (#73)', () => {
   it('soma marcados e avulsos, sem passar de 999', () => {
-    expect(totalDoDia(5, '1')).toBe(6);
-    expect(totalDoDia(2, '')).toBe(2);
-    expect(totalDoDia(998, '5')).toBe(999);
-    expect(totalNaObra(6)).toBe('6 na obra');
-    expect(semCadastro(1)).toBe('1 sem cadastro');
+    expect(dayTotal(5, '1')).toBe(6);
+    expect(dayTotal(2, '')).toBe(2);
+    expect(dayTotal(998, '5')).toBe(999);
+    expect(projectTotal(6)).toBe('6 na obra');
+    expect(noSignup(1)).toBe('1 sem cadastro');
   });
 });
 
 describe('"Quem veio hoje" (#73)', () => {
   it('sem equipe: convida a cadastrar e deixa contar só quantos vieram', () => {
-    const html = tela({ pessoas: [], marcados: [], avulsos: 4, ontem: [] });
+    const html = tela({ members: [], marked: [], oneOff: 4, yesterday: [] });
     expect(html).toContain('Cadastre a equipe uma vez');
     expect(html).toContain(`/obras/${OBRA}/equipe/nova?de=hoje`);
     expect(html).toContain('Outros sem cadastro');
@@ -43,13 +43,13 @@ describe('"Quem veio hoje" (#73)', () => {
 
   it('com equipe: lista com marcados, total e o atalho de ontem', () => {
     const html = tela({
-      pessoas: [
-        { id: ANA, nome: 'Ana', funcao: 'Servente' },
-        { id: ZE, nome: 'Zé Carlos', funcao: 'Mestre de obras' },
+      members: [
+        { id: ANA, name: 'Ana', jobTitle: 'Servente' },
+        { id: ZE, name: 'Zé Carlos', jobTitle: 'Mestre de obras' },
       ],
-      marcados: [ZE],
-      avulsos: 1,
-      ontem: [ZE, ANA],
+      marked: [ZE],
+      oneOff: 1,
+      yesterday: [ZE, ANA],
     });
     expect(html).toContain('Zé Carlos');
     expect(html).toContain('Mestre de obras');
@@ -65,10 +65,10 @@ describe('"Quem veio hoje" (#73)', () => {
 
   it('o atalho de ontem não conta quem saiu da equipe', () => {
     const html = tela({
-      pessoas: [{ id: ZE, nome: 'Zé', funcao: 'Pedreiro' }],
-      marcados: [],
-      avulsos: 0,
-      ontem: [ZE, ANA],
+      members: [{ id: ZE, name: 'Zé', jobTitle: 'Pedreiro' }],
+      marked: [],
+      oneOff: 0,
+      yesterday: [ZE, ANA],
     });
     expect(html).toContain('Mesma equipe de ontem · 1');
   });

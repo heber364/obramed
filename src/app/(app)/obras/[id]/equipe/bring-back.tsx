@@ -3,48 +3,48 @@
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState } from 'react';
 import { team as T } from '@/i18n/pt-BR/team';
-import { porDeVolta, type EstadoDaPessoa } from './actions';
-import { type Origem } from './crew-helpers';
+import { bringBack, type MemberState } from './actions';
+import { type Origin } from './crew-helpers';
 
-export function PorDeVolta({
-  obraId,
-  pessoaId,
-  nome,
-  de,
+export function BringBack({
+  projectId,
+  memberId,
+  name,
+  from,
 }: {
-  obraId: string;
-  pessoaId: string;
-  nome: string;
-  de: Origem;
+  projectId: string;
+  memberId: string;
+  name: string;
+  from: Origin;
 }) {
-  const [estado, enviar, enviando] = useActionState(
-    async (_anterior: EstadoDaPessoa, form: FormData): Promise<EstadoDaPessoa> => {
+  const [state, send, sending] = useActionState(
+    async (previous: MemberState, form: FormData): Promise<MemberState> => {
       try {
-        return await porDeVolta({}, form);
-      } catch (erro) {
-        unstable_rethrow(erro);
-        return { erro: T.errors.failed };
+        return await bringBack({}, form);
+      } catch (error) {
+        unstable_rethrow(error);
+        return { error: T.errors.failed };
       }
     },
     {},
   );
   return (
-    <form action={enviar} className="equipe__volta">
-      <input type="hidden" name="obraId" value={obraId} />
-      <input type="hidden" name="pessoaId" value={pessoaId} />
-      {de && <input type="hidden" name="de" value={de} />}
+    <form action={send} className="equipe__volta">
+      <input type="hidden" name="obraId" value={projectId} />
+      <input type="hidden" name="pessoaId" value={memberId} />
+      {from && <input type="hidden" name="de" value={from} />}
       <button
         type="submit"
         className="botao botao--secundario botao--compacto"
-        disabled={enviando}
-        aria-busy={enviando || undefined}
-        aria-label={T.out.bringBackLabel(nome)}
+        disabled={sending}
+        aria-busy={sending || undefined}
+        aria-label={T.out.bringBackLabel(name)}
       >
-        {enviando ? T.out.bringingBack : T.out.bringBack}
+        {sending ? T.out.bringingBack : T.out.bringBack}
       </button>
-      {estado.erro && (
+      {state.error && (
         <p className="campo__erro" role="alert">
-          {estado.erro}
+          {state.error}
         </p>
       )}
     </form>

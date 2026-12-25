@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { IconeVoltar } from '@/app/icons';
 import { team as T } from '@/i18n/pt-BR/team';
-import { carregarEquipe } from '../load';
-import { PorDeVolta } from '../bring-back';
-import { iniciais, lerOrigem, naEquipe } from '../crew-helpers';
+import { loadCrew } from '../load';
+import { BringBack } from '../bring-back';
+import { initials, readOrigin, inCrew } from '../crew-helpers';
 
-/** Quem foi tirado da equipe, com "Pôr de volta". */
-export default async function ForaDaEquipe({
+/** Who was removed from the crew, with "Pôr de volta". */
+export default async function OutsideCrew({
   params,
   searchParams,
 }: {
@@ -14,37 +14,37 @@ export default async function ForaDaEquipe({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const de = lerOrigem((await searchParams).de);
-  const { obra, fora } = await carregarEquipe(id);
+  const from = readOrigin((await searchParams).de);
+  const { project, outside } = await loadCrew(id);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={naEquipe(obra.id, '', de)} aria-label={T.backToTeam}>
+        <Link className="botao-icone" href={inCrew(project.id, '', from)} aria-label={T.backToTeam}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.out.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.name}</p>
+          <p className="cabecalho-tela__sub">{project.name}</p>
         </div>
       </header>
 
       <div className="pilha">
         <p className="campo__ajuda">{T.out.hint}</p>
-        {fora.length === 0 ? (
+        {outside.length === 0 ? (
           <p>{T.out.empty}</p>
         ) : (
           <ul className="equipe">
-            {fora.map((p) => (
+            {outside.map((p) => (
               <li key={p.id} className="equipe__pessoa">
                 <span className="equipe__iniciais" aria-hidden="true">
-                  {iniciais(p.name)}
+                  {initials(p.name)}
                 </span>
                 <span className="equipe__texto">
                   <strong>{p.name}</strong>
                   <span>{p.jobTitle}</span>
                 </span>
-                <PorDeVolta obraId={obra.id} pessoaId={p.id} nome={p.name} de={de} />
+                <BringBack projectId={project.id} memberId={p.id} name={p.name} from={from} />
               </li>
             ))}
           </ul>

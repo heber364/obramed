@@ -6,77 +6,77 @@ import { isCategoryOfType, isEntryType, summarizeTotals, type Summary } from '@/
 import { data } from '@/infra/data';
 import { monthBounds } from '@/lib/dates';
 
-export interface Filtro {
-  tipo: EntryType;
-  categoria: Category;
+export interface Filter {
+  type: EntryType;
+  category: Category;
 }
 
-/** "despesa.material" → filtro; qualquer outra coisa → sem filtro. */
-export function lerFiltro(texto: string | undefined): Filtro | undefined {
-  const [tipo, categoria] = (texto ?? '').split('.');
-  if (!isEntryType(tipo) || !isCategoryOfType(tipo, categoria)) return undefined;
-  return { tipo, categoria };
+/** "despesa.material" → filter; anything else → no filter. */
+export function readFilter(text: string | undefined): Filter | undefined {
+  const [type, category] = (text ?? '').split('.');
+  if (!isEntryType(type) || !isCategoryOfType(type, category)) return undefined;
+  return { type, category };
 }
 
-export function textoDoFiltro(f: Filtro): string {
-  return `${f.tipo}.${f.categoria}`;
+export function filterText(f: Filter): string {
+  return `${f.type}.${f.category}`;
 }
 
-export interface TelaDoDinheiro {
-  obra: Project;
-  resumo: Summary;
-  lancamentos: Entry[];
-  /** Soma da lista quando há filtro. */
-  totalDoFiltroCentavos: number;
-  lancado: Entry | undefined;
+export interface MoneyScreen {
+  project: Project;
+  summary: Summary;
+  entries: Entry[];
+  /** Sum of the list when there is a filter. */
+  filterTotalCents: number;
+  posted: Entry | undefined;
 }
 
-/** Tudo o que a lista do mês mostra, numa transação só e da empresa da sessão. */
-export async function carregarDinheiro(
-  obraId: string,
-  mes: string,
-  filtro: Filtro | undefined,
-  lancadoId: string | undefined,
-): Promise<TelaDoDinheiro> {
-  const sessao = await requireSession();
-  const tela = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(obraId);
-    if (!obra || obra.archivedAt) return undefined;
-    const periodo = { projectId: obra.id, ...monthBounds(mes) };
-    const totais = await repos.entries.totalsByCategory(periodo);
-    const lancamentos = await repos.entries.list({
-      ...periodo,
-      ...(filtro && { type: filtro.tipo, category: filtro.categoria }),
+/** Everything the month list shows, in a single transaction and of the session's company. */
+export async function loadMoney(
+  projectId: string,
+  month: string,
+  filter: Filter | undefined,
+  postedId: string | undefined,
+): Promise<MoneyScreen> {
+  const session = await requireSession();
+  const screen = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(projectId);
+    if (!project || project.archivedAt) return undefined;
+    const period = { projectId: project.id, ...monthBounds(month) };
+    const totals = await repos.entries.totalsByCategory(period);
+    const entries = await repos.entries.list({
+      ...period,
+      ...(filter && { type: filter.type, category: filter.category }),
     });
-    const lancado = lancadoId ? await repos.entries.find(lancadoId) : undefined;
+    const posted = postedId ? await repos.entries.find(postedId) : undefined;
     return {
-      obra,
-      resumo: summarizeTotals(totais),
-      lancamentos,
-      totalDoFiltroCentavos: lancamentos.reduce((soma, l) => soma + l.amountCents, 0),
-      lancado: lancado?.projectId === obra.id ? lancado : undefined,
+      project,
+      summary: summarizeTotals(totals),
+      entries,
+      filterTotalCents: entries.reduce((sum, l) => sum + l.amountCents, 0),
+      posted: posted?.projectId === project.id ? posted : undefined,
     };
   });
-  if (!tela) notFound();
-  return tela;
+  if (!screen) notFound();
+  return screen;
 }
 
 /**
- * Um lançamento da obra ativa, da empresa da sessão. Id inválido, de outra
- * empresa, excluído ou de outra obra dão a mesma tela "não está mais aqui".
+ * An entry of the active project, of the session's company. Invalid id, from another
+ * company, deleted or from another project give the same "não está mais aqui" screen.
  */
-export async function carregarLancamento(
-  obraId: string,
-  lancamentoId: string,
-): Promise<{ obra: Project; lancamento: Entry }> {
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(obraId);
-    if (!obra || obra.archivedAt) return undefined;
-    const lancamento = await repos.entries.find(lancamentoId);
-    if (!lancamento || lancamento.projectId !== obra.id) return undefined;
-    return { obra, lancamento };
+export async function loadEntry(
+  projectId: string,
+  entryId: string,
+): Promise<{ project: Project; entry: Entry }> {
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(projectId);
+    if (!project || project.archivedAt) return undefined;
+    const entry = await repos.entries.find(entryId);
+    if (!entry || entry.projectId !== project.id) return undefined;
+    return { project, entry };
   });
-  if (!achado) notFound();
-  return achado;
+  if (!found) notFound();
+  return found;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { aplicarTecla, ehTecla, type Tecla } from '@/app/(app)/obras/[id]/lancar/keypad';
+import { applyKey, isKey, type Key } from '@/app/(app)/obras/[id]/lancar/keypad';
 
-const digitar = (teclas: Tecla[], inicio = 0) => teclas.reduce(aplicarTecla, inicio);
+const digitar = (teclas: Key[], inicio = 0) => teclas.reduce(applyKey, inicio);
 
 describe('teclado do valor', () => {
   it('entra pelos centavos', () => {
@@ -22,17 +22,17 @@ describe('teclado do valor', () => {
   it('para no teto de R$ 9.999.999,99', () => {
     const noTeto = digitar(['9', '9', '9', '9', '9', '9', '9', '9', '9']);
     expect(noTeto).toBe(999_999_999);
-    expect(aplicarTecla(noTeto, '1')).toBe(noTeto);
-    expect(aplicarTecla(noTeto, '00')).toBe(noTeto);
-    expect(aplicarTecla(12_345_678, '00')).toBe(12_345_678);
+    expect(applyKey(noTeto, '1')).toBe(noTeto);
+    expect(applyKey(noTeto, '00')).toBe(noTeto);
+    expect(applyKey(12_345_678, '00')).toBe(12_345_678);
   });
 
   it('reconhece só as teclas que existem', () => {
-    expect(ehTecla('7')).toBe(true);
-    expect(ehTecla('00')).toBe(true);
-    expect(ehTecla('apagar')).toBe(true);
-    expect(ehTecla('000')).toBe(false);
-    expect(ehTecla('a')).toBe(false);
-    expect(ehTecla('')).toBe(false);
+    expect(isKey('7')).toBe(true);
+    expect(isKey('00')).toBe(true);
+    expect(isKey('apagar')).toBe(true);
+    expect(isKey('000')).toBe(false);
+    expect(isKey('a')).toBe(false);
+    expect(isKey('')).toBe(false);
   });
 });

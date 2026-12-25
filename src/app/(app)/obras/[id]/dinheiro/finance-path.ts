@@ -1,20 +1,20 @@
-// A aba "Dinheiro" virou "Financeiro" (20/12/2026), e a rota foi junto:
-// /obras/<id>/dinheiro/... passou a /obras/<id>/financeiro/.... Link salvo ou
-// favorito no celular com o caminho antigo cai no mesmo lugar do novo, com os
-// mesmos parâmetros (mês, filtro, aviso).
+// The "Dinheiro" tab became "Financeiro" (20/12/2026), and the route went along:
+// /obras/<id>/dinheiro/... became /obras/<id>/financeiro/.... A saved link or
+// bookmark on the phone with the old path lands in the same place as the new one, with the
+// same parameters (month, filter, notice).
 
-type Busca = Record<string, string | string[] | undefined>;
+type Search = Record<string, string | string[] | undefined>;
 
-export function caminhoNoFinanceiro(obraId: string, resto: string[] | undefined, busca: Busca): string {
-  // "." e ".." não viram pasta: o caminho fica sempre dentro do Financeiro da obra.
-  const partes = [obraId, 'financeiro', ...(resto ?? [])]
+export function financePath(projectId: string, rest: string[] | undefined, search: Search): string {
+  // "." and ".." do not become a folder: the path always stays inside the project's Financeiro.
+  const parts = [projectId, 'financeiro', ...(rest ?? [])]
     .filter((p) => p !== '.' && p !== '..')
     .map((p) => encodeURIComponent(p));
-  const consulta = new URLSearchParams();
-  for (const [nome, valor] of Object.entries(busca)) {
-    for (const v of Array.isArray(valor) ? valor : valor === undefined ? [] : [valor])
-      consulta.append(nome, v);
+  const query = new URLSearchParams();
+  for (const [name, amount] of Object.entries(search)) {
+    for (const v of Array.isArray(amount) ? amount : amount === undefined ? [] : [amount])
+      query.append(name, v);
   }
-  const texto = consulta.toString();
-  return `/obras/${partes.join('/')}${texto ? `?${texto}` : ''}`;
+  const text = query.toString();
+  return `/obras/${parts.join('/')}${text ? `?${text}` : ''}`;
 }

@@ -3,50 +3,50 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { IconeCamera, IconeErro, IconeGaleria } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { criarFilaDeEnvio, type RetratoDaFila } from '../fotos/upload-queue';
-import { reduzirFoto } from '../fotos/shrink';
-import { subirPara } from '../fotos/upload';
+import { createUploadQueue, type QueueSnapshot } from '../fotos/upload-queue';
+import { shrinkPhoto } from '../fotos/shrink';
+import { uploadTo } from '../fotos/upload';
 import {
-  DIA_CHEIO,
-  TIPOS_ACEITOS,
-  contagemDoDia,
-  faixaDoItem,
-  motivoDaRecusa,
-  rotuloDaFoto,
-  textoDasFalhas,
-  textoDasRecusas,
-  vagasNoDia,
-  type FotoDaTela,
+  FULL_DAY,
+  ACCEPTED_TYPES,
+  dayCount,
+  itemBand,
+  rejectionReason,
+  photoLabel,
+  failuresText,
+  rejectionsText,
+  slotsOnDay,
+  type ScreenPhoto,
 } from '../fotos/photo-helpers';
-import { VisorDeFotos, type ControleDoVisor } from '../fotos/photo-viewer';
+import { PhotosViewer, type ViewerControl } from '../fotos/photo-viewer';
 
-const SEM_FILA: RetratoDaFila = { itens: [], recusadas: [], total: 0, feitas: 0 };
+const NO_QUEUE: QueueSnapshot = { items: [], rejected: [], total: 0, done: 0 };
 
-/** Guarda a data escolhida para o envio ler na hora em que a foto sobe. */
-function criarDiaDoEnvio(inicial: string) {
-  let atual = inicial;
+/** Keeps the chosen date so the upload reads it when the photo goes up. */
+function createUploadDay(initial: string) {
+  let current = initial;
   return {
-    ler: () => atual,
-    trocar: (data: string) => {
-      atual = data;
+    ler: () => current,
+    trocar: (date: string) => {
+      current = date;
     },
   };
 }
 
-/** Junta as fotos do servidor e as que subiram agora, sem repetir e sem as apagadas. */
-export function fotosNaTela(
-  doServidor: readonly FotoDaTela[],
-  enviadas: readonly FotoDaTela[],
-  apagadas: ReadonlySet<string>,
-): FotoDaTela[] {
-  const vistas = new Set<string>();
-  const lista: FotoDaTela[] = [];
-  for (const foto of [...doServidor, ...enviadas]) {
-    if (vistas.has(foto.id) || apagadas.has(foto.id)) continue;
-    vistas.add(foto.id);
-    lista.push(foto);
+/** Joins the server photos and the ones just uploaded, without repeats and without the deleted ones. */
+export function photosOnScreen(
+  fromServer: readonly ScreenPhoto[],
+  sent: readonly ScreenPhoto[],
+  deleted: ReadonlySet<string>,
+): ScreenPhoto[] {
+  const seen = new Set<string>();
+  const list: ScreenPhoto[] = [];
+  for (const photo of [...fromServer, ...sent]) {
+    if (seen.has(photo.id) || deleted.has(photo.id)) continue;
+    seen.add(photo.id);
+    list.push(photo);
   }
-  return lista;
+  return list;
 }
 
 /**
@@ -62,89 +62,89 @@ export function serverPhotosForDate({
   date,
 }: {
   followsTheDay: boolean;
-  loaded: readonly FotoDaTela[];
-  fetched: { date: string; photos: readonly FotoDaTela[] };
+  loaded: readonly ScreenPhoto[];
+  fetched: { date: string; photos: readonly ScreenPhoto[] };
   date: string;
-}): FotoDaTela[] {
+}): ScreenPhoto[] {
   if (followsTheDay) return [...loaded];
   return fetched.date === date ? [...fetched.photos] : [];
 }
 
 /**
- * "Fotos do dia" no formulário do diário (#72). Cada foto sobe na hora,
- * ligada à data escolhida no formulário; ao salvar, as fotos mostradas aqui
- * vão com o dia (também se a data mudou). Até 10 por dia.
+ * "Fotos do dia" in the diary form (#72). Each photo is uploaded right away,
+ * linked to the date chosen in the form; on save, the photos shown here
+ * go with the day (also if the date changed). Up to 10 per day.
  */
-export function FotosDoDia({
-  obraId,
-  data,
-  fotos,
-  aoMudarEnvio,
+export function DayPhotos({
+  projectId,
+  date,
+  photos,
+  onChangeUpload,
 }: {
-  obraId: string;
-  /** Data escolhida no formulário agora (AAAA-MM-DD). */
-  data: string;
-  /** Fotos que o dia já tinha ao abrir o formulário. */
-  fotos: FotoDaTela[];
-  /** Avisa o formulário se ainda há foto subindo, para segurar o Salvar. */
-  aoMudarEnvio: (subindo: boolean) => void;
+  projectId: string;
+  /** Date chosen in the form right now (YYYY-MM-DD). */
+  date: string;
+  /** Photos the day already had when the form opened. */
+  photos: ScreenPhoto[];
+  /** Tells the form whether a photo is still uploading, to hold Save. */
+  onChangeUpload: (uploading: boolean) => void;
 }) {
-  const [diaDoEnvio] = useState(() => criarDiaDoEnvio(data));
-  useEffect(() => diaDoEnvio.trocar(data), [diaDoEnvio, data]);
+  const [uploadDay] = useState(() => createUploadDay(date));
+  useEffect(() => uploadDay.trocar(date), [uploadDay, date]);
 
-  const [enviadas, setEnviadas] = useState<FotoDaTela[]>([]);
-  const [apagadas, setApagadas] = useState<ReadonlySet<string>>(() => new Set());
-  const [fila] = useState(() =>
-    criarFilaDeEnvio({
-      preparar: reduzirFoto,
-      subir: subirPara(obraId, {
-        dia: diaDoEnvio.ler,
-        aoSubir: (id, dia) =>
-          setEnviadas((atuais) => [
-            ...atuais,
-            { id, criadoEm: new Date().toISOString(), criadoPorNome: null, dataDoDiario: dia ?? data },
+  const [sent, setSent] = useState<ScreenPhoto[]>([]);
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(() => new Set());
+  const [queue] = useState(() =>
+    createUploadQueue({
+      prepare: shrinkPhoto,
+      upload: uploadTo(projectId, {
+        day: uploadDay.ler,
+        onUpload: (id, day) =>
+          setSent((current) => [
+            ...current,
+            { id, createdAt: new Date().toISOString(), createdByName: null, diaryDate: day ?? date },
           ]),
       }),
-      aoEnviar: () => {},
-      soltarPrevia: (url) => URL.revokeObjectURL(url),
+      onSent: () => {},
+      releasePreview: (url) => URL.revokeObjectURL(url),
     }),
   );
-  const envio = useSyncExternalStore(fila.assinar, fila.retrato, () => SEM_FILA);
+  const upload = useSyncExternalStore(queue.subscribe, queue.retrato, () => NO_QUEUE);
 
   const camera = useRef<HTMLInputElement>(null);
-  const galeria = useRef<HTMLInputElement>(null);
-  const visor = useRef<ControleDoVisor>(null);
-  const miniaturas = useRef(new Map<string, HTMLButtonElement>());
+  const gallery = useRef<HTMLInputElement>(null);
+  const viewer = useRef<ViewerControl>(null);
+  const thumbnails = useRef(new Map<string, HTMLButtonElement>());
 
-  const subindo = envio.itens.some((i) => i.estado !== 'falhou');
+  const uploading = upload.items.some((i) => i.state !== 'falhou');
   useEffect(() => {
-    aoMudarEnvio(subindo);
-  }, [subindo, aoMudarEnvio]);
+    onChangeUpload(uploading);
+  }, [uploading, onChangeUpload]);
 
-  // Sair da página no meio do envio perde as fotos que faltam: o navegador avisa.
-  const naFila = envio.itens.length > 0;
+  // Leaving the page mid-upload loses the missing photos: the browser warns.
+  const inQueue = upload.items.length > 0;
   useEffect(() => {
-    if (!naFila) return;
-    const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', avisar);
-    return () => window.removeEventListener('beforeunload', avisar);
-  }, [naFila]);
+    if (!inQueue) return;
+    const notify = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', notify);
+    return () => window.removeEventListener('beforeunload', notify);
+  }, [inQueue]);
 
-  const lista = fotosNaTela(fotos, enviadas, apagadas);
-  const vagas = vagasNoDia(lista.length, envio.itens.length);
-  const falhas = envio.itens.filter((i) => i.estado === 'falhou');
-  const recusa = textoDasRecusas(envio.recusadas.length, envio.total);
+  const list = photosOnScreen(photos, sent, deleted);
+  const slots = slotsOnDay(list.length, upload.items.length);
+  const failures = upload.items.filter((i) => i.state === 'falhou');
+  const rejection = rejectionsText(upload.rejected.length, upload.total);
 
-  function escolher(arquivos: FileList | null) {
-    if (!arquivos || arquivos.length === 0) return;
-    const aceitos: { nome: string; arquivo: Blob; previa: string }[] = [];
-    const recusados: { nome: string; motivo: string }[] = [];
-    for (const arquivo of Array.from(arquivos)) {
-      const motivo = motivoDaRecusa(arquivo) ?? (aceitos.length >= vagas ? DIA_CHEIO : undefined);
-      if (motivo) recusados.push({ nome: arquivo.name, motivo });
-      else aceitos.push({ nome: arquivo.name, arquivo, previa: URL.createObjectURL(arquivo) });
+  function choose(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const accepted: { name: string; file: Blob; preview: string }[] = [];
+    const rejected: { name: string; reason: string }[] = [];
+    for (const file of Array.from(files)) {
+      const reason = rejectionReason(file) ?? (accepted.length >= slots ? FULL_DAY : undefined);
+      if (reason) rejected.push({ name: file.name, reason });
+      else accepted.push({ name: file.name, file, preview: URL.createObjectURL(file) });
     }
-    fila.adicionar(aceitos, recusados);
+    queue.add(accepted, rejected);
   }
 
   return (
@@ -153,45 +153,41 @@ export function FotosDoDia({
         <p className="campo__rotulo" id="dia-fotos-rotulo">
           {T.photos.label}
         </p>
-        <span className="campo__ajuda">{contagemDoDia(lista.length + envio.itens.length)}</span>
+        <span className="campo__ajuda">{dayCount(list.length + upload.items.length)}</span>
       </div>
 
-      {lista.map((foto) => (
-        <input key={foto.id} type="hidden" name="foto" value={foto.id} />
+      {list.map((photo) => (
+        <input key={photo.id} type="hidden" name="foto" value={photo.id} />
       ))}
 
-      {falhas.length > 0 && (
+      {failures.length > 0 && (
         <div className="aviso aviso--erro" role="alert">
           <IconeErro />
           <div className="pilha pilha--estreita">
             <p>
-              {textoDasFalhas(falhas.length)} {falhas[0]?.erro}
+              {failuresText(failures.length)} {failures[0]?.error}
             </p>
-            <button type="button" className="botao botao--secundario" onClick={() => fila.tentarDeNovo()}>
+            <button type="button" className="botao botao--secundario" onClick={() => queue.tryAgain()}>
               {T.photos.retry}
             </button>
           </div>
         </div>
       )}
 
-      {envio.recusadas.length > 0 && (
+      {upload.rejected.length > 0 && (
         <div className="aviso aviso--erro" role="alert">
           <IconeErro />
           <div className="pilha pilha--estreita">
-            <p className="aviso__titulo">{recusa.titulo}</p>
-            {envio.itens.length > 0 && <p>{recusa.detalhe}</p>}
+            <p className="aviso__titulo">{rejection.title}</p>
+            {upload.items.length > 0 && <p>{rejection.detail}</p>}
             <ul className="recusas">
-              {envio.recusadas.map((r, i) => (
+              {upload.rejected.map((r, i) => (
                 <li key={i}>
-                  <strong>{r.nome}</strong>: {r.motivo}
+                  <strong>{r.name}</strong>: {r.reason}
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              className="botao botao--secundario"
-              onClick={() => fila.esquecerRecusadas()}
-            >
+            <button type="button" className="botao botao--secundario" onClick={() => queue.forgetRejected()}>
               {T.photos.understood}
             </button>
           </div>
@@ -199,41 +195,41 @@ export function FotosDoDia({
       )}
 
       <ul className="fotos-grade" aria-labelledby="dia-fotos-rotulo">
-        {lista.map((foto, i) => (
-          <li key={foto.id}>
+        {list.map((photo, i) => (
+          <li key={photo.id}>
             <button
               ref={(el) => {
-                if (el) miniaturas.current.set(foto.id, el);
-                else miniaturas.current.delete(foto.id);
+                if (el) thumbnails.current.set(photo.id, el);
+                else thumbnails.current.delete(photo.id);
               }}
               type="button"
               className="foto-miniatura"
-              aria-label={rotuloDaFoto(i + 1, foto)}
-              onClick={() => visor.current?.abrir(i)}
+              aria-label={photoLabel(i + 1, photo)}
+              onClick={() => viewer.current?.openAt(i)}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- rota da app com sessão, sem otimização */}
-              <img src={`/fotos/${foto.id}/miniatura`} alt="" loading="lazy" decoding="async" />
+              {/* eslint-disable-next-line @next/next/no-img-element -- app route with a session, no optimization */}
+              <img src={`/fotos/${photo.id}/miniatura`} alt="" loading="lazy" decoding="async" />
             </button>
           </li>
         ))}
-        {envio.itens.map((item) => (
+        {upload.items.map((item) => (
           <li key={`envio-${item.uid}`}>
-            <span className={`foto-miniatura${item.estado === 'falhou' ? ' foto-miniatura--falhou' : ''}`}>
+            <span className={`foto-miniatura${item.state === 'falhou' ? ' foto-miniatura--falhou' : ''}`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), sem otimização */}
-              <img src={item.previa} alt={T.photos.chosen(item.nome)} />
+              <img src={item.preview} alt={T.photos.chosen(item.name)} />
               <span className="foto-miniatura__estado">
-                {item.estado === 'falhou' && <IconeErro />}
-                {faixaDoItem(item)}
-                {item.estado === 'enviando' && (
+                {item.state === 'falhou' && <IconeErro />}
+                {itemBand(item)}
+                {item.state === 'enviando' && (
                   <span className="progresso progresso--fina" aria-hidden="true">
-                    <span className="progresso__barra" style={{ width: `${item.progresso}%` }} />
+                    <span className="progresso__barra" style={{ width: `${item.progress}%` }} />
                   </span>
                 )}
               </span>
             </span>
           </li>
         ))}
-        {vagas > 0 && (
+        {slots > 0 && (
           <>
             <li>
               <button type="button" className="foto-acrescentar" onClick={() => camera.current?.click()}>
@@ -245,7 +241,7 @@ export function FotosDoDia({
               <button
                 type="button"
                 className="foto-acrescentar foto-acrescentar--suave"
-                onClick={() => galeria.current?.click()}
+                onClick={() => gallery.current?.click()}
               >
                 <IconeGaleria />
                 {T.photos.gallery}
@@ -255,41 +251,41 @@ export function FotosDoDia({
         )}
       </ul>
 
-      <p className="campo__ajuda">{vagas > 0 ? T.photos.tapToView : T.photos.dayFull(DIA_CHEIO)}</p>
+      <p className="campo__ajuda">{slots > 0 ? T.photos.tapToView : T.photos.dayFull(FULL_DAY)}</p>
 
       <input
         ref={camera}
         className="so-leitor"
         type="file"
-        accept={TIPOS_ACEITOS}
+        accept={ACCEPTED_TYPES}
         capture="environment"
         tabIndex={-1}
         aria-hidden="true"
         onChange={(e) => {
-          escolher(e.currentTarget.files);
+          choose(e.currentTarget.files);
           e.currentTarget.value = '';
         }}
       />
       <input
-        ref={galeria}
+        ref={gallery}
         className="so-leitor"
         type="file"
-        accept={TIPOS_ACEITOS}
+        accept={ACCEPTED_TYPES}
         multiple
         tabIndex={-1}
         aria-hidden="true"
         onChange={(e) => {
-          escolher(e.currentTarget.files);
+          choose(e.currentTarget.files);
           e.currentTarget.value = '';
         }}
       />
 
-      <VisorDeFotos
-        ref={visor}
-        obraId={obraId}
-        fotos={lista}
-        aoFechar={(foto) => foto && miniaturas.current.get(foto.id)?.focus()}
-        aoApagar={(foto) => setApagadas((atuais) => new Set([...atuais, foto.id]))}
+      <PhotosViewer
+        ref={viewer}
+        projectId={projectId}
+        photos={list}
+        onClose={(photo) => photo && thumbnails.current.get(photo.id)?.focus()}
+        onDelete={(photo) => setDeleted((current) => new Set([...current, photo.id]))}
       />
     </div>
   );

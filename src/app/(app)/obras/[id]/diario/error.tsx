@@ -3,7 +3,7 @@
 import { IconeErro } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 
-export default function ErroNoDiario({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function DiaryError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main>
       <h1 className="so-leitor">{T.loadError.srTitle}</h1>

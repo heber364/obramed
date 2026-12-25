@@ -5,82 +5,79 @@ import { useActionState, useRef } from 'react';
 import { IconeErro } from '@/app/icons';
 import type { EntryType } from '@/domain/entities';
 import { money as T } from '@/i18n/pt-BR/money';
-import { excluirLancamento, type EstadoDoLancamento } from '../actions';
+import { deleteEntry, type EntryState } from '../actions';
 
-interface Estado extends EstadoDoLancamento {
-  falha?: boolean;
+interface State extends EntryState {
+  failure?: boolean;
 }
 
-export function ExcluirLancamento({
+export function DeleteEntry({
   id,
-  tipo,
-  resumo,
+  type,
+  summary,
 }: {
   id: string;
-  tipo: EntryType;
+  type: EntryType;
   /** "R$ 1.480,00 · Material · 10/12/2026 · Cimento" */
-  resumo: string;
+  summary: string;
 }) {
-  const dialogoRef = useRef<HTMLDialogElement>(null);
-  const cancelarRef = useRef<HTMLButtonElement>(null);
-  const nome = tipo === 'receita' ? T.kind.income.lower : T.kind.expense.lower;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const name = type === 'receita' ? T.kind.income.lower : T.kind.expense.lower;
 
-  const [estado, enviar, excluindo] = useActionState(
-    async (_anterior: Estado, form: FormData): Promise<Estado> => {
-      try {
-        const resposta = await excluirLancamento({}, form);
-        return { ...resposta, falha: !resposta.erro };
-      } catch (erro) {
-        // O redirect depois de excluir chega como exceção do Next: deixa passar.
-        unstable_rethrow(erro);
-        return { falha: true };
-      }
-    },
-    {},
-  );
+  const [state, send, deleting] = useActionState(async (previous: State, form: FormData): Promise<State> => {
+    try {
+      const response = await deleteEntry({}, form);
+      return { ...response, failure: !response.error };
+    } catch (error) {
+      // The redirect after deleting arrives as a Next exception: let it through.
+      unstable_rethrow(error);
+      return { failure: true };
+    }
+  }, {});
 
-  function abrir() {
-    dialogoRef.current?.showModal();
-    // O foco começa em Cancelar; Esc fecha (comportamento do <dialog>).
-    cancelarRef.current?.focus();
+  function open() {
+    dialogRef.current?.showModal();
+    // Focus starts on Cancel; Esc closes (<dialog> behavior).
+    cancelRef.current?.focus();
   }
 
-  const mensagem = estado.erro ?? (estado.falha ? T.detail.deleteFailed : undefined);
+  const message = state.error ?? (state.failure ? T.detail.deleteFailed : undefined);
 
   return (
     <>
-      <button type="button" className="botao botao--perigo" onClick={abrir}>
-        {T.detail.deleteTitle(nome)}
+      <button type="button" className="botao botao--perigo" onClick={open}>
+        {T.detail.deleteTitle(name)}
       </button>
 
-      <dialog ref={dialogoRef} className="dialogo" aria-labelledby="dialogo-excluir-titulo">
-        <form action={enviar} className="pilha">
+      <dialog ref={dialogRef} className="dialogo" aria-labelledby="dialogo-excluir-titulo">
+        <form action={send} className="pilha">
           <input type="hidden" name="id" value={id} />
-          <h2 id="dialogo-excluir-titulo">{T.detail.deleteDialogTitle(nome)}</h2>
+          <h2 id="dialogo-excluir-titulo">{T.detail.deleteDialogTitle(name)}</h2>
           <p>
-            <strong>{resumo}</strong>
+            <strong>{summary}</strong>
           </p>
           <p>{T.detail.deleteHint}</p>
-          {mensagem && (
+          {message && (
             <div className="aviso aviso--erro" role="alert">
               <IconeErro />
-              <p>{mensagem}</p>
+              <p>{message}</p>
             </div>
           )}
           <button
             type="submit"
             className="botao botao--perigo"
-            disabled={excluindo}
-            aria-busy={excluindo || undefined}
+            disabled={deleting}
+            aria-busy={deleting || undefined}
           >
-            {excluindo ? T.detail.deleting : T.detail.deleteTitle(nome)}
+            {deleting ? T.detail.deleting : T.detail.deleteTitle(name)}
           </button>
           <button
-            ref={cancelarRef}
+            ref={cancelRef}
             type="button"
             className="botao botao--secundario"
-            disabled={excluindo}
-            onClick={() => dialogoRef.current?.close()}
+            disabled={deleting}
+            onClick={() => dialogRef.current?.close()}
           >
             {T.cancel}
           </button>

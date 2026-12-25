@@ -4,38 +4,38 @@ import Link from 'next/link';
 import { useSelectedLayoutSegments } from 'next/navigation';
 import { IconeAvanco, IconeDiario, IconeDinheiro, IconeInicio, IconeMais } from '@/app/icons';
 import { projects } from '@/i18n/pt-BR/projects';
-import { EsconderComTeclado } from './hide-with-keyboard';
-import { telaDaObra, type TelaDaObra } from './project-screen';
+import { HideWithKeyboard } from './hide-with-keyboard';
+import { projectScreen, type ProjectScreen } from './project-screen';
 
 const T = projects.bar;
 
-// Barra flutuante das telas da obra (página 16 do canvas): afastada das
-// bordas, cantos de --raio-flutuante e o Lançar amarelo no centro, onde o
-// polegar alcança com uma mão. Some com o teclado aberto.
+// Floating bar of the project screens (canvas page 16): set away from the
+// edges, corners of --raio-flutuante and the yellow Post in the center, where the
+// thumb reaches with one hand. Goes away with the keyboard open.
 //
-// Ela mora no layout da obra (issue 128), e não em cada tela: o Next não
-// desmonta o layout ao trocar de aba, então a barra fica parada e só o meio da
-// tela troca. A aba marcada sai do endereço.
+// It lives in the project layout (issue 128), not in each screen: Next does not
+// unmount the layout when switching tabs, so the bar stays still and only the middle of the
+// screen changes. The marked tab comes from the address.
 
-export type { TelaDaObra };
+export type { ProjectScreen as TelaDaObra };
 
-export function BarraDaObra({ obraId, soConsulta }: { obraId: string; soConsulta: boolean }) {
-  const atual = telaDaObra(useSelectedLayoutSegments());
-  if (!atual) return null;
-  return <AbasDaObra obraId={obraId} atual={atual} soConsulta={soConsulta} />;
+export function ProjectBar({ projectId, readOnly }: { projectId: string; readOnly: boolean }) {
+  const current = projectScreen(useSelectedLayoutSegments());
+  if (!current) return null;
+  return <ProjectTabs projectId={projectId} current={current} readOnly={readOnly} />;
 }
 
-export function AbasDaObra({
-  obraId,
-  atual,
-  soConsulta,
+export function ProjectTabs({
+  projectId,
+  current,
+  readOnly,
 }: {
-  obraId: string;
-  atual: TelaDaObra;
-  soConsulta: boolean;
+  projectId: string;
+  current: ProjectScreen;
+  readOnly: boolean;
 }) {
-  const atualSe = (tela: TelaDaObra) => (atual === tela ? 'page' : undefined);
-  const mais = (
+  const currentIf = (screen: ProjectScreen) => (current === screen ? 'page' : undefined);
+  const more = (
     <span className="barra-inferior__mais" aria-hidden="true">
       <IconeMais />
     </span>
@@ -44,37 +44,41 @@ export function AbasDaObra({
     <>
       <div className="barra-inferior__esmaecer" aria-hidden="true" />
       <nav className="barra-inferior" aria-label={T.label}>
-        <Link href={`/obras/${obraId}`} aria-current={atualSe('inicio')}>
+        <Link href={`/obras/${projectId}`} aria-current={currentIf('inicio')}>
           <IconeInicio />
           {T.home}
         </Link>
-        <Link href={`/obras/${obraId}/financeiro`} aria-current={atualSe('financeiro')}>
+        <Link href={`/obras/${projectId}/financeiro`} aria-current={currentIf('financeiro')}>
           <IconeDinheiro />
           {T.finance}
         </Link>
-        {soConsulta ? (
+        {readOnly ? (
           <span className="barra-inferior__lancar" aria-disabled="true" aria-label={T.entryLabel}>
             <span className="barra-inferior__vaga" aria-hidden="true" />
-            {mais}
+            {more}
             <span className="barra-inferior__rotulo">{T.entry}</span>
           </span>
         ) : (
-          <Link className="barra-inferior__lancar" href={`/obras/${obraId}/lancar`} aria-label={T.entryLabel}>
+          <Link
+            className="barra-inferior__lancar"
+            href={`/obras/${projectId}/lancar`}
+            aria-label={T.entryLabel}
+          >
             <span className="barra-inferior__vaga" aria-hidden="true" />
-            {mais}
+            {more}
             <span className="barra-inferior__rotulo">{T.entry}</span>
           </Link>
         )}
-        <Link href={`/obras/${obraId}/diario`} aria-current={atualSe('diario')}>
+        <Link href={`/obras/${projectId}/diario`} aria-current={currentIf('diario')}>
           <IconeDiario />
           {T.diary}
         </Link>
-        <Link href={`/obras/${obraId}/avanco`} aria-current={atualSe('avanco')}>
+        <Link href={`/obras/${projectId}/avanco`} aria-current={currentIf('avanco')}>
           <IconeAvanco />
           {T.progress}
         </Link>
       </nav>
-      <EsconderComTeclado />
+      <HideWithKeyboard />
     </>
   );
 }

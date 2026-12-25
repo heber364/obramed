@@ -4,19 +4,19 @@ import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { FolhaDeCompartilhar, type PropsDoCompartilhar } from '@/app/(app)/obras/[id]/diario/share-diary';
+import { ShareSheet, type ShareProps } from '@/app/(app)/obras/[id]/diario/share-diary';
 import {
-  enderecoDoPdf,
-  FormularioDoPdf,
-  nomeDaResposta,
-  type OpcaoPronta,
+  pdfAddress,
+  PdfForm,
+  responseName,
+  type ReadyOption,
 } from '@/app/(app)/obras/[id]/diario/pdf/pdf-form';
 import {
-  detalheDaOpcao,
-  detalheDasFotos,
-  resumoDoArquivo,
-  rotuloDaSemana,
-  tamanhoDoArquivo,
+  optionDetail,
+  photosDetail,
+  fileSummary,
+  weekLabel,
+  fileSize,
 } from '@/app/(app)/obras/[id]/diario/pdf/pdf-helpers';
 import { CONVITES } from '@/app/plans/helpers';
 import { resolvePdfPeriod, type PdfPeriod } from '@/domain/rules/diary-pdf';
@@ -33,26 +33,26 @@ function periodo(escolha: 'dia' | 'semana' | 'mes', dia: string): PdfPeriod {
 
 describe('textos do PDF do diário', () => {
   it('semana no mesmo mês e passando de um mês para outro', () => {
-    expect(rotuloDaSemana('2026-12-13', '2026-12-19')).toBe('13 a 19/12');
-    expect(rotuloDaSemana('2026-11-29', '2026-12-05')).toBe('29/11 a 05/12');
+    expect(weekLabel('2026-12-13', '2026-12-19')).toBe('13 a 19/12');
+    expect(weekLabel('2026-11-29', '2026-12-05')).toBe('29/11 a 05/12');
   });
 
   it('linha de baixo de cada opção pronta', () => {
-    expect(detalheDaOpcao('dia', periodo('dia', '2026-12-15'), 1)).toBe('Terça, 15/12 · 1 dia registrado');
-    expect(detalheDaOpcao('semana', periodo('semana', '2026-12-15'), 3)).toBe(
+    expect(optionDetail('dia', periodo('dia', '2026-12-15'), 1)).toBe('Terça, 15/12 · 1 dia registrado');
+    expect(optionDetail('semana', periodo('semana', '2026-12-15'), 3)).toBe(
       '13 a 19/12 · 3 dias registrados',
     );
-    expect(detalheDaOpcao('mes', periodo('mes', '2026-12-15'), 12)).toBe('dezembro · 12 dias registrados');
+    expect(optionDetail('mes', periodo('mes', '2026-12-15'), 12)).toBe('dezembro · 12 dias registrados');
   });
 
   it('fotos, tamanho e resumo do arquivo', () => {
-    expect(detalheDasFotos(4, 31)).toBe('Até 4 por dia · 31 fotos');
-    expect(detalheDasFotos(4, 1)).toBe('Até 4 por dia · 1 foto');
-    expect(detalheDasFotos(4, null)).toBe('Até 4 por dia');
-    expect(tamanhoDoArquivo(4.1 * 1024 * 1024)).toBe('4,1 MB');
-    expect(tamanhoDoArquivo(820 * 1024)).toBe('820 KB');
-    expect(resumoDoArquivo(12, 31, 4.1 * 1024 * 1024)).toBe('12 dias · 31 fotos · 4,1 MB');
-    expect(resumoDoArquivo(1, 0, 3000)).toBe('1 dia · 3 KB');
+    expect(photosDetail(4, 31)).toBe('Até 4 por dia · 31 fotos');
+    expect(photosDetail(4, 1)).toBe('Até 4 por dia · 1 foto');
+    expect(photosDetail(4, null)).toBe('Até 4 por dia');
+    expect(fileSize(4.1 * 1024 * 1024)).toBe('4,1 MB');
+    expect(fileSize(820 * 1024)).toBe('820 KB');
+    expect(fileSummary(12, 31, 4.1 * 1024 * 1024)).toBe('12 dias · 31 fotos · 4,1 MB');
+    expect(fileSummary(1, 0, 3000)).toBe('1 dia · 3 KB');
   });
 
   it('convite do PDF no Grátis', () => {
@@ -67,8 +67,8 @@ describe('contar as opções do período', () => {
     const userId = randomUUID();
     const companyId = randomUUID();
     await d.createAccount({
-      userId: userId,
-      companyId: companyId,
+      userId,
+      companyId,
       email: `${userId}@teste.invalid`,
       name: 'Pessoa de Teste',
       passwordHash: 'hash-de-teste',
@@ -147,19 +147,19 @@ describe('contar as opções do período', () => {
   });
 });
 
-const BASE: PropsDoCompartilhar = {
-  obraId: OBRA,
-  data: '2026-12-15',
-  diaCurto: '15/12',
-  linkValeAte: '16/03/2027',
+const BASE: ShareProps = {
+  projectId: OBRA,
+  date: '2026-12-15',
+  shortDay: '15/12',
+  linkValidUntil: '16/03/2027',
   pro: true,
-  testeUsado: false,
-  podeAssinar: true,
+  trialUsed: false,
+  canSubscribe: true,
 };
 
-function folha(props: Partial<PropsDoCompartilhar>): string {
+function folha(props: Partial<ShareProps>): string {
   return renderToStaticMarkup(
-    createElement(FolhaDeCompartilhar, { ...BASE, ...props, onFechar: () => {}, onConvite: () => {} }),
+    createElement(ShareSheet, { ...BASE, ...props, onClose: () => {}, onInvite: () => {} }),
   );
 }
 
@@ -185,7 +185,7 @@ describe('folha Compartilhar o diário', () => {
   });
 
   it('sem link do dono: convite para gerar', () => {
-    const html = folha({ linkValeAte: null });
+    const html = folha({ linkValidUntil: null });
     expect(html).toContain('Ainda não tem link do dono.');
     expect(html).toContain('Gerar link do dono');
     expect(html).not.toContain('ativo até');
@@ -193,15 +193,15 @@ describe('folha Compartilhar o diário', () => {
 });
 
 describe('formulário do PDF', () => {
-  const opcoes: OpcaoPronta[] = [
-    { escolha: 'dia', detalhe: 'Terça, 15/12 · 1 dia registrado', fotos: 1 },
-    { escolha: 'semana', detalhe: '13 a 19/12 · 3 dias registrados', fotos: 5 },
-    { escolha: 'mes', detalhe: 'dezembro · 7 dias registrados', fotos: 18 },
+  const opcoes: ReadyOption[] = [
+    { choice: 'dia', detail: 'Terça, 15/12 · 1 dia registrado', photos: 1 },
+    { choice: 'semana', detail: '13 a 19/12 · 3 dias registrados', photos: 5 },
+    { choice: 'mes', detail: 'dezembro · 7 dias registrados', photos: 18 },
   ];
 
   it('abre com o mês marcado, fotos sim e nomes não', () => {
     const html = renderToStaticMarkup(
-      createElement(FormularioDoPdf, { obraId: OBRA, dia: '2026-12-15', opcoes, fotosPorDia: 4 }),
+      createElement(PdfForm, { projectId: OBRA, day: '2026-12-15', options: opcoes, photosByDay: 4 }),
     );
     expect(html).toContain('Só este dia');
     expect(html).toContain('13 a 19/12 · 3 dias registrados');
@@ -215,23 +215,23 @@ describe('formulário do PDF', () => {
 
   it('endereço da rota do arquivo', () => {
     expect(
-      enderecoDoPdf(OBRA, {
-        escolha: 'mes',
-        dia: '2026-12-15',
-        de: 'x',
-        ate: 'y',
-        fotos: true,
-        nomes: false,
+      pdfAddress(OBRA, {
+        choice: 'mes',
+        day: '2026-12-15',
+        from: 'x',
+        to: 'y',
+        photos: true,
+        names: false,
       }),
     ).toBe(`/obras/${OBRA}/diario/pdf/arquivo?periodo=mes&dia=2026-12-15&fotos=1&nomes=0`);
     expect(
-      enderecoDoPdf(OBRA, {
-        escolha: 'datas',
-        dia: '2026-12-15',
-        de: '2026-12-01',
-        ate: '2026-12-10',
-        fotos: false,
-        nomes: true,
+      pdfAddress(OBRA, {
+        choice: 'datas',
+        day: '2026-12-15',
+        from: '2026-12-01',
+        to: '2026-12-10',
+        photos: false,
+        names: true,
       }),
     ).toBe(
       `/obras/${OBRA}/diario/pdf/arquivo?periodo=datas&dia=2026-12-15&de=2026-12-01&ate=2026-12-10&fotos=0&nomes=1`,
@@ -239,9 +239,9 @@ describe('formulário do PDF', () => {
   });
 
   it('nome do arquivo vem do servidor', () => {
-    expect(nomeDaResposta('attachment; filename="diario-casa-teste-2026-12.pdf"', 'diario.pdf')).toBe(
+    expect(responseName('attachment; filename="diario-casa-teste-2026-12.pdf"', 'diario.pdf')).toBe(
       'diario-casa-teste-2026-12.pdf',
     );
-    expect(nomeDaResposta(null, 'diario.pdf')).toBe('diario.pdf');
+    expect(responseName(null, 'diario.pdf')).toBe('diario.pdf');
   });
 });

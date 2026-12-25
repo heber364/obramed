@@ -1,55 +1,55 @@
 import { photos as T } from '@/i18n/pt-BR/photos';
-import { FotoRecusada, type Preparada } from './upload-queue';
+import { RejectedPhoto, type Prepared } from './upload-queue';
 
-// Envio de uma foto já reduzida para a rota da app (#13), com o progresso.
-// Sem React: a galeria e o "Fotos do dia" do diário (#72) usam o mesmo.
+// Upload of an already shrunk photo to the app route (#13), with progress.
+// No React: the gallery and the diary's "Fotos do dia" (#72) use the same one.
 
-export interface OpcoesDoEnvio {
-  /** Dia do diário a ligar a foto (AAAA-MM-DD), lido na hora do envio. Sem ele, o servidor usa hoje. */
-  dia?: () => string;
-  /** O servidor gravou: id da foto nova e o dia mandado. */
-  aoSubir?: (id: string, dia: string | undefined) => void;
+export interface UploadOptions {
+  /** Diary day to link the photo to (YYYY-MM-DD), read when the upload happens. Without it, the server uses today. */
+  day?: () => string;
+  /** The server saved it: id of the new photo and the day sent. */
+  onUpload?: (id: string, day: string | undefined) => void;
 }
 
-function lerJson(texto: string): unknown {
+function readJson(text: string): unknown {
   try {
-    return JSON.parse(texto);
+    return JSON.parse(text);
   } catch {
-    // Sem JSON: provavelmente a sessão venceu e veio a tela de entrar.
+    // No JSON: the session probably expired and the sign-in screen came back.
     return undefined;
   }
 }
 
-export function subirPara(obraId: string, opcoes: OpcoesDoEnvio = {}) {
-  return (p: Preparada, aoProgredir: (percentual: number) => void) =>
-    new Promise<void>((ok, falha) => {
-      const dia = opcoes.dia?.();
-      const corpo = new FormData();
-      corpo.append('foto', p.foto, 'foto.jpg');
-      corpo.append('miniatura', p.miniatura, 'miniatura.jpg');
-      if (dia) corpo.append('dia', dia);
+export function uploadTo(projectId: string, options: UploadOptions = {}) {
+  return (p: Prepared, onProgress: (percent: number) => void) =>
+    new Promise<void>((ok, failure) => {
+      const day = options.day?.();
+      const body = new FormData();
+      body.append('foto', p.photo, 'foto.jpg');
+      body.append('miniatura', p.thumbnail, 'miniatura.jpg');
+      if (day) body.append('dia', day);
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `/obras/${obraId}/fotos/enviar`);
+      xhr.open('POST', `/obras/${projectId}/fotos/enviar`);
       xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) aoProgredir(Math.round((e.loaded / e.total) * 100));
+        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
       };
-      xhr.onerror = () => falha(new Error(T.uploadErrors.offline));
+      xhr.onerror = () => failure(new Error(T.uploadErrors.offline));
       xhr.onload = () => {
-        const lido = lerJson(xhr.responseText);
-        const campo = (nome: string) =>
-          lido && typeof lido === 'object' && nome in lido
-            ? (lido as Record<string, unknown>)[nome]
+        const read = readJson(xhr.responseText);
+        const field = (name: string) =>
+          read && typeof read === 'object' && name in read
+            ? (read as Record<string, unknown>)[name]
             : undefined;
         if (xhr.status === 201) {
-          const id = campo('id');
-          if (typeof id === 'string') opcoes.aoSubir?.(id, dia);
+          const id = field('id');
+          if (typeof id === 'string') options.onUpload?.(id, day);
           return ok();
         }
-        const erro = campo('erro');
-        const mensagem = typeof erro === 'string' ? erro : undefined;
-        if (xhr.status === 400) return falha(new FotoRecusada(mensagem ?? T.uploadErrors.unreadable));
-        falha(new Error(mensagem ?? T.uploadErrors.signIn));
+        const error = field('erro');
+        const message = typeof error === 'string' ? error : undefined;
+        if (xhr.status === 400) return failure(new RejectedPhoto(message ?? T.uploadErrors.unreadable));
+        failure(new Error(message ?? T.uploadErrors.signIn));
       };
-      xhr.send(corpo);
+      xhr.send(body);
     });
 }

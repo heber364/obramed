@@ -4,118 +4,116 @@ import { MAX_CREW_SIZE, MAX_SERVICES_LENGTH } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { isValidDate } from '@/lib/dates';
 
-// Formulário do dia do diário (#14). O banco confere de novo clima, equipe e
-// tamanho do texto; aqui ficam as mensagens da tela. A data futura é conferida
-// na regra, que sabe o dia de hoje.
+// Diary day form (#14). The database checks weather, crew and text length
+// again; the screen messages live here. A future date is checked in the
+// rule, which knows today's date.
 
-export const MENSAGENS_DO_DIARIO = {
-  clima: T.form.errors.weather,
-  servicos: T.form.errors.services,
+export const DIARY_MESSAGES = {
+  weather: T.form.errors.weather,
+  services: T.form.errors.services,
   servicosLongo: T.form.errors.servicesTooLong(MAX_SERVICES_LENGTH),
-  equipe: T.form.errors.crew(MAX_CREW_SIZE),
-  data: T.form.errors.date,
+  crew: T.form.errors.crew(MAX_CREW_SIZE),
+  date: T.form.errors.date,
   dataFutura: T.form.errors.futureDate,
 } as const;
 
-export const diaSchema = z.object({
-  data: z.string().trim().refine(isValidDate, MENSAGENS_DO_DIARIO.data),
-  clima: z.enum(['sol', 'nublado', 'chuva', 'chuva_forte'], { message: MENSAGENS_DO_DIARIO.clima }),
-  equipe: z
+export const daySchema = z.object({
+  date: z.string().trim().refine(isValidDate, DIARY_MESSAGES.date),
+  weather: z.enum(['sol', 'nublado', 'chuva', 'chuva_forte'], { message: DIARY_MESSAGES.weather }),
+  crew: z
     .string()
     .trim()
-    .regex(/^\d{1,3}$/, MENSAGENS_DO_DIARIO.equipe)
+    .regex(/^\d{1,3}$/, DIARY_MESSAGES.crew)
     .transform(Number),
-  servicos: z
+  services: z
     .string()
     .trim()
-    .min(1, MENSAGENS_DO_DIARIO.servicos)
-    .max(MAX_SERVICES_LENGTH, MENSAGENS_DO_DIARIO.servicosLongo),
+    .min(1, DIARY_MESSAGES.services)
+    .max(MAX_SERVICES_LENGTH, DIARY_MESSAGES.servicosLongo),
 });
 
-export type CampoDoDia = keyof z.input<typeof diaSchema>;
-export type ErrosDoDia = Partial<Record<CampoDoDia, string>>;
+export type DayField = keyof z.input<typeof daySchema>;
+export type DayErrors = Partial<Record<DayField, string>>;
 
-export interface DiaLido {
-  data: string;
-  clima: Weather;
-  equipe: number;
-  servicos: string;
+export interface DayRead {
+  date: string;
+  weather: Weather;
+  crew: number;
+  services: string;
 }
 
-/** Lê o formulário do dia. A obra e a empresa não vêm daqui. */
-export function lerFormularioDoDia(
-  form: FormData,
-): { ok: true; dia: DiaLido } | { ok: false; erros: ErrosDoDia } {
-  const texto = (campo: string) => {
-    const v = form.get(campo);
+/** Reads the day form. The project and the company do not come from here. */
+export function readDayForm(form: FormData): { ok: true; day: DayRead } | { ok: false; errors: DayErrors } {
+  const text = (field: string) => {
+    const v = form.get(field);
     return typeof v === 'string' ? v : '';
   };
-  const r = diaSchema.safeParse({
-    data: texto('data'),
-    clima: form.get('clima') ?? undefined,
-    // Sem número, o contador começa em 0.
-    equipe: texto('equipe').trim() === '' ? '0' : texto('equipe'),
-    servicos: texto('servicos'),
+  const r = daySchema.safeParse({
+    date: text('data'),
+    weather: form.get('clima') ?? undefined,
+    // Without a number, the counter starts at 0.
+    crew: text('equipe').trim() === '' ? '0' : text('equipe'),
+    services: text('servicos'),
   });
   if (!r.success) {
-    const erros: ErrosDoDia = {};
+    const errors: DayErrors = {};
     for (const issue of r.error.issues) {
-      const campo = issue.path[0] as CampoDoDia | undefined;
-      if (campo && !erros[campo]) erros[campo] = issue.message;
+      const field = issue.path[0] as DayField | undefined;
+      if (field && !errors[field]) errors[field] = issue.message;
     }
-    return { ok: false, erros };
+    return { ok: false, errors };
   }
-  return { ok: true, dia: r.data };
+  return { ok: true, day: r.data };
 }
 
-/** "Faltam 2 campos." no topo do formulário, ou a mensagem do único erro. */
-export function resumoDosErros(erros: ErrosDoDia): string {
-  const n = Object.keys(erros).length;
-  return n > 1 ? T.form.errors.missingFields(n) : (Object.values(erros)[0] ?? T.form.errors.checkTheData);
+/** "Faltam 2 campos." at the top of the form, or the message of the single error. */
+export function errorsSummary(errors: DayErrors): string {
+  const n = Object.keys(errors).length;
+  return n > 1 ? T.form.errors.missingFields(n) : (Object.values(errors)[0] ?? T.form.errors.checkTheData);
 }
 
-// "Quem veio hoje" (#73, tela D2-dia-form): uma caixa marcada por pessoa da
-// equipe (campo "veio", com o id) e o contador "Outros sem cadastro"
-// ("avulsos"). A regra confere se cada id é da equipe da empresa.
+// "Quem veio hoje" (#73, screen D2-dia-form): one checkbox per crew member
+// (field "veio", with the id) and the "Outros sem cadastro" counter
+// ("avulsos"). The rule checks that each id is in the company's crew.
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const quemVeioSchema = z
+export const whoCameSchema = z
   .object({
-    pessoaIds: z.array(z.string().regex(ID, MENSAGENS_DO_DIARIO.equipe)),
-    avulsos: z
+    memberIds: z.array(z.string().regex(ID, DIARY_MESSAGES.crew)),
+    oneOff: z
       .string()
       .trim()
-      .regex(/^\d{1,3}$/, MENSAGENS_DO_DIARIO.equipe)
+      .regex(/^\d{1,3}$/, DIARY_MESSAGES.crew)
       .transform(Number),
   })
-  .refine((v) => new Set(v.pessoaIds).size + v.avulsos <= MAX_CREW_SIZE, MENSAGENS_DO_DIARIO.equipe)
-  .transform((v) => ({ pessoaIds: [...new Set(v.pessoaIds)], avulsos: v.avulsos }));
+  .refine((v) => new Set(v.memberIds).size + v.oneOff <= MAX_CREW_SIZE, DIARY_MESSAGES.crew)
+  .transform((v) => ({ memberIds: [...new Set(v.memberIds)], oneOff: v.oneOff }));
 
-export function lerQuemVeio(
+export function readWhoCame(
   form: FormData,
-): { ok: true; quem: { pessoaIds: string[]; avulsos: number } } | { ok: false; erro: string } {
-  const avulsos = form.get('avulsos');
-  const r = quemVeioSchema.safeParse({
-    pessoaIds: form.getAll('veio').map((v) => (typeof v === 'string' ? v : '')),
-    // Sem número, o contador começa em 0.
-    avulsos: typeof avulsos === 'string' && avulsos.trim() !== '' ? avulsos : '0',
+): { ok: true; who: { memberIds: string[]; oneOff: number } } | { ok: false; error: string } {
+  const oneOff = form.get('avulsos');
+  const r = whoCameSchema.safeParse({
+    memberIds: form.getAll('veio').map((v) => (typeof v === 'string' ? v : '')),
+    // Without a number, the counter starts at 0.
+    oneOff: typeof oneOff === 'string' && oneOff.trim() !== '' ? oneOff : '0',
   });
   return r.success
-    ? { ok: true, quem: r.data }
-    : { ok: false, erro: r.error.issues[0]?.message ?? MENSAGENS_DO_DIARIO.equipe };
+    ? { ok: true, who: r.data }
+    : { ok: false, error: r.error.issues[0]?.message ?? DIARY_MESSAGES.crew };
 }
 
-/** Teto de ids aceitos do formulário: o dia mostra até 10, a galeria pode ter posto mais. */
-const FOTOS_MAXIMAS_NO_FORMULARIO = 100;
-const fotosDoDiaSchema = z.array(z.uuid()).max(FOTOS_MAXIMAS_NO_FORMULARIO);
+/** Cap on ids accepted from the form: the day shows up to 10, the gallery may have put more. */
+const MAX_PHOTOS_IN_FORM = 100;
+const dayPhotosSchema = z.array(z.uuid()).max(MAX_PHOTOS_IN_FORM);
 
 /**
- * As fotos mostradas no "Fotos do dia" (#72), para irem com o dia salvo. Um id
- * que não é uuid ou uma lista grande demais: nenhuma foto muda de dia (as fotos
- * continuam no dia em que foram enviadas, sem perder nada).
+ * The photos shown in "Fotos do dia" (#72), to go with the saved day. An id
+ * that is not a uuid or a list that is too big: no photo changes day (the photos
+ * stay on the day they were uploaded, nothing is lost).
  */
-export function lerFotosDoDia(form: FormData): string[] {
-  const r = fotosDoDiaSchema.safeParse(form.getAll('foto').map((v) => (typeof v === 'string' ? v : '')));
+export function readDayPhotos(form: FormData): string[] {
+  const r = dayPhotosSchema.safeParse(form.getAll('foto').map((v) => (typeof v === 'string' ? v : '')));
   return r.success ? [...new Set(r.data)] : [];
 }

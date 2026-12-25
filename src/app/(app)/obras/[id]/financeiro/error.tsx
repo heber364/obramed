@@ -5,12 +5,7 @@ import { money } from '@/i18n/pt-BR/money';
 
 const T = money.list;
 
-export default function ErroNoFinanceiro({
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function FinanceError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main>
       <header className="cabecalho-tela">

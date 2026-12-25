@@ -8,163 +8,167 @@ import { linkExpired } from '@/domain/rules/owner-link';
 import type { CompanyRepositories } from '@/domain/repositories';
 import { data } from '@/infra/data';
 import { planoDaTela } from '@/app/plans/load';
-import { fotoDaTela } from '../fotos/load';
-import type { FotoDaTela } from '../fotos/photo-helpers';
+import { screenPhoto } from '../fotos/load';
+import type { ScreenPhoto } from '../fotos/photo-helpers';
 import { isValidDate, formatDate, todayInSaoPaulo } from '@/lib/dates';
 
-// Leituras das telas do diário (#14). Obra arquivada, de outra empresa ou que
-// não existe dá a mesma tela "Essa obra não está mais aqui".
+// Reads of the diary screens (#14). A project that is archived, from another company or
+// missing gives the same screen "Essa obra não está mais aqui".
 
-/** A obra ativa e a primeira página da linha do tempo, numa transação só. */
-export async function carregarDiario(obraId: string): Promise<{ obra: Project; pagina: TimelinePage }> {
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(obraId);
-    if (!obra || obra.archivedAt) return undefined;
-    const pagina = await timeline(repos, obra.id);
-    return pagina && { obra, pagina };
+/** The active project and the first page of the timeline, in a single transaction. */
+export async function loadDiary(projectId: string): Promise<{ project: Project; page: TimelinePage }> {
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(projectId);
+    if (!project || project.archivedAt) return undefined;
+    const page = await timeline(repos, project.id);
+    return page && { project, page };
   });
-  if (!achado) notFound();
-  return achado;
+  if (!found) notFound();
+  return found;
 }
 
-/** A obra ativa e o registro do dia, se tiver. Data inválida: não encontrado. */
-export async function carregarDia(
-  obraId: string,
+/** The active project and the day's entry, if any. Invalid date: not found. */
+export async function loadDay(
+  projectId: string,
   date: string,
-): Promise<{ obra: Project; registro: DiaryEntry | undefined }> {
+): Promise<{ project: Project; diaryEntry: DiaryEntry | undefined }> {
   if (!isValidDate(date)) notFound();
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(obraId);
-    if (!obra || obra.archivedAt) return undefined;
-    return { obra, registro: await repos.diary.findByDate(obra.id, date) };
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(projectId);
+    if (!project || project.archivedAt) return undefined;
+    return { project, diaryEntry: await repos.diary.findByDate(project.id, date) };
   });
-  if (!achado) notFound();
-  return achado;
+  if (!found) notFound();
+  return found;
 }
 
-/** Como carregarDia, mas dia sem registro também dá não encontrado. */
-export async function carregarDiaRegistrado(
-  obraId: string,
+/** Like loadDay, but a day without an entry also gives not found. */
+export async function loadDayRecorded(
+  projectId: string,
   date: string,
-): Promise<{ obra: Project; registro: DiaryEntry }> {
-  const { obra, registro } = await carregarDia(obraId, date);
-  if (!registro) notFound();
-  return { obra, registro };
+): Promise<{ project: Project; diaryEntry: DiaryEntry }> {
+  const { project, diaryEntry } = await loadDay(projectId, date);
+  if (!diaryEntry) notFound();
+  return { project, diaryEntry };
 }
 
-/** Alguém da equipe na lista do "Quem veio hoje". */
-export interface PessoaNoDia {
+/** Someone from the crew in the "Quem veio hoje" list. */
+export interface MemberInDay {
   id: string;
-  nome: string;
-  funcao: string;
+  name: string;
+  jobTitle: string;
 }
 
-/** O que o "Quem veio hoje" precisa para abrir (#73). */
-export interface EquipeDoFormulario {
-  /** Quem está na equipe, mais quem foi tirada mas veio neste dia. */
-  pessoas: PessoaNoDia[];
-  marcados: string[];
-  avulsos: number;
-  /** Quem veio no último dia anterior com alguém marcado, só quem ainda está na equipe. */
-  ontem: string[];
+/** What "Quem veio hoje" needs to open (#73). */
+export interface FormCrew {
+  /** Who is in the crew, plus who was removed but came on this day. */
+  members: MemberInDay[];
+  marked: string[];
+  oneOff: number;
+  /** Who came on the last earlier day with someone marked, only those still in the crew. */
+  yesterday: string[];
 }
 
-async function equipeDoFormulario(
+async function formCrew(
   repos: CompanyRepositories,
-  obraId: string,
+  projectId: string,
   date: string,
-  registro: DiaryEntry | undefined,
-): Promise<EquipeDoFormulario> {
-  const todas = await repos.crew.list({ withArchived: true });
-  const presencas = registro ? await repos.crew.attendanceForEntry(registro.id) : [];
-  const funcaoNoDia = new Map(presencas.map((p) => [p.memberId, p.jobTitle]));
-  const pessoas = todas
-    .filter((p) => p.archivedAt === null || funcaoNoDia.has(p.id))
-    .map((p) => ({ id: p.id, nome: p.name, funcao: funcaoNoDia.get(p.id) ?? p.jobTitle }));
+  diaryEntry: DiaryEntry | undefined,
+): Promise<FormCrew> {
+  const all = await repos.crew.list({ withArchived: true });
+  const attendance = diaryEntry ? await repos.crew.attendanceForEntry(diaryEntry.id) : [];
+  const jobTitleOnDay = new Map(attendance.map((p) => [p.memberId, p.jobTitle]));
+  const members = all
+    .filter((p) => p.archivedAt === null || jobTitleOnDay.has(p.id))
+    .map((p) => ({ id: p.id, name: p.name, jobTitle: jobTitleOnDay.get(p.id) ?? p.jobTitle }));
   return {
-    pessoas,
-    marcados: presencas.map((p) => p.memberId),
-    avulsos: registro ? Math.max(0, registro.crewSize - presencas.length) : 0,
-    ontem: await crewToRepeat(repos, obraId, date),
+    members,
+    marked: attendance.map((p) => p.memberId),
+    oneOff: diaryEntry ? Math.max(0, diaryEntry.crewSize - attendance.length) : 0,
+    yesterday: await crewToRepeat(repos, projectId, date),
   };
 }
 
-/** Fotos ligadas a um dia do diário (#72), na ordem da galeria. */
-async function fotosDoDia(repos: CompanyRepositories, obraId: string, date: string): Promise<FotoDaTela[]> {
-  return (await repos.photos.listForDay(obraId, date)).map(fotoDaTela);
+/** Photos linked to a diary day (#72), in gallery order. */
+async function dayPhotos(
+  repos: CompanyRepositories,
+  projectId: string,
+  date: string,
+): Promise<ScreenPhoto[]> {
+  return (await repos.photos.listForDay(projectId, date)).map(screenPhoto);
 }
 
-/** Para o formulário do dia: a obra ativa, o registro (se tiver), a equipe e as fotos do dia. */
-export async function carregarFormularioDoDia(
-  obraId: string,
+/** For the day form: the active project, the entry (if any), the crew and the day's photos. */
+export async function loadDayForm(
+  projectId: string,
   date: string,
-  { soRegistrado = false }: { soRegistrado?: boolean } = {},
+  { onlyRecorded = false }: { onlyRecorded?: boolean } = {},
 ): Promise<{
-  obra: Project;
-  registro: DiaryEntry | undefined;
-  equipe: EquipeDoFormulario;
-  fotos: FotoDaTela[];
+  project: Project;
+  diaryEntry: DiaryEntry | undefined;
+  crew: FormCrew;
+  photos: ScreenPhoto[];
 }> {
   if (!isValidDate(date)) notFound();
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(obraId);
-    if (!obra || obra.archivedAt) return undefined;
-    const registro = await repos.diary.findByDate(obra.id, date);
-    if (soRegistrado && !registro) return undefined;
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(projectId);
+    if (!project || project.archivedAt) return undefined;
+    const diaryEntry = await repos.diary.findByDate(project.id, date);
+    if (onlyRecorded && !diaryEntry) return undefined;
     return {
-      obra,
-      registro,
-      equipe: await equipeDoFormulario(repos, obra.id, date, registro),
-      fotos: await fotosDoDia(repos, obra.id, date),
+      project,
+      diaryEntry,
+      crew: await formCrew(repos, project.id, date, diaryEntry),
+      photos: await dayPhotos(repos, project.id, date),
     };
   });
-  if (!achado) notFound();
-  return achado;
+  if (!found) notFound();
+  return found;
 }
 
-/** O que a folha "Compartilhar o diário" precisa (#74). */
-export interface CompartilharDoDia {
-  /** "16/03/2027" se a obra tem link do dono ativo e não vencido; null se não tem. */
-  linkValeAte: string | null;
+/** What the "Compartilhar o diário" sheet needs (#74). */
+export interface ShareDay {
+  /** "16/03/2027" if the project has an active, unexpired owner link; null if not. */
+  linkValidUntil: string | null;
   pro: boolean;
-  testeUsado: boolean;
-  podeAssinar: boolean;
+  trialUsed: boolean;
+  canSubscribe: boolean;
 }
 
-/** Quem esteve na obra no dia aberto, com a função do dia, as fotos do dia e o que o Compartilhar precisa. */
-export async function carregarDiaAberto(
-  obraId: string,
+/** Who was on site on the open day, with the role of the day, the day's photos and what Share needs. */
+export async function loadDayOpen(
+  projectId: string,
   date: string,
 ): Promise<{
-  obra: Project;
-  registro: DiaryEntry;
-  quem: { nome: string; funcao: string }[];
-  compartilhar: CompartilharDoDia;
-  fotos: FotoDaTela[];
+  project: Project;
+  diaryEntry: DiaryEntry;
+  who: { name: string; jobTitle: string }[];
+  share: ShareDay;
+  photos: ScreenPhoto[];
 }> {
   if (!isValidDate(date)) notFound();
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(obraId);
-    if (!obra || obra.archivedAt) return undefined;
-    const registro = await repos.diary.findByDate(obra.id, date);
-    if (!registro) return undefined;
-    const presencas = await repos.crew.attendanceForEntry(registro.id);
-    const nomes = new Map((await repos.crew.list({ withArchived: true })).map((p) => [p.id, p.name]));
-    const quem = presencas.map((p) => ({ nome: nomes.get(p.memberId) ?? '', funcao: p.jobTitle }));
-    const link = await repos.ownerLinks.current(obra.id);
-    const plano = await planoDaTela(repos, obra.id);
-    const compartilhar: CompartilharDoDia = {
-      linkValeAte: link && !linkExpired(link) ? formatDate(todayInSaoPaulo(link.validUntil)) : null,
-      pro: plano.plano === 'pro',
-      testeUsado: plano.testeUsado,
-      podeAssinar: plano.podeAssinar,
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(projectId);
+    if (!project || project.archivedAt) return undefined;
+    const diaryEntry = await repos.diary.findByDate(project.id, date);
+    if (!diaryEntry) return undefined;
+    const attendance = await repos.crew.attendanceForEntry(diaryEntry.id);
+    const names = new Map((await repos.crew.list({ withArchived: true })).map((p) => [p.id, p.name]));
+    const who = attendance.map((p) => ({ name: names.get(p.memberId) ?? '', jobTitle: p.jobTitle }));
+    const link = await repos.ownerLinks.current(project.id);
+    const plan = await planoDaTela(repos, project.id);
+    const share: ShareDay = {
+      linkValidUntil: link && !linkExpired(link) ? formatDate(todayInSaoPaulo(link.validUntil)) : null,
+      pro: plan.plano === 'pro',
+      trialUsed: plan.testeUsado,
+      canSubscribe: plan.podeAssinar,
     };
-    return { obra, registro, quem, fotos: await fotosDoDia(repos, obra.id, registro.date), compartilhar };
+    return { project, diaryEntry, who, photos: await dayPhotos(repos, project.id, diaryEntry.date), share };
   });
-  if (!achado) notFound();
-  return achado;
+  if (!found) notFound();
+  return found;
 }

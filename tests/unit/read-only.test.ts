@@ -59,7 +59,7 @@ describe('obra só para consulta', () => {
     ];
     for (const tela of telas) {
       expect(readFileSync(path.join(OBRA, tela), 'utf8'), tela).toContain(
-        'await exigirObraEditavel(obra.id)',
+        'await exigirObraEditavel(project.id)',
       );
     }
   });

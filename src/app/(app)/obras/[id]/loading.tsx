@@ -1,44 +1,44 @@
 import { IconeAjustes, IconeCompartilhar } from '@/app/icons';
 import { projects } from '@/i18n/pt-BR/projects';
-import { IconeParado, SubDaObra, Texto } from './project-skeleton';
+import { StoppedIcon, ProjectSubtitle, Text } from './project-skeleton';
 
 const T = projects.loading;
-const home = projects.home;
+const homeTexts = projects.home;
 
-// Mesmo cabeçalho e mesmos cards do Início da obra (issue 129).
+// Same header and same cards as the project Home (issue 129).
 
-export default function CarregandoObra() {
+export default function LoadingProject() {
   return (
     <main aria-busy="true">
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
           <h1 className="cabecalho-tela__titulo-curto">
             <span className="so-leitor">{T.heading}</span>
-            <Texto largura="longa" />
+            <Text width="longa" />
           </h1>
-          <SubDaObra />
+          <ProjectSubtitle />
         </div>
-        <IconeParado>
+        <StoppedIcon>
           <IconeCompartilhar />
-        </IconeParado>
-        <IconeParado>
+        </StoppedIcon>
+        <StoppedIcon>
           <IconeAjustes />
-        </IconeParado>
+        </StoppedIcon>
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">
           {T.status}
         </p>
-        {[home.progress, home.totalSpent, home.balance].map((nome) => (
-          <div key={nome} className="card card--esqueleto" aria-hidden="true">
+        {[homeTexts.progress, homeTexts.totalSpent, homeTexts.balance].map((name) => (
+          <div key={name} className="card card--esqueleto" aria-hidden="true">
             <p className="card__rotulo">
-              <Texto largura="curta" />
+              <Text width="curta" />
             </p>
             <p className="card__numero">
-              <Texto />
+              <Text />
             </p>
             <p className="card__legenda">
-              <Texto largura="longa" />
+              <Text width="longa" />
             </p>
           </div>
         ))}

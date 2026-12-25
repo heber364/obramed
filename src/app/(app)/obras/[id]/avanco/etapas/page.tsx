@@ -2,37 +2,37 @@ import Link from 'next/link';
 import { IconeEditar, IconeInfo, IconeMais, IconeVoltar } from '@/app/icons';
 import { BotaoDoPro } from '@/app/plans/pro-button';
 import { progress as T } from '@/i18n/pt-BR/progress';
-import { carregarAvanco } from '../load';
-import { EditorDeEtapas } from './stage-editor';
+import { loadProgress } from '../load';
+import { StagesEditor } from './stage-editor';
 
-// Editar etapas (issue #16): nome, ordem e peso. "Criar do zero" também abre
-// esta tela, com uma linha vazia. No Grátis (#75) a tela só mostra o modelo
-// padrão: criar etapas e mudar pesos levam ao convite do Pro.
+// Edit stages (issue #16): name, order and weight. "Criar do zero" also opens
+// this screen, with an empty row. On Free (#75) the screen only shows the default
+// template: creating stages and changing weights lead to the Pro invitation.
 
-export default async function EditarEtapas({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditStages({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { obra, etapas, plano } = await carregarAvanco(id, undefined, undefined);
+  const { project, stages, plan } = await loadProgress(id, undefined, undefined);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}/avanco`} aria-label={T.backToProgress}>
+        <Link className="botao-icone" href={`/obras/${project.id}/avanco`} aria-label={T.backToProgress}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.stages.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
       </header>
 
-      {plano.plano === 'pro' ? (
-        <EditorDeEtapas
-          obraId={obra.id}
-          etapas={etapas.map((e) => ({
+      {plan.plano === 'pro' ? (
+        <StagesEditor
+          projectId={project.id}
+          stages={stages.map((e) => ({
             id: e.id,
-            nome: e.name,
-            peso: e.weight,
-            percentualConcluido: e.percentComplete,
+            name: e.name,
+            weight: e.weight,
+            percentDone: e.percentComplete,
           }))}
         />
       ) : (
@@ -45,7 +45,7 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
             </div>
           </div>
           <ul className="etapas">
-            {etapas.map((e) => (
+            {stages.map((e) => (
               <li key={e.id} className="etapas__item">
                 <span className="etapas__linha">
                   <span className="etapas__nome">{e.name}</span>
@@ -59,15 +59,15 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
               motivo="etapas"
               rotulo={T.stages.newStage}
               icone={<IconeMais />}
-              testeUsado={plano.testeUsado}
-              podeAssinar={plano.podeAssinar}
+              testeUsado={plan.testeUsado}
+              podeAssinar={plan.podeAssinar}
             />
             <BotaoDoPro
               motivo="pesos"
               rotulo={T.stages.weights}
               icone={<IconeEditar />}
-              testeUsado={plano.testeUsado}
-              podeAssinar={plano.podeAssinar}
+              testeUsado={plan.testeUsado}
+              podeAssinar={plan.podeAssinar}
             />
           </div>
         </div>

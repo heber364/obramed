@@ -3,7 +3,7 @@
 import { IconeErro } from '@/app/icons';
 import { photos as T } from '@/i18n/pt-BR/photos';
 
-export default function ErroNasFotos({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function PhotosError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main>
       <h1 className="so-leitor">{T.loadError.pageTitle}</h1>

@@ -6,64 +6,64 @@ import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { longDayLabel } from '@/lib/dates';
 
 /**
- * No computador, clicar no campo de data só marca o dia; o calendário abre por
- * código. No celular, o toque no campo já abre o calendário do aparelho.
+ * On a computer, clicking the date field only marks the day; the calendar opens by
+ * code. On a phone, tapping the field already opens the device's calendar.
  */
-export function abrirCalendarioNoComputador(evento: MouseEvent<HTMLInputElement>) {
+export function openCalendarOnDesktop(event: MouseEvent<HTMLInputElement>) {
   if (!window.matchMedia('(pointer: fine)').matches) return;
   try {
-    evento.currentTarget.showPicker();
+    event.currentTarget.showPicker();
   } catch {
-    // Sem showPicker, a pessoa digita a data no próprio campo.
+    // Without showPicker, the person types the date in the field itself.
   }
 }
 
 /**
- * Data do dia no diário (#14, bug #53). O campo de data do navegador fica
- * invisível por cima do botão: quem toca em "trocar" toca no próprio campo, e
- * o celular abre o calendário dele. Abrir um campo escondido por código
- * (showPicker) não funciona em todo celular.
+ * Date of the day in the diary (#14, bug #53). The browser's date field stays
+ * invisible over the button: whoever taps "trocar" taps the field itself, and the
+ * phone opens its calendar. Opening a hidden field by code (showPicker) does not
+ * work on every phone.
  */
-export function CampoDaData({
-  data,
-  hoje,
-  erro,
-  aoTrocar,
-  entradaRef,
+export function DateField({
+  date,
+  today,
+  error,
+  onSwitch,
+  inputRef,
 }: {
-  data: string;
-  hoje: string;
-  erro?: string;
-  aoTrocar: (nova: string) => void;
-  entradaRef?: Ref<HTMLInputElement>;
+  date: string;
+  today: string;
+  error?: string;
+  onSwitch: (isNew: string) => void;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
-  const rotulo = longDayLabel(data, hoje);
+  const label = longDayLabel(date, today);
 
   return (
     <div className="campo">
       <div className="campo-da-data">
         <span className="botao botao--secundario" aria-hidden="true">
           <IconeCalendario />
-          <span>{rotulo}</span>
+          <span>{label}</span>
           <span className="botao__trocar">{T.form.change}</span>
         </span>
         <input
-          ref={entradaRef}
+          ref={inputRef}
           className="campo-da-data__entrada"
           type="date"
           name="data"
-          value={data}
-          max={hoje}
-          aria-label={T.form.dateLabel(rotulo)}
-          aria-invalid={erro ? true : undefined}
-          aria-describedby={erro ? 'dia-erro-data' : undefined}
-          onClick={abrirCalendarioNoComputador}
-          onChange={(e) => aoTrocar(e.currentTarget.value || hoje)}
+          value={date}
+          max={today}
+          aria-label={T.form.dateLabel(label)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'dia-erro-data' : undefined}
+          onClick={openCalendarOnDesktop}
+          onChange={(e) => onSwitch(e.currentTarget.value || today)}
         />
       </div>
-      {erro && (
+      {error && (
         <p id="dia-erro-data" className="campo__erro">
-          {erro}
+          {error}
         </p>
       )}
     </div>

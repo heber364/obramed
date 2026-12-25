@@ -1,50 +1,49 @@
 import { team as T } from '@/i18n/pt-BR/team';
 import { isValidDate } from '@/lib/dates';
 
-// Funções das telas da equipe (#73); o texto fica em src/i18n/pt-BR/team.ts. Sem nome de pessoa em endereço ou aviso
-// de URL: o aviso depois de salvar é genérico.
+// Functions of the crew screens (#73); the text is in src/i18n/pt-BR/team.ts. No person name in an address or URL
+// notice: the notice after saving is generic.
 
-/** "ZC" para "Zé Carlos"; "A" para "Ana". Só letras. */
-export function iniciais(nome: string): string {
-  const partes = nome
+/** "ZC" for "Zé Carlos"; "A" for "Ana". Letters only. */
+export function initials(name: string): string {
+  const parts = name
     .trim()
     .split(/\s+/)
     .map((p) => [...p].find((c) => /\p{L}/u.test(c)))
     .filter((c): c is string => c !== undefined);
-  const escolhidas = partes.length > 1 ? [partes[0], partes[partes.length - 1]] : partes.slice(0, 1);
-  return escolhidas.join('').toLocaleUpperCase('pt-BR');
+  const chosen = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts.slice(0, 1);
+  return chosen.join('').toLocaleUpperCase('pt-BR');
 }
 
 /**
- * De onde a pessoa veio para a equipe: "hoje" é o formulário de hoje, uma
- * data é o "Editar o dia" daquela data. Qualquer outra coisa volta ao diário.
+ * Where the person came from to the crew: "hoje" is today's form, a date
+ * is the "Editar o dia" of that date. Anything else goes back to the diary.
  */
-export type Origem = 'hoje' | string | undefined;
+export type Origin = 'hoje' | string | undefined;
 
-export function lerOrigem(de: unknown): Origem {
-  if (de === 'hoje') return 'hoje';
-  return typeof de === 'string' && isValidDate(de) ? de : undefined;
+export function readOrigin(from: unknown): Origin {
+  if (from === 'hoje') return 'hoje';
+  return typeof from === 'string' && isValidDate(from) ? from : undefined;
 }
 
-export function voltarDaEquipe(obraId: string, de: Origem): string {
-  if (de === 'hoje') return `/obras/${obraId}/diario/hoje`;
-  if (de) return `/obras/${obraId}/diario/${de}/editar`;
-  return `/obras/${obraId}/diario`;
+export function backFromCrew(projectId: string, from: Origin): string {
+  if (from === 'hoje') return `/obras/${projectId}/diario/hoje`;
+  if (from) return `/obras/${projectId}/diario/${from}/editar`;
+  return `/obras/${projectId}/diario`;
 }
 
-/** Endereço dentro da equipe, guardando a origem para o Voltar da lista. */
-export function naEquipe(obraId: string, caminho: string, de: Origem, aviso?: string): string {
-  const busca = new URLSearchParams();
-  if (de) busca.set('de', de);
-  if (aviso) busca.set(aviso, '1');
-  const q = busca.toString();
-  return `/obras/${obraId}/equipe${caminho}${q ? `?${q}` : ''}`;
+/** Address inside the crew, keeping the origin for the list's Back. */
+export function inCrew(projectId: string, path: string, from: Origin, notice?: string): string {
+  const search = new URLSearchParams();
+  if (from) search.set('de', from);
+  if (notice) search.set(notice, '1');
+  const q = search.toString();
+  return `/obras/${projectId}/equipe${path}${q ? `?${q}` : ''}`;
 }
 
-export type AvisoDaEquipe = keyof typeof T.notices;
+export type CrewNotice = keyof typeof T.notices;
 
-export function avisoDaEquipe(busca: Record<string, unknown>): string | undefined {
-  for (const chave of Object.keys(T.notices) as AvisoDaEquipe[])
-    if (busca[chave] === '1') return T.notices[chave];
+export function crewNotice(search: Record<string, unknown>): string | undefined {
+  for (const key of Object.keys(T.notices) as CrewNotice[]) if (search[key] === '1') return T.notices[key];
   return undefined;
 }

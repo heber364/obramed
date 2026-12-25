@@ -8,7 +8,7 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DataDoLancamento, rotuloDaData } from '@/app/(app)/obras/[id]/lancar/valor/entry-date';
+import { EntryDate, dateLabel } from '@/app/(app)/obras/[id]/lancar/valor/entry-date';
 
 const FORMULARIO = readFileSync(
   path.resolve(import.meta.dirname, '../../src/app/(app)/obras/[id]/lancar/valor/amount-form.tsx'),
@@ -16,7 +16,7 @@ const FORMULARIO = readFileSync(
 );
 
 function html(data: string, hoje: string): string {
-  return renderToStaticMarkup(createElement(DataDoLancamento, { data, hoje, aoTrocar: () => {} }));
+  return renderToStaticMarkup(createElement(EntryDate, { date: data, today: hoje, onSwitch: () => {} }));
 }
 
 function entrada(data: string, hoje: string): string {
@@ -44,11 +44,11 @@ describe('data do lançamento (bug #65)', () => {
   it('não depende de um botão que abre o calendário por código', () => {
     expect(html('2026-12-10', '2026-12-17')).not.toContain('<button');
     expect(FORMULARIO).not.toContain('showPicker');
-    expect(FORMULARIO).toContain('<DataDoLancamento');
+    expect(FORMULARIO).toContain('<EntryDate');
   });
 
   it('o rótulo continua "Hoje, dd/mm" ou a data completa', () => {
-    expect(rotuloDaData('2026-12-17', '2026-12-17')).toBe('Hoje, 17/12');
-    expect(rotuloDaData('2026-12-10', '2026-12-17')).toBe('10/12/2026');
+    expect(dateLabel('2026-12-17', '2026-12-17')).toBe('Hoje, 17/12');
+    expect(dateLabel('2026-12-10', '2026-12-17')).toBe('10/12/2026');
   });
 });

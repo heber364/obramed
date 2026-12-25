@@ -7,22 +7,22 @@ import { deletePhoto } from '@/domain/rules/photos';
 import { storage } from '@/infra/storage';
 import { data } from '@/infra/data';
 
-// Apagar foto (#13): requireSession(), zod no id e dados().naEmpresa(). Foto de
-// outra empresa, já apagada ou de obra arquivada dá a mesma resposta.
+// Delete photo (#13): requireSession(), zod on the id and data().forCompany(). A photo of
+// another company, already deleted or of an archived project gives the same answer.
 
 const idSchema = z.uuid();
 
-export async function apagarFoto(obraId: string, fotoId: string): Promise<{ ok: boolean }> {
-  const sessao = await requireSession();
-  const obra = idSchema.safeParse(obraId);
-  const foto = idSchema.safeParse(fotoId);
-  const loja = storage();
-  if (!obra.success || !foto.success || !loja) return { ok: false };
-  const apagou = await data().forCompany(sessao, async (repos) => {
-    const arquivo = await repos.photos.find(foto.data);
-    if (arquivo?.projectId !== obra.data) return false;
-    return deletePhoto(repos, loja, foto.data, (m) => console.warn(m));
+export async function removePhoto(projectId: string, photoId: string): Promise<{ ok: boolean }> {
+  const session = await requireSession();
+  const project = idSchema.safeParse(projectId);
+  const photo = idSchema.safeParse(photoId);
+  const store = storage();
+  if (!project.success || !photo.success || !store) return { ok: false };
+  const deleted = await data().forCompany(session, async (repos) => {
+    const file = await repos.photos.find(photo.data);
+    if (file?.projectId !== project.data) return false;
+    return deletePhoto(repos, store, photo.data, (m) => console.warn(m));
   });
-  if (apagou) revalidatePath(`/obras/${obra.data}`, 'layout');
-  return { ok: apagou };
+  if (deleted) revalidatePath(`/obras/${project.data}`, 'layout');
+  return { ok: deleted };
 }

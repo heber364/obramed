@@ -13,127 +13,130 @@ import {
   projectPercentWith,
   type WeightAndProgress,
 } from '@/domain/rules/stages';
-import { atualizarAndamento, type EstadoDoAndamento } from './actions';
-import { avisoDeMudouAntes, efeitoNaObra } from './notices';
+import { updateProgress, type ProgressState } from './actions';
+import { changedBeforeNotice, projectEffect } from './notices';
 
-interface EtapaDaFolha extends WeightAndProgress {
+interface SheetStage extends WeightAndProgress {
   id: string;
-  nome: string;
+  name: string;
 }
 
-const MARCAS = [0, 25, 50, 75, 100];
+const MARKS = [0, 25, 50, 75, 100];
 
 /**
- * Folha que sobe do rodapé para dizer quanto da etapa está feito. É um
- * <dialog> modal: o foco fica preso dentro, Esc fecha sem salvar e, ao
- * fechar, o foco volta para a linha que abriu a folha.
+ * Sheet that rises from the bottom to say how much of the stage is done. It is a
+ * modal <dialog>: focus stays trapped inside, Esc closes without saving and, on
+ * close, focus goes back to the row that opened the sheet.
  */
-export function FolhaDaEtapa({
-  obraId,
-  etapa,
-  etapas,
+export function StageSheet({
+  projectId,
+  stage,
+  stages,
 }: {
-  obraId: string;
-  etapa: EtapaDaFolha;
-  etapas: readonly (WeightAndProgress & { id: string })[];
+  projectId: string;
+  stage: SheetStage;
+  stages: readonly (WeightAndProgress & { id: string })[];
 }) {
   const router = useRouter();
-  const dialogoRef = useRef<HTMLDialogElement>(null);
-  const [esperado, setEsperado] = useState(etapa.percentComplete);
-  const [valor, setValor] = useState(etapa.percentComplete);
-  // O que está no campo de digitar. Pode estar no meio da digitação ("" ou
-  // "120"); o valor só muda quando o texto é um inteiro de 0 a 100.
-  const [digitado, setDigitado] = useState(String(etapa.percentComplete));
-  const digitadoValido = readTypedPercent(digitado) !== null;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [expected, setExpected] = useState(stage.percentComplete);
+  const [amount, setAmount] = useState(stage.percentComplete);
+  // What is in the typing field. It can be mid-typing ("" or
+  // "120"); the value only changes when the text is an integer from 0 to 100.
+  const [typed, setTyped] = useState(String(stage.percentComplete));
+  const typedValid = readTypedPercent(typed) !== null;
 
-  const [estado, enviar, salvando] = useActionState(
-    async (_anterior: EstadoDoAndamento, form: FormData): Promise<EstadoDoAndamento> => {
+  const [state, send, saving] = useActionState(
+    async (previous: ProgressState, form: FormData): Promise<ProgressState> => {
       try {
-        const resposta = await atualizarAndamento({}, form);
-        // Outra pessoa mudou antes: a folha passa a mostrar o valor novo.
-        if (resposta.mudouAntes) {
-          setEsperado(resposta.mudouAntes.percentual);
-          setValor(resposta.mudouAntes.percentual);
-          setDigitado(String(resposta.mudouAntes.percentual));
+        const response = await updateProgress({}, form);
+        // Someone else changed it before: the sheet now shows the new value.
+        if (response.changedBefore) {
+          setExpected(response.changedBefore.percent);
+          setAmount(response.changedBefore.percent);
+          setTyped(String(response.changedBefore.percent));
         }
-        return resposta;
-      } catch (erro) {
-        // O redirect depois de salvar chega como exceção do Next: deixa passar.
-        unstable_rethrow(erro);
-        return { falhou: true };
+        return response;
+      } catch (error) {
+        // The redirect after saving arrives as a Next exception: let it through.
+        unstable_rethrow(error);
+        return { failed: true };
       }
     },
     {},
   );
 
   useEffect(() => {
-    const dialogo = dialogoRef.current;
-    if (dialogo && !dialogo.open) dialogo.showModal();
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
   }, []);
 
-  function fechar() {
-    router.replace(`/obras/${obraId}/avanco`, { scroll: false });
-    document.getElementById(`etapa-${etapa.id}`)?.focus();
+  function close() {
+    router.replace(`/obras/${projectId}/avanco`, { scroll: false });
+    document.getElementById(`etapa-${stage.id}`)?.focus();
   }
 
-  const mudar = (novo: number) => {
-    const limitado = Math.max(0, Math.min(100, novo));
-    setValor(limitado);
-    setDigitado(String(limitado));
+  const change = (next: number) => {
+    const limited = Math.max(0, Math.min(100, next));
+    setAmount(limited);
+    setTyped(String(limited));
   };
-  const digitar = (texto: string) => {
-    const so = texto.replace(/\D/g, '').slice(0, 3);
-    setDigitado(so);
-    const lido = readTypedPercent(so);
-    if (lido !== null) setValor(lido);
+  const type = (text: string) => {
+    const only = text.replace(/\D/g, '').slice(0, 3);
+    setTyped(only);
+    const read = readTypedPercent(only);
+    if (read !== null) setAmount(read);
   };
-  const comEsperado = etapas.map((e) => (e.id === etapa.id ? { ...e, percentComplete: esperado } : e));
-  const efeito = efeitoNaObra(projectPercent(comEsperado), projectPercentWith(comEsperado, etapa.id, valor));
-  const semMudanca = valor === esperado;
-  const erroDoDigitado = digitadoValido ? undefined : T.sheet.typeError;
+  const withExpected = stages.map((e) => (e.id === stage.id ? { ...e, percentComplete: expected } : e));
+  const effect = projectEffect(
+    projectPercent(withExpected),
+    projectPercentWith(withExpected, stage.id, amount),
+  );
+  const noChange = amount === expected;
+  const typedError = typedValid ? undefined : T.sheet.typeError;
 
-  let erro: string | undefined;
-  if (estado.falhou) erro = T.sheet.saveFailed(esperado);
-  else if (estado.erro) erro = estado.erro;
+  let error: string | undefined;
+  if (state.failed) error = T.sheet.saveFailed(expected);
+  else if (state.error) error = state.error;
 
   return (
     <dialog
-      ref={dialogoRef}
+      ref={dialogRef}
       className="folha"
       aria-labelledby="folha-titulo"
       aria-describedby="folha-sub"
-      onClose={fechar}
+      onClose={close}
     >
-      <form action={enviar} className="pilha">
-        <input type="hidden" name="etapaId" value={etapa.id} />
-        <input type="hidden" name="esperado" value={esperado} />
+      <form action={send} className="pilha">
+        <input type="hidden" name="etapaId" value={stage.id} />
+        <input type="hidden" name="esperado" value={expected} />
         {/* O valor vai por aqui, não pelo deslizante: com passo 5, o navegador
             arredondaria um 37 digitado para 35 ao enviar. */}
-        <input type="hidden" name="percentual" value={valor} />
+        <input type="hidden" name="percentual" value={amount} />
 
         <div className="folha__topo">
           <div>
             <h2 id="folha-titulo" className="folha__titulo">
-              {etapa.nome}
+              {stage.name}
             </h2>
             <p id="folha-sub" className="folha__sub">
-              {T.sheet.subtitle(etapa.weight, esperado)}
+              {T.sheet.subtitle(stage.weight, expected)}
             </p>
           </div>
           <button
             type="button"
             className="botao-icone"
             aria-label={T.sheet.closeWithoutSaving}
-            onClick={() => dialogoRef.current?.close()}
+            onClick={() => dialogRef.current?.close()}
           >
             <IconeFechar />
           </button>
         </div>
 
-        {estado.mudouAntes && (
+        {state.changedBefore && (
           <div className="aviso aviso--alerta" role="status">
             <IconeAlerta />
-            <p>{avisoDeMudouAntes(etapa.nome, estado.mudouAntes.percentual, estado.mudouAntes.porNome)}</p>
+            <p>{changedBeforeNotice(stage.name, state.changedBefore.percent, state.changedBefore.byName)}</p>
           </div>
         )}
 
@@ -142,20 +145,20 @@ export function FolhaDaEtapa({
             type="button"
             className="passo"
             aria-label={T.sheet.less(PROGRESS_STEP)}
-            disabled={salvando || valor <= 0}
-            onClick={() => mudar(stepProgress(valor, -1))}
+            disabled={saving || amount <= 0}
+            onClick={() => change(stepProgress(amount, -1))}
           >
             −{PROGRESS_STEP}
           </button>
           <output className="passos__valor" htmlFor="folha-deslizante" aria-live="polite">
-            {valor}%
+            {amount}%
           </output>
           <button
             type="button"
             className="passo"
             aria-label={T.sheet.more(PROGRESS_STEP)}
-            disabled={salvando || valor >= 100}
-            onClick={() => mudar(stepProgress(valor, 1))}
+            disabled={saving || amount >= 100}
+            onClick={() => change(stepProgress(amount, 1))}
           >
             +{PROGRESS_STEP}
           </button>
@@ -168,15 +171,15 @@ export function FolhaDaEtapa({
             min={0}
             max={100}
             step={PROGRESS_STEP}
-            value={valor}
-            disabled={salvando}
-            onChange={(ev) => mudar(Number(ev.target.value))}
-            aria-label={T.sheet.sliderLabel(etapa.nome)}
-            aria-valuetext={T.sheet.sliderValue(valor)}
-            style={{ '--valor': `${valor}%` } as React.CSSProperties}
+            value={amount}
+            disabled={saving}
+            onChange={(ev) => change(Number(ev.target.value))}
+            aria-label={T.sheet.sliderLabel(stage.name)}
+            aria-valuetext={T.sheet.sliderValue(amount)}
+            style={{ '--valor': `${amount}%` } as React.CSSProperties}
           />
           <div className="deslizante__marcas" aria-hidden="true">
-            {MARCAS.map((m) => (
+            {MARKS.map((m) => (
               <span key={m}>{m}</span>
             ))}
           </div>
@@ -190,49 +193,49 @@ export function FolhaDaEtapa({
             <input
               id="folha-digitado"
               className="campo__entrada campo__entrada--valor"
-              value={digitado}
+              value={typed}
               inputMode="numeric"
               pattern="[0-9]{1,3}"
               maxLength={3}
               autoComplete="off"
               enterKeyHint="done"
-              disabled={salvando}
-              aria-invalid={!digitadoValido || undefined}
-              aria-describedby={erroDoDigitado ? 'folha-digitado-erro' : undefined}
-              onChange={(ev) => digitar(ev.target.value)}
+              disabled={saving}
+              aria-invalid={!typedValid || undefined}
+              aria-describedby={typedError ? 'folha-digitado-erro' : undefined}
+              onChange={(ev) => type(ev.target.value)}
             />
             <span aria-hidden="true">%</span>
           </div>
-          {erroDoDigitado && (
+          {typedError && (
             <p id="folha-digitado-erro" className="campo__erro">
-              {erroDoDigitado}
+              {typedError}
             </p>
           )}
         </div>
 
-        {efeito && (
+        {effect && (
           <p className="folha__efeito" aria-live="polite">
-            {efeito}
+            {effect}
           </p>
         )}
 
-        {erro && (
+        {error && (
           <div className="aviso aviso--erro" role="alert">
             <IconeErro />
-            <p>{erro}</p>
+            <p>{error}</p>
           </div>
         )}
 
         <button
           type="submit"
           className="botao"
-          disabled={salvando || semMudanca || !digitadoValido}
-          aria-busy={salvando || undefined}
+          disabled={saving || noChange || !typedValid}
+          aria-busy={saving || undefined}
         >
-          {salvando ? T.saving : T.sheet.save(valor)}
+          {saving ? T.saving : T.sheet.save(amount)}
         </button>
 
-        <Link className="folha__link" href={`/obras/${obraId}/avanco/${etapa.id}/historico`}>
+        <Link className="folha__link" href={`/obras/${projectId}/avanco/${stage.id}/historico`}>
           <IconeHistorico />
           {T.sheet.history}
         </Link>

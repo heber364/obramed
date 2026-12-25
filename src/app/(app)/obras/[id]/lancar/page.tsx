@@ -2,16 +2,16 @@ import Link from 'next/link';
 import { IconeFechar } from '@/app/icons';
 import { exigirObraEditavel } from '@/app/plans/read-only';
 import { money as T } from '@/i18n/pt-BR/money';
-import { carregarEscolha } from './load-screens';
-import { EscolhaDeCategoria } from './category-picker';
+import { loadChoice } from './load-screens';
+import { CategoryChoice } from './category-picker';
 
-// Toques 1 e 2: tipo e categoria. Tocar na categoria já abre o valor.
-// Com ?editar=<id>, a mesma tela troca a categoria de um lançamento salvo e
-// volta para a edição dele. O lançamento é conferido na empresa da sessão.
-// Esta é a página própria (link salvo, recarregar); tocando no Lançar, a mesma
-// tela abre numa folha (@folha/(.)lancar).
+// Taps 1 and 2: type and category. Tapping the category already opens the amount.
+// With ?editar=<id>, the same screen changes the category of a saved entry and
+// goes back to its edit. The entry is checked in the session's company.
+// This is the own page (saved link, reload); tapping Post, the same
+// screen opens in a sheet (@folha/(.)lancar).
 
-export default async function Lancar({
+export default async function Post({
   params,
   searchParams,
 }: {
@@ -19,26 +19,32 @@ export default async function Lancar({
   searchParams: Promise<{ tipo?: string; editar?: string }>;
 }) {
   const { id } = await params;
-  const { obra, lancamento, destino, fechar, tipoInicial } = await carregarEscolha(id, await searchParams);
-  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
-  await exigirObraEditavel(obra.id);
+  const {
+    project: project,
+    entry: entry,
+    destination: destination,
+    close: close,
+    initialType: initialType,
+  } = await loadChoice(id, await searchParams);
+  //   // Read-only project on Free (#75): this screen only serves to change.
+  await exigirObraEditavel(project.id);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>{lancamento ? T.flow.changeCategoryTitle : T.flow.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
+          <h1>{entry ? T.flow.changeCategoryTitle : T.flow.title}</h1>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
         <Link
           className="botao-icone"
-          href={fechar}
-          aria-label={lancamento ? T.flow.backWithoutChanging : T.flow.closeWithoutSaving}
+          href={close}
+          aria-label={entry ? T.flow.backWithoutChanging : T.flow.closeWithoutSaving}
         >
           <IconeFechar />
         </Link>
       </header>
-      <EscolhaDeCategoria destino={destino} tipoInicial={tipoInicial} />
+      <CategoryChoice destination={destination} initialType={initialType} />
     </main>
   );
 }

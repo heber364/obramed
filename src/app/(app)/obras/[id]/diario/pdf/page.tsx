@@ -9,17 +9,17 @@ import { countPdfOptions } from '@/domain/rules/pdf-options';
 import { data } from '@/infra/data';
 import { dailyLog } from '@/i18n/pt-BR/daily-log';
 import { isValidDate, todayInSaoPaulo } from '@/lib/dates';
-import { FormularioDoPdf, type OpcaoPronta } from './pdf-form';
-import { detalheDaOpcao } from './pdf-helpers';
+import { PdfForm, type ReadyOption } from './pdf-form';
+import { optionDetail } from './pdf-helpers';
 
 const T = dailyLog.pdf.screen;
 
 export const metadata = { title: dailyLog.pdf.metadataTitle };
 
-// Tela "PDF do diário" (#74, D2-pdf-periodo e D2-pdf-pronto). Só do Pro; a
-// rota do arquivo também recusa o Grátis, mesmo chamada direto.
+// "PDF do diário" screen (#74, D2-pdf-periodo and D2-pdf-pronto). Pro only; the
+// file route also refuses Free, even when called directly.
 
-export default async function TelaDoPdfDoDiario({
+export default async function DiaryPdfScreen({
   params,
   searchParams,
 }: {
@@ -27,45 +27,45 @@ export default async function TelaDoPdfDoDiario({
   searchParams: Promise<{ dia?: string }>;
 }) {
   const { id } = await params;
-  const { dia: diaPedido } = await searchParams;
-  const dia = diaPedido && isValidDate(diaPedido) ? diaPedido : todayInSaoPaulo();
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(id);
-    if (!obra || obra.archivedAt) return undefined;
-    const plano = await planoDaTela(repos, obra.id);
-    const contagem = plano.plano === 'pro' ? await countPdfOptions(repos, obra.id, dia) : undefined;
-    return { obra, plano, contagem };
+  const { dia: requestedDay } = await searchParams;
+  const day = requestedDay && isValidDate(requestedDay) ? requestedDay : todayInSaoPaulo();
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(id);
+    if (!project || project.archivedAt) return undefined;
+    const plan = await planoDaTela(repos, project.id);
+    const count = plan.plano === 'pro' ? await countPdfOptions(repos, project.id, day) : undefined;
+    return { project, plan, counts: count };
   });
-  if (!achado) notFound();
-  const { obra, plano, contagem } = achado;
+  if (!found) notFound();
+  const { project, plan, counts } = found;
 
-  // Volta para o dia de onde veio, se ele está registrado; senão, para o diário.
-  const voltar =
-    contagem && contagem.dia.days > 0 ? `/obras/${obra.id}/diario/${dia}` : `/obras/${obra.id}/diario`;
+  // Goes back to the day it came from, if it is recorded; otherwise, to the diary.
+  const back =
+    counts && counts.dia.days > 0 ? `/obras/${project.id}/diario/${day}` : `/obras/${project.id}/diario`;
 
-  const opcoes: OpcaoPronta[] | undefined =
-    contagem &&
-    (['dia', 'semana', 'mes'] as const).map((escolha) => ({
-      escolha,
-      detalhe: detalheDaOpcao(escolha, contagem[escolha].period, contagem[escolha].days),
-      fotos: contagem[escolha].photos,
+  const options: ReadyOption[] | undefined =
+    counts &&
+    (['dia', 'semana', 'mes'] as const).map((choice) => ({
+      choice,
+      detail: optionDetail(choice, counts[choice].period, counts[choice].days),
+      photos: counts[choice].photos,
     }));
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={voltar} aria-label={dailyLog.pdf.back}>
+        <Link className="botao-icone" href={back} aria-label={dailyLog.pdf.back}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.name}</p>
+          <p className="cabecalho-tela__sub">{project.name}</p>
         </div>
       </header>
 
-      {opcoes ? (
-        <FormularioDoPdf obraId={obra.id} dia={dia} opcoes={opcoes} fotosPorDia={PHOTOS_PER_DAY_IN_PDF} />
+      {options ? (
+        <PdfForm projectId={project.id} day={day} options={options} photosByDay={PHOTOS_PER_DAY_IN_PDF} />
       ) : (
         <div className="pilha">
           <div className="vazio">
@@ -78,10 +78,10 @@ export default async function TelaDoPdfDoDiario({
             motivo="pdf"
             rotulo={T.title}
             icone={<IconeRelatorio />}
-            testeUsado={plano.testeUsado}
-            podeAssinar={plano.podeAssinar}
+            testeUsado={plan.testeUsado}
+            podeAssinar={plan.podeAssinar}
           />
-          <Link className="botao botao--secundario" href={`/obras/${obra.id}/link-do-dono`}>
+          <Link className="botao botao--secundario" href={`/obras/${project.id}/link-do-dono`}>
             {dailyLog.pdf.ownerLink}
           </Link>
         </div>

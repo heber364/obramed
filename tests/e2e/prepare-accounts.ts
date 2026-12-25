@@ -26,32 +26,32 @@ async function main(): Promise<void> {
 
   const preparadas: (ContaDeTeste & { email: string; obraId: string })[] = [];
   for (const conta of CONTAS) {
-    const ctx = { empresaId: randomUUID(), usuarioId: randomUUID() };
+    const ctx = { companyId: randomUUID(), userId: randomUUID() };
     const email = `${conta.chave}-${rodada}@teste.invalid`;
-    const criada = await dados.criarConta({
+    const criada = await dados.createAccount({
       ...ctx,
       email,
-      nome: `Pessoa ${conta.chave}`,
-      senhaHash,
-      nomeEmpresa: conta.empresa,
+      name: `Pessoa ${conta.chave}`,
+      passwordHash: senhaHash,
+      companyName: conta.empresa,
     });
     if (criada !== 'criada') throw new Error(`conta ${conta.chave} não foi criada: ${criada}`);
-    const obraId = await dados.naEmpresa(ctx, async (repos) => {
-      const obra = await repos.obras.criar({ nome: conta.obra });
-      await repos.lancamentos.criar({
-        obraId: obra.id,
-        tipo: 'despesa',
-        categoria: 'material',
-        valorCentavos: 12_345,
-        data: hoje,
-        descricao: conta.despesa,
+    const obraId = await dados.forCompany(ctx, async (repos) => {
+      const obra = await repos.projects.create({ name: conta.obra });
+      await repos.entries.create({
+        projectId: obra.id,
+        type: 'despesa',
+        category: 'material',
+        amountCents: 12_345,
+        date: hoje,
+        description: conta.despesa,
       });
-      await repos.diario.criar({
-        obraId: obra.id,
-        data: hoje,
-        clima: 'sol',
-        equipe: 3,
-        servicos: conta.diario,
+      await repos.diary.create({
+        projectId: obra.id,
+        date: hoje,
+        weather: 'sol',
+        crewSize: 3,
+        services: conta.diario,
       });
       return obra.id;
     });

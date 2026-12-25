@@ -1,6 +1,6 @@
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { dayAndMonth, lowercaseMonthName, weekdayAndDate } from '@/lib/dates';
-import type { PeriodoDoPdf } from '@/domain/rules/diary-pdf';
+import type { PdfPeriod } from '@/domain/rules/diary-pdf';
 
 // Contas da tela "PDF do diário" e da folha "Compartilhar o diário" (#74,
 // boards D2-compartilhar e D2-pdf-periodo). Sem servidor nem pdfkit: a tela
@@ -22,17 +22,13 @@ export function rotuloDaSemana(de: string, ate: string): string {
 }
 
 /** A linha de baixo de cada opção pronta: "Terça, 15/12 · 1 dia registrado". */
-export function detalheDaOpcao(
-  escolha: 'dia' | 'semana' | 'mes',
-  periodo: PeriodoDoPdf,
-  dias: number,
-): string {
+export function detalheDaOpcao(escolha: 'dia' | 'semana' | 'mes', periodo: PdfPeriod, dias: number): string {
   const quando =
     escolha === 'dia'
-      ? weekdayAndDate(periodo.de)
+      ? weekdayAndDate(periodo.from)
       : escolha === 'semana'
-        ? rotuloDaSemana(periodo.de, periodo.ate)
-        : lowercaseMonthName(periodo.de.slice(0, 7));
+        ? rotuloDaSemana(periodo.from, periodo.to)
+        : lowercaseMonthName(periodo.from.slice(0, 7));
   return T.pdf.join(quando, diasRegistrados(dias));
 }
 

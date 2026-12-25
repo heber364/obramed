@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { Categoria, TipoDeLancamento } from '@/domain/entities';
-import { ehCategoriaDoTipo, VALOR_MAXIMO_CENTAVOS } from '@/domain/rules/entries';
+import type { Category, EntryType } from '@/domain/entities';
+import { isCategoryOfType, MAX_AMOUNT_CENTS } from '@/domain/rules/entries';
 import { money } from '@/i18n/pt-BR/money';
 import { isValidDate, todayInSaoPaulo } from '@/lib/dates';
 
@@ -25,7 +25,7 @@ export const lancamentoSchema = z
       .regex(/^\d{1,10}$/, T.typeAmount)
       .transform(Number)
       .refine((v) => v > 0, T.typeAmount)
-      .refine((v) => v <= VALOR_MAXIMO_CENTAVOS, T.amountMax),
+      .refine((v) => v <= MAX_AMOUNT_CENTS, T.amountMax),
     data: z.preprocess(
       vazioVira(() => todayInSaoPaulo()),
       z.string().trim().refine(isValidDate, T.chooseDate),
@@ -42,7 +42,7 @@ export const lancamentoSchema = z
       .transform((v) => (v === null || v === undefined ? undefined : v === '' ? null : v)),
   })
   .superRefine((v, ctx) => {
-    if (!ehCategoriaDoTipo(v.tipo, v.categoria)) {
+    if (!isCategoryOfType(v.tipo, v.categoria)) {
       ctx.addIssue({ code: 'custom', path: ['categoria'], message: T.chooseCategory });
     }
     if (v.tipo === 'receita' && typeof v.etapaId === 'string') {
@@ -54,8 +54,8 @@ export type CampoDoLancamento = keyof z.input<typeof lancamentoSchema>;
 export type ErrosDoLancamento = Partial<Record<CampoDoLancamento, string>>;
 
 export interface LancamentoLido {
-  tipo: TipoDeLancamento;
-  categoria: Categoria;
+  tipo: EntryType;
+  categoria: Category;
   valorCentavos: number;
   data: string;
   descricao: string | null;
@@ -89,7 +89,7 @@ export function lerFormularioDeLancamento(
     ok: true,
     lancamento: {
       tipo,
-      categoria: categoria as Categoria,
+      categoria: categoria as Category,
       valorCentavos,
       data,
       descricao,

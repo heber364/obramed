@@ -1,7 +1,7 @@
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
-import type { FotoDoLink, LinkDoDono, ObraDoLink } from '@/domain/entities';
-import type { LeituraPublica, LinksDoDonoRepositorio } from '@/domain/repositories';
+import type { OwnerLinkPhoto, OwnerLink, OwnerLinkProject } from '@/domain/entities';
+import type { PublicReader, OwnerLinksRepository } from '@/domain/repositories';
 import type { Trx } from './context';
 import type { BancoObramed } from './types';
 
@@ -13,8 +13,8 @@ import type { BancoObramed } from './types';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
-export function repositorioDeLinksDoDono(trx: Trx, empresaId: string): LinksDoDonoRepositorio {
-  async function atual(obraId: string): Promise<LinkDoDono | undefined> {
+export function repositorioDeLinksDoDono(trx: Trx, companyId: string): OwnerLinksRepository {
+  async function atual(obraId: string): Promise<OwnerLink | undefined> {
     if (!UUID.test(obraId)) return undefined;
     const linha = await trx
       .selectFrom('links_do_dono')
@@ -26,17 +26,17 @@ export function repositorioDeLinksDoDono(trx: Trx, empresaId: string): LinksDoDo
         'links_do_dono.criado_em',
         'criador.nome as criado_por_nome',
       ])
-      .where('links_do_dono.empresa_id', '=', empresaId)
+      .where('links_do_dono.empresa_id', '=', companyId)
       .where('links_do_dono.obra_id', '=', obraId)
       .where('links_do_dono.revogado_em', 'is', null)
       .executeTakeFirst();
     return (
       linha && {
         id: linha.id,
-        obraId: linha.obra_id,
-        valeAte: linha.vale_ate,
-        criadoEm: linha.criado_em,
-        criadoPorNome: linha.criado_por_nome,
+        projectId: linha.obra_id,
+        validUntil: linha.vale_ate,
+        createdAt: linha.criado_em,
+        createdByName: linha.criado_por_nome,
       }
     );
   }
@@ -46,7 +46,7 @@ export function repositorioDeLinksDoDono(trx: Trx, empresaId: string): LinksDoDo
     const r = await trx
       .updateTable('links_do_dono')
       .set({ revogado_em: sql<Date>`now()`, revogado_por: sql<string | null>`usuario_atual()` })
-      .where('empresa_id', '=', empresaId)
+      .where('empresa_id', '=', companyId)
       .where('obra_id', '=', obraId)
       .where('revogado_em', 'is', null)
       .executeTakeFirst();
@@ -54,15 +54,15 @@ export function repositorioDeLinksDoDono(trx: Trx, empresaId: string): LinksDoDo
   }
 
   return {
-    atual,
-    revogar,
-    async gerar(obraId, tokenHash, valeAte) {
+    current: atual,
+    revoke: revogar,
+    async generate(obraId, tokenHash, valeAte) {
       if (!UUID.test(obraId) || tokenHash.length !== 32) return undefined;
       const obra = await trx
         .selectFrom('obras')
         .select('id')
         .where('id', '=', obraId)
-        .where('empresa_id', '=', empresaId)
+        .where('empresa_id', '=', companyId)
         .where('arquivada_em', 'is', null)
         // Duas pessoas gerando ao mesmo tempo: uma espera a outra.
         .forUpdate()
@@ -110,9 +110,9 @@ const fotoDoLinkSchema = z.object({
   tipoMiniatura: tipoSchema,
 });
 
-export function leituraPublica(db: Kysely<BancoObramed>): LeituraPublica {
+export function leituraPublica(db: Kysely<BancoObramed>): PublicReader {
   return {
-    async obraDoLink(tokenHash, diasAntes): Promise<ObraDoLink | undefined> {
+    async projectForLink(tokenHash, diasAntes): Promise<OwnerLinkProject | undefined> {
       if (tokenHash.length !== 32 || (diasAntes !== undefined && !DATA.test(diasAntes))) return undefined;
       // Transação própria, sem empresa no contexto: o set_config da função
       // não vaza para outra requisição do pool.
@@ -123,16 +123,34 @@ export function leituraPublica(db: Kysely<BancoObramed>): LeituraPublica {
       });
       if (r === null) return undefined;
       const o = obraDoLinkSchema.parse(r);
-      return { ...o, atualizadoEm: o.atualizadoEm ? new Date(o.atualizadoEm) : null };
+      return {
+        project: o.obra,
+        company: o.empresa,
+        startDate: o.inicio,
+        percent: o.percentual,
+        totalSpentCents: o.totalGastoCentavos,
+        updatedAt: o.atualizadoEm ? new Date(o.atualizadoEm) : null,
+        days: o.dias.map((d) => ({
+          date: d.data,
+          weather: d.clima,
+          crewSize: d.equipe,
+          services: d.servicos,
+          jobTitles: d.funcoes.map((f) => ({ jobTitle: f.funcao, count: f.quantidade })),
+          photos: d.fotos,
+        })),
+        hasMoreDays: o.maisDias,
+      };
     },
-    async fotoDoLink(tokenHash, arquivoId): Promise<FotoDoLink | undefined> {
+    async photoForLink(tokenHash, arquivoId): Promise<OwnerLinkPhoto | undefined> {
       if (tokenHash.length !== 32 || !UUID.test(arquivoId)) return undefined;
       const r = await db.transaction().execute(async (trx) => {
         const { rows } = await sql<{ r: unknown }>`
           select foto_do_link(${Buffer.from(tokenHash)}, ${arquivoId}::uuid) as r`.execute(trx);
         return rows[0]?.r ?? null;
       });
-      return r === null ? undefined : fotoDoLinkSchema.parse(r);
+      if (r === null) return undefined;
+      const f = fotoDoLinkSchema.parse(r);
+      return { key: f.chave, type: f.tipo, thumbnailKey: f.chaveMiniatura, thumbnailType: f.tipoMiniatura };
     },
   };
 }

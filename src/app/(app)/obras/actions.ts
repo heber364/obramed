@@ -4,9 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
-import { criarObraDentroDoLimite } from '@/domain/rules/projects';
-import { LimiteDoPlano } from '@/domain/rules/plans';
-import { arquivarObra as arquivarObraERevogarLink } from '@/domain/rules/owner-link';
+import { createProjectWithinLimit } from '@/domain/rules/projects';
+import { PlanLimit } from '@/domain/rules/plans';
+import { archiveProject as arquivarObraERevogarLink } from '@/domain/rules/owner-link';
 import { dados } from '@/infra/data';
 import { projects } from '@/i18n/pt-BR/projects';
 import { lerFormularioDeObra, type ErrosDeCampo } from './validation';
@@ -31,6 +31,21 @@ export interface EstadoDaObra {
 
 const idSchema = z.uuid();
 
+/** Os campos do formulário (em português) viram os campos do domínio. */
+function paraODominio(o: {
+  nome: string;
+  inicio: string;
+  endereco: string | null;
+  valorPrevistoCentavos: number | null;
+}) {
+  return {
+    name: o.nome,
+    startDate: o.inicio,
+    address: o.endereco,
+    plannedValueCents: o.valorPrevistoCentavos,
+  };
+}
+
 function resumoDosErros(erros: ErrosDeCampo): string {
   const n = Object.keys(erros).length;
   return n === 1 ? T.checkRedField : T.checkRedFields(n);
@@ -43,16 +58,21 @@ export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promis
 
   let resultado;
   try {
-    resultado = await dados().naEmpresa(sessao, (repos) => criarObraDentroDoLimite(repos, lido.obra));
+    resultado = await dados().forCompany(sessao, (repos) =>
+      createProjectWithinLimit(repos, paraODominio(lido.obra)),
+    );
   } catch (erro) {
     // Outro pedido criou uma obra no mesmo instante e o banco segurou esta.
-    if (erro instanceof LimiteDoPlano) return { limite: { obraAtiva: undefined } };
+    if (erro instanceof PlanLimit) return { limite: { obraAtiva: undefined } };
     throw erro;
   }
-  if (!resultado.ok) return { limite: { obraAtiva: resultado.obraAtiva } };
+  if (!resultado.ok) {
+    const ativa = resultado.activeProject;
+    return { limite: { obraAtiva: ativa && { id: ativa.id, nome: ativa.name } } };
+  }
 
   revalidatePath('/obras');
-  redirect(`/obras/${resultado.obra.id}?criada=1`);
+  redirect(`/obras/${resultado.project.id}?criada=1`);
 }
 
 export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
@@ -62,7 +82,9 @@ export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Prom
   const lido = lerFormularioDeObra(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const obra = await dados().naEmpresa(sessao, (repos) => repos.obras.alterar(id.data, lido.obra));
+  const obra = await dados().forCompany(sessao, (repos) =>
+    repos.projects.update(id.data, paraODominio(lido.obra)),
+  );
   if (!obra) return { erro: T.notFound };
 
   revalidatePath('/obras');
@@ -74,7 +96,7 @@ export async function arquivarObra(_anterior: EstadoDaObra, form: FormData): Pro
   const id = idSchema.safeParse(form.get('id'));
   if (!id.success) return { erro: T.notFound };
 
-  const arquivou = await dados().naEmpresa(sessao, (repos) => arquivarObraERevogarLink(repos, id.data));
+  const arquivou = await dados().forCompany(sessao, (repos) => arquivarObraERevogarLink(repos, id.data));
   if (!arquivou) return { erro: T.notFound };
 
   revalidatePath('/obras');

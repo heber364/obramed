@@ -19,17 +19,17 @@ afterAll(async () => {
 });
 
 async function novaConta() {
-  const usuarioId = randomUUID();
-  const empresaId = randomUUID();
-  await dados.criarConta({
-    usuarioId,
-    empresaId,
-    email: `${usuarioId}@teste.invalid`,
-    nome: 'Pessoa de teste',
-    senhaHash: 'hash-de-teste',
-    nomeEmpresa: 'Empresa de teste',
+  const userId = randomUUID();
+  const companyId = randomUUID();
+  await dados.createAccount({
+    userId: userId,
+    companyId: companyId,
+    email: `${userId}@teste.invalid`,
+    name: 'Pessoa de teste',
+    passwordHash: 'hash-de-teste',
+    companyName: 'Empresa de teste',
   });
-  return { empresaId, usuarioId };
+  return { companyId, userId };
 }
 
 const codigoDoErro = (p: Promise<unknown>) =>
@@ -65,11 +65,11 @@ describe('cobrança do Pro no banco (#79)', () => {
       (trx) =>
         trx
           .insertInto('membros')
-          .values({ empresa_id: dono.empresaId, usuario_id: outra.usuarioId, papel: 'membro' })
+          .values({ empresa_id: dono.companyId, usuario_id: outra.userId, papel: 'membro' })
           .execute(),
       db,
     );
-    const membro = { empresaId: dono.empresaId, usuarioId: outra.usuarioId };
+    const membro = { companyId: dono.companyId, userId: outra.userId };
     expect(
       await codigoDoErro(
         comEmpresa(membro, (trx) => sql`select iniciar_teste_com_pix('mensal')`.execute(trx), db),
@@ -85,7 +85,7 @@ describe('cobrança do Pro no banco (#79)', () => {
   it('o webhook recusa campo fora da lista e grava só id, tipo e empresa do evento', async () => {
     const conta = await novaConta();
     const checkout = `chk_${randomUUID()}`;
-    await dados.naEmpresa(conta, (r) => r.assinatura.iniciarCheckout('asaas', checkout, true));
+    await dados.forCompany(conta, (r) => r.subscription.startCheckout('asaas', checkout, true));
 
     const evento = `evt_${randomUUID()}`;
     expect(
@@ -97,14 +97,14 @@ describe('cobrança do Pro no banco (#79)', () => {
 
     // O erro desfez tudo: o mesmo evento ainda pode ser aplicado.
     expect(
-      await dados.cobranca.aplicarEvento({
+      await dados.billing.applyEvent({
         gateway: 'asaas',
-        eventoId: evento,
-        tipo: 'SUBSCRIPTION_CREATED',
+        eventId: evento,
+        type: 'SUBSCRIPTION_CREATED',
         checkoutId: checkout,
-        assinaturaId: `sub_${randomUUID()}`,
-        clienteId: null,
-        mudanca: { plano: 'pro', situacao: 'ativa' },
+        subscriptionId: `sub_${randomUUID()}`,
+        customerId: null,
+        change: { plan: 'pro', status: 'ativa' },
       }),
     ).toBe('aplicado');
 
@@ -125,7 +125,7 @@ describe('cobrança do Pro no banco (#79)', () => {
             trx
               .updateTable('assinaturas')
               .set({} as never)
-              .where('empresa_id', '=', conta.empresaId)
+              .where('empresa_id', '=', conta.companyId)
               .execute(),
           db,
         ),

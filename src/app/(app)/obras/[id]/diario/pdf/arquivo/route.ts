@@ -1,11 +1,6 @@
 import 'server-only';
 import { requireSession } from '@/auth/require-session';
-import {
-  lerFotosDoPdf,
-  montarDiarioEmPdf,
-  resolverPeriodoDoPdf,
-  type FotoParaOPdf,
-} from '@/domain/rules/diary-pdf';
+import { readPdfPhotos, buildPdfDiary, resolvePdfPeriod, type PdfPhoto } from '@/domain/rules/diary-pdf';
 import { armazenamento } from '@/infra/storage';
 import { dados } from '@/infra/data';
 import { gerarPdfDoDiario, nomeDoArquivo } from '../diary-pdf';
@@ -42,25 +37,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!pedido.success) return texto(MENSAGENS_DO_PDF.periodoInvalido, 400);
 
   const { periodo: escolha, dia, de, ate } = pedido.data;
-  const periodo = resolverPeriodoDoPdf({ escolha, dia, de, ate });
-  if ('erro' in periodo) return texto(ERROS_DO_PERIODO[periodo.erro], 400);
-  const opcoes = { fotos: pedido.data.fotos === '1', nomes: pedido.data.nomes === '1' };
+  const periodo = resolvePdfPeriod({ choice: escolha, day: dia, from: de, to: ate });
+  if ('error' in periodo) return texto(ERROS_DO_PERIODO[periodo.error], 400);
+  const opcoes = { photos: pedido.data.fotos === '1', names: pedido.data.nomes === '1' };
 
-  const resultado = await dados().naEmpresa(sessao, (repos) =>
-    montarDiarioEmPdf(repos, id, periodo, opcoes, new Date()),
+  const resultado = await dados().forCompany(sessao, (repos) =>
+    buildPdfDiary(repos, id, periodo, opcoes, new Date()),
   );
-  if (resultado.situacao === 'so_pro') return texto(MENSAGENS_DO_PDF.soPro, 403);
-  if (resultado.situacao === 'sem_obra') return texto(MENSAGENS_DO_PDF.semObra, 404);
+  if (resultado.status === 'so_pro') return texto(MENSAGENS_DO_PDF.soPro, 403);
+  if (resultado.status === 'sem_obra') return texto(MENSAGENS_DO_PDF.semObra, 404);
 
-  const { diario } = resultado;
-  let fotos = new Map<string, FotoParaOPdf>();
-  if (diario.totalDeFotos > 0) {
+  const { diary: diario } = resultado;
+  let fotos = new Map<string, PdfPhoto>();
+  if (diario.totalPhotos > 0) {
     const loja = armazenamento();
     // Sem o armazenamento ligado, o PDF sai com o quadro "Foto indisponível".
     if (loja)
-      fotos = await lerFotosDoPdf(
+      fotos = await readPdfPhotos(
         loja,
-        diario.dias.flatMap((d) => d.fotos),
+        diario.days.flatMap((d) => d.photos),
       );
   }
 
@@ -68,11 +63,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   return new Response(Buffer.from(pdf.bytes), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${nomeDoArquivo(diario.obra, periodo.sufixoDoArquivo)}"`,
+      'Content-Disposition': `attachment; filename="${nomeDoArquivo(diario.project, periodo.fileSuffix)}"`,
       'Cache-Control': 'private, no-store',
       'X-Paginas': String(pdf.paginas),
-      'X-Dias': String(diario.dias.length),
-      'X-Fotos': String(diario.totalDeFotos),
+      'X-Dias': String(diario.days.length),
+      'X-Fotos': String(diario.totalPhotos),
     },
   });
 }

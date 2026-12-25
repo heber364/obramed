@@ -1,91 +1,91 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { pedidoDoRelatorio } from '@/app/(app)/obras/[id]/relatorio/validation';
-import type { NovoLancamento } from '@/domain/entities';
-import { relatorioDaObra } from '@/domain/rules/report';
+import type { NewEntry } from '@/domain/entities';
+import { projectReport } from '@/domain/rules/report';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
 
 const HOJE = '2026-12-16';
 const AGORA = new Date('2026-12-16T15:00:00Z');
 
 async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>, nome: string) {
-  const usuarioId = randomUUID();
-  const empresaId = randomUUID();
-  await d.criarConta({
-    usuarioId,
-    empresaId,
-    email: `${usuarioId}@teste.invalid`,
-    nome: `Pessoa da ${nome}`,
-    senhaHash: 'hash-de-teste',
-    nomeEmpresa: nome,
+  const userId = randomUUID();
+  const companyId = randomUUID();
+  await d.createAccount({
+    userId: userId,
+    companyId: companyId,
+    email: `${userId}@teste.invalid`,
+    name: `Pessoa da ${nome}`,
+    passwordHash: 'hash-de-teste',
+    companyName: nome,
   });
-  return { empresaId, usuarioId };
+  return { companyId, userId };
 }
 
 async function cenario() {
   const d = criarDadosEmMemoria();
   const a = await criarEmpresa(d, 'Empresa A');
-  const obra = await d.naEmpresa(a, (r) => r.obras.criar({ nome: 'Casa Teste', inicio: '2026-11-02' }));
-  const outraObra = await d.naEmpresa(a, (r) => r.obras.criar({ nome: 'Outra obra' }));
-  const lancar = (dados: Partial<NovoLancamento>) =>
-    d.naEmpresa(a, (r) =>
-      r.lancamentos.criar({
-        obraId: obra.id,
-        tipo: 'despesa',
-        categoria: 'material',
-        valorCentavos: 100_00,
-        data: '2026-12-10',
+  const obra = await d.forCompany(a, (r) =>
+    r.projects.create({ name: 'Casa Teste', startDate: '2026-11-02' }),
+  );
+  const outraObra = await d.forCompany(a, (r) => r.projects.create({ name: 'Outra obra' }));
+  const lancar = (dados: Partial<NewEntry>) =>
+    d.forCompany(a, (r) =>
+      r.entries.create({
+        projectId: obra.id,
+        type: 'despesa',
+        category: 'material',
+        amountCents: 100_00,
+        date: '2026-12-10',
         ...dados,
       }),
     );
-  await lancar({ valorCentavos: 1_480_00 });
-  await lancar({ data: '2026-11-20', valorCentavos: 300_00 });
-  await lancar({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: 5_000_00, data: '2026-12-12' });
-  await lancar({ obraId: outraObra.id, valorCentavos: 999_00 });
+  await lancar({ amountCents: 1_480_00 });
+  await lancar({ date: '2026-11-20', amountCents: 300_00 });
+  await lancar({ type: 'receita', category: 'parcela_caixa', amountCents: 5_000_00, date: '2026-12-12' });
+  await lancar({ projectId: outraObra.id, amountCents: 999_00 });
   return { d, a, obra };
 }
 
 describe('relatório da obra', () => {
   it('só traz o período pedido, e só desta obra', async () => {
     const { d, a, obra } = await cenario();
-    const achado = await d.naEmpresa(a, (r) => relatorioDaObra(r, obra.id, { escolha: 'mes' }, HOJE, AGORA));
-    if (!achado || 'erro' in achado) throw new Error('relatório não gerado');
-    expect(achado.periodo.rotulo).toBe('Dezembro 2026');
-    expect(achado.relatorio.resumo).toEqual({
-      entrouCentavos: 5_000_00,
-      saiuCentavos: 1_480_00,
-      saldoCentavos: 3_520_00,
+    const achado = await d.forCompany(a, (r) => projectReport(r, obra.id, { choice: 'mes' }, HOJE, AGORA));
+    if (!achado || 'error' in achado) throw new Error('relatório não gerado');
+    expect(achado.period.label).toBe('Dezembro 2026');
+    expect(achado.report.summary).toEqual({
+      incomeCents: 5_000_00,
+      expenseCents: 1_480_00,
+      balanceCents: 3_520_00,
     });
-    expect(achado.relatorio.lancamentos.map((l) => l.valorComSinalCentavos)).toEqual([-1_480_00, 5_000_00]);
+    expect(achado.report.entries.map((l) => l.signedAmountCents)).toEqual([-1_480_00, 5_000_00]);
 
-    const tudo = await d.naEmpresa(a, (r) => relatorioDaObra(r, obra.id, { escolha: 'inicio' }, HOJE, AGORA));
-    if (!tudo || 'erro' in tudo) throw new Error('relatório não gerado');
-    expect(tudo.periodo.rotulo).toBe('Desde 02/11/2026');
-    expect(tudo.relatorio.totalDespesas).toEqual({ quantidade: 2, totalCentavos: 1_780_00 });
+    const tudo = await d.forCompany(a, (r) => projectReport(r, obra.id, { choice: 'inicio' }, HOJE, AGORA));
+    if (!tudo || 'error' in tudo) throw new Error('relatório não gerado');
+    expect(tudo.period.label).toBe('Desde 02/11/2026');
+    expect(tudo.report.totalExpenses).toEqual({ count: 2, totalCents: 1_780_00 });
   });
 
   it('período impossível volta como erro', async () => {
     const { d, a, obra } = await cenario();
-    const achado = await d.naEmpresa(a, (r) =>
-      relatorioDaObra(r, obra.id, { escolha: 'datas', de: '2026-12-10', ate: '2026-12-01' }, HOJE, AGORA),
+    const achado = await d.forCompany(a, (r) =>
+      projectReport(r, obra.id, { choice: 'datas', from: '2026-12-10', to: '2026-12-01' }, HOJE, AGORA),
     );
-    expect(achado).toEqual({ erro: 'datas-invertidas' });
+    expect(achado).toEqual({ error: 'datas-invertidas' });
   });
 
   it('outra empresa não gera o relatório da obra da A', async () => {
     const { d, obra } = await cenario();
     const b = await criarEmpresa(d, 'Empresa B');
-    const achado = await d.naEmpresa(b, (r) =>
-      relatorioDaObra(r, obra.id, { escolha: 'inicio' }, HOJE, AGORA),
-    );
+    const achado = await d.forCompany(b, (r) => projectReport(r, obra.id, { choice: 'inicio' }, HOJE, AGORA));
     expect(achado).toBeUndefined();
   });
 
   it('obra arquivada não gera relatório', async () => {
     const { d, a, obra } = await cenario();
-    await d.naEmpresa(a, (r) => r.obras.arquivar(obra.id));
+    await d.forCompany(a, (r) => r.projects.archive(obra.id));
     expect(
-      await d.naEmpresa(a, (r) => relatorioDaObra(r, obra.id, { escolha: 'mes' }, HOJE, AGORA)),
+      await d.forCompany(a, (r) => projectReport(r, obra.id, { choice: 'mes' }, HOJE, AGORA)),
     ).toBeUndefined();
   });
 });

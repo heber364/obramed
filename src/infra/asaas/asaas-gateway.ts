@@ -1,13 +1,13 @@
 import 'server-only';
 import { z } from 'zod';
 import {
-  GatewayIndisponivel,
-  type AssinaturaNoGateway,
-  type CobrancaNoGateway,
-  type GatewayDeCobranca,
-  type SituacaoDaCobrancaNoGateway,
+  GatewayUnavailable,
+  type GatewaySubscription,
+  type GatewayCharge,
+  type BillingGateway,
+  type GatewayChargeStatus,
 } from '@/domain/billing';
-import type { CicloDoPro, FormaDePagamento } from '@/domain/entities';
+import type { ProBillingCycle, PaymentMethod } from '@/domain/entities';
 import { billing } from '@/i18n/pt-BR/billing';
 import { IMAGEM_DO_ITEM_BASE64 } from './item-image';
 
@@ -28,11 +28,11 @@ const ESPERA_MS = 10_000;
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
 const DATA = /^\d{4}-\d{2}-\d{2}/;
 
-const CICLOS: Record<string, CicloDoPro> = { MONTHLY: 'mensal', YEARLY: 'anual' };
-const FORMAS: Record<string, FormaDePagamento> = { CREDIT_CARD: 'cartao', PIX: 'pix' };
-const PARA_O_ASAAS: Record<FormaDePagamento, string> = { cartao: 'CREDIT_CARD', pix: 'PIX' };
+const CICLOS: Record<string, ProBillingCycle> = { MONTHLY: 'mensal', YEARLY: 'anual' };
+const FORMAS: Record<string, PaymentMethod> = { CREDIT_CARD: 'cartao', PIX: 'pix' };
+const PARA_O_ASAAS: Record<PaymentMethod, string> = { cartao: 'CREDIT_CARD', pix: 'PIX' };
 
-function situacaoDaCobranca(status: string): SituacaoDaCobrancaNoGateway {
+function situacaoDaCobranca(status: string): GatewayChargeStatus {
   if (['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(status)) return 'paga';
   if (['PENDING', 'AWAITING_RISK_ANALYSIS'].includes(status)) return 'pendente';
   if (status === 'OVERDUE') return 'atrasada';
@@ -91,7 +91,7 @@ const pix = z.object({
 
 const centavos = (reais: number) => Math.round(reais * 100);
 
-export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): GatewayDeCobranca {
+export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): BillingGateway {
   async function chamar(metodo: string, caminho: string, corpo?: unknown): Promise<unknown | null> {
     let resposta: Response;
     try {
@@ -107,24 +107,24 @@ export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): Gatewa
         cache: 'no-store',
       });
     } catch {
-      throw new GatewayIndisponivel('sem resposta');
+      throw new GatewayUnavailable('sem resposta');
     }
     if (resposta.status === 404) return null;
-    if (!resposta.ok) throw new GatewayIndisponivel(`HTTP ${resposta.status}`);
+    if (!resposta.ok) throw new GatewayUnavailable(`HTTP ${resposta.status}`);
     try {
       return await resposta.json();
     } catch {
-      throw new GatewayIndisponivel('resposta inválida');
+      throw new GatewayUnavailable('resposta inválida');
     }
   }
 
   function ler<T>(esquema: z.ZodType<T>, valor: unknown): T {
     const lido = esquema.safeParse(valor);
-    if (!lido.success) throw new GatewayIndisponivel('resposta fora do formato');
+    if (!lido.success) throw new GatewayUnavailable('resposta fora do formato');
     return lido.data;
   }
 
-  async function buscarCobranca(id: string): Promise<CobrancaNoGateway | null> {
+  async function buscarCobranca(id: string): Promise<GatewayCharge | null> {
     if (!ID.test(id)) return null;
     const corpo = await chamar('GET', `/payments/${id}`);
     if (corpo === null) return null;
@@ -132,74 +132,74 @@ export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): Gatewa
     const final = c.creditCard?.creditCardNumber?.slice(-4) ?? null;
     return {
       id: c.id,
-      assinaturaId: c.subscription,
+      subscriptionId: c.subscription,
       checkoutId: c.checkoutSession,
-      clienteId: c.customer,
-      valorEmCentavos: centavos(c.value),
-      forma: FORMAS[c.billingType ?? ''] ?? null,
-      situacao: situacaoDaCobranca(c.status),
-      vencimento: c.dueDate,
-      finalDoCartao: final && /^\d{4}$/.test(final) ? final : null,
-      linkDaFatura: c.invoiceUrl && linkDoAsaas.safeParse(c.invoiceUrl).success ? c.invoiceUrl : null,
-      removida: c.deleted === true,
+      customerId: c.customer,
+      amountCents: centavos(c.value),
+      method: FORMAS[c.billingType ?? ''] ?? null,
+      status: situacaoDaCobranca(c.status),
+      dueDate: c.dueDate,
+      cardLast4: final && /^\d{4}$/.test(final) ? final : null,
+      invoiceUrl: c.invoiceUrl && linkDoAsaas.safeParse(c.invoiceUrl).success ? c.invoiceUrl : null,
+      removed: c.deleted === true,
     };
   }
 
   return {
-    nome: 'asaas',
+    name: 'asaas',
 
-    async criarCheckout(pedido) {
+    async createCheckout(pedido) {
       const corpo = await chamar('POST', '/checkouts', {
-        billingTypes: pedido.formas.map((f) => PARA_O_ASAAS[f]),
+        billingTypes: pedido.methods.map((f) => PARA_O_ASAAS[f]),
         chargeTypes: ['RECURRENT'],
         minutesToExpire: 60,
         callback: {
-          successUrl: pedido.voltas.sucesso,
-          cancelUrl: pedido.voltas.cancelado,
-          expiredUrl: pedido.voltas.expirado,
+          successUrl: pedido.returnUrls.success,
+          cancelUrl: pedido.returnUrls.cancelled,
+          expiredUrl: pedido.returnUrls.expired,
         },
         items: [
           {
             name: billing.checkoutItem.name,
             description:
-              pedido.ciclo === 'anual' ? billing.checkoutItem.yearly : billing.checkoutItem.monthly,
+              pedido.cycle === 'anual' ? billing.checkoutItem.yearly : billing.checkoutItem.monthly,
             imageBase64: IMAGEM_DO_ITEM_BASE64,
             quantity: 1,
-            value: pedido.valorEmCentavos / 100,
+            value: pedido.amountCents / 100,
           },
         ],
         subscription: {
-          cycle: pedido.ciclo === 'anual' ? 'YEARLY' : 'MONTHLY',
-          nextDueDate: pedido.primeiraCobranca,
+          cycle: pedido.cycle === 'anual' ? 'YEARLY' : 'MONTHLY',
+          nextDueDate: pedido.firstChargeDate,
         },
       });
-      if (corpo === null) throw new GatewayIndisponivel('HTTP 404');
+      if (corpo === null) throw new GatewayUnavailable('HTTP 404');
       return ler(checkoutCriado, corpo);
     },
 
-    async buscarAssinatura(id): Promise<AssinaturaNoGateway | null> {
+    async findSubscription(id): Promise<GatewaySubscription | null> {
       if (!ID.test(id)) return null;
       const corpo = await chamar('GET', `/subscriptions/${id}`);
       if (corpo === null) return null;
       const a = ler(assinatura, corpo);
       return {
         id: a.id,
-        clienteId: a.customer,
+        customerId: a.customer,
         checkoutId: a.checkoutSession,
-        ciclo: CICLOS[a.cycle] ?? null,
-        valorEmCentavos: centavos(a.value),
-        forma: FORMAS[a.billingType ?? ''] ?? null,
-        criadaEm: a.dateCreated ?? null,
-        proximaCobranca: a.nextDueDate ?? null,
-        ativa: a.status === 'ACTIVE' && a.deleted !== true,
+        cycle: CICLOS[a.cycle] ?? null,
+        amountCents: centavos(a.value),
+        method: FORMAS[a.billingType ?? ''] ?? null,
+        createdOn: a.dateCreated ?? null,
+        nextChargeDate: a.nextDueDate ?? null,
+        active: a.status === 'ACTIVE' && a.deleted !== true,
       };
     },
 
-    buscarCobranca,
+    findCharge: buscarCobranca,
 
-    async pixDaCobranca(id) {
+    async chargePix(id) {
       const c = await buscarCobranca(id);
-      if (!c || c.removida || c.forma !== 'pix' || c.situacao === 'paga' || c.situacao === 'estornada') {
+      if (!c || c.removed || c.method !== 'pix' || c.status === 'paga' || c.status === 'estornada') {
         return null;
       }
       const corpo = await chamar('GET', `/payments/${id}/pixQrCode`);
@@ -207,14 +207,14 @@ export function criarGatewayAsaas(chave: string, buscar: Buscar = fetch): Gatewa
       const p = ler(pix, corpo);
       const expira = p.expirationDate ? new Date(`${p.expirationDate.replace(' ', 'T')}-03:00`) : null;
       return {
-        copiaECola: p.payload,
-        imagemPngBase64: p.encodedImage,
-        expiraEm: expira && !Number.isNaN(expira.getTime()) ? expira : null,
+        copyPaste: p.payload,
+        qrCodePngBase64: p.encodedImage,
+        expiresAt: expira && !Number.isNaN(expira.getTime()) ? expira : null,
       };
     },
 
-    async cancelarAssinatura(id) {
-      if (!ID.test(id)) throw new GatewayIndisponivel('assinatura inválida');
+    async cancelSubscription(id) {
+      if (!ID.test(id)) throw new GatewayUnavailable('assinatura inválida');
       // 404: já não existe no Asaas, então não há o que cobrar.
       await chamar('DELETE', `/subscriptions/${id}`);
     },

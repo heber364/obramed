@@ -1,208 +1,209 @@
-import type { ArmazenamentoDeArquivos } from '../storage';
-import type { Arquivo, Obra, TipoDeImagem } from '../entities';
-import type { RepositoriosDaEmpresa, TentativasLoginRepositorio } from '../repositories';
-import { limiteDeFotosPorObra, planoVigente } from './plans';
+import type { FileStorage } from '../storage';
+import type { Photo, Project, ImageType } from '../entities';
+import type { CompanyRepositories, LoginAttemptsRepository } from '../repositories';
+import { photoLimitPerProject, currentPlan } from './plans';
 
-/** Foto já reduzida no celular. A Vercel recusa corpo acima de 4,5 MB. */
-export const TAMANHO_MAXIMO = 4 * 1024 * 1024;
-/** Lado maior da miniatura: a tela pede 400 px; aceita até 512 px. */
-export const LADO_MAXIMO_DA_MINIATURA = 512;
-/** Espaço por empresa (foto e miniatura), confirmado pelo Héber. */
-export const COTA_POR_EMPRESA = 500 * 1024 * 1024;
-/** Fotos por pessoa a cada janela. */
-export const ENVIOS_POR_JANELA = 60;
-export const JANELA_DE_ENVIOS_MS = 10 * 60 * 1000;
+/** Photo already reduced on the phone. Vercel refuses a body above 4.5 MB. */
+export const MAX_SIZE = 4 * 1024 * 1024;
+/** Longest side of the thumbnail: the screen asks for 400 px; it accepts up to 512 px. */
+export const MAX_THUMBNAIL_SIDE = 512;
+/** Space per company (photo and thumbnail), confirmed by Héber. */
+export const QUOTA_PER_COMPANY = 500 * 1024 * 1024;
+/** Photos per person in each window. */
+export const UPLOADS_PER_WINDOW = 60;
+export const UPLOAD_WINDOW_MS = 10 * 60 * 1000;
 
-/** Imagem já conferida e limpa (src/lib/images.ts). */
+/** Image already checked and cleaned (src/lib/images.ts). */
 export interface ImagemConferida {
-  type: TipoDeImagem;
+  type: ImageType;
   bytes: Uint8Array;
   width: number;
   height: number;
 }
 
-/** O diário não vai antes disto (o mesmo piso do banco e do link do dono). */
-export const PRIMEIRO_DIA_DO_DIARIO = '2000-01-01';
+/** The diary does not go before this (the same floor as the database and the owner link). */
+export const FIRST_DIARY_DAY = '2000-01-01';
 
-export interface EnvioDeFoto {
-  obraId: string;
-  /** AAAA-MM-DD: o dia do diário aberto na tela. Já validado como data. */
-  dataDoDiario: string;
-  /** Hoje em São Paulo, AAAA-MM-DD. Foto não vai para dia futuro. */
-  hoje: string;
-  foto: ImagemConferida;
-  miniatura: ImagemConferida;
+export interface PhotoUpload {
+  projectId: string;
+  /** YYYY-MM-DD: the diary day open on the screen. Already validated as a date. */
+  diaryDate: string;
+  /** Today in São Paulo, YYYY-MM-DD. A photo does not go to a future day. */
+  today: string;
+  photo: ImagemConferida;
+  thumbnail: ImagemConferida;
 }
 
-export type ResultadoDoEnvio =
-  | { situacao: 'enviada'; arquivo: Arquivo }
-  | { situacao: 'sem_obra' }
-  | { situacao: 'dia_invalido' }
-  | { situacao: 'miniatura_invalida' }
-  | { situacao: 'grande_demais' }
-  | { situacao: 'cota_cheia' }
-  /** Grátis com a obra no limite de fotos (#75). As que já estão ficam. */
-  | { situacao: 'limite_do_plano'; limite: number };
+export type UploadResult =
+  | { status: 'enviada'; photoRecord: Photo }
+  | { status: 'sem_obra' }
+  | { status: 'dia_invalido' }
+  | { status: 'miniatura_invalida' }
+  | { status: 'grande_demais' }
+  | { status: 'cota_cheia' }
+  /** Free with the project at the photo limit (#75). The ones already there stay. */
+  | { status: 'limite_do_plano'; limit: number };
 
-const obraAtiva = (obra: Obra | undefined): obra is Obra => obra !== undefined && obra.arquivadaEm === null;
+const activeProject = (project: Project | undefined): project is Project =>
+  project !== undefined && project.archivedAt === null;
 
-/** O dia vale para ligar foto: entre o piso do diário e hoje. */
-export function diaValidoParaFoto(data: string, hoje: string): boolean {
-  return data >= PRIMEIRO_DIA_DO_DIARIO && data <= hoje;
+/** The day is valid for attaching a photo: between the diary floor and today. */
+export function isValidPhotoDay(date: string, today: string): boolean {
+  return date >= FIRST_DIARY_DAY && date <= today;
 }
 
 /**
- * Grava uma foto na obra ativa. A ordem importa: confere a obra e a cota no
- * banco antes de gravar no armazenamento, para nada ir para o Blob à toa. Se
- * a gravação no banco falhar depois do Blob, o objeto fica órfão: só a chave
- * vai para o log, e a transação desfaz o resto.
+ * Saves a photo on the active project. Order matters: it checks the project and
+ * the quota in the database before writing to storage, so nothing goes to Blob
+ * for nothing. If the database write fails after the Blob, the object is left
+ * orphaned: only the key goes to the log, and the transaction undoes the rest.
  */
-export async function enviarFoto(
-  repos: RepositoriosDaEmpresa,
-  armazenamento: ArmazenamentoDeArquivos,
-  envio: EnvioDeFoto,
-  novaChave: () => string,
-  aviso: (mensagem: string) => void = () => {},
-  agora: Date = new Date(),
-): Promise<ResultadoDoEnvio> {
-  const { foto, miniatura } = envio;
+export async function uploadPhoto(
+  repos: CompanyRepositories,
+  storage: FileStorage,
+  upload: PhotoUpload,
+  newKey: () => string,
+  notice: (message: string) => void = () => {},
+  now: Date = new Date(),
+): Promise<UploadResult> {
+  const { photo: photo, thumbnail: thumbnail } = upload;
   if (
-    miniatura.width > LADO_MAXIMO_DA_MINIATURA ||
-    miniatura.height > LADO_MAXIMO_DA_MINIATURA ||
-    miniatura.width > foto.width ||
-    miniatura.height > foto.height
+    thumbnail.width > MAX_THUMBNAIL_SIDE ||
+    thumbnail.height > MAX_THUMBNAIL_SIDE ||
+    thumbnail.width > photo.width ||
+    thumbnail.height > photo.height
   )
-    return { situacao: 'miniatura_invalida' };
-  if (foto.bytes.length > TAMANHO_MAXIMO || miniatura.bytes.length > TAMANHO_MAXIMO)
-    return { situacao: 'grande_demais' };
-  if (!diaValidoParaFoto(envio.dataDoDiario, envio.hoje)) return { situacao: 'dia_invalido' };
+    return { status: 'miniatura_invalida' };
+  if (photo.bytes.length > MAX_SIZE || thumbnail.bytes.length > MAX_SIZE) return { status: 'grande_demais' };
+  if (!isValidPhotoDay(upload.diaryDate, upload.today)) return { status: 'dia_invalido' };
 
-  if (!obraAtiva(await repos.obras.buscar(envio.obraId))) return { situacao: 'sem_obra' };
-  const limite = limiteDeFotosPorObra(planoVigente(await repos.assinatura.daEmpresa(), agora));
-  if (limite !== null && (await repos.arquivos.listar(envio.obraId)).length >= limite)
-    return { situacao: 'limite_do_plano', limite };
-  const usado = await repos.arquivos.espacoUsado();
-  if (usado + foto.bytes.length + miniatura.bytes.length > COTA_POR_EMPRESA)
-    return { situacao: 'cota_cheia' };
+  if (!activeProject(await repos.projects.find(upload.projectId))) return { status: 'sem_obra' };
+  const limit = photoLimitPerProject(currentPlan(await repos.subscription.forCompany(), now));
+  if (limit !== null && (await repos.photos.list(upload.projectId)).length >= limit)
+    return { status: 'limite_do_plano', limit: limit };
+  const used = await repos.photos.usedSpace();
+  if (used + photo.bytes.length + thumbnail.bytes.length > QUOTA_PER_COMPANY) return { status: 'cota_cheia' };
 
-  const chave = novaChave();
-  const chaveMiniatura = `${chave}-m`;
-  await armazenamento.gravar(chave, foto.bytes, foto.type);
+  const key = newKey();
+  const thumbnailKey = `${key}-m`;
+  await storage.write(key, photo.bytes, photo.type);
   try {
-    await armazenamento.gravar(chaveMiniatura, miniatura.bytes, miniatura.type);
-    const arquivo = await repos.arquivos.criar({
-      obraId: envio.obraId,
-      chave,
-      chaveMiniatura,
-      tipo: foto.type,
-      tipoMiniatura: miniatura.type,
-      tamanho: foto.bytes.length,
-      tamanhoMiniatura: miniatura.bytes.length,
-      largura: foto.width,
-      altura: foto.height,
-      dataDoDiario: envio.dataDoDiario,
+    await storage.write(thumbnailKey, thumbnail.bytes, thumbnail.type);
+    const photoRecord = await repos.photos.create({
+      projectId: upload.projectId,
+      key: key,
+      thumbnailKey: thumbnailKey,
+      type: photo.type,
+      thumbnailType: thumbnail.type,
+      size: photo.bytes.length,
+      thumbnailSize: thumbnail.bytes.length,
+      width: photo.width,
+      height: photo.height,
+      diaryDate: upload.diaryDate,
     });
-    if (!arquivo) throw new Error('obra sumiu durante o envio');
-    return { situacao: 'enviada', arquivo };
-  } catch (erro) {
-    // Tenta não deixar órfão; se nem isso der, só a chave vai para o log.
-    for (const c of [chave, chaveMiniatura]) {
-      await armazenamento.apagar(c).catch(() => aviso(`foto órfã no armazenamento: ${c}`));
+    if (!photoRecord) throw new Error('obra sumiu durante o envio');
+    return { status: 'enviada', photoRecord: photoRecord };
+  } catch (error) {
+    // Tries not to leave it orphaned; if even that fails, only the key goes to the log.
+    for (const c of [key, thumbnailKey]) {
+      await storage.delete(c).catch(() => notice(`foto órfã no armazenamento: ${c}`));
     }
-    throw erro;
+    throw error;
   }
 }
 
 /**
- * Exclui a foto: marca no banco (fica quem excluiu e quando) e apaga os
- * objetos. Se apagar no armazenamento falhar, a foto já não aparece em lugar
- * nenhum; só a chave vai para o log.
+ * Deletes the photo: marks it in the database (who deleted and when are kept) and
+ * removes the objects. If deleting in storage fails, the photo no longer shows
+ * anywhere; only the key goes to the log.
  */
-export async function excluirFoto(
-  repos: RepositoriosDaEmpresa,
-  armazenamento: ArmazenamentoDeArquivos,
+export async function deletePhoto(
+  repos: CompanyRepositories,
+  storage: FileStorage,
   id: string,
-  aviso: (mensagem: string) => void = () => {},
+  notice: (message: string) => void = () => {},
 ): Promise<boolean> {
-  const arquivo = await repos.arquivos.buscar(id);
-  if (!arquivo || !obraAtiva(await repos.obras.buscar(arquivo.obraId))) return false;
-  if (!(await repos.arquivos.excluir(id))) return false;
-  for (const c of [arquivo.chave, arquivo.chaveMiniatura]) {
-    await armazenamento.apagar(c).catch(() => aviso(`foto excluída ficou no armazenamento: ${c}`));
+  const photoRecord = await repos.photos.find(id);
+  if (!photoRecord || !activeProject(await repos.projects.find(photoRecord.projectId))) return false;
+  if (!(await repos.photos.delete(id))) return false;
+  for (const c of [photoRecord.key, photoRecord.thumbnailKey]) {
+    await storage.delete(c).catch(() => notice(`foto excluída ficou no armazenamento: ${c}`));
   }
   return true;
 }
 
-export type ResultadoDaMudancaDeDia = 'movida' | 'sem_foto' | 'dia_invalido';
+export type MoveDayResult = 'movida' | 'sem_foto' | 'dia_invalido';
 
 /**
- * Liga a foto a outro dia do diário (#72). sem_foto: a foto não existe, é de
- * outra empresa, de outra obra ou de obra arquivada (a mesma resposta).
+ * Attaches the photo to another diary day (#72). sem_foto: the photo does not
+ * exist, belongs to another company, to another project or to an archived project
+ * (the same answer).
  */
-export async function moverFotoParaODia(
-  repos: RepositoriosDaEmpresa,
-  obraId: string,
-  fotoId: string,
-  data: string,
-  hoje: string,
-): Promise<ResultadoDaMudancaDeDia> {
-  if (!diaValidoParaFoto(data, hoje)) return 'dia_invalido';
-  const arquivo = await repos.arquivos.buscar(fotoId);
-  if (arquivo?.obraId !== obraId || !obraAtiva(await repos.obras.buscar(obraId))) return 'sem_foto';
-  return (await repos.arquivos.moverParaODia(fotoId, data)) ? 'movida' : 'sem_foto';
+export async function movePhotoToDay(
+  repos: CompanyRepositories,
+  projectId: string,
+  photoId: string,
+  date: string,
+  today: string,
+): Promise<MoveDayResult> {
+  if (!isValidPhotoDay(date, today)) return 'dia_invalido';
+  const photoRecord = await repos.photos.find(photoId);
+  if (photoRecord?.projectId !== projectId || !activeProject(await repos.projects.find(projectId)))
+    return 'sem_foto';
+  return (await repos.photos.moveToDay(photoId, date)) ? 'movida' : 'sem_foto';
 }
 
 /**
- * Foto da obra para a rota de leitura. Foto excluída, de outra empresa ou de
- * obra arquivada volta como undefined. Obra arquivada também esconde as fotos,
- * como esconde lançamentos e diário.
+ * Project photo for the read route. A deleted photo, from another company or from
+ * an archived project comes back as undefined. An archived project also hides the
+ * photos, as it hides entries and diary.
  */
-export async function fotoParaLer(
-  repos: RepositoriosDaEmpresa,
+export async function photoToRead(
+  repos: CompanyRepositories,
   id: string,
-): Promise<Pick<Arquivo, 'chave' | 'chaveMiniatura' | 'tipo' | 'tipoMiniatura'> | undefined> {
-  const arquivo = await repos.arquivos.buscar(id);
-  if (!arquivo || !obraAtiva(await repos.obras.buscar(arquivo.obraId))) return undefined;
-  return arquivo;
+): Promise<Pick<Photo, 'key' | 'thumbnailKey' | 'type' | 'thumbnailType'> | undefined> {
+  const photoRecord = await repos.photos.find(id);
+  if (!photoRecord || !activeProject(await repos.projects.find(photoRecord.projectId))) return undefined;
+  return photoRecord;
 }
 
-// Limite de envios por pessoa, no mesmo mecanismo do limite de login: guardado
-// no banco para valer com várias instâncias do app.
-const chaveDoLimite = (usuarioId: string) => `envio-foto:${usuarioId}`;
+// Upload limit per person, using the same mechanism as the login limit: kept in
+// the database to hold with several app instances.
+const limitKey = (userId: string) => `envio-foto:${userId}`;
 
-export async function podeEnviarFoto(
-  repo: TentativasLoginRepositorio,
-  usuarioId: string,
-  agora: Date = new Date(),
+export async function canUploadPhoto(
+  repo: LoginAttemptsRepository,
+  userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
-  const chave = chaveDoLimite(usuarioId);
-  const contagem = await repo.contarDesde([chave], new Date(agora.getTime() - JANELA_DE_ENVIOS_MS));
-  return (contagem[chave] ?? 0) < ENVIOS_POR_JANELA;
+  const key = limitKey(userId);
+  const count = await repo.countSince([key], new Date(now.getTime() - UPLOAD_WINDOW_MS));
+  return (count[key] ?? 0) < UPLOADS_PER_WINDOW;
 }
 
-export async function contarEnvioDeFoto(repo: TentativasLoginRepositorio, usuarioId: string): Promise<void> {
-  await repo.registrar([chaveDoLimite(usuarioId)]);
+export async function countPhotoUpload(repo: LoginAttemptsRepository, userId: string): Promise<void> {
+  await repo.record([limitKey(userId)]);
 }
 
-/** Fotos que o formulário do dia aceita (#72). A galeria não tem esse limite. */
-export const FOTOS_POR_DIA = 10;
+/** Photos the day form accepts (#72). The gallery does not have this limit. */
+export const PHOTOS_PER_DAY = 10;
 
 /**
- * Ao salvar o dia (#72): as fotos mostradas no formulário vão para o dia
- * salvo, também quando a pessoa trocou a data. Foto apagada no meio do
- * caminho, de outra obra ou de outra empresa é pulada. Devolve quantas mudaram
- * de dia ou já estavam nele.
+ * On saving the day (#72): the photos shown on the form go to the saved day,
+ * also when the person changed the date. A photo deleted midway, from another
+ * project or from another company is skipped. Returns how many changed day or
+ * were already on it.
  */
-export async function ligarFotosAoDia(
-  repos: RepositoriosDaEmpresa,
-  obraId: string,
-  fotoIds: readonly string[],
-  data: string,
-  hoje: string,
+export async function attachPhotosToDay(
+  repos: CompanyRepositories,
+  projectId: string,
+  photoIds: readonly string[],
+  date: string,
+  today: string,
 ): Promise<number> {
-  let ligadas = 0;
-  for (const id of new Set(fotoIds)) {
-    if ((await moverFotoParaODia(repos, obraId, id, data, hoje)) === 'movida') ligadas++;
+  let attached = 0;
+  for (const id of new Set(photoIds)) {
+    if ((await movePhotoToDay(repos, projectId, id, date, today)) === 'movida') attached++;
   }
-  return ligadas;
+  return attached;
 }

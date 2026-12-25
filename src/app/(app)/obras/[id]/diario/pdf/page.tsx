@@ -4,8 +4,8 @@ import { requireSession } from '@/auth/require-session';
 import { IconeRelatorio, IconeVoltar } from '@/app/icons';
 import { BotaoDoPro } from '@/app/plans/pro-button';
 import { planoDaTela } from '@/app/plans/load';
-import { FOTOS_POR_DIA_NO_PDF } from '@/domain/rules/diary-pdf';
-import { contarOpcoesDoPdf } from '@/domain/rules/pdf-options';
+import { PHOTOS_PER_DAY_IN_PDF } from '@/domain/rules/diary-pdf';
+import { countPdfOptions } from '@/domain/rules/pdf-options';
 import { dados } from '@/infra/data';
 import { dailyLog } from '@/i18n/pt-BR/daily-log';
 import { isValidDate, todayInSaoPaulo } from '@/lib/dates';
@@ -30,11 +30,11 @@ export default async function TelaDoPdfDoDiario({
   const { dia: diaPedido } = await searchParams;
   const dia = diaPedido && isValidDate(diaPedido) ? diaPedido : todayInSaoPaulo();
   const sessao = await requireSession();
-  const achado = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(id);
-    if (!obra || obra.arquivadaEm) return undefined;
+  const achado = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(id);
+    if (!obra || obra.archivedAt) return undefined;
     const plano = await planoDaTela(repos, obra.id);
-    const contagem = plano.plano === 'pro' ? await contarOpcoesDoPdf(repos, obra.id, dia) : undefined;
+    const contagem = plano.plano === 'pro' ? await countPdfOptions(repos, obra.id, dia) : undefined;
     return { obra, plano, contagem };
   });
   if (!achado) notFound();
@@ -42,14 +42,14 @@ export default async function TelaDoPdfDoDiario({
 
   // Volta para o dia de onde veio, se ele está registrado; senão, para o diário.
   const voltar =
-    contagem && contagem.dia.dias > 0 ? `/obras/${obra.id}/diario/${dia}` : `/obras/${obra.id}/diario`;
+    contagem && contagem.dia.days > 0 ? `/obras/${obra.id}/diario/${dia}` : `/obras/${obra.id}/diario`;
 
   const opcoes: OpcaoPronta[] | undefined =
     contagem &&
     (['dia', 'semana', 'mes'] as const).map((escolha) => ({
       escolha,
-      detalhe: detalheDaOpcao(escolha, contagem[escolha].periodo, contagem[escolha].dias),
-      fotos: contagem[escolha].fotos,
+      detalhe: detalheDaOpcao(escolha, contagem[escolha].period, contagem[escolha].days),
+      fotos: contagem[escolha].photos,
     }));
 
   return (
@@ -60,12 +60,12 @@ export default async function TelaDoPdfDoDiario({
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <p className="cabecalho-tela__sub">{obra.name}</p>
         </div>
       </header>
 
       {opcoes ? (
-        <FormularioDoPdf obraId={obra.id} dia={dia} opcoes={opcoes} fotosPorDia={FOTOS_POR_DIA_NO_PDF} />
+        <FormularioDoPdf obraId={obra.id} dia={dia} opcoes={opcoes} fotosPorDia={PHOTOS_PER_DAY_IN_PDF} />
       ) : (
         <div className="pilha">
           <div className="vazio">

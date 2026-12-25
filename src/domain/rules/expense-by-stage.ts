@@ -1,116 +1,116 @@
-import type { Etapa, FiltroDeLancamentos, TotalPorEtapa } from '../entities';
+import type { Stage, EntryFilter, TotalByStage } from '../entities';
 import { labels } from '@/i18n/pt-BR/labels';
-import type { RepositoriosDaEmpresa } from '../repositories';
-import { planoVigente, temDespesaPorEtapa, type Plano } from './plans';
+import type { CompanyRepositories } from '../repositories';
+import { currentPlan, hasExpenseByStage, type Plan } from './plans';
 
-// Despesa ligada a uma etapa da obra (issue 105). Recurso só do Pro, conferido no
-// servidor: o Grátis não grava nem muda etapa e não recebe a soma por etapa.
-// Os vínculos já gravados ficam no banco quando a conta volta ao Grátis, e
-// aparecem de novo se ela assinar outra vez.
+// Expense tied to a project stage (issue 105). Pro-only feature, checked on the
+// server: Free does not save or change a stage and does not receive the sum by
+// stage. The links already saved stay in the database when the account goes back
+// to Free, and show up again if it subscribes once more.
 
-/** O nome da linha das despesas sem etapa, no relatório e na escolha. */
-export const SEM_ETAPA = labels.noStage;
+/** The name of the row for expenses without a stage, in the report and in the choice. */
+export const NO_STAGE = labels.noStage;
 
 /**
- * Ordem dos totais por etapa: ativas na ordem do Avanço, depois as arquivadas
- * (pela ordem que tinham e pelo nome) e "Sem etapa" sempre no fim.
+ * Order of the totals by stage: active ones in the Progress order, then the archived
+ * ones (by the order they had and by name) and "Sem etapa" always at the end.
  */
-export function ordemDosTotaisPorEtapa(a: TotalPorEtapa, b: TotalPorEtapa): number {
-  if ((a.etapaId === null) !== (b.etapaId === null)) return a.etapaId === null ? 1 : -1;
-  if (a.arquivada !== b.arquivada) return a.arquivada ? 1 : -1;
+export function orderOfTotalsByStage(a: TotalByStage, b: TotalByStage): number {
+  if ((a.stageId === null) !== (b.stageId === null)) return a.stageId === null ? 1 : -1;
+  if (a.archived !== b.archived) return a.archived ? 1 : -1;
   return (
-    (a.ordem ?? 0) - (b.ordem ?? 0) ||
-    (a.nome ?? '').localeCompare(b.nome ?? '', 'pt-BR') ||
-    (a.etapaId ?? '').localeCompare(b.etapaId ?? '')
+    (a.position ?? 0) - (b.position ?? 0) ||
+    (a.name ?? '').localeCompare(b.name ?? '', 'pt-BR') ||
+    (a.stageId ?? '').localeCompare(b.stageId ?? '')
   );
 }
 
-export interface LinhaPorEtapa {
-  /** null é a linha "Sem etapa". */
-  etapaId: string | null;
-  /** Nome atual da etapa, ou "Sem etapa". A tela acrescenta "(arquivada)". */
-  nome: string;
-  arquivada: boolean;
-  quantidade: number;
-  totalCentavos: number;
-  /** Parte do total das despesas, em décimos de ponto percentual: 382 = 38,2%. */
-  decimosDePercentual: number;
+export interface StageRow {
+  /** null is the "Sem etapa" row. */
+  stageId: string | null;
+  /** Current stage name, or "Sem etapa". The screen adds "(arquivada)". */
+  name: string;
+  archived: boolean;
+  count: number;
+  totalCents: number;
+  /** Share of the expense total, in tenths of a percentage point: 382 = 38.2%. */
+  tenthsOfPercent: number;
 }
 
-function decimos(parte: number, total: number): number {
-  return total > 0 ? Math.round((parte * 1000) / total) : 0;
+function tenths(part: number, total: number): number {
+  return total > 0 ? Math.round((part * 1000) / total) : 0;
 }
 
 /**
- * As linhas do total por etapa (design da issue 105): todas as etapas ativas, na
- * ordem do Avanço, inclusive as com zero; as arquivadas só se tiveram despesa
- * no período; e "Sem etapa" sempre no fim. Nenhum dinheiro some: a soma das
- * linhas é o total das despesas.
+ * The rows of the total by stage (design of issue 105): all active stages, in the
+ * Progress order, including the ones with zero; archived ones only if they had
+ * expenses in the period; and "Sem etapa" always at the end. No money disappears:
+ * the sum of the rows is the expense total.
  */
-export function linhasPorEtapa(
-  totais: readonly TotalPorEtapa[],
-  etapasAtivas: readonly Pick<Etapa, 'id' | 'nome'>[],
-): LinhaPorEtapa[] {
-  const porId = new Map(totais.map((t) => [t.etapaId, t]));
-  const total = totais.reduce((soma, t) => soma + t.totalCentavos, 0);
-  const linha = (
-    etapaId: string | null,
-    nome: string,
-    arquivada: boolean,
-    t: TotalPorEtapa | undefined,
-  ): LinhaPorEtapa => ({
-    etapaId,
-    nome,
-    arquivada,
-    quantidade: t?.quantidade ?? 0,
-    totalCentavos: t?.totalCentavos ?? 0,
-    decimosDePercentual: decimos(t?.totalCentavos ?? 0, total),
+export function rowsByStage(
+  totals: readonly TotalByStage[],
+  activeStages: readonly Pick<Stage, 'id' | 'name'>[],
+): StageRow[] {
+  const byId = new Map(totals.map((t) => [t.stageId, t]));
+  const total = totals.reduce((sum, t) => sum + t.totalCents, 0);
+  const row = (
+    stageId: string | null,
+    name: string,
+    archived: boolean,
+    t: TotalByStage | undefined,
+  ): StageRow => ({
+    stageId: stageId,
+    name: name,
+    archived: archived,
+    count: t?.count ?? 0,
+    totalCents: t?.totalCents ?? 0,
+    tenthsOfPercent: tenths(t?.totalCents ?? 0, total),
   });
 
-  const ativas = etapasAtivas.map((e) => linha(e.id, e.nome, false, porId.get(e.id)));
-  const ids = new Set(etapasAtivas.map((e) => e.id));
-  // Etapas com despesa que não estão na lista de ativas: as arquivadas (e uma
-  // que tenha sido arquivada entre as duas leituras). Já vêm na ordem certa.
-  const outras = totais
-    .filter((t) => t.etapaId !== null && !ids.has(t.etapaId))
-    .map((t) => linha(t.etapaId, t.nome ?? SEM_ETAPA, true, t));
-  return [...ativas, ...outras, linha(null, SEM_ETAPA, false, porId.get(null))];
+  const active = activeStages.map((e) => row(e.id, e.name, false, byId.get(e.id)));
+  const ids = new Set(activeStages.map((e) => e.id));
+  // Stages with expenses that are not in the active list: the archived ones (and one
+  // archived between the two reads). They already come in the right order.
+  const others = totals
+    .filter((t) => t.stageId !== null && !ids.has(t.stageId))
+    .map((t) => row(t.stageId, t.name ?? NO_STAGE, true, t));
+  return [...active, ...others, row(null, NO_STAGE, false, byId.get(null))];
 }
 
 /**
- * O total das despesas por etapa no período, dentro de `naEmpresa`. null no
- * Grátis: a soma por etapa é do Pro, e a regra vale aqui, não só na tela.
+ * The total expenses by stage in the period, inside `forCompany`. null on Free:
+ * the sum by stage is Pro, and the rule holds here, not only on the screen.
  */
-export async function despesasPorEtapa(
-  repos: RepositoriosDaEmpresa,
-  filtro: Omit<FiltroDeLancamentos, 'tipo' | 'categoria'>,
-  agora: Date,
-): Promise<LinhaPorEtapa[] | null> {
-  if (!temDespesaPorEtapa(planoVigente(await repos.assinatura.daEmpresa(), agora))) return null;
-  const totais = await repos.lancamentos.totaisPorEtapa(filtro);
-  const ativas = await repos.etapas.listar(filtro.obraId);
-  return linhasPorEtapa(totais, ativas);
+export async function expensesByStage(
+  repos: CompanyRepositories,
+  filter: Omit<EntryFilter, 'type' | 'category'>,
+  now: Date,
+): Promise<StageRow[] | null> {
+  if (!hasExpenseByStage(currentPlan(await repos.subscription.forCompany(), now))) return null;
+  const totals = await repos.entries.totalsByStage(filter);
+  const active = await repos.stages.list(filter.projectId);
+  return rowsByStage(totals, active);
 }
 
-export interface EscolhaDaEtapa {
-  plano: Plano;
-  /** Etapas ativas da obra, na ordem do Avanço. A arquivada não aparece. */
-  etapas: Etapa[];
+export interface StageChoice {
+  plan: Plan;
+  /** Active stages of the project, in the Progress order. An archived one does not show. */
+  stages: Stage[];
   /**
-   * A etapa que o campo mostra ao lançar: a da última despesa desta obra, se
-   * ainda está ativa (null é "Sem etapa"). No Grátis, sempre null.
+   * The stage the field shows when posting: the one from the last expense of this
+   * project, if still active (null is "Sem etapa"). On Free, always null.
    */
-  inicial: string | null;
+  initial: string | null;
 }
 
-/** O que o campo Etapa do formulário da despesa precisa, dentro de `naEmpresa`. */
-export async function escolhaDaEtapa(
-  repos: RepositoriosDaEmpresa,
-  obraId: string,
-  agora: Date,
-): Promise<EscolhaDaEtapa> {
-  const plano = planoVigente(await repos.assinatura.daEmpresa(), agora);
-  const etapas = await repos.etapas.listar(obraId);
-  const inicial = temDespesaPorEtapa(plano) ? await repos.lancamentos.etapaDaUltimaDespesa(obraId) : null;
-  return { plano, etapas, inicial };
+/** What the Stage field of the expense form needs, inside `forCompany`. */
+export async function stageChoice(
+  repos: CompanyRepositories,
+  projectId: string,
+  now: Date,
+): Promise<StageChoice> {
+  const plan = currentPlan(await repos.subscription.forCompany(), now);
+  const stages = await repos.stages.list(projectId);
+  const initial = hasExpenseByStage(plan) ? await repos.entries.lastExpenseStage(projectId) : null;
+  return { plan: plan, stages: stages, initial: initial };
 }

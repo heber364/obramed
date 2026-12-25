@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { IconeEquipe, IconeErro } from '@/app/icons';
-import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
+import { weatherLabel, crewText } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { shortDayLabel } from '@/lib/dates';
 import { maisDias } from './actions';
@@ -73,29 +73,29 @@ export function LinhaDoTempo({
     <div className="pilha">
       <ol className="linha-tempo" aria-label={T.timeline.label}>
         {dias.map((dia) => {
-          const ehHoje = dia.data === hoje;
+          const ehHoje = dia.date === hoje;
           return (
-            <li key={dia.data} className="linha-tempo__item">
+            <li key={dia.date} className="linha-tempo__item">
               <span
                 className={`linha-tempo__marcador${ehHoje ? ' linha-tempo__marcador--hoje' : ''}`}
                 aria-hidden="true"
               />
-              <Link className="linha-tempo__dia" href={`/obras/${obraId}/diario/${dia.data}`}>
+              <Link className="linha-tempo__dia" href={`/obras/${obraId}/diario/${dia.date}`}>
                 <span className="linha-tempo__topo">
-                  <span className="linha-tempo__data">{shortDayLabel(dia.data)}</span>
+                  <span className="linha-tempo__data">{shortDayLabel(dia.date)}</span>
                   {ehHoje && <span className="etiqueta etiqueta--hoje">{T.timeline.today}</span>}
                 </span>
                 <span className="linha-tempo__fatos">
                   <span>
-                    <IconeDoClima clima={dia.clima} />
-                    {rotuloDoClima(dia.clima)}
+                    <IconeDoClima clima={dia.weather} />
+                    {weatherLabel(dia.weather)}
                   </span>
                   <span>
                     <IconeEquipe />
-                    {textoDaEquipe(dia.equipe)}
+                    {crewText(dia.crewSize)}
                   </span>
                 </span>
-                <span className="linha-tempo__texto">{dia.servicos}</span>
+                <span className="linha-tempo__texto">{dia.services}</span>
               </Link>
             </li>
           );

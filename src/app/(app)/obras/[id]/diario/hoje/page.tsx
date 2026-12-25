@@ -14,7 +14,7 @@ export default async function DiaDeHoje({ params }: { params: Promise<{ id: stri
   return (
     <FormularioDoDia
       obraId={obra.id}
-      obraNome={obra.nome}
+      obraNome={obra.name}
       hoje={hoje}
       equipe={equipe}
       fotos={fotos}

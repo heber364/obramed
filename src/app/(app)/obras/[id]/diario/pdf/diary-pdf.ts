@@ -1,8 +1,8 @@
 import PDFDocument from 'pdfkit';
 import { coresDoPdf as cor } from '@/app/theme';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import type { DiaNoPdf, DiarioEmPdf, FotoParaOPdf } from '@/domain/rules/diary-pdf';
-import { rotuloDoClima } from '@/domain/rules/diary';
+import type { PdfDay, PdfDiary, PdfPhoto } from '@/domain/rules/diary-pdf';
+import { weatherLabel } from '@/domain/rules/diary';
 import { shortDayLabel } from '@/lib/dates';
 import { paraWinAnsi, type PdfGerado } from '../../relatorio/financial-pdf';
 import { diasRegistrados } from './pdf-helpers';
@@ -39,12 +39,12 @@ const ESPACO_ENTRE_DIAS = 12;
 type Doc = PDFKit.PDFDocument;
 
 /** "Sol · 6 na obra", "Chuva · ninguém na obra". */
-export function resumoDoDia(dia: Pick<DiaNoPdf, 'clima' | 'equipe'>): string {
-  const gente = dia.equipe === 0 ? T.pdf.document.nobodyOnSite : T.pdf.document.onSite(dia.equipe);
-  return `${rotuloDoClima(dia.clima)} · ${gente}`;
+export function resumoDoDia(dia: Pick<PdfDay, 'weather' | 'crewSize'>): string {
+  const gente = dia.crewSize === 0 ? T.pdf.document.nobodyOnSite : T.pdf.document.onSite(dia.crewSize);
+  return `${weatherLabel(dia.weather)} · ${gente}`;
 }
 
-function cabecalho(doc: Doc, d: DiarioEmPdf): void {
+function cabecalho(doc: Doc, d: PdfDiary): void {
   const altura = 34;
   doc.rect(0, 0, LARGURA_A4, altura).fill(cor.tinta);
   doc.rect(0, altura, LARGURA_A4, 4.5).fill(cor.destaque);
@@ -57,35 +57,34 @@ function cabecalho(doc: Doc, d: DiarioEmPdf): void {
   doc.y = altura + 4.5 + 22;
   doc.fillColor(cor.texto).font(NEGRITO).fontSize(20).text(T.pdf.document.title, MARGEM);
   doc.moveDown(0.2);
-  doc.font(NEGRITO).fontSize(14).text(paraWinAnsi(d.obra), { width: LARGURA_UTIL });
+  doc.font(NEGRITO).fontSize(14).text(paraWinAnsi(d.project), { width: LARGURA_UTIL });
   doc.moveDown(0.2);
   doc.fillColor(cor.textoSuave).font(FONTE).fontSize(12);
-  doc.text(T.pdf.document.period(d.periodo.rotulo, diasRegistrados(d.dias.length)));
-  doc.text(T.pdf.document.generatedAt(d.geradoEm));
+  doc.text(T.pdf.document.period(d.period.label, diasRegistrados(d.days.length)));
+  doc.text(T.pdf.document.generatedAt(d.generatedAt));
   doc.moveDown(1);
 }
 
-function linhasDoCorpo(dia: DiaNoPdf): { rotulo?: string; texto: string }[] {
+function linhasDoCorpo(dia: PdfDay): { rotulo?: string; texto: string }[] {
   const linhas: { rotulo?: string; texto: string }[] = [];
-  if (dia.linhaDaEquipe)
-    linhas.push({ rotulo: `${T.pdf.document.crewLabel} `, texto: paraWinAnsi(dia.linhaDaEquipe) });
-  if (dia.servicos.trim()) linhas.push({ texto: paraWinAnsi(dia.servicos.trim()) });
-  if (linhas.length === 0 && dia.fotos.length === 0) linhas.push({ texto: T.pdf.document.noNotes });
+  if (dia.crewLine) linhas.push({ rotulo: `${T.pdf.document.crewLabel} `, texto: paraWinAnsi(dia.crewLine) });
+  if (dia.services.trim()) linhas.push({ texto: paraWinAnsi(dia.services.trim()) });
+  if (linhas.length === 0 && dia.photos.length === 0) linhas.push({ texto: T.pdf.document.noNotes });
   return linhas;
 }
 
-function alturaDoDia(doc: Doc, dia: DiaNoPdf): number {
+function alturaDoDia(doc: Doc, dia: PdfDay): number {
   const largura = LARGURA_UTIL - 2 * FOLGA;
   let altura = FAIXA_DO_DIA + FOLGA;
   for (const l of linhasDoCorpo(dia)) {
     doc.font(FONTE).fontSize(CORPO);
     altura += doc.heightOfString((l.rotulo ?? '') + l.texto, { width: largura }) + 4;
   }
-  if (dia.fotos.length > 0) altura += ALTURA_DA_FOTO + 4;
+  if (dia.photos.length > 0) altura += ALTURA_DA_FOTO + 4;
   return altura + FOLGA;
 }
 
-function blocoDoDia(doc: Doc, dia: DiaNoPdf, fotos: ReadonlyMap<string, FotoParaOPdf>): void {
+function blocoDoDia(doc: Doc, dia: PdfDay, fotos: ReadonlyMap<string, PdfPhoto>): void {
   const altura = alturaDoDia(doc, dia);
   if (doc.y + altura > LIMITE_DO_CONTEUDO) doc.addPage();
   const y = doc.y;
@@ -96,7 +95,7 @@ function blocoDoDia(doc: Doc, dia: DiaNoPdf, fotos: ReadonlyMap<string, FotoPara
     .fillColor(cor.textoSobreTinta)
     .font(NEGRITO)
     .fontSize(11)
-    .text(shortDayLabel(dia.data).toUpperCase(), MARGEM + FOLGA, y + 6, { lineBreak: false });
+    .text(shortDayLabel(dia.date).toUpperCase(), MARGEM + FOLGA, y + 6, { lineBreak: false });
   doc.fillColor(cor.destaque).text(resumoDoDia(dia).toUpperCase(), MARGEM + FOLGA, y + 6, {
     width: largura,
     align: 'right',
@@ -115,8 +114,8 @@ function blocoDoDia(doc: Doc, dia: DiaNoPdf, fotos: ReadonlyMap<string, FotoPara
     cursor = doc.y + 4;
   }
 
-  if (dia.fotos.length > 0) {
-    dia.fotos.forEach((f, i) => {
+  if (dia.photos.length > 0) {
+    dia.photos.forEach((f, i) => {
       const x = MARGEM + FOLGA + i * (LARGURA_DA_FOTO + ESPACO_ENTRE_FOTOS);
       const lida = fotos.get(f.id);
       let desenhou = false;
@@ -180,8 +179,8 @@ function rodapes(doc: Doc): void {
 
 /** Gera o PDF inteiro em memória. `comprimir: false` só nos testes, para ler o texto. */
 export function gerarPdfDoDiario(
-  d: DiarioEmPdf,
-  fotos: ReadonlyMap<string, FotoParaOPdf>,
+  d: PdfDiary,
+  fotos: ReadonlyMap<string, PdfPhoto>,
   opcoes: { comprimir?: boolean } = {},
 ): Promise<PdfGerado> {
   const doc = new PDFDocument({
@@ -190,7 +189,7 @@ export function gerarPdfDoDiario(
     bufferPages: true,
     compress: opcoes.comprimir ?? true,
     info: {
-      Title: paraWinAnsi(T.pdf.document.metadataTitle(d.obra, d.periodo.rotulo)),
+      Title: paraWinAnsi(T.pdf.document.metadataTitle(d.project, d.period.label)),
       Producer: 'OBRAMED',
       Creator: 'OBRAMED',
     },
@@ -203,10 +202,10 @@ export function gerarPdfDoDiario(
   });
 
   cabecalho(doc, d);
-  if (d.dias.length === 0) {
+  if (d.days.length === 0) {
     doc.fillColor(cor.textoSuave).font(FONTE).fontSize(12).text(T.pdf.document.noDays, MARGEM);
   }
-  for (const dia of d.dias) blocoDoDia(doc, dia, fotos);
+  for (const dia of d.days) blocoDoDia(doc, dia, fotos);
   const paginas = doc.bufferedPageRange().count;
   rodapes(doc);
   doc.end();

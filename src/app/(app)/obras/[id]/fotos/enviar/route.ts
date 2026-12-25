@@ -1,7 +1,7 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { requireSession } from '@/auth/require-session';
-import { contarEnvioDeFoto, enviarFoto, podeEnviarFoto } from '@/domain/rules/photos';
+import { countPhotoUpload, uploadPhoto, canUploadPhoto } from '@/domain/rules/photos';
 import { armazenamento } from '@/infra/storage';
 import { dados } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
@@ -38,8 +38,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const loja = armazenamento();
   if (!loja) return erro(MENSAGENS_DAS_FOTOS.desligado, 503);
 
-  const tentativas = dados().tentativasLogin;
-  if (!(await podeEnviarFoto(tentativas, sessao.usuarioId))) return erro(MENSAGENS_DAS_FOTOS.limite, 429);
+  const tentativas = dados().loginAttempts;
+  if (!(await canUploadPhoto(tentativas, sessao.userId))) return erro(MENSAGENS_DAS_FOTOS.limite, 429);
 
   let formulario: FormData;
   try {
@@ -55,7 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!campos.success) return erro(campos.error.issues[0]?.message ?? MENSAGENS_DAS_FOTOS.estrutura, 400);
 
   // Conta o envio antes de ler os bytes: quem manda lixo também gasta o limite.
-  await contarEnvioDeFoto(tentativas, sessao.usuarioId);
+  await countPhotoUpload(tentativas, sessao.userId);
   const foto = await conferirArquivo(campos.data.foto);
   if (!foto.ok) return erro(foto.erro, 400);
   const miniatura = await conferirArquivo(campos.data.miniatura);
@@ -64,18 +64,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const hoje = todayInSaoPaulo();
   const envio = {
-    obraId: id,
-    dataDoDiario: campos.data.dia ?? hoje,
-    hoje,
-    foto: foto.image,
-    miniatura: miniatura.image,
+    projectId: id,
+    diaryDate: campos.data.dia ?? hoje,
+    today: hoje,
+    photo: foto.image,
+    thumbnail: miniatura.image,
   };
-  const r = await dados().naEmpresa(sessao, (repos) =>
-    enviarFoto(repos, loja, envio, novaChave, (m) => console.warn(m)),
+  const r = await dados().forCompany(sessao, (repos) =>
+    uploadPhoto(repos, loja, envio, novaChave, (m) => console.warn(m)),
   );
-  switch (r.situacao) {
+  switch (r.status) {
     case 'enviada':
-      return resposta({ id: r.arquivo.id }, 201);
+      return resposta({ id: r.photoRecord.id }, 201);
     case 'sem_obra':
       return erro(MENSAGENS_DAS_FOTOS.semObra, 404);
     case 'dia_invalido':

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeApagar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
-import type { Categoria, TipoDeLancamento } from '@/domain/entities';
+import type { Category, EntryType } from '@/domain/entities';
 import { money as T } from '@/i18n/pt-BR/money';
 import { formatReais } from '@/lib/money';
 import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../financeiro/actions';
@@ -43,14 +43,14 @@ export interface Edicao {
   data: string;
   descricao: string | null;
   /** Tipo e categoria salvos: trocar a categoria também é mudança. */
-  tipo?: TipoDeLancamento;
-  categoria?: Categoria;
+  tipo?: EntryType;
+  categoria?: Category;
 }
 
 export interface PropsDoFormularioDeValor {
   obraId: string;
-  tipo: TipoDeLancamento;
-  categoria: Categoria;
+  tipo: EntryType;
+  categoria: Category;
   rotuloDaCategoria: string;
   hoje: string;
   edicao?: Edicao;

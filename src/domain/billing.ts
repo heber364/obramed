@@ -1,87 +1,87 @@
-import type { CicloDoPro, FormaDePagamento } from './entities';
+import type { ProBillingCycle, PaymentMethod } from './entities';
 
 /**
- * Porta do gateway de cobrança do Pro (#79). Hoje o Asaas sandbox; nos testes
- * e em desenvolvimento sem chave, um adaptador em memória. Trocar de gateway
- * é escrever outro adaptador desta porta.
+ * Port for the Pro billing gateway (#79). Today it is the Asaas sandbox; in tests
+ * and in development without a key, an in-memory adapter. Switching gateway
+ * means writing another adapter for this port.
  *
- * A porta nunca recebe nem devolve número de cartão: o cartão é digitado na
- * página do gateway, e daqui só volta o final (4 dígitos).
+ * The port never receives or returns a card number: the card is typed on the
+ * gateway page, and only the last 4 digits come back.
  */
-export interface GatewayDeCobranca {
-  /** Nome gravado na assinatura e nos eventos, como 'asaas'. */
-  readonly nome: string;
-  /** Página de pagamento do gateway para assinar o Pro. */
-  criarCheckout(pedido: PedidoDeCheckout): Promise<CheckoutCriado>;
-  /** null se não existe no gateway. */
-  buscarAssinatura(id: string): Promise<AssinaturaNoGateway | null>;
-  /** null se não existe no gateway. */
-  buscarCobranca(id: string): Promise<CobrancaNoGateway | null>;
-  /** O Pix de uma cobrança em aberto. null se ela não é Pix ou já foi paga. */
-  pixDaCobranca(id: string): Promise<PixDaCobranca | null>;
-  /** Encerra a assinatura no gateway: nada mais é cobrado. */
-  cancelarAssinatura(id: string): Promise<void>;
+export interface BillingGateway {
+  /** Name stored on the subscription and on events, such as 'asaas'. */
+  readonly name: string;
+  /** Gateway payment page to subscribe to Pro. */
+  createCheckout(request: CheckoutRequest): Promise<CreatedCheckout>;
+  /** null if it does not exist at the gateway. */
+  findSubscription(id: string): Promise<GatewaySubscription | null>;
+  /** null if it does not exist at the gateway. */
+  findCharge(id: string): Promise<GatewayCharge | null>;
+  /** The Pix of an open charge. null if it is not Pix or is already paid. */
+  chargePix(id: string): Promise<ChargePix | null>;
+  /** Ends the subscription at the gateway: nothing else is charged. */
+  cancelSubscription(id: string): Promise<void>;
 }
 
-export interface PedidoDeCheckout {
-  ciclo: CicloDoPro;
-  valorEmCentavos: number;
-  formas: FormaDePagamento[];
-  /** Dia da primeira cobrança (AAAA-MM-DD): hoje, ou o fim do teste. */
-  primeiraCobranca: string;
-  /** Para onde o gateway devolve a pessoa. */
-  voltas: { sucesso: string; cancelado: string; expirado: string };
+export interface CheckoutRequest {
+  cycle: ProBillingCycle;
+  amountCents: number;
+  methods: PaymentMethod[];
+  /** Day of the first charge (YYYY-MM-DD): today, or the end of the trial. */
+  firstChargeDate: string;
+  /** Where the gateway sends the person back to. */
+  returnUrls: { success: string; cancelled: string; expired: string };
 }
 
-export interface CheckoutCriado {
+export interface CreatedCheckout {
   id: string;
-  /** Endereço da página de pagamento, no domínio do gateway. */
+  /** Payment page address, on the gateway's domain. */
   link: string;
 }
 
-export interface AssinaturaNoGateway {
+export interface GatewaySubscription {
   id: string;
-  clienteId: string | null;
+  customerId: string | null;
   checkoutId: string | null;
-  ciclo: CicloDoPro | null;
-  valorEmCentavos: number;
-  forma: FormaDePagamento | null;
-  /** AAAA-MM-DD. */
-  criadaEm: string | null;
-  /** AAAA-MM-DD. */
-  proximaCobranca: string | null;
-  ativa: boolean;
+  cycle: ProBillingCycle | null;
+  amountCents: number;
+  method: PaymentMethod | null;
+  /** YYYY-MM-DD. */
+  createdOn: string | null;
+  /** YYYY-MM-DD. */
+  nextChargeDate: string | null;
+  active: boolean;
 }
 
-export type SituacaoDaCobrancaNoGateway = 'pendente' | 'paga' | 'atrasada' | 'estornada' | 'outra';
+export type GatewayChargeStatus = 'pendente' | 'paga' | 'atrasada' | 'estornada' | 'outra';
 
-export interface CobrancaNoGateway {
+export interface GatewayCharge {
   id: string;
-  assinaturaId: string | null;
+  subscriptionId: string | null;
   checkoutId: string | null;
-  clienteId: string | null;
-  valorEmCentavos: number;
-  forma: FormaDePagamento | null;
-  situacao: SituacaoDaCobrancaNoGateway;
-  /** AAAA-MM-DD. */
-  vencimento: string;
-  finalDoCartao: string | null;
-  /** Página do gateway para pagar esta cobrança (Pix ou cartão), no domínio dele. */
-  linkDaFatura: string | null;
-  removida: boolean;
+  customerId: string | null;
+  amountCents: number;
+  method: PaymentMethod | null;
+  status: GatewayChargeStatus;
+  /** YYYY-MM-DD. */
+  dueDate: string;
+  cardLast4: string | null;
+  /** Gateway page to pay this charge (Pix or card), on its own domain. */
+  invoiceUrl: string | null;
+  removed: boolean;
 }
 
-export interface PixDaCobranca {
-  copiaECola: string;
-  /** PNG em base64, sem o prefixo data:. */
-  imagemPngBase64: string;
-  expiraEm: Date | null;
+export interface ChargePix {
+  copyPaste: string;
+  /** PNG in base64, without the data: prefix. */
+  qrCodePngBase64: string;
+  expiresAt: Date | null;
 }
 
-/** O gateway respondeu com erro ou não respondeu. O webhook pede reenvio. */
-export class GatewayIndisponivel extends Error {
-  constructor(motivo: string) {
-    super(`gateway de cobrança indisponível: ${motivo}`);
+/** The gateway answered with an error or did not answer. The webhook asks for a resend. */
+export class GatewayUnavailable extends Error {
+  constructor(reason: string) {
+    super(`gateway de cobrança indisponível: ${reason}`);
     this.name = 'GatewayIndisponivel';
   }
 }

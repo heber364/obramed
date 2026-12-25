@@ -1,172 +1,171 @@
 import type {
-  AlteracaoDeLancamento,
-  Categoria,
-  Lancamento,
-  NovoLancamento,
-  Obra,
-  TipoDeLancamento,
-  TotalPorCategoria,
+  EntryChanges,
+  Category,
+  Entry,
+  NewEntry,
+  Project,
+  EntryType,
+  TotalByCategory,
 } from '../entities';
-import type { RepositoriosDaEmpresa } from '../repositories';
+import type { CompanyRepositories } from '../repositories';
 import { labels } from '@/i18n/pt-BR/labels';
-import { planoVigente, temDespesaPorEtapa } from './plans';
+import { currentPlan, hasExpenseByStage } from './plans';
 
-// Regras das receitas e despesas (issue #12). O banco confere de novo as
-// categorias e a faixa do valor (migração 0003); aqui fica o que a tela usa.
+// Rules for income and expenses (issue #12). The database checks the
+// categories and the amount range again (migration 0003); here is what the screen uses.
 
-/** O teto do teclado da tela: R$ 9.999.999,99. */
-export const VALOR_MAXIMO_CENTAVOS = 999_999_999;
+/** The screen keypad ceiling: R$ 9.999.999,99. */
+export const MAX_AMOUNT_CENTS = 999_999_999;
 
-export interface OpcaoDeCategoria {
-  valor: Categoria;
-  rotulo: string;
+export interface CategoryOption {
+  value: Category;
+  label: string;
 }
 
-/** Na ordem dos botões da tela. */
-export const CATEGORIAS: Record<TipoDeLancamento, readonly OpcaoDeCategoria[]> = {
+/** In the order of the screen buttons. */
+export const CATEGORIES: Record<EntryType, readonly CategoryOption[]> = {
   despesa: [
-    { valor: 'material', rotulo: labels.category.material },
-    { valor: 'mao_de_obra', rotulo: labels.category.labor },
-    { valor: 'projeto_e_taxas', rotulo: labels.category.designAndFees },
-    { valor: 'equipamento', rotulo: labels.category.equipment },
-    { valor: 'outros', rotulo: labels.category.other },
+    { value: 'material', label: labels.category.material },
+    { value: 'mao_de_obra', label: labels.category.labor },
+    { value: 'projeto_e_taxas', label: labels.category.designAndFees },
+    { value: 'equipamento', label: labels.category.equipment },
+    { value: 'outros', label: labels.category.other },
   ],
   receita: [
-    { valor: 'parcela_caixa', rotulo: labels.category.financingInstallment },
-    { valor: 'recurso_proprio', rotulo: labels.category.ownFunds },
-    { valor: 'outros', rotulo: labels.category.other },
+    { value: 'parcela_caixa', label: labels.category.financingInstallment },
+    { value: 'recurso_proprio', label: labels.category.ownFunds },
+    { value: 'outros', label: labels.category.other },
   ],
 };
 
-export function ehTipoDeLancamento(texto: unknown): texto is TipoDeLancamento {
-  return texto === 'despesa' || texto === 'receita';
+export function isEntryType(text: unknown): text is EntryType {
+  return text === 'despesa' || text === 'receita';
 }
 
-export function ehCategoriaDoTipo(tipo: TipoDeLancamento, categoria: unknown): categoria is Categoria {
-  return CATEGORIAS[tipo].some((c) => c.valor === categoria);
+export function isCategoryOfType(type: EntryType, category: unknown): category is Category {
+  return CATEGORIES[type].some((c) => c.value === category);
 }
 
-export function rotuloDaCategoria(tipo: TipoDeLancamento, categoria: Categoria): string {
-  return CATEGORIAS[tipo].find((c) => c.valor === categoria)?.rotulo ?? labels.category.other;
+export function categoryLabel(type: EntryType, category: Category): string {
+  return CATEGORIES[type].find((c) => c.value === category)?.label ?? labels.category.other;
 }
 
-export interface Resumo {
-  entrouCentavos: number;
-  saiuCentavos: number;
-  /** Pode ser negativo. */
-  saldoCentavos: number;
+export interface Summary {
+  incomeCents: number;
+  expenseCents: number;
+  /** Can be negative. */
+  balanceCents: number;
 }
 
-export function resumirTotais(totais: readonly TotalPorCategoria[]): Resumo {
-  let entrou = 0;
-  let saiu = 0;
-  for (const t of totais) {
-    if (t.tipo === 'receita') entrou += t.totalCentavos;
-    else saiu += t.totalCentavos;
+export function summarizeTotals(totals: readonly TotalByCategory[]): Summary {
+  let income = 0;
+  let expense = 0;
+  for (const t of totals) {
+    if (t.type === 'receita') income += t.totalCents;
+    else expense += t.totalCents;
   }
-  return { entrouCentavos: entrou, saiuCentavos: saiu, saldoCentavos: entrou - saiu };
+  return { incomeCents: income, expenseCents: expense, balanceCents: income - expense };
 }
 
-export interface LinhaPorCategoria extends OpcaoDeCategoria {
-  quantidade: number;
-  totalCentavos: number;
+export interface CategoryRow extends CategoryOption {
+  count: number;
+  totalCents: number;
 }
 
-/** Todas as categorias do tipo, na ordem da tela, com zero onde não houve lançamento. */
-export function totaisDoTipo(
-  totais: readonly TotalPorCategoria[],
-  tipo: TipoDeLancamento,
-): LinhaPorCategoria[] {
-  return CATEGORIAS[tipo].map((c) => {
-    const t = totais.find((x) => x.tipo === tipo && x.categoria === c.valor);
-    return { ...c, quantidade: t?.quantidade ?? 0, totalCentavos: t?.totalCentavos ?? 0 };
+/** All categories of the type, in screen order, with zero where there was no entry. */
+export function totalsOfType(totals: readonly TotalByCategory[], type: EntryType): CategoryRow[] {
+  return CATEGORIES[type].map((c) => {
+    const t = totals.find((x) => x.type === type && x.category === c.value);
+    return { ...c, count: t?.count ?? 0, totalCents: t?.totalCents ?? 0 };
   });
 }
 
-const obraAtiva = (obra: Obra | undefined): obra is Obra => obra !== undefined && obra.arquivadaEm === null;
+const activeProject = (project: Project | undefined): project is Project =>
+  project !== undefined && project.archivedAt === null;
 
-export type ResultadoDoLancamento =
-  | { ok: true; lancamento: Lancamento }
-  /** Obra (ou lançamento) arquivada, de outra empresa ou que não existe: a mesma resposta. */
-  | { ok: false; motivo: 'sem_obra' | 'sem_lancamento' }
-  /** Ligar a despesa a uma etapa é do Pro (issue 105), mesmo mandando o formulário à mão. */
-  | { ok: false; motivo: 'etapa_so_no_pro' }
-  /** A etapa não é etapa ativa da obra, ou o lançamento é receita. */
-  | { ok: false; motivo: 'etapa_invalida' };
+export type EntryResult =
+  | { ok: true; entry: Entry }
+  /** Archived project (or entry), from another company or nonexistent: the same answer. */
+  | { ok: false; reason: 'sem_obra' | 'sem_lancamento' }
+  /** Tying an expense to a stage is Pro only (issue 105), even if the form is sent by hand. */
+  | { ok: false; reason: 'etapa_so_no_pro' }
+  /** The stage is not an active stage of the project, or the entry is income. */
+  | { ok: false; reason: 'etapa_invalida' };
 
-async function temOPro(repos: RepositoriosDaEmpresa, agora: Date): Promise<boolean> {
-  return temDespesaPorEtapa(planoVigente(await repos.assinatura.daEmpresa(), agora));
+async function hasPro(repos: CompanyRepositories, now: Date): Promise<boolean> {
+  return hasExpenseByStage(currentPlan(await repos.subscription.forCompany(), now));
 }
 
-/** Etapa nova para a despesa: só ativa e da mesma obra. A arquivada não entra em despesa nova. */
-async function etapaAtivaDaObra(repos: RepositoriosDaEmpresa, etapaId: string, obraId: string) {
-  const etapa = await repos.etapas.buscar(etapaId);
-  return etapa !== undefined && etapa.obraId === obraId;
-}
-
-/**
- * Lança só em obra ativa da empresa. Obra arquivada, de outra empresa ou que
- * não existe dão o mesmo 'sem_obra'. Com etapa, só no Pro, só em despesa e só
- * etapa ativa da mesma obra. Roda dentro de `naEmpresa`.
- */
-export async function lancarNaObraAtiva(
-  repos: RepositoriosDaEmpresa,
-  novo: NovoLancamento,
-  agora: Date = new Date(),
-): Promise<ResultadoDoLancamento> {
-  if (!obraAtiva(await repos.obras.buscar(novo.obraId))) return { ok: false, motivo: 'sem_obra' };
-  const etapaId = novo.etapaId ?? null;
-  if (etapaId !== null) {
-    if (novo.tipo !== 'despesa') return { ok: false, motivo: 'etapa_invalida' };
-    if (!(await temOPro(repos, agora))) return { ok: false, motivo: 'etapa_so_no_pro' };
-    if (!(await etapaAtivaDaObra(repos, etapaId, novo.obraId)))
-      return { ok: false, motivo: 'etapa_invalida' };
-  }
-  const lancamento = await repos.lancamentos.criar({ ...novo, etapaId });
-  return lancamento ? { ok: true, lancamento } : { ok: false, motivo: 'sem_obra' };
-}
-
-/** O lançamento, se ele existe e a obra dele ainda está ativa. */
-export async function lancamentoDeObraAtiva(
-  repos: RepositoriosDaEmpresa,
-  id: string,
-): Promise<Lancamento | undefined> {
-  const lancamento = await repos.lancamentos.buscar(id);
-  if (!lancamento || !obraAtiva(await repos.obras.buscar(lancamento.obraId))) return undefined;
-  return lancamento;
+/** New stage for the expense: only active and from the same project. An archived one cannot go on a new expense. */
+async function activeStageOfProject(repos: CompanyRepositories, stageId: string, projectId: string) {
+  const stage = await repos.stages.find(stageId);
+  return stage !== undefined && stage.projectId === projectId;
 }
 
 /**
- * Altera um lançamento de obra ativa. `etapaId` undefined mantém a etapa como
- * está, inclusive no Grátis e inclusive se ela foi arquivada: editar outro
- * campo nunca apaga o vínculo calado. Trocar ou tirar a etapa é do Pro.
- * Receita não tem etapa: virar receita tira a etapa. Roda dentro de `naEmpresa`.
+ * Posts only on an active project of the company. An archived project, from
+ * another company or nonexistent, gives the same 'sem_obra'. With a stage, only
+ * on Pro, only on an expense and only an active stage of the same project. Runs
+ * inside `forCompany`.
  */
-export async function alterarLancamentoDeObraAtiva(
-  repos: RepositoriosDaEmpresa,
-  id: string,
-  alteracao: AlteracaoDeLancamento,
-  agora: Date = new Date(),
-): Promise<ResultadoDoLancamento> {
-  const atual = await lancamentoDeObraAtiva(repos, id);
-  if (!atual) return { ok: false, motivo: 'sem_lancamento' };
-  const { etapaId: pedida, ...resto } = alteracao;
-  const tipo = alteracao.tipo ?? atual.tipo;
+export async function postToActiveProject(
+  repos: CompanyRepositories,
+  created: NewEntry,
+  now: Date = new Date(),
+): Promise<EntryResult> {
+  if (!activeProject(await repos.projects.find(created.projectId))) return { ok: false, reason: 'sem_obra' };
+  const stageId = created.stageId ?? null;
+  if (stageId !== null) {
+    if (created.type !== 'despesa') return { ok: false, reason: 'etapa_invalida' };
+    if (!(await hasPro(repos, now))) return { ok: false, reason: 'etapa_so_no_pro' };
+    if (!(await activeStageOfProject(repos, stageId, created.projectId)))
+      return { ok: false, reason: 'etapa_invalida' };
+  }
+  const entry = await repos.entries.create({ ...created, stageId: stageId });
+  return entry ? { ok: true, entry: entry } : { ok: false, reason: 'sem_obra' };
+}
 
-  let etapaId: string | null | undefined;
-  if (tipo === 'receita') {
-    if (pedida !== undefined && pedida !== null) return { ok: false, motivo: 'etapa_invalida' };
-    etapaId = atual.etapaId === null ? undefined : null;
-  } else if (pedida !== undefined && pedida !== atual.etapaId) {
-    if (!(await temOPro(repos, agora))) return { ok: false, motivo: 'etapa_so_no_pro' };
-    if (pedida !== null && !(await etapaAtivaDaObra(repos, pedida, atual.obraId)))
-      return { ok: false, motivo: 'etapa_invalida' };
-    etapaId = pedida;
+/** The entry, if it exists and its project is still active. */
+export async function entryOfActiveProject(
+  repos: CompanyRepositories,
+  id: string,
+): Promise<Entry | undefined> {
+  const entry = await repos.entries.find(id);
+  if (!entry || !activeProject(await repos.projects.find(entry.projectId))) return undefined;
+  return entry;
+}
+
+/**
+ * Updates an entry of an active project. `stageId` undefined keeps the stage as
+ * it is, including on Free and including if it was archived: editing another
+ * field never silently erases the link. Changing or removing the stage is Pro only.
+ * Income has no stage: turning into income removes the stage. Runs inside `forCompany`.
+ */
+export async function updateEntryOfActiveProject(
+  repos: CompanyRepositories,
+  id: string,
+  changes: EntryChanges,
+  now: Date = new Date(),
+): Promise<EntryResult> {
+  const current = await entryOfActiveProject(repos, id);
+  if (!current) return { ok: false, reason: 'sem_lancamento' };
+  const { stageId: requested, ...rest } = changes;
+  const type = changes.type ?? current.type;
+
+  let stageId: string | null | undefined;
+  if (type === 'receita') {
+    if (requested !== undefined && requested !== null) return { ok: false, reason: 'etapa_invalida' };
+    stageId = current.stageId === null ? undefined : null;
+  } else if (requested !== undefined && requested !== current.stageId) {
+    if (!(await hasPro(repos, now))) return { ok: false, reason: 'etapa_so_no_pro' };
+    if (requested !== null && !(await activeStageOfProject(repos, requested, current.projectId)))
+      return { ok: false, reason: 'etapa_invalida' };
+    stageId = requested;
   }
 
-  const alterado = await repos.lancamentos.alterar(id, {
-    ...resto,
-    ...(etapaId !== undefined && { etapaId }),
+  const updated = await repos.entries.update(id, {
+    ...rest,
+    ...(stageId !== undefined && { stageId: stageId }),
   });
-  return alterado ? { ok: true, lancamento: alterado } : { ok: false, motivo: 'sem_lancamento' };
+  return updated ? { ok: true, entry: updated } : { ok: false, reason: 'sem_lancamento' };
 }

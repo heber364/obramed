@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { IconeAvanco, IconeCadeado, IconeFechar } from '@/app/icons';
 import { ConviteDoPro } from '@/app/plans/pro-invite';
 import { SeloPro } from '@/app/plans/pro-badge';
-import { SEM_ETAPA } from '@/domain/rules/expense-by-stage';
+import { NO_STAGE } from '@/domain/rules/expense-by-stage';
 import { money as T } from '@/i18n/pt-BR/money';
 
 // Campo Etapa da despesa (issue 105, página 14 do canvas). Fica abaixo da Data,
@@ -108,10 +108,10 @@ function EtapaNoPro({
   const arquivada = inicial !== null && !etapas.some((e) => e.id === inicial);
   const nomeDe = (id: string | null) =>
     id === null
-      ? SEM_ETAPA
+      ? NO_STAGE
       : (etapas.find((e) => e.id === id)?.nome ??
-        (id === inicial && nomeInicial ? T.stage.archived(nomeInicial) : SEM_ETAPA));
-  const lista: (EtapaDoCampo | { id: null; nome: string })[] = [{ id: null, nome: SEM_ETAPA }, ...etapas];
+        (id === inicial && nomeInicial ? T.stage.archived(nomeInicial) : NO_STAGE));
+  const lista: (EtapaDoCampo | { id: null; nome: string })[] = [{ id: null, nome: NO_STAGE }, ...etapas];
   const marcada = lista.findIndex((o) => o.id === escolhida);
 
   useEffect(() => {

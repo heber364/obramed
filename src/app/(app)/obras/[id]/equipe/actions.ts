@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
-import { cadastrarNaEquipe, editarNaEquipe, porDeVoltaNaEquipe, tirarDaEquipe } from '@/domain/rules/crew';
+import { addCrewMember, editCrewMember, restoreCrewMember, removeCrewMember } from '@/domain/rules/crew';
 import { dados } from '@/infra/data';
 import {
   lerFormularioDaPessoa,
@@ -42,10 +42,10 @@ export async function salvarPessoa(_anterior: EstadoDaPessoa, form: FormData): P
   const lido = lerFormularioDaPessoa(form);
   if (!lido.ok) return { erro: resumo(lido.erros), erros: lido.erros };
 
-  const resultado = await dados().naEmpresa(sessao, (repos) =>
-    pessoaId ? editarNaEquipe(repos, pessoaId.data, lido.pessoa) : cadastrarNaEquipe(repos, lido.pessoa),
+  const resultado = await dados().forCompany(sessao, (repos) =>
+    pessoaId ? editCrewMember(repos, pessoaId.data, lido.pessoa) : addCrewMember(repos, lido.pessoa),
   );
-  switch (resultado.situacao) {
+  switch (resultado.status) {
     case 'invalida':
       return { erro: T.errors.checkFields };
     case 'equipe_cheia':
@@ -67,7 +67,7 @@ export async function tirarPessoa(_anterior: EstadoDaPessoa, form: FormData): Pr
   const obraId = idSchema.safeParse(form.get('obraId'));
   const pessoaId = idSchema.safeParse(form.get('pessoaId'));
   if (!obraId.success || !pessoaId.success) return { erro: T.errors.noPerson };
-  const tirada = await dados().naEmpresa(sessao, (repos) => tirarDaEquipe(repos, pessoaId.data));
+  const tirada = await dados().forCompany(sessao, (repos) => removeCrewMember(repos, pessoaId.data));
   if (!tirada) return { erro: T.errors.noPerson };
   revalidatePath(`/obras/${obraId.data}`, 'layout');
   redirect(naEquipe(obraId.data, '', lerOrigem(form.get('de')), 'tirada'));
@@ -79,7 +79,7 @@ export async function porDeVolta(_anterior: EstadoDaPessoa, form: FormData): Pro
   const obraId = idSchema.safeParse(form.get('obraId'));
   const pessoaId = idSchema.safeParse(form.get('pessoaId'));
   if (!obraId.success || !pessoaId.success) return { erro: T.errors.noPerson };
-  const resultado = await dados().naEmpresa(sessao, (repos) => porDeVoltaNaEquipe(repos, pessoaId.data));
+  const resultado = await dados().forCompany(sessao, (repos) => restoreCrewMember(repos, pessoaId.data));
   if (resultado === 'equipe_cheia') return { erro: T.errors.full };
   if (resultado === 'sem_pessoa') return { erro: T.errors.noPerson };
   revalidatePath(`/obras/${obraId.data}`, 'layout');

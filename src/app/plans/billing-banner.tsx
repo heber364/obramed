@@ -1,12 +1,7 @@
 import Link from 'next/link';
 import { requireSession } from '@/auth/require-session';
-import {
-  avisoDaVolta,
-  faixaDoPlano,
-  type FaixaDoPlano,
-  type VoltaDoGateway,
-} from '@/domain/rules/plan-notices';
-import { podeMudarOPlano } from '@/domain/rules/plans';
+import { returnNotice, planBand, type PlanBand, type GatewayReturn } from '@/domain/rules/plan-notices';
+import { canChangePlan } from '@/domain/rules/plans';
 import { dados } from '@/infra/data';
 import { IconeAlerta, IconeOk, IconeRelogio } from '@/app/icons';
 import { plans as T } from '@/i18n/pt-BR/plans';
@@ -15,39 +10,39 @@ import { ROTA_DO_PLANO } from './helpers';
 // Faixa da cobrança no topo do Início da obra e o aviso de volta do Asaas
 // (#79, designs das faixas e dos avisos).
 
-const VOLTAS: ReadonlySet<string> = new Set<VoltaDoGateway>(['feito', 'sem-concluir', 'teste-pix']);
+const VOLTAS: ReadonlySet<string> = new Set<GatewayReturn>(['feito', 'sem-concluir', 'teste-pix']);
 
 /** O `plano` da URL, se for uma volta conhecida. */
-export function lerVolta(valor: string | undefined): VoltaDoGateway | null {
-  return valor && VOLTAS.has(valor) ? (valor as VoltaDoGateway) : null;
+export function lerVolta(valor: string | undefined): GatewayReturn | null {
+  return valor && VOLTAS.has(valor) ? (valor as GatewayReturn) : null;
 }
 
 async function carregar() {
   const sessao = await requireSession();
-  return dados().naEmpresa(sessao, async (repos) => ({
-    assinatura: await repos.assinatura.daEmpresa(),
-    cobranca: await repos.assinatura.cobranca(),
-    podeAssinar: podeMudarOPlano(await repos.membros.meuPapel()),
+  return dados().forCompany(sessao, async (repos) => ({
+    assinatura: await repos.subscription.forCompany(),
+    cobranca: await repos.subscription.billing(),
+    podeAssinar: canChangePlan(await repos.members.myRole()),
   }));
 }
 
 export async function FaixaDaCobranca() {
   const { assinatura, cobranca, podeAssinar } = await carregar();
-  const faixa = faixaDoPlano(assinatura, cobranca, podeAssinar, new Date());
+  const faixa = planBand(assinatura, cobranca, podeAssinar, new Date());
   if (!faixa) return null;
   return <Faixa faixa={faixa} />;
 }
 
-export function Faixa({ faixa }: { faixa: FaixaDoPlano }) {
-  const erro = faixa.tipo === 'atrasado';
+export function Faixa({ faixa }: { faixa: PlanBand }) {
+  const erro = faixa.type === 'atrasado';
   return (
     <div className={`faixa-do-plano${erro ? ' faixa-do-plano--erro' : ''}`} role={erro ? 'alert' : 'status'}>
       {erro ? <IconeAlerta /> : <IconeRelogio />}
       <div className="faixa-do-plano__texto">
-        <p>{faixa.texto}</p>
-        {faixa.acao === 'ver' && <Link href={ROTA_DO_PLANO}>{T.viewMyPlan}</Link>}
+        <p>{faixa.text}</p>
+        {faixa.action === 'ver' && <Link href={ROTA_DO_PLANO}>{T.viewMyPlan}</Link>}
       </div>
-      {faixa.acao === 'pagar' && (
+      {faixa.action === 'pagar' && (
         <Link className="botao faixa-do-plano__botao" href={`${ROTA_DO_PLANO}/pagar`}>
           {T.payNow}
         </Link>
@@ -56,16 +51,16 @@ export function Faixa({ faixa }: { faixa: FaixaDoPlano }) {
   );
 }
 
-export async function AvisoDaVoltaDoAsaas({ volta }: { volta: VoltaDoGateway }) {
+export async function AvisoDaVoltaDoAsaas({ volta }: { volta: GatewayReturn }) {
   const { assinatura, cobranca } = await carregar();
-  const aviso = avisoDaVolta(volta, assinatura, cobranca, new Date());
-  const ok = aviso.tom === 'sucesso';
+  const aviso = returnNotice(volta, assinatura, cobranca, new Date());
+  const ok = aviso.tone === 'sucesso';
   return (
-    <div className={`aviso aviso--${aviso.tom}`} role="status">
+    <div className={`aviso aviso--${aviso.tone}`} role="status">
       {ok ? <IconeOk /> : <IconeAlerta />}
       <div className="aviso__corpo">
-        <p>{aviso.texto}</p>
-        {aviso.tentarDeNovo && (
+        <p>{aviso.text}</p>
+        {aviso.tryAgain && (
           <Link className="link-forte" href={`${ROTA_DO_PLANO}/testar`}>
             {T.tryAgain}
           </Link>

@@ -1,339 +1,335 @@
 import type {
-  Assinatura,
-  CicloDoPro,
-  DadosDaCobranca,
-  EventoDeCobranca,
-  ResultadoDoEvento,
-  AlteracaoDeLancamento,
-  AlteracaoDoRegistro,
-  Arquivo,
-  AlteracaoDeObra,
-  ContextoEmpresa,
-  Etapa,
-  EtapaNaLista,
-  FiltroDeLancamentos,
-  FotoDoLink,
-  LinkDoDono,
-  Lancamento,
-  MudancaDeAndamento,
-  NovaObra,
-  NovaPessoaDaEquipe,
-  NovoArquivo,
-  NovoLancamento,
-  NovoRegistroDoDiario,
-  Obra,
-  ObraDoLink,
-  PaginaDoDiario,
-  Papel,
-  PessoaDaEquipe,
-  PresencaDoDia,
-  RegistroDoDiario,
-  ResultadoDoAndamento,
-  ResultadoDoRegistro,
-  Sessao,
-  TotalPorCategoria,
-  TotalPorEtapa,
-  Usuario,
+  Subscription,
+  ProBillingCycle,
+  BillingData,
+  BillingEvent,
+  EventResult,
+  EntryChanges,
+  DiaryEntryChanges,
+  Photo,
+  ProjectChanges,
+  CompanyContext,
+  Stage,
+  StageInList,
+  EntryFilter,
+  OwnerLinkPhoto,
+  OwnerLink,
+  Entry,
+  ProgressChange,
+  NewProject,
+  NewCrewMember,
+  NewPhoto,
+  NewEntry,
+  NewDiaryEntry,
+  Project,
+  OwnerLinkProject,
+  DiaryPage,
+  Role,
+  CrewMember,
+  DayAttendance,
+  DiaryEntry,
+  ProgressResult,
+  DiaryEntryResult,
+  Session,
+  TotalByCategory,
+  TotalByStage,
+  User,
 } from './entities';
 
 /**
- * Portas de acesso a dados. As features dependem SÓ destas interfaces. Quem
- * fala com o banco são os adaptadores em src/infra (hoje, Postgres).
+ * Data access ports. The features depend ONLY on these interfaces. What talks to
+ * the database are the adapters in src/infra (today, Postgres).
  *
- * Por quê: trocar de banco ou de biblioteca de acesso vira escrever um
- * adaptador novo que passe nos mesmos testes de contrato
- * (tests/contract/data.contract.ts), sem mexer em login, obras ou telas.
+ * Why: switching database or access library becomes writing a new adapter that
+ * passes the same contract tests (tests/contract/data.contract.ts), without
+ * touching login, projects or screens.
  *
- * Contrato de isolamento: tudo que é acessado por `naEmpresa` só enxerga e só
- * grava dados da empresa do contexto. No Postgres isso é garantido duas vezes:
- * pelo RLS do banco e pelo filtro explícito no adaptador. Um adaptador para um
- * banco sem RLS precisa garantir com o filtro, e os testes de contrato cobram.
+ * Isolation contract: everything reached through `forCompany` only sees and only
+ * writes data of the context company. On Postgres this is guaranteed twice: by
+ * the database RLS and by the explicit filter in the adapter. An adapter for a
+ * database without RLS must guarantee it with the filter, and the contract tests check it.
  */
 
-export interface UsuariosRepositorio {
-  buscarPorEmail(email: string): Promise<Usuario | undefined>;
+export interface UsersRepository {
+  findByEmail(email: string): Promise<User | undefined>;
 }
 
-export interface SessoesRepositorio {
-  criar(sessao: Sessao): Promise<void>;
-  buscar(idHash: string): Promise<Sessao | undefined>;
-  remover(idHash: string): Promise<void>;
+export interface SessionsRepository {
+  create(session: Session): Promise<void>;
+  find(idHash: string): Promise<Session | undefined>;
+  remove(idHash: string): Promise<void>;
 }
 
-export interface TentativasLoginRepositorio {
-  /** Quantas tentativas cada chave teve desde `desde`. Chave sem tentativa vem com 0. */
-  contarDesde(chaves: string[], desde: Date): Promise<Record<string, number>>;
-  registrar(chaves: string[]): Promise<void>;
-  limpar(chave: string): Promise<void>;
+export interface LoginAttemptsRepository {
+  /** How many attempts each key had since `since`. A key without attempts comes with 0. */
+  countSince(keys: string[], since: Date): Promise<Record<string, number>>;
+  record(keys: string[]): Promise<void>;
+  clear(key: string): Promise<void>;
   /**
-   * Grava uma tentativa da chave, apaga as dela de antes de `desde` e devolve
-   * quantas houve desde `desde`, contando esta. Tudo junto, para a tabela não
-   * crescer com quem só visita (link do dono).
+   * Records an attempt for the key, deletes its attempts from before `since` and returns
+   * how many there were since `since`, counting this one. All together, so the table does
+   * not grow with people who only visit (owner link).
    */
-  registrarEContar(chave: string, desde: Date): Promise<number>;
+  recordAndCount(key: string, since: Date): Promise<number>;
 }
 
-export interface ObrasRepositorio {
-  /** Todas as obras da empresa, arquivadas inclusive, da mais nova para a mais antiga. */
-  listar(): Promise<Obra[]>;
-  /** Só as obras não arquivadas, da mais nova para a mais antiga. */
-  listarAtivas(): Promise<Obra[]>;
-  contarAtivas(): Promise<number>;
-  /** Obra de outra empresa volta como undefined, igual a uma que não existe. */
-  buscar(id: string): Promise<Obra | undefined>;
-  criar(dados: NovaObra): Promise<Obra>;
-  /** Devolve undefined se a obra não existe ou é de outra empresa. */
-  alterar(id: string, dados: AlteracaoDeObra): Promise<Obra | undefined>;
-  /** true se arquivou agora; false se não existe, é de outra empresa ou já estava arquivada. */
-  arquivar(id: string): Promise<boolean>;
+export interface ProjectsRepository {
+  /** All projects of the company, archived included, from newest to oldest. */
+  list(): Promise<Project[]>;
+  /** Only non-archived projects, from newest to oldest. */
+  listActive(): Promise<Project[]>;
+  countActive(): Promise<number>;
+  /** A project of another company comes back as undefined, like one that does not exist. */
+  find(id: string): Promise<Project | undefined>;
+  create(data: NewProject): Promise<Project>;
+  /** Returns undefined if the project does not exist or belongs to another company. */
+  update(id: string, data: ProjectChanges): Promise<Project | undefined>;
+  /** true if archived now; false if it does not exist, belongs to another company or was already archived. */
+  archive(id: string): Promise<boolean>;
 }
 
 /**
- * Receitas e despesas. Lançamento excluído não aparece em nenhuma leitura, mas
- * continua guardado com quem excluiu e quando.
+ * Income and expenses. A deleted entry does not show in any read, but it stays
+ * stored with who deleted it and when.
  */
-export interface LancamentosRepositorio {
-  /** Do mais novo para o mais antigo (data, depois hora em que foi lançado). */
-  listar(filtro: FiltroDeLancamentos): Promise<Lancamento[]>;
-  /** Lançamento de outra empresa ou excluído volta como undefined. */
-  buscar(id: string): Promise<Lancamento | undefined>;
+export interface EntriesRepository {
+  /** From newest to oldest (date, then the time it was recorded). */
+  list(filter: EntryFilter): Promise<Entry[]>;
+  /** An entry of another company or deleted comes back as undefined. */
+  find(id: string): Promise<Entry | undefined>;
   /**
-   * undefined se a obra não existe ou é de outra empresa, ou se etapaId não é
-   * etapa dessa obra. Ativa ou não, quem confere é a regra.
+   * undefined if the project does not exist or belongs to another company, or if stageId
+   * is not a stage of that project. Active or not, the rule checks it.
    */
-  criar(dados: NovoLancamento): Promise<Lancamento | undefined>;
+  create(data: NewEntry): Promise<Entry | undefined>;
   /**
-   * Guarda quem alterou e quando. undefined se não existe, é de outra empresa,
-   * foi excluído, ou se etapaId não é etapa da obra do lançamento.
+   * Stores who changed it and when. undefined if it does not exist, belongs to another company,
+   * was deleted, or if stageId is not a stage of the entry project.
    */
-  alterar(id: string, dados: AlteracaoDeLancamento): Promise<Lancamento | undefined>;
-  /** Marca como excluído, com quem e quando. false se não existe, é de outra empresa ou já foi excluído. */
-  excluir(id: string): Promise<boolean>;
-  /** Quantidade e soma por tipo e categoria; só aparecem categorias com lançamento. */
-  totaisPorCategoria(filtro: FiltroDeLancamentos): Promise<TotalPorCategoria[]>;
+  update(id: string, data: EntryChanges): Promise<Entry | undefined>;
+  /** Marks as deleted, with who and when. false if it does not exist, belongs to another company or was already deleted. */
+  delete(id: string): Promise<boolean>;
+  /** Count and sum by type and category; only categories with entries show up. */
+  totalsByCategory(filter: EntryFilter): Promise<TotalByCategory[]>;
   /**
-   * Quantidade e soma das despesas por etapa (issue 105), receitas fora. Só
-   * aparecem etapas com despesa, arquivadas também, e "Sem etapa" (etapaId null).
+   * Count and sum of expenses by stage (issue 105), income left out. Only stages with
+   * expenses show up, archived too, and "Sem etapa" (stageId null).
    */
-  totaisPorEtapa(filtro: FiltroDeLancamentos): Promise<TotalPorEtapa[]>;
+  totalsByStage(filter: EntryFilter): Promise<TotalByStage[]>;
   /**
-   * A etapa da última despesa lançada na obra (pela hora em que foi lançada),
-   * se ela ainda está ativa. null se não há despesa, se a última não tem etapa
-   * ou se a etapa dela foi arquivada.
+   * The stage of the last expense recorded on the project (by the time it was recorded),
+   * if it is still active. null if there is no expense, if the last one has no stage
+   * or if its stage was archived.
    */
-  etapaDaUltimaDespesa(obraId: string): Promise<string | null>;
+  lastExpenseStage(projectId: string): Promise<string | null>;
 }
 
-/** Etapas da obra e o histórico do andamento de cada uma. */
-export interface EtapasRepositorio {
-  /** Etapas ativas da obra, na ordem. Obra de outra empresa volta vazia. */
-  listar(obraId: string): Promise<Etapa[]>;
-  /** Etapa ativa; de outra empresa ou tirada volta como undefined. */
-  buscar(id: string): Promise<Etapa | undefined>;
+/** Stages of the project and the progress history of each one. */
+export interface StagesRepository {
+  /** Active stages of the project, in order. A project of another company comes back empty. */
+  list(projectId: string): Promise<Stage[]>;
+  /** Active stage; from another company or removed comes back as undefined. */
+  find(id: string): Promise<Stage | undefined>;
   /**
-   * Grava a lista inteira, na ordem dada: atualiza nome, peso e ordem das que
-   * têm id, cria as sem id com 0% e tira (arquiva) as que ficaram de fora.
-   * undefined se a obra não é da empresa ou se algum id não é etapa ativa
-   * dessa obra; nesse caso nada muda. A soma dos pesos é conferida na regra.
+   * Saves the whole list, in the given order: updates name, weight and order of those
+   * with an id, creates those without an id at 0% and removes (archives) those left out.
+   * undefined if the project does not belong to the company or if some id is not an active
+   * stage of that project; in that case nothing changes. The sum of weights is checked in the rule.
    */
-  salvarLista(obraId: string, lista: EtapaNaLista[]): Promise<Etapa[] | undefined>;
+  saveList(projectId: string, list: StageInList[]): Promise<Stage[] | undefined>;
   /**
-   * Muda o percentual e grava no histórico, com quem e quando. Com
-   * `esperado`, só grava se a etapa ainda estiver nesse valor.
-   * undefined se a etapa não existe, é de outra empresa ou foi tirada.
+   * Changes the percentage and records it in the history, with who and when. With
+   * `expected`, it only saves if the stage is still at that value.
+   * undefined if the stage does not exist, belongs to another company or was removed.
    */
-  atualizarAndamento(
-    id: string,
-    percentual: number,
-    esperado?: number,
-  ): Promise<ResultadoDoAndamento | undefined>;
-  /** Do mais novo para o mais antigo. Vale também para etapa tirada. */
-  historico(etapaId: string): Promise<MudancaDeAndamento[]>;
+  updateProgress(id: string, percent: number, expected?: number): Promise<ProgressResult | undefined>;
+  /** From newest to oldest. Also valid for a removed stage. */
+  history(stageId: string): Promise<ProgressChange[]>;
 }
 
-/** Diário de obra: um registro por obra por dia. */
-export interface DiarioRepositorio {
-  /** Do dia mais novo para o mais antigo. Obra de outra empresa volta vazia. */
-  listar(obraId: string, pagina?: PaginaDoDiario): Promise<RegistroDoDiario[]>;
-  /** O registro da obra nesse dia; de outra empresa volta como undefined. */
-  buscarPorData(obraId: string, data: string): Promise<RegistroDoDiario | undefined>;
+/** Project diary: one entry per project per day. */
+export interface DiaryRepository {
+  /** From the newest day to the oldest. A project of another company comes back empty. */
+  list(projectId: string, page?: DiaryPage): Promise<DiaryEntry[]>;
+  /** The project entry on that day; from another company comes back as undefined. */
+  findByDate(projectId: string, date: string): Promise<DiaryEntry | undefined>;
   /**
-   * undefined se a obra não existe ou é de outra empresa. Se a obra já tem
-   * registro nessa data, volta dia_ja_registrado e nada é gravado, mesmo
-   * quando duas pessoas salvam o mesmo dia ao mesmo tempo.
+   * undefined if the project does not exist or belongs to another company. If the project
+   * already has an entry on that date, dia_ja_registrado comes back and nothing is saved, even
+   * when two people save the same day at the same time.
    */
-  criar(dados: NovoRegistroDoDiario): Promise<ResultadoDoRegistro | undefined>;
+  create(data: NewDiaryEntry): Promise<DiaryEntryResult | undefined>;
   /**
-   * Guarda quem alterou e quando. undefined se não existe ou é de outra
-   * empresa. Trocar para uma data que já tem registro volta
-   * dia_ja_registrado e nada muda.
+   * Stores who changed it and when. undefined if it does not exist or belongs to another
+   * company. Moving to a date that already has an entry returns
+   * dia_ja_registrado and nothing changes.
    */
-  alterar(id: string, dados: AlteracaoDoRegistro): Promise<ResultadoDoRegistro | undefined>;
+  update(id: string, data: DiaryEntryChanges): Promise<DiaryEntryResult | undefined>;
 }
 
 /**
- * Equipe da conta (#73) e quem veio em cada dia do diário. A pessoa nunca é
- * apagada: tirar da equipe arquiva.
+ * Account crew (#73) and who came on each diary day. A person is never deleted:
+ * removing from the crew archives.
  */
-export interface EquipeRepositorio {
-  /** Por nome. Sem `comArquivadas`, só quem está na equipe. */
-  listar(opcoes?: { comArquivadas?: boolean }): Promise<PessoaDaEquipe[]>;
-  /** De outra empresa volta como undefined. Arquivada volta, com arquivadaEm. */
-  buscar(id: string): Promise<PessoaDaEquipe | undefined>;
-  criar(dados: NovaPessoaDaEquipe): Promise<PessoaDaEquipe>;
-  /** Troca nome ou função. undefined se não existe, é de outra empresa ou foi tirada da equipe. */
-  alterar(id: string, dados: Partial<NovaPessoaDaEquipe>): Promise<PessoaDaEquipe | undefined>;
-  /** Tira da equipe. false se não existe, é de outra empresa ou já foi tirada. */
-  arquivar(id: string): Promise<boolean>;
-  /** Põe de volta quem foi tirada. false se não existe, é de outra empresa ou já está na equipe. */
-  porDeVolta(id: string): Promise<boolean>;
-  /** Quem veio no dia, por nome. Registro de outra empresa volta vazio. */
-  presencasDoRegistro(registroId: string): Promise<PresencaDoDia[]>;
+export interface CrewRepository {
+  /** By name. Without `withArchived`, only those in the crew. */
+  list(options?: { withArchived?: boolean }): Promise<CrewMember[]>;
+  /** From another company comes back as undefined. Archived comes back, with archivedAt. */
+  find(id: string): Promise<CrewMember | undefined>;
+  create(data: NewCrewMember): Promise<CrewMember>;
+  /** Changes name or job title. undefined if it does not exist, belongs to another company or was removed from the crew. */
+  update(id: string, data: Partial<NewCrewMember>): Promise<CrewMember | undefined>;
+  /** Removes from the crew. false if it does not exist, belongs to another company or was already removed. */
+  archive(id: string): Promise<boolean>;
+  /** Puts back someone who was removed. false if it does not exist, belongs to another company or is already in the crew. */
+  restore(id: string): Promise<boolean>;
+  /** Who came on the day, by name. An entry of another company comes back empty. */
+  attendanceForEntry(entryId: string): Promise<DayAttendance[]>;
   /**
-   * Troca a lista de quem veio no dia. Quem continua guarda a função do dia;
-   * quem entra leva a função que tem hoje no cadastro. Não mexe no número
-   * `equipe` do registro: isso é da regra. false, e nada muda, se o registro
-   * ou alguma pessoa não é da empresa.
+   * Replaces the list of who came on the day. Those who stay keep the job title of the day;
+   * those who join get the job title they have today in the record. Does not touch the
+   * `crewSize` number of the entry: that is up to the rule. false, and nothing changes, if the
+   * entry or some person does not belong to the company.
    */
-  salvarPresencas(registroId: string, pessoaIds: readonly string[]): Promise<boolean>;
+  saveAttendance(entryId: string, memberIds: readonly string[]): Promise<boolean>;
   /**
-   * Quem veio no último dia antes de `data` que tem alguém marcado, para
-   * "repetir a equipe de ontem". Vazio se nenhum dia anterior tem.
+   * Who came on the last day before `date` that has someone marked, for
+   * "repetir a equipe de ontem". Empty if no earlier day has any.
    */
-  presencasAnteriores(obraId: string, data: string): Promise<string[]>;
+  previousAttendance(projectId: string, date: string): Promise<string[]>;
 }
 
 /**
- * Fotos da obra. Foto excluída não aparece em nenhuma leitura, mas a linha
- * continua guardada com quem excluiu e quando.
+ * Project photos. A deleted photo does not show in any read, but the row
+ * stays stored with who deleted it and when.
  */
-export interface ArquivosRepositorio {
+export interface PhotosRepository {
   /**
-   * Fotos da obra, do dia do diário mais novo para o mais antigo e, no mesmo
-   * dia, da enviada por último para a primeira. Obra de outra empresa volta vazia.
+   * Photos of the project, from the newest diary day to the oldest and, on the same
+   * day, from the last uploaded to the first. A project of another company comes back empty.
    */
-  listar(obraId: string): Promise<Arquivo[]>;
-  /** Fotos de um dia do diário (AAAA-MM-DD), na mesma ordem de `listar`. */
-  listarDoDia(obraId: string, data: string): Promise<Arquivo[]>;
-  /** Foto de outra empresa ou excluída volta como undefined. */
-  buscar(id: string): Promise<Arquivo | undefined>;
-  /** undefined se a obra não existe ou é de outra empresa. */
-  criar(dados: NovoArquivo): Promise<Arquivo | undefined>;
-  /** Marca como excluída, com quem e quando. false se não existe, é de outra empresa ou já foi excluída. */
-  excluir(id: string): Promise<boolean>;
-  /** Liga a foto a outro dia do diário. false se não existe, é de outra empresa ou foi excluída. */
-  moverParaODia(id: string, data: string): Promise<boolean>;
-  /** Bytes das fotos não excluídas da empresa (foto e miniatura), para a cota. */
-  espacoUsado(): Promise<number>;
+  list(projectId: string): Promise<Photo[]>;
+  /** Photos of a diary day (YYYY-MM-DD), in the same order as `list`. */
+  listForDay(projectId: string, date: string): Promise<Photo[]>;
+  /** A photo of another company or deleted comes back as undefined. */
+  find(id: string): Promise<Photo | undefined>;
+  /** undefined if the project does not exist or belongs to another company. */
+  create(data: NewPhoto): Promise<Photo | undefined>;
+  /** Marks as deleted, with who and when. false if it does not exist, belongs to another company or was already deleted. */
+  delete(id: string): Promise<boolean>;
+  /** Links the photo to another diary day. false if it does not exist, belongs to another company or was deleted. */
+  moveToDay(id: string, date: string): Promise<boolean>;
+  /** Bytes of the company non-deleted photos (photo and thumbnail), for the quota. */
+  usedSpace(): Promise<number>;
 }
 
-/** Link do dono da obra (#15): um link ativo por obra. */
-export interface LinksDoDonoRepositorio {
-  /** O link não revogado da obra, vencido ou não. Obra de outra empresa volta como undefined. */
-  atual(obraId: string): Promise<LinkDoDono | undefined>;
+/** Owner link of the project (#15): one active link per project. */
+export interface OwnerLinksRepository {
+  /** The non-revoked link of the project, expired or not. A project of another company comes back as undefined. */
+  current(projectId: string): Promise<OwnerLink | undefined>;
   /**
-   * Revoga o link atual (se houver) e grava o novo, juntos. undefined se a
-   * obra não existe, é de outra empresa ou está arquivada; aí nada muda.
+   * Revokes the current link (if any) and stores the new one, together. undefined if the
+   * project does not exist, belongs to another company or is archived; then nothing changes.
    */
-  gerar(obraId: string, tokenHash: Uint8Array, valeAte: Date): Promise<LinkDoDono | undefined>;
-  /** true se revogou agora; false se não havia link ativo ou a obra é de outra empresa. */
-  revogar(obraId: string): Promise<boolean>;
+  generate(projectId: string, tokenHash: Uint8Array, validUntil: Date): Promise<OwnerLink | undefined>;
+  /** true if revoked now; false if there was no active link or the project belongs to another company. */
+  revoke(projectId: string): Promise<boolean>;
 }
 
 /**
- * A única leitura sem sessão: a página do dono. Recebe só o hash do token.
- * Todo link que não vale (errado, vencido, revogado, obra arquivada) dá a
- * mesma resposta: undefined.
+ * The only read without a session: the owner page. Receives only the token hash.
+ * Every link that is not valid (wrong, expired, revoked, archived project) gives the
+ * same answer: undefined.
  */
-export interface LeituraPublica {
-  /** `diasAntes` (AAAA-MM-DD): a próxima página do diário, dias antes desta data. */
-  obraDoLink(tokenHash: Uint8Array, diasAntes?: string): Promise<ObraDoLink | undefined>;
-  /** Só foto não excluída da obra do link. */
-  fotoDoLink(tokenHash: Uint8Array, arquivoId: string): Promise<FotoDoLink | undefined>;
+export interface PublicReader {
+  /** `daysBefore` (YYYY-MM-DD): the next diary page, days before this date. */
+  projectForLink(tokenHash: Uint8Array, daysBefore?: string): Promise<OwnerLinkProject | undefined>;
+  /** Only a non-deleted photo of the link project. */
+  photoForLink(tokenHash: Uint8Array, photoId: string): Promise<OwnerLinkPhoto | undefined>;
 }
 
-/** Quem é da empresa (#76). Hoje só se lê o papel de quem está na sessão. */
-export interface MembrosRepositorio {
+/** Who belongs to the company (#76). Today only the role of the session person is read. */
+export interface MembersRepository {
   /**
-   * Papel de quem está na sessão nesta empresa: só o dono muda o plano.
-   * undefined se essa pessoa não é da empresa.
+   * Role of the session person in this company: only the owner changes the plan.
+   * undefined if that person does not belong to the company.
    */
-  meuPapel(): Promise<Papel | undefined>;
+  myRole(): Promise<Role | undefined>;
 }
 
 /**
- * A assinatura da empresa do contexto. A app nunca grava direto: os métodos
- * que mudam passam por funções do banco que conferem se quem está na sessão é
- * o dono da conta (#76, #79). O plano só vira Pro pelo teste com Pix ou pelo
- * webhook do gateway.
+ * The subscription of the context company. The app never writes directly: the methods
+ * that change go through database functions that check whether the session person is
+ * the account owner (#76, #79). The plan only becomes Pro through the Pix trial or the
+ * gateway webhook.
  */
-export interface AssinaturasRepositorio {
-  /** A da empresa do contexto. Sem linha (não deveria acontecer): Grátis. */
-  daEmpresa(): Promise<Assinatura>;
-  /** Ciclo, forma de pagamento, final do cartão e cobrança em aberto (#79). */
-  cobranca(): Promise<DadosDaCobranca>;
+export interface SubscriptionsRepository {
+  /** The one of the context company. No row (should not happen): Free. */
+  forCompany(): Promise<Subscription>;
+  /** Cycle, payment method, card last digits and open charge (#79). */
+  billing(): Promise<BillingData>;
   /**
-   * O dono foi para a página de pagamento do gateway: guarda o checkout para
-   * o webhook achar a empresa. Não muda o plano. `comTeste` com o teste já
-   * usado dá TesteJaUsado; quem não é dono, SoODonoMudaOPlano.
+   * The owner went to the gateway payment page: stores the checkout so the webhook
+   * finds the company. Does not change the plan. `withTrial` with the trial already
+   * used gives TesteJaUsado; a non-owner, SoODonoMudaOPlano.
    */
-  iniciarCheckout(gateway: string, checkoutId: string, comTeste: boolean): Promise<void>;
-  /** Começa os 14 dias do Pro sem cartão. Devolve o fim do teste. */
-  iniciarTesteComPix(ciclo: CicloDoPro): Promise<Date>;
+  startCheckout(gateway: string, checkoutId: string, withTrial: boolean): Promise<void>;
+  /** Starts the 14 days of Pro without a card. Returns the end of the trial. */
+  startPixTrial(cycle: ProBillingCycle): Promise<Date>;
   /**
-   * Cancela: o Pro vale até o fim do teste ou do período pago. Chamar depois
-   * que o gateway confirmou o cancelamento. Devolve até quando o Pro vale.
+   * Cancels: Pro holds until the end of the trial or paid period. Call after the gateway
+   * confirmed the cancellation. Returns until when Pro holds.
    */
-  cancelar(): Promise<Date>;
+  cancel(): Promise<Date>;
 }
 
 /**
- * Entrada do webhook do gateway (#79), fora de qualquer sessão. Descarta o
- * evento repetido e aplica a mudança na empresa da assinatura ou do checkout.
+ * Gateway webhook entry (#79), outside any session. Discards the repeated event
+ * and applies the change to the company of the subscription or checkout.
  */
-export interface CobrancaRepositorio {
-  aplicarEvento(evento: EventoDeCobranca): Promise<ResultadoDoEvento>;
+export interface BillingRepository {
+  applyEvent(event: BillingEvent): Promise<EventResult>;
 }
 
-/** Repositórios que só existem dentro de uma empresa. */
-export interface RepositoriosDaEmpresa {
-  obras: ObrasRepositorio;
-  lancamentos: LancamentosRepositorio;
-  etapas: EtapasRepositorio;
-  diario: DiarioRepositorio;
-  equipe: EquipeRepositorio;
-  arquivos: ArquivosRepositorio;
-  linksDoDono: LinksDoDonoRepositorio;
-  assinatura: AssinaturasRepositorio;
-  membros: MembrosRepositorio;
+/** Repositories that only exist inside a company. */
+export interface CompanyRepositories {
+  projects: ProjectsRepository;
+  entries: EntriesRepository;
+  stages: StagesRepository;
+  diary: DiaryRepository;
+  crew: CrewRepository;
+  photos: PhotosRepository;
+  ownerLinks: OwnerLinksRepository;
+  subscription: SubscriptionsRepository;
+  members: MembersRepository;
 }
 
-export interface NovaConta {
-  usuarioId: string;
+export interface NewAccount {
+  userId: string;
   email: string;
-  nome: string;
-  senhaHash: string;
-  empresaId: string;
-  nomeEmpresa: string;
+  name: string;
+  passwordHash: string;
+  companyId: string;
+  companyName: string;
 }
 
-export interface Dados {
-  usuarios: UsuariosRepositorio;
-  sessoes: SessoesRepositorio;
-  tentativasLogin: TentativasLoginRepositorio;
-  publico: LeituraPublica;
-  /** Só para o webhook do gateway de cobrança (#79). */
-  cobranca: CobrancaRepositorio;
+export interface Data {
+  users: UsersRepository;
+  sessions: SessionsRepository;
+  loginAttempts: LoginAttemptsRepository;
+  publicReader: PublicReader;
+  /** Only for the billing gateway webhook (#79). */
+  billing: BillingRepository;
 
-  /** Cria usuário, empresa e filiação como dono, tudo ou nada. */
-  criarConta(conta: NovaConta): Promise<'criada' | 'email_em_uso'>;
+  /** Creates user, company and membership as owner, all or nothing. */
+  createAccount(account: NewAccount): Promise<'criada' | 'email_em_uso'>;
 
-  /** Empresas de que o usuário participa, da mais antiga para a mais nova. */
-  empresasDoUsuario(usuarioId: string): Promise<string[]>;
+  /** Companies the user takes part in, from oldest to newest. */
+  companiesOfUser(userId: string): Promise<string[]>;
 
   /**
-   * Única porta para dados de uma empresa. Tudo que `fn` fizer acontece numa
-   * unidade de trabalho (transação, no Postgres) presa à empresa do contexto.
+   * The only door to company data. Everything `fn` does happens in a unit of work
+   * (a transaction, on Postgres) tied to the context company.
    */
-  naEmpresa<T>(ctx: ContextoEmpresa, fn: (repos: RepositoriosDaEmpresa) => Promise<T>): Promise<T>;
+  forCompany<T>(context: CompanyContext, work: (repos: CompanyRepositories) => Promise<T>): Promise<T>;
 }

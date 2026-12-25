@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Dados } from '@/domain/repositories';
+import type { Data } from '@/domain/repositories';
 import { banco } from './postgres/client';
 import { criarDadosPostgres } from './postgres/data-postgres';
 
@@ -9,9 +9,9 @@ import { criarDadosPostgres } from './postgres/data-postgres';
  * nos testes de contrato. Trocar Neon por um Postgres numa VPS nem passa por
  * aqui: é só mudar a DATABASE_URL.
  */
-let instancia: Dados | undefined;
+let instancia: Data | undefined;
 
-export function dados(): Dados {
+export function dados(): Data {
   instancia ??= criarDadosPostgres(banco());
   return instancia;
 }

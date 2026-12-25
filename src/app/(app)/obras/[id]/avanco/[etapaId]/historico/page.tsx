@@ -21,13 +21,13 @@ export default async function HistoricoDaEtapa({
         <Link
           className="botao-icone"
           href={`/obras/${obra.id}/avanco?etapa=${etapa.id}`}
-          aria-label={T.backTo(etapa.nome)}
+          aria-label={T.backTo(etapa.name)}
         >
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1 className="cabecalho-tela__titulo-curto">{etapa.nome}</h1>
-          <p className="cabecalho-tela__sub">{T.history.subtitle(etapa.peso)}</p>
+          <h1 className="cabecalho-tela__titulo-curto">{etapa.name}</h1>
+          <p className="cabecalho-tela__sub">{T.history.subtitle(etapa.weight)}</p>
         </div>
       </header>
 
@@ -36,19 +36,19 @@ export default async function HistoricoDaEtapa({
         {mudancas.length === 0 ? (
           <div className="vazio">
             <p className="vazio__titulo">{T.history.empty}</p>
-            <p>{T.history.stageIsAt(etapa.percentualConcluido)}</p>
+            <p>{T.history.stageIsAt(etapa.percentComplete)}</p>
           </div>
         ) : (
           <ol className="historico">
             {mudancas.map((m) => (
               <li key={m.id} className="historico__item">
-                <time className="historico__quando" dateTime={m.criadoEm.toISOString()}>
-                  {dayAndTime(m.criadoEm)}
+                <time className="historico__quando" dateTime={m.createdAt.toISOString()}>
+                  {dayAndTime(m.createdAt)}
                 </time>
                 <p className="historico__mudanca">
-                  {m.de}% <span aria-label={T.history.to}>→</span> {m.para}%
+                  {m.from}% <span aria-label={T.history.to}>→</span> {m.to}%
                 </p>
-                {m.criadoPorNome && <p className="historico__quem">{T.history.by(m.criadoPorNome)}</p>}
+                {m.createdByName && <p className="historico__quem">{T.history.by(m.createdByName)}</p>}
               </li>
             ))}
           </ol>

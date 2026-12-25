@@ -10,7 +10,7 @@ import {
   faixaDoItem,
   vagasNoDia,
 } from '@/app/(app)/obras/[id]/fotos/photo-helpers';
-import { FOTOS_POR_DIA } from '@/domain/rules/photos';
+import { PHOTOS_PER_DAY } from '@/domain/rules/photos';
 
 const foto = (id: string, dataDoDiario = '2026-12-16') => ({
   id,
@@ -21,7 +21,7 @@ const foto = (id: string, dataDoDiario = '2026-12-16') => ({
 
 describe('textos do "Fotos do dia"', () => {
   it('conta até 10 por dia', () => {
-    expect(FOTOS_POR_DIA).toBe(10);
+    expect(PHOTOS_PER_DAY).toBe(10);
     expect(contagemDoDia(4)).toBe('4 de 10');
     expect(DIA_CHEIO).toBe('O dia já tem 10 fotos.');
   });

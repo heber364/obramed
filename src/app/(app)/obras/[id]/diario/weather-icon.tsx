@@ -1,7 +1,7 @@
 import { IconeChuva, IconeChuvaForte, IconeNublado, IconeSol } from '@/app/icons';
-import type { Clima } from '@/domain/entities';
+import type { Weather } from '@/domain/entities';
 
-export function IconeDoClima({ clima }: { clima: Clima }) {
+export function IconeDoClima({ clima }: { clima: Weather }) {
   switch (clima) {
     case 'sol':
       return <IconeSol />;

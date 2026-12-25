@@ -17,7 +17,7 @@ export default async function FolhaDoValor({
   const { obra, props } = await carregarValor(id, await searchParams);
   await exigirObraEditavel(obra.id);
   return (
-    <FolhaDoLancar titulo={tituloDaFolha('valor')} sub={obra.nome} alta>
+    <FolhaDoLancar titulo={tituloDaFolha('valor')} sub={obra.name} alta>
       <FormularioDeValor {...props} />
     </FolhaDoLancar>
   );

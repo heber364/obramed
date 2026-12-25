@@ -15,7 +15,7 @@ export default async function Relatorio({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const obra = await buscarObraAtiva(id);
   const sessao = await requireSession();
-  const plano = await dados().naEmpresa(sessao, (repos) => planoDaTela(repos, obra.id));
+  const plano = await dados().forCompany(sessao, (repos) => planoDaTela(repos, obra.id));
   const hoje = todayInSaoPaulo();
   const mes = monthOf(hoje);
   const anterior = shiftMonth(mes, -1);
@@ -43,7 +43,7 @@ export default async function Relatorio({ params }: { params: Promise<{ id: stri
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
         </div>
       </header>
       <GerarRelatorio

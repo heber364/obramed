@@ -6,17 +6,17 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeAlerta, IconeErro, IconeFechar, IconeHistorico } from '@/app/icons';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import {
-  andarUmPasso,
-  lerPercentualDigitado,
-  PASSO_DO_ANDAMENTO,
-  percentualDaObra,
-  percentualDaObraCom,
-  type PesoEAndamento,
+  stepProgress,
+  readTypedPercent,
+  PROGRESS_STEP,
+  projectPercent,
+  projectPercentWith,
+  type WeightAndProgress,
 } from '@/domain/rules/stages';
 import { atualizarAndamento, type EstadoDoAndamento } from './actions';
 import { avisoDeMudouAntes, efeitoNaObra } from './notices';
 
-interface EtapaDaFolha extends PesoEAndamento {
+interface EtapaDaFolha extends WeightAndProgress {
   id: string;
   nome: string;
 }
@@ -35,16 +35,16 @@ export function FolhaDaEtapa({
 }: {
   obraId: string;
   etapa: EtapaDaFolha;
-  etapas: readonly (PesoEAndamento & { id: string })[];
+  etapas: readonly (WeightAndProgress & { id: string })[];
 }) {
   const router = useRouter();
   const dialogoRef = useRef<HTMLDialogElement>(null);
-  const [esperado, setEsperado] = useState(etapa.percentualConcluido);
-  const [valor, setValor] = useState(etapa.percentualConcluido);
+  const [esperado, setEsperado] = useState(etapa.percentComplete);
+  const [valor, setValor] = useState(etapa.percentComplete);
   // O que está no campo de digitar. Pode estar no meio da digitação ("" ou
   // "120"); o valor só muda quando o texto é um inteiro de 0 a 100.
-  const [digitado, setDigitado] = useState(String(etapa.percentualConcluido));
-  const digitadoValido = lerPercentualDigitado(digitado) !== null;
+  const [digitado, setDigitado] = useState(String(etapa.percentComplete));
+  const digitadoValido = readTypedPercent(digitado) !== null;
 
   const [estado, enviar, salvando] = useActionState(
     async (_anterior: EstadoDoAndamento, form: FormData): Promise<EstadoDoAndamento> => {
@@ -84,14 +84,11 @@ export function FolhaDaEtapa({
   const digitar = (texto: string) => {
     const so = texto.replace(/\D/g, '').slice(0, 3);
     setDigitado(so);
-    const lido = lerPercentualDigitado(so);
+    const lido = readTypedPercent(so);
     if (lido !== null) setValor(lido);
   };
-  const comEsperado = etapas.map((e) => (e.id === etapa.id ? { ...e, percentualConcluido: esperado } : e));
-  const efeito = efeitoNaObra(
-    percentualDaObra(comEsperado),
-    percentualDaObraCom(comEsperado, etapa.id, valor),
-  );
+  const comEsperado = etapas.map((e) => (e.id === etapa.id ? { ...e, percentComplete: esperado } : e));
+  const efeito = efeitoNaObra(projectPercent(comEsperado), projectPercentWith(comEsperado, etapa.id, valor));
   const semMudanca = valor === esperado;
   const erroDoDigitado = digitadoValido ? undefined : T.sheet.typeError;
 
@@ -120,7 +117,7 @@ export function FolhaDaEtapa({
               {etapa.nome}
             </h2>
             <p id="folha-sub" className="folha__sub">
-              {T.sheet.subtitle(etapa.peso, esperado)}
+              {T.sheet.subtitle(etapa.weight, esperado)}
             </p>
           </div>
           <button
@@ -144,11 +141,11 @@ export function FolhaDaEtapa({
           <button
             type="button"
             className="passo"
-            aria-label={T.sheet.less(PASSO_DO_ANDAMENTO)}
+            aria-label={T.sheet.less(PROGRESS_STEP)}
             disabled={salvando || valor <= 0}
-            onClick={() => mudar(andarUmPasso(valor, -1))}
+            onClick={() => mudar(stepProgress(valor, -1))}
           >
-            −{PASSO_DO_ANDAMENTO}
+            −{PROGRESS_STEP}
           </button>
           <output className="passos__valor" htmlFor="folha-deslizante" aria-live="polite">
             {valor}%
@@ -156,11 +153,11 @@ export function FolhaDaEtapa({
           <button
             type="button"
             className="passo"
-            aria-label={T.sheet.more(PASSO_DO_ANDAMENTO)}
+            aria-label={T.sheet.more(PROGRESS_STEP)}
             disabled={salvando || valor >= 100}
-            onClick={() => mudar(andarUmPasso(valor, 1))}
+            onClick={() => mudar(stepProgress(valor, 1))}
           >
-            +{PASSO_DO_ANDAMENTO}
+            +{PROGRESS_STEP}
           </button>
         </div>
 
@@ -170,7 +167,7 @@ export function FolhaDaEtapa({
             type="range"
             min={0}
             max={100}
-            step={PASSO_DO_ANDAMENTO}
+            step={PROGRESS_STEP}
             value={valor}
             disabled={salvando}
             onChange={(ev) => mudar(Number(ev.target.value))}

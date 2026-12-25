@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { GatewayIndisponivel } from '@/domain/billing';
-import { processarAviso } from '@/domain/rules/billing';
+import { GatewayUnavailable } from '@/domain/billing';
+import { processNotice } from '@/domain/rules/billing';
 import { gatewayDeCobranca } from '@/infra/billing';
 import { dados } from '@/infra/data';
 import { env } from '@/lib/env';
@@ -62,22 +62,22 @@ export async function POST(pedido: Request): Promise<Response> {
   if (!lido.success) return resposta(400, { erro: 'corpo inválido' });
 
   try {
-    const resultado = await processarAviso(
+    const resultado = await processNotice(
       {
         id: lido.data.id,
-        tipo: lido.data.event,
-        cobrancaId: lido.data.payment?.id ?? null,
-        assinaturaId: lido.data.subscription?.id ?? null,
+        type: lido.data.event,
+        chargeId: lido.data.payment?.id ?? null,
+        subscriptionId: lido.data.subscription?.id ?? null,
       },
       gateway,
-      dados().cobranca,
+      dados().billing,
     );
     return resposta(200, { resultado });
   } catch (erro) {
     // Sem o corpo nem a resposta do Asaas no log: trazem dados do cliente.
     console.error(
       'webhook do asaas falhou',
-      erro instanceof GatewayIndisponivel ? erro.message : 'erro interno',
+      erro instanceof GatewayUnavailable ? erro.message : 'erro interno',
     );
     return resposta(503, { erro: 'tente de novo' });
   }

@@ -1,66 +1,66 @@
-import type { Assinatura, DadosDaCobranca, Papel } from '../entities';
+import type { Subscription, BillingData, Role } from '../entities';
 import { formatDate, todayInSaoPaulo } from '@/lib/dates';
 import { formatReais } from '@/lib/money';
 import { billing } from '@/i18n/pt-BR/billing';
-import { COTA_POR_EMPRESA } from './photos';
+import { QUOTA_PER_COMPANY } from './photos';
 import {
-  DIAS_DE_CARENCIA,
-  DIAS_DE_TESTE,
-  FOTOS_POR_OBRA_NO_FREE,
-  OBRAS_ATIVAS_NO_FREE,
-  planoVigente,
-  podeMudarOPlano,
+  GRACE_DAYS,
+  TRIAL_DAYS,
+  PHOTOS_PER_PROJECT_ON_FREE,
+  ACTIVE_PROJECTS_ON_FREE,
+  currentPlan,
+  canChangePlan,
 } from './plans';
 
 const T = billing.myPlan;
 
-// Tela Meu plano (#76): em que situação a conta está, a frase do topo e o
-// botão. Os textos são os do marketing, aprovados pelo Héber em 18/12.
+// My plan screen (#76): what situation the account is in, the top sentence and
+// the button. The texts are the marketing ones, approved by Héber on 18/12.
 
-/** Preço do Pro por mês, em centavos (Héber, 18/12). O plano anual chega com a cobrança (#79). */
-export const PRECO_DO_PRO_CENTAVOS = 7990;
+/** Price of Pro per month, in cents (Héber, 18/12). The yearly plan arrives with billing (#79). */
+export const PRO_PRICE_CENTS = 7990;
 
-export type SituacaoDoMeuPlano = 'gratis' | 'teste' | 'pro' | 'atrasado' | 'cancelado';
+export type MyPlanStatus = 'gratis' | 'teste' | 'pro' | 'atrasado' | 'cancelado';
 
-/** O que o botão do fim da tela faz. Quem faz é o fluxo da cobrança (#79). */
-export type AcaoDoPlano = 'testar' | 'assinar' | 'cancelar-teste' | 'cancelar' | 'pagar' | 'voltar';
+/** What the button at the end of the screen does. The billing flow does the work (#79). */
+export type PlanAction = 'testar' | 'assinar' | 'cancelar-teste' | 'cancelar' | 'pagar' | 'voltar';
 
-export interface BotaoDoPlano {
-  acao: AcaoDoPlano;
-  rotulo: string;
-  /** Cancelar: a tela separa o botão com a linha vermelha. */
-  perigo: boolean;
+export interface PlanButton {
+  action: PlanAction;
+  label: string;
+  /** Cancel: the screen separates the button with the red line. */
+  danger: boolean;
 }
 
-export interface LinhaDeUso {
-  rotulo: string;
-  valor: string;
+export interface UsageRow {
+  label: string;
+  value: string;
 }
 
-export interface MeuPlano {
-  situacao: SituacaoDoMeuPlano;
-  /** Etiqueta ao lado do selo PRO. No Grátis não tem selo nem etiqueta. */
-  etiqueta: string | null;
-  frase: string;
-  /** null para admin e membro: a tela mostra AVISO_PARA_QUEM_NAO_E_DONO. */
-  botao: BotaoDoPlano | null;
-  uso: LinhaDeUso[];
-  /** De 0 a 100, para a barra do espaço de fotos da conta. */
-  espacoUsadoPorcento: number;
+export interface MyPlan {
+  status: MyPlanStatus;
+  /** Badge next to the PRO seal. On Free there is no seal and no badge. */
+  badge: string | null;
+  sentence: string;
+  /** null for admin and member: the screen shows NOT_OWNER_NOTICE. */
+  button: PlanButton | null;
+  usage: UsageRow[];
+  /** From 0 to 100, for the account's photo space bar. */
+  usedSpacePercent: number;
 }
 
-export interface UsoDaConta {
-  obrasAtivas: number;
-  /** Bytes das fotos e miniaturas não excluídas. */
-  espacoUsado: number;
+export interface AccountUsage {
+  activeProjects: number;
+  /** Bytes of the photos and thumbnails not deleted. */
+  usedSpace: number;
 }
 
-export const AVISO_PARA_QUEM_NAO_E_DONO = T.notOwner;
+export const NOT_OWNER_NOTICE = T.notOwner;
 
-const UM_DIA_MS = 24 * 60 * 60 * 1000;
-const UM_MB = 1024 * 1024;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const ONE_MB = 1024 * 1024;
 
-const ETIQUETAS: Record<SituacaoDoMeuPlano, string | null> = {
+const BADGES: Record<MyPlanStatus, string | null> = {
   gratis: null,
   teste: T.labels.trial,
   pro: T.labels.pro,
@@ -68,119 +68,120 @@ const ETIQUETAS: Record<SituacaoDoMeuPlano, string | null> = {
   cancelado: T.labels.cancelled,
 };
 
-/** Data civil de um instante no fuso de São Paulo, como DD/MM/AAAA. */
-function dataEmSaoPaulo(instante: Date): string {
-  return formatDate(todayInSaoPaulo(instante));
+/** Civil date of an instant in the São Paulo time zone, as DD/MM/YYYY. */
+function dateInSaoPaulo(instant: Date): string {
+  return formatDate(todayInSaoPaulo(instant));
 }
 
-/** Dias do calendário de São Paulo entre hoje e a data do instante. */
-function diasAte(instante: Date, agora: Date): number {
-  const de = Date.parse(`${todayInSaoPaulo(agora)}T00:00:00Z`);
-  const ate = Date.parse(`${todayInSaoPaulo(instante)}T00:00:00Z`);
-  return Math.round((ate - de) / UM_DIA_MS);
+/** Days on the São Paulo calendar between today and the instant's date. */
+function daysUntil(instant: Date, now: Date): number {
+  const from = Date.parse(`${todayInSaoPaulo(now)}T00:00:00Z`);
+  const to = Date.parse(`${todayInSaoPaulo(instant)}T00:00:00Z`);
+  return Math.round((to - from) / ONE_DAY_MS);
 }
 
 /**
- * Em que situação a conta está. Vale o plano vigente: um Pro que acabou de
- * vez (teste vencido, pagamento além da carência) é Grátis para a tela.
+ * What situation the account is in. The plan in force counts: a Pro that ended
+ * for good (trial expired, payment past the grace period) is Free for the screen.
  */
-export function situacaoDoMeuPlano(a: Assinatura, agora: Date): SituacaoDoMeuPlano {
-  if (planoVigente(a, agora) === 'free') return 'gratis';
-  if (a.situacao === 'teste' && a.testeAte !== null && a.testeAte.getTime() > agora.getTime()) return 'teste';
-  if (a.situacao === 'atrasada') return 'atrasado';
-  if (a.situacao === 'cancelada') return 'cancelado';
-  // Pago e em dia. Se o pagamento venceu e a cobrança ainda não marcou o
-  // atraso, a carência já está correndo: a tela trata como atraso.
-  if (a.pagoAte !== null && a.pagoAte.getTime() <= agora.getTime()) return 'atrasado';
+export function myPlanStatus(a: Subscription, now: Date): MyPlanStatus {
+  if (currentPlan(a, now) === 'free') return 'gratis';
+  if (a.status === 'teste' && a.trialEndsAt !== null && a.trialEndsAt.getTime() > now.getTime())
+    return 'teste';
+  if (a.status === 'atrasada') return 'atrasado';
+  if (a.status === 'cancelada') return 'cancelado';
+  // Paid and up to date. If the payment is overdue and billing has not marked
+  // the delay yet, the grace is already running: the screen treats it as overdue.
+  if (a.paidUntil !== null && a.paidUntil.getTime() <= now.getTime()) return 'atrasado';
   return 'pro';
 }
 
-/** Ciclo e forma de pagamento: mudam o preço e o texto do Pix (#79). */
-export type CobrancaDoMeuPlano = Pick<DadosDaCobranca, 'ciclo' | 'formaDePagamento'>;
+/** Cycle and payment method: they change the price and the Pix text (#79). */
+export type MyPlanBilling = Pick<BillingData, 'cycle' | 'paymentMethod'>;
 
-const SEM_COBRANCA: CobrancaDoMeuPlano = { ciclo: null, formaDePagamento: null };
+const NO_BILLING: MyPlanBilling = { cycle: null, paymentMethod: null };
 
-function fraseDoTopo(s: SituacaoDoMeuPlano, a: Assinatura, agora: Date, c: CobrancaDoMeuPlano): string {
-  const preco = c.ciclo === 'anual' ? 'R$ 799' : `R$ ${formatReais(PRECO_DO_PRO_CENTAVOS)}`;
-  const pix = c.formaDePagamento === 'pix';
+function topSentence(s: MyPlanStatus, a: Subscription, now: Date, c: MyPlanBilling): string {
+  const price = c.cycle === 'anual' ? 'R$ 799' : `R$ ${formatReais(PRO_PRICE_CENTS)}`;
+  const pix = c.paymentMethod === 'pix';
   switch (s) {
     case 'gratis':
       return T.sentence.free;
     case 'teste': {
-      const fim = a.testeAte as Date;
-      const cobranca = pix
-        ? T.sentence.trialPix(dataEmSaoPaulo(fim), preco)
-        : T.sentence.trialCard(preco, dataEmSaoPaulo(fim));
-      const dias = diasAte(fim, agora);
-      if (dias <= 0) return T.sentence.trialEndsToday(cobranca);
-      return T.sentence.trialDays(dias, cobranca);
+      const end = a.trialEndsAt as Date;
+      const billing = pix
+        ? T.sentence.trialPix(dateInSaoPaulo(end), price)
+        : T.sentence.trialCard(price, dateInSaoPaulo(end));
+      const days = daysUntil(end, now);
+      if (days <= 0) return T.sentence.trialEndsToday(billing);
+      return T.sentence.trialDays(days, billing);
     }
     case 'pro':
       return pix
-        ? T.sentence.proPix(dataEmSaoPaulo(a.pagoAte as Date), preco)
-        : T.sentence.proCard(preco, dataEmSaoPaulo(a.pagoAte as Date));
+        ? T.sentence.proPix(dateInSaoPaulo(a.paidUntil as Date), price)
+        : T.sentence.proCard(price, dateInSaoPaulo(a.paidUntil as Date));
     case 'atrasado': {
-      const limite = new Date((a.pagoAte as Date).getTime() + DIAS_DE_CARENCIA * UM_DIA_MS);
-      return T.sentence.overdue(dataEmSaoPaulo(limite));
+      const limit = new Date((a.paidUntil as Date).getTime() + GRACE_DAYS * ONE_DAY_MS);
+      return T.sentence.overdue(dateInSaoPaulo(limit));
     }
     case 'cancelado':
-      return T.sentence.cancelled(dataEmSaoPaulo(a.pagoAte as Date));
+      return T.sentence.cancelled(dateInSaoPaulo(a.paidUntil as Date));
   }
 }
 
-function botaoDaSituacao(s: SituacaoDoMeuPlano, testeUsado: boolean): BotaoDoPlano {
+function buttonForStatus(s: MyPlanStatus, trialUsed: boolean): PlanButton {
   switch (s) {
     case 'gratis':
-      return testeUsado
-        ? { acao: 'assinar', rotulo: T.button.subscribe, perigo: false }
-        : { acao: 'testar', rotulo: T.button.startTrial(DIAS_DE_TESTE), perigo: false };
+      return trialUsed
+        ? { action: 'assinar', label: T.button.subscribe, danger: false }
+        : { action: 'testar', label: T.button.startTrial(TRIAL_DAYS), danger: false };
     case 'teste':
-      return { acao: 'cancelar-teste', rotulo: T.button.cancelTrial, perigo: true };
+      return { action: 'cancelar-teste', label: T.button.cancelTrial, danger: true };
     case 'pro':
-      return { acao: 'cancelar', rotulo: T.button.cancel, perigo: true };
+      return { action: 'cancelar', label: T.button.cancel, danger: true };
     case 'atrasado':
-      return { acao: 'pagar', rotulo: T.button.payNow, perigo: false };
+      return { action: 'pagar', label: T.button.payNow, danger: false };
     case 'cancelado':
-      return { acao: 'voltar', rotulo: T.button.resubscribe, perigo: false };
+      return { action: 'voltar', label: T.button.resubscribe, danger: false };
   }
 }
 
-function megas(bytes: number): string {
-  if (bytes > 0 && bytes < UM_MB) return T.usage.lessThanOneMb;
-  return T.usage.megabytes(Math.round(bytes / UM_MB));
+function megabytes(bytes: number): string {
+  if (bytes > 0 && bytes < ONE_MB) return T.usage.lessThanOneMb;
+  return T.usage.megabytes(Math.round(bytes / ONE_MB));
 }
 
-/** Tudo o que a tela Meu plano mostra, já com os textos. */
-export function meuPlano(
-  a: Assinatura,
-  uso: UsoDaConta,
-  papel: Papel | undefined,
-  agora: Date,
-  cobranca: CobrancaDoMeuPlano = SEM_COBRANCA,
-): MeuPlano {
-  const situacao = situacaoDoMeuPlano(a, agora);
-  const noPro = situacao !== 'gratis';
+/** Everything the My plan screen shows, already with the texts. */
+export function myPlan(
+  a: Subscription,
+  usage: AccountUsage,
+  role: Role | undefined,
+  now: Date,
+  billing: MyPlanBilling = NO_BILLING,
+): MyPlan {
+  const status = myPlanStatus(a, now);
+  const onPro = status !== 'gratis';
   return {
-    situacao,
-    etiqueta: ETIQUETAS[situacao],
-    frase: fraseDoTopo(situacao, a, agora, cobranca),
-    botao: podeMudarOPlano(papel) ? botaoDaSituacao(situacao, a.testeAte !== null) : null,
-    uso: [
+    status: status,
+    badge: BADGES[status],
+    sentence: topSentence(status, a, now, billing),
+    button: canChangePlan(role) ? buttonForStatus(status, a.trialEndsAt !== null) : null,
+    usage: [
       {
-        rotulo: T.usage.activeProjects,
-        valor: noPro
-          ? T.usage.activeProjectsPro(uso.obrasAtivas)
-          : T.usage.activeProjectsFree(uso.obrasAtivas, OBRAS_ATIVAS_NO_FREE),
+        label: T.usage.activeProjects,
+        value: onPro
+          ? T.usage.activeProjectsPro(usage.activeProjects)
+          : T.usage.activeProjectsFree(usage.activeProjects, ACTIVE_PROJECTS_ON_FREE),
       },
       {
-        rotulo: T.usage.photos,
-        valor: noPro ? T.usage.photosPro : T.usage.photosFree(FOTOS_POR_OBRA_NO_FREE),
+        label: T.usage.photos,
+        value: onPro ? T.usage.photosPro : T.usage.photosFree(PHOTOS_PER_PROJECT_ON_FREE),
       },
       {
-        rotulo: T.usage.photoSpace,
-        valor: T.usage.photoSpaceOf(megas(uso.espacoUsado), Math.round(COTA_POR_EMPRESA / UM_MB)),
+        label: T.usage.photoSpace,
+        value: T.usage.photoSpaceOf(megabytes(usage.usedSpace), Math.round(QUOTA_PER_COMPANY / ONE_MB)),
       },
     ],
-    espacoUsadoPorcento: Math.min(100, Math.max(0, Math.round((uso.espacoUsado / COTA_POR_EMPRESA) * 100))),
+    usedSpacePercent: Math.min(100, Math.max(0, Math.round((usage.usedSpace / QUOTA_PER_COMPANY) * 100))),
   };
 }

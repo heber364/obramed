@@ -33,10 +33,10 @@ export function CodigoPix({ codigo }: { codigo: string }) {
       </p>
       <button className="botao" type="button" onClick={copiar}>
         {copiado ? <IconeOk /> : null}
-        {copiado ? PIX.copiado : PIX.copiar}
+        {copiado ? PIX.copied : PIX.copy}
       </button>
       <p className="visualmente-escondido" role="status">
-        {copiado ? PIX.copiado : ''}
+        {copiado ? PIX.copied : ''}
       </p>
     </div>
   );

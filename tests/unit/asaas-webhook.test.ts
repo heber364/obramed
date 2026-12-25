@@ -10,7 +10,7 @@ const estado = vi.hoisted(() => ({ gateway: undefined as unknown, aplicarEvento:
 vi.mock('@/lib/env', () => ambiente);
 vi.mock('@/infra/billing', () => ({ gatewayDeCobranca: () => estado.gateway }));
 vi.mock('@/infra/data', () => ({
-  dados: () => ({ cobranca: { aplicarEvento: estado.aplicarEvento } }),
+  dados: () => ({ billing: { applyEvent: estado.aplicarEvento } }),
 }));
 
 const { POST } = await import('@/app/api/cobranca/asaas/route');
@@ -36,7 +36,7 @@ beforeEach(() => {
 
 describe('webhook do Asaas (#79)', () => {
   it('token errado ou ausente: 401 sem tocar no banco nem no gateway', async () => {
-    const buscar = vi.spyOn(g, 'buscarCobranca');
+    const buscar = vi.spyOn(g, 'findCharge');
     for (const token of [null, '', 'outro-token', `${TOKEN}x`]) {
       const r = await POST(
         pedido({ id: 'evt_1', event: 'PAYMENT_CONFIRMED', payment: { id: 'pay_1' } }, token),
@@ -72,27 +72,27 @@ describe('webhook do Asaas (#79)', () => {
   it('aviso real: confere na API e aplica, com o id do evento', async () => {
     g.assinaturas.set('sub_1', {
       id: 'sub_1',
-      clienteId: 'cus_1',
+      customerId: 'cus_1',
       checkoutId: 'chk_1',
-      ciclo: 'mensal',
-      valorEmCentavos: 7990,
-      forma: 'cartao',
-      criadaEm: '2026-12-18',
-      proximaCobranca: '2026-12-18',
-      ativa: true,
+      cycle: 'mensal',
+      amountCents: 7990,
+      method: 'cartao',
+      createdOn: '2026-12-18',
+      nextChargeDate: '2026-12-18',
+      active: true,
     });
     g.cobrancas.set('pay_1', {
       id: 'pay_1',
-      assinaturaId: 'sub_1',
+      subscriptionId: 'sub_1',
       checkoutId: null,
-      clienteId: 'cus_1',
-      valorEmCentavos: 7990,
-      forma: 'cartao',
-      situacao: 'paga',
-      vencimento: '2026-12-18',
-      finalDoCartao: '4242',
-      linkDaFatura: null,
-      removida: false,
+      customerId: 'cus_1',
+      amountCents: 7990,
+      method: 'cartao',
+      status: 'paga',
+      dueDate: '2026-12-18',
+      cardLast4: '4242',
+      invoiceUrl: null,
+      removed: false,
     });
     const r = await POST(
       pedido({
@@ -106,10 +106,10 @@ describe('webhook do Asaas (#79)', () => {
     expect(estado.aplicarEvento).toHaveBeenCalledTimes(1);
     expect(estado.aplicarEvento.mock.calls[0]?.[0]).toMatchObject({
       gateway: 'asaas',
-      eventoId: 'evt_1',
-      assinaturaId: 'sub_1',
+      eventId: 'evt_1',
+      subscriptionId: 'sub_1',
       checkoutId: 'chk_1',
-      mudanca: { plano: 'pro', situacao: 'ativa', finalDoCartao: '4242' },
+      change: { plan: 'pro', status: 'ativa', cardLast4: '4242' },
     });
   });
 

@@ -12,11 +12,11 @@ afterAll(() => db.destroy());
 testarContratoDeDados(
   'Postgres',
   () => criarDadosPostgres(db),
-  (_d, empresaId, a) =>
-    mudarAssinatura(empresaId, {
-      plano: a.plano,
-      situacao: a.situacao,
-      teste_ate: a.testeAte?.toISOString() ?? null,
-      pago_ate: a.pagoAte?.toISOString() ?? null,
+  (_d, companyId, a) =>
+    mudarAssinatura(companyId, {
+      plano: a.plan,
+      situacao: a.status,
+      teste_ate: a.trialEndsAt?.toISOString() ?? null,
+      pago_ate: a.paidUntil?.toISOString() ?? null,
     }),
 );

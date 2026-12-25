@@ -101,13 +101,13 @@ describe('campo Etapa da despesa', () => {
 
 describe('aviso depois de salvar', () => {
   it('diz a etapa da despesa; sem etapa, e na receita, não', () => {
-    expect(textoDoLancado({ tipo: 'despesa', valorCentavos: 148000, etapaNome: 'Alvenaria' })).toBe(
+    expect(textoDoLancado({ type: 'despesa', amountCents: 148000, stageName: 'Alvenaria' })).toBe(
       'Despesa de R$ 1.480,00 lançada em Alvenaria.',
     );
-    expect(textoDoLancado({ tipo: 'despesa', valorCentavos: 148000, etapaNome: null })).toBe(
+    expect(textoDoLancado({ type: 'despesa', amountCents: 148000, stageName: null })).toBe(
       'Despesa de R$ 1.480,00 lançada.',
     );
-    expect(textoDoLancado({ tipo: 'receita', valorCentavos: 100, etapaNome: null })).toBe(
+    expect(textoDoLancado({ type: 'receita', amountCents: 100, stageName: null })).toBe(
       'Receita de R$ 1,00 lançada.',
     );
   });

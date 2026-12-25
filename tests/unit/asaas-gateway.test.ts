@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GatewayIndisponivel } from '@/domain/billing';
+import { GatewayUnavailable } from '@/domain/billing';
 import { BASE_DO_SANDBOX, criarGatewayAsaas, type Buscar } from '@/infra/asaas/asaas-gateway';
 
 // Chave de mentira: o adaptador só a repassa no cabeçalho.
@@ -18,14 +18,14 @@ function falso(respostas: Record<string, { status?: number; corpo?: unknown }>) 
 }
 
 const pedido = {
-  ciclo: 'anual' as const,
-  valorEmCentavos: 79900,
-  formas: ['cartao' as const, 'pix' as const],
-  primeiraCobranca: '2026-12-18',
-  voltas: {
-    sucesso: 'https://obramed.teste/plano/retorno?pagamento=feito',
-    cancelado: 'https://obramed.teste/plano/retorno?pagamento=cancelado',
-    expirado: 'https://obramed.teste/plano/retorno?pagamento=expirado',
+  cycle: 'anual' as const,
+  amountCents: 79900,
+  methods: ['cartao' as const, 'pix' as const],
+  firstChargeDate: '2026-12-18',
+  returnUrls: {
+    success: 'https://obramed.teste/plano/retorno?pagamento=feito',
+    cancelled: 'https://obramed.teste/plano/retorno?pagamento=cancelado',
+    expired: 'https://obramed.teste/plano/retorno?pagamento=expirado',
   },
 };
 
@@ -36,7 +36,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
         corpo: { id: 'chk_1', link: 'https://sandbox.asaas.com/checkoutSession/show?id=chk_1' },
       },
     });
-    const criado = await criarGatewayAsaas(CHAVE, buscar).criarCheckout(pedido);
+    const criado = await criarGatewayAsaas(CHAVE, buscar).createCheckout(pedido);
     expect(criado).toEqual({ id: 'chk_1', link: 'https://sandbox.asaas.com/checkoutSession/show?id=chk_1' });
     const { url, init } = chamadas[0]!;
     expect(url).toBe('https://api-sandbox.asaas.com/v3/checkouts');
@@ -45,7 +45,7 @@ describe('gateway do Asaas sandbox (#79)', () => {
     expect(corpo).toMatchObject({
       billingTypes: ['CREDIT_CARD', 'PIX'],
       chargeTypes: ['RECURRENT'],
-      callback: { successUrl: pedido.voltas.sucesso, cancelUrl: pedido.voltas.cancelado },
+      callback: { successUrl: pedido.returnUrls.success, cancelUrl: pedido.returnUrls.cancelled },
       subscription: { cycle: 'YEARLY', nextDueDate: '2026-12-18' },
       items: [{ name: 'OBRAMED Pro', quantity: 1, value: 799 }],
     });
@@ -57,8 +57,8 @@ describe('gateway do Asaas sandbox (#79)', () => {
     const { buscar } = falso({
       'POST /checkouts': { corpo: { id: 'chk_1', link: 'https://asaas.com.exemplo.invalid/pagar' } },
     });
-    await expect(criarGatewayAsaas(CHAVE, buscar).criarCheckout(pedido)).rejects.toBeInstanceOf(
-      GatewayIndisponivel,
+    await expect(criarGatewayAsaas(CHAVE, buscar).createCheckout(pedido)).rejects.toBeInstanceOf(
+      GatewayUnavailable,
     );
   });
 
@@ -94,33 +94,33 @@ describe('gateway do Asaas sandbox (#79)', () => {
       },
     });
     const g = criarGatewayAsaas(CHAVE, buscar);
-    expect(await g.buscarAssinatura('sub_1')).toEqual({
+    expect(await g.findSubscription('sub_1')).toEqual({
       id: 'sub_1',
-      clienteId: 'cus_1',
+      customerId: 'cus_1',
       checkoutId: 'chk_1',
-      ciclo: 'mensal',
-      valorEmCentavos: 7990,
-      forma: 'cartao',
-      criadaEm: '2026-12-18',
-      proximaCobranca: '2027-01-01',
-      ativa: true,
+      cycle: 'mensal',
+      amountCents: 7990,
+      method: 'cartao',
+      createdOn: '2026-12-18',
+      nextChargeDate: '2027-01-01',
+      active: true,
     });
-    expect(await g.buscarCobranca('pay_1')).toMatchObject({
-      assinaturaId: 'sub_1',
-      valorEmCentavos: 7990,
-      situacao: 'paga',
-      vencimento: '2027-01-01',
-      finalDoCartao: '4242',
-      linkDaFatura: 'https://sandbox.asaas.com/i/pay1',
-      removida: false,
+    expect(await g.findCharge('pay_1')).toMatchObject({
+      subscriptionId: 'sub_1',
+      amountCents: 7990,
+      status: 'paga',
+      dueDate: '2027-01-01',
+      cardLast4: '4242',
+      invoiceUrl: 'https://sandbox.asaas.com/i/pay1',
+      removed: false,
     });
   });
 
   it('o que não existe volta null; id estranho nem vai à rede', async () => {
     const { buscar, chamadas } = falso({});
     const g = criarGatewayAsaas(CHAVE, buscar);
-    expect(await g.buscarCobranca('pay_nao_existe')).toBeNull();
-    expect(await g.buscarAssinatura('../customers')).toBeNull();
+    expect(await g.findCharge('pay_nao_existe')).toBeNull();
+    expect(await g.findSubscription('../customers')).toBeNull();
     expect(chamadas).toHaveLength(1);
   });
 
@@ -130,13 +130,13 @@ describe('gateway do Asaas sandbox (#79)', () => {
       'GET /payments/pay_2': { corpo: { id: 'pay_2' } },
     });
     const g = criarGatewayAsaas(CHAVE, buscar);
-    await expect(g.buscarCobranca('pay_1')).rejects.toBeInstanceOf(GatewayIndisponivel);
-    await expect(g.buscarCobranca('pay_2')).rejects.toBeInstanceOf(GatewayIndisponivel);
+    await expect(g.findCharge('pay_1')).rejects.toBeInstanceOf(GatewayUnavailable);
+    await expect(g.findCharge('pay_2')).rejects.toBeInstanceOf(GatewayUnavailable);
     const semRede: Buscar = async () => {
       throw new TypeError('fetch failed');
     };
-    await expect(criarGatewayAsaas(CHAVE, semRede).buscarCobranca('pay_1')).rejects.toBeInstanceOf(
-      GatewayIndisponivel,
+    await expect(criarGatewayAsaas(CHAVE, semRede).findCharge('pay_1')).rejects.toBeInstanceOf(
+      GatewayUnavailable,
     );
   });
 
@@ -152,21 +152,21 @@ describe('gateway do Asaas sandbox (#79)', () => {
       },
     });
     const g = criarGatewayAsaas(CHAVE, buscar);
-    expect(await g.pixDaCobranca('pay_1')).toEqual({
-      copiaECola: '00020126',
-      imagemPngBase64: 'iVBOR',
-      expiraEm: new Date('2027-01-02T02:59:59Z'),
+    expect(await g.chargePix('pay_1')).toEqual({
+      copyPaste: '00020126',
+      qrCodePngBase64: 'iVBOR',
+      expiresAt: new Date('2027-01-02T02:59:59Z'),
     });
-    expect(await g.pixDaCobranca('pay_2')).toBeNull();
+    expect(await g.chargePix('pay_2')).toBeNull();
     // Link de fatura fora do domínio do Asaas não passa.
-    expect((await g.buscarCobranca('pay_2'))?.linkDaFatura).toBeNull();
+    expect((await g.findCharge('pay_2'))?.invoiceUrl).toBeNull();
   });
 
   it('cancelar remove a assinatura; se ela já não existe, tudo bem', async () => {
     const { buscar, chamadas } = falso({ 'DELETE /subscriptions/sub_1': { corpo: { deleted: true } } });
     const g = criarGatewayAsaas(CHAVE, buscar);
-    await g.cancelarAssinatura('sub_1');
-    await g.cancelarAssinatura('sub_2');
+    await g.cancelSubscription('sub_1');
+    await g.cancelSubscription('sub_2');
     expect(chamadas.map((c) => `${c.init.method} ${c.url}`)).toEqual([
       'DELETE https://api-sandbox.asaas.com/v3/subscriptions/sub_1',
       'DELETE https://api-sandbox.asaas.com/v3/subscriptions/sub_2',

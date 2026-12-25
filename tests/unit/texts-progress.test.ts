@@ -5,8 +5,8 @@ import {
   efeitoNaObra,
   rotuloDaEtapa,
 } from '@/app/(app)/obras/[id]/avanco/notices';
-import type { MudancaDeAndamento } from '@/domain/entities';
-import { percentualNoInicioDoDia, variacaoDoDia } from '@/domain/rules/stages';
+import type { ProgressChange } from '@/domain/entities';
+import { percentAtStartOfDay, dayVariation } from '@/domain/rules/stages';
 import { dayAndTime, startOfDayInSaoPaulo } from '@/lib/dates';
 
 describe('textos do avanço', () => {
@@ -33,14 +33,14 @@ describe('textos do avanço', () => {
 });
 
 describe('avanço do dia', () => {
-  const mudanca = (etapaId: string, de: number, para: number, criadoEm: string): MudancaDeAndamento => ({
+  const mudanca = (etapaId: string, de: number, para: number, criadoEm: string): ProgressChange => ({
     id: `${etapaId}-${criadoEm}`,
-    etapaId,
-    de,
-    para,
-    criadoPor: null,
-    criadoPorNome: null,
-    criadoEm: new Date(criadoEm),
+    stageId: etapaId,
+    from: de,
+    to: para,
+    createdBy: null,
+    createdByName: null,
+    createdAt: new Date(criadoEm),
   });
 
   it('o dia começa à meia-noite de São Paulo e a hora aparece no fuso de lá', () => {
@@ -56,8 +56,8 @@ describe('avanço do dia', () => {
   it('volta cada etapa mudada hoje para o valor de antes da primeira mudança do dia', () => {
     const inicio = new Date('2026-12-16T03:00:00Z');
     const etapas = [
-      { id: 'a', peso: 50, percentualConcluido: 80 },
-      { id: 'b', peso: 50, percentualConcluido: 40 },
+      { id: 'a', weight: 50, percentComplete: 80 },
+      { id: 'b', weight: 50, percentComplete: 40 },
     ];
     const historicos = new Map([
       [
@@ -71,10 +71,10 @@ describe('avanço do dia', () => {
       ['b', [mudanca('b', 0, 40, '2026-12-14T12:00:00Z')]],
     ]);
     // Começo do dia: a em 50, b em 40 → 45%. Agora: 80 e 40 → 60%.
-    expect(percentualNoInicioDoDia(etapas, historicos, inicio)).toBe(45);
-    expect(variacaoDoDia(45, 60)).toBe('Subiu de 45% hoje');
-    expect(variacaoDoDia(60, 45)).toBe('Desceu de 60% hoje');
-    expect(variacaoDoDia(60, 60)).toBeNull();
-    expect(variacaoDoDia(null, 60)).toBeNull();
+    expect(percentAtStartOfDay(etapas, historicos, inicio)).toBe(45);
+    expect(dayVariation(45, 60)).toBe('Subiu de 45% hoje');
+    expect(dayVariation(60, 45)).toBe('Desceu de 60% hoje');
+    expect(dayVariation(60, 60)).toBeNull();
+    expect(dayVariation(null, 60)).toBeNull();
   });
 });

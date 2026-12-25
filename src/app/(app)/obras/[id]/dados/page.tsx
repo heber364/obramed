@@ -25,7 +25,7 @@ export default async function DadosDaObra({
   const { salvos } = await searchParams;
   // criadoEm é um instante em UTC; a data mostrada é a de São Paulo.
   const soConsulta = await obraEstaSoConsulta(obra.id);
-  const criadaEm = formatDate(todayInSaoPaulo(obra.criadoEm));
+  const criadaEm = formatDate(todayInSaoPaulo(obra.createdAt));
 
   return (
     <main>
@@ -50,26 +50,24 @@ export default async function DadosDaObra({
         <dl className="dados">
           <div>
             <dt>{T.name}</dt>
-            <dd>{obra.nome}</dd>
+            <dd>{obra.name}</dd>
           </div>
           <div>
             <dt>{T.address}</dt>
-            <dd>{obra.endereco ?? T.notInformed}</dd>
+            <dd>{obra.address ?? T.notInformed}</dd>
           </div>
           <div>
             <dt>{T.start}</dt>
-            <dd>{obra.inicio ? formatDate(obra.inicio) : T.notInformed}</dd>
+            <dd>{obra.startDate ? formatDate(obra.startDate) : T.notInformed}</dd>
           </div>
           <div>
             <dt>{T.expectedValue}</dt>
-            <dd>
-              {obra.valorPrevistoCentavos ? `R$ ${formatReais(obra.valorPrevistoCentavos)}` : T.notInformed}
-            </dd>
+            <dd>{obra.plannedValueCents ? `R$ ${formatReais(obra.plannedValueCents)}` : T.notInformed}</dd>
           </div>
           <div>
             <dt>{T.createdBy}</dt>
             <dd>
-              {obra.criadaPorNome ? T.createdByOn(obra.criadaPorNome, criadaEm) : T.createdOn(criadaEm)}
+              {obra.createdByName ? T.createdByOn(obra.createdByName, criadaEm) : T.createdOn(criadaEm)}
             </dd>
           </div>
         </dl>
@@ -106,7 +104,7 @@ export default async function DadosDaObra({
         <section className="zona-perigo" aria-labelledby="arquivar-titulo">
           <h2 id="arquivar-titulo">{T.archiveTitle}</h2>
           <p>{T.archiveHelp}</p>
-          <ArquivarObra obraId={obra.id} nome={obra.nome} />
+          <ArquivarObra obraId={obra.id} nome={obra.name} />
         </section>
       </div>
     </main>

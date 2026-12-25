@@ -16,7 +16,7 @@ export default async function NovaPessoa({
   return (
     <FormularioDaPessoa
       obraId={obra.id}
-      obraNome={obra.nome}
+      obraNome={obra.name}
       de={lerOrigem(busca.de)}
       {...(aviso && { aviso })}
     />

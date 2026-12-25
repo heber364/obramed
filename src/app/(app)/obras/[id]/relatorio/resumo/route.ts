@@ -1,6 +1,6 @@
 import 'server-only';
 import { requireSession } from '@/auth/require-session';
-import { resumoDasDespesas } from '@/domain/rules/report';
+import { expensesSummary } from '@/domain/rules/report';
 import { dados } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { pedidoDoRelatorio } from '../validation';
@@ -21,10 +21,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!pedido.success) return Response.json({ erro: 'periodo' }, { status: 400, headers: SEM_CACHE });
 
   const { periodo: escolha, de, ate } = pedido.data;
-  const resumo = await dados().naEmpresa(sessao, (repos) =>
-    resumoDasDespesas(repos, id, { escolha, de, ate }, todayInSaoPaulo(), new Date()),
+  const resumo = await dados().forCompany(sessao, (repos) =>
+    expensesSummary(repos, id, { choice: escolha, from: de, to: ate }, todayInSaoPaulo(), new Date()),
   );
   if (!resumo) return Response.json({ erro: 'obra' }, { status: 404, headers: SEM_CACHE });
-  if ('erro' in resumo) return Response.json({ erro: 'periodo' }, { status: 400, headers: SEM_CACHE });
+  if ('error' in resumo) return Response.json({ erro: 'periodo' }, { status: 400, headers: SEM_CACHE });
   return Response.json(resumo, { headers: SEM_CACHE });
 }

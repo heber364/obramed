@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { Clima } from '@/domain/entities';
-import { EQUIPE_MAXIMA, SERVICOS_MAXIMO } from '@/domain/rules/diary';
+import type { Weather } from '@/domain/entities';
+import { MAX_CREW_SIZE, MAX_SERVICES_LENGTH } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { isValidDate } from '@/lib/dates';
 
@@ -11,8 +11,8 @@ import { isValidDate } from '@/lib/dates';
 export const MENSAGENS_DO_DIARIO = {
   clima: T.form.errors.weather,
   servicos: T.form.errors.services,
-  servicosLongo: T.form.errors.servicesTooLong(SERVICOS_MAXIMO),
-  equipe: T.form.errors.crew(EQUIPE_MAXIMA),
+  servicosLongo: T.form.errors.servicesTooLong(MAX_SERVICES_LENGTH),
+  equipe: T.form.errors.crew(MAX_CREW_SIZE),
   data: T.form.errors.date,
   dataFutura: T.form.errors.futureDate,
 } as const;
@@ -29,7 +29,7 @@ export const diaSchema = z.object({
     .string()
     .trim()
     .min(1, MENSAGENS_DO_DIARIO.servicos)
-    .max(SERVICOS_MAXIMO, MENSAGENS_DO_DIARIO.servicosLongo),
+    .max(MAX_SERVICES_LENGTH, MENSAGENS_DO_DIARIO.servicosLongo),
 });
 
 export type CampoDoDia = keyof z.input<typeof diaSchema>;
@@ -37,7 +37,7 @@ export type ErrosDoDia = Partial<Record<CampoDoDia, string>>;
 
 export interface DiaLido {
   data: string;
-  clima: Clima;
+  clima: Weather;
   equipe: number;
   servicos: string;
 }
@@ -89,7 +89,7 @@ export const quemVeioSchema = z
       .regex(/^\d{1,3}$/, MENSAGENS_DO_DIARIO.equipe)
       .transform(Number),
   })
-  .refine((v) => new Set(v.pessoaIds).size + v.avulsos <= EQUIPE_MAXIMA, MENSAGENS_DO_DIARIO.equipe)
+  .refine((v) => new Set(v.pessoaIds).size + v.avulsos <= MAX_CREW_SIZE, MENSAGENS_DO_DIARIO.equipe)
   .transform((v) => ({ pessoaIds: [...new Set(v.pessoaIds)], avulsos: v.avulsos }));
 
 export function lerQuemVeio(

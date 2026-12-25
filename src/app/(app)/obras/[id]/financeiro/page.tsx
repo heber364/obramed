@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icons';
-import type { Lancamento } from '@/domain/entities';
-import { rotuloDaCategoria } from '@/domain/rules/entries';
+import type { Entry } from '@/domain/entities';
+import { categoryLabel } from '@/domain/rules/entries';
 import {
   shiftMonth,
   isValidMonth,
@@ -27,9 +27,9 @@ function rotuloDoFiltro(f: Filtro): string {
   return CHIPS.find((c) => textoDoFiltro(c.filtro) === textoDoFiltro(f))?.rotulo ?? '';
 }
 
-function agruparPorDia(lancamentos: Lancamento[]): [string, Lancamento[]][] {
-  const grupos = new Map<string, Lancamento[]>();
-  for (const l of lancamentos) grupos.set(l.data, [...(grupos.get(l.data) ?? []), l]);
+function agruparPorDia(lancamentos: Entry[]): [string, Entry[]][] {
+  const grupos = new Map<string, Entry[]>();
+  for (const l of lancamentos) grupos.set(l.date, [...(grupos.get(l.date) ?? []), l]);
   return [...grupos.entries()];
 }
 
@@ -62,7 +62,7 @@ export default async function Financeiro({
     if (f) p.set('categoria', textoDoFiltro(f));
     return `${base}?${p}`;
   };
-  const saldoNegativo = resumo.saldoCentavos < 0;
+  const saldoNegativo = resumo.balanceCents < 0;
   const nomeMes = lowercaseMonthName(mes);
 
   return (
@@ -70,7 +70,7 @@ export default async function Financeiro({
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
           <h1>{T.list.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
         </div>
         <Link className="botao-icone" href={`/obras/${obra.id}/relatorio`} aria-label={T.list.reportAria}>
           <IconeRelatorio />
@@ -128,20 +128,20 @@ export default async function Financeiro({
           <div className="totais-mes__item">
             <p className="card__rotulo">{T.list.entered}</p>
             <p className="totais-mes__numero lancamento__valor--entrada">
-              {T.signedAmount(true, formatReais(resumo.entrouCentavos))}
+              {T.signedAmount(true, formatReais(resumo.incomeCents))}
             </p>
           </div>
           <div className="totais-mes__item">
             <p className="card__rotulo">{T.list.left}</p>
-            <p className="totais-mes__numero">{T.signedAmount(false, formatReais(resumo.saiuCentavos))}</p>
+            <p className="totais-mes__numero">{T.signedAmount(false, formatReais(resumo.expenseCents))}</p>
           </div>
           <div className="totais-mes__item totais-mes__item--saldo">
             <p className="card__rotulo">{T.list.balance}</p>
             <p
               className="totais-mes__numero"
-              aria-label={T.list.balanceAria(saldoNegativo, formatReais(resumo.saldoCentavos))}
+              aria-label={T.list.balanceAria(saldoNegativo, formatReais(resumo.balanceCents))}
             >
-              {T.list.balanceText(saldoNegativo, formatReais(resumo.saldoCentavos))}
+              {T.list.balanceText(saldoNegativo, formatReais(resumo.balanceCents))}
             </p>
           </div>
         </section>
@@ -206,13 +206,13 @@ export default async function Financeiro({
                       href={`/obras/${obra.id}/financeiro/${l.id}`}
                     >
                       <div className="lancamento__texto">
-                        <p className="lancamento__titulo">{rotuloDaCategoria(l.tipo, l.categoria)}</p>
+                        <p className="lancamento__titulo">{categoryLabel(l.type, l.category)}</p>
                         <p className="lancamento__sub">
-                          {[l.descricao, l.criadoPorNome].filter(Boolean).join(' · ')}
+                          {[l.description, l.createdByName].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                       <p
-                        className={`lancamento__valor lancamento__valor--${l.tipo === 'receita' ? 'entrada' : 'saida'}`}
+                        className={`lancamento__valor lancamento__valor--${l.type === 'receita' ? 'entrada' : 'saida'}`}
                       >
                         {valorComSinal(l)}
                       </p>

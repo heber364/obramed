@@ -1,294 +1,294 @@
-import type { GatewayDeCobranca, PedidoDeCheckout } from '../billing';
+import type { BillingGateway, CheckoutRequest } from '../billing';
 import type {
-  Assinatura,
-  CicloDoPro,
-  ContextoEmpresa,
-  EventoDeCobranca,
-  FormaDePagamento,
-  MudancaDaAssinatura,
-  ResultadoDoEvento,
+  Subscription,
+  ProBillingCycle,
+  CompanyContext,
+  BillingEvent,
+  PaymentMethod,
+  SubscriptionChange,
+  EventResult,
 } from '../entities';
-import type { CobrancaRepositorio, Dados } from '../repositories';
+import type { BillingRepository, Data } from '../repositories';
 import { todayInSaoPaulo } from '@/lib/dates';
 import {
-  AssinaturaEmOutraSituacao,
-  DIAS_DE_TESTE,
-  planoVigente,
-  podeMudarOPlano,
-  SoODonoMudaOPlano,
-  TesteJaUsado,
+  SubscriptionInOtherStatus,
+  TRIAL_DAYS,
+  currentPlan,
+  canChangePlan,
+  OnlyOwnerChangesPlan,
+  TrialAlreadyUsed,
 } from './plans';
-import { PRECO_DO_PRO_CENTAVOS } from './my-plan';
+import { PRO_PRICE_CENTS } from './my-plan';
 
-// Cobrança do Pro pelo gateway (#79). Duas metades: o pedido da página de
-// pagamento (checkout) e a leitura dos avisos do webhook. O aviso só diz "algo
-// mudou no objeto X": o que muda sai sempre da API do gateway, nunca do corpo
-// do aviso. Assim um aviso falso com o token certo e uma cobrança que não existe
-// não libera nada.
+// Pro billing through the gateway (#79). Two halves: the payment page request
+// (checkout) and reading the webhook notices. The notice only says "something
+// changed on object X": what changes always comes from the gateway API, never from the
+// notice body. So a fake notice with the right token and a charge that does not exist
+// releases nothing.
 
-/** Preço por ciclo, em centavos (Héber e marketing, 18/12): anual R$ 799. */
-export const PRECOS_DO_PRO: Readonly<Record<CicloDoPro, number>> = {
-  mensal: PRECO_DO_PRO_CENTAVOS,
+/** Price per cycle, in cents (Héber and marketing, 12/18): yearly R$ 799. */
+export const PRO_PRICES: Readonly<Record<ProBillingCycle, number>> = {
+  mensal: PRO_PRICE_CENTS,
   anual: 79900,
 };
 
-const DATA = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Soma dias a uma data AAAA-MM-DD. */
-export function somarDias(data: string, dias: number): string {
-  const [, a, m, d] = DATA.exec(data) ?? [];
+/** Adds days to a YYYY-MM-DD date. */
+export function addDays(data: string, days: number): string {
+  const [, a, m, d] = DATE_PATTERN.exec(data) ?? [];
   if (!a) throw new Error('data inválida');
-  const t = Date.UTC(Number(a), Number(m) - 1, Number(d) + dias);
+  const t = Date.UTC(Number(a), Number(m) - 1, Number(d) + days);
   return new Date(t).toISOString().slice(0, 10);
 }
 
-/** Soma um mês ou um ano. 31/01 + 1 mês = 28 ou 29/02 (o último dia do mês). */
-export function somarCiclo(data: string, ciclo: CicloDoPro): string {
-  const [, a, m, d] = DATA.exec(data) ?? [];
+/** Adds a month or a year. 01/31 + 1 month = 02/28 or 02/29 (the last day of the month). */
+export function addCycle(data: string, cycle: ProBillingCycle): string {
+  const [, a, m, d] = DATE_PATTERN.exec(data) ?? [];
   if (!a) throw new Error('data inválida');
-  const ano = Number(a) + (ciclo === 'anual' ? 1 : 0);
-  const mes = Number(m) - 1 + (ciclo === 'mensal' ? 1 : 0);
-  const ultimoDia = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
-  const t = Date.UTC(ano, mes, Math.min(Number(d), ultimoDia));
+  const year = Number(a) + (cycle === 'anual' ? 1 : 0);
+  const month = Number(m) - 1 + (cycle === 'mensal' ? 1 : 0);
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const t = Date.UTC(year, month, Math.min(Number(d), lastDay));
   return new Date(t).toISOString().slice(0, 10);
 }
 
-/** O último instante de um dia em São Paulo: até quando algo "vale até" esse dia. */
-export function fimDoDia(data: string): Date {
-  if (!DATA.test(data)) throw new Error('data inválida');
+/** The last instant of a day in São Paulo: until when something "is valid until" that day. */
+export function endOfDay(data: string): Date {
+  if (!DATE_PATTERN.test(data)) throw new Error('data inválida');
   return new Date(`${data}T23:59:59.999-03:00`);
 }
 
-function diasEntre(de: string, ate: string): number {
-  return Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
 /**
- * O pedido da página de pagamento. Com teste: só cartão, e a primeira cobrança
- * fica para o fim dos 14 dias (o gateway guarda o cartão e só cobra nesse dia).
- * Sem teste: cartão ou Pix, cobrança hoje. `origem` é o endereço da app
- * (https://...), para onde o gateway devolve a pessoa.
+ * The payment page request. With trial: card only, and the first charge
+ * is left for the end of the 14 days (the gateway keeps the card and only charges that day).
+ * Without trial: card or Pix, charged today. `origin` is the app address
+ * (https://...), where the gateway sends the person back to.
  */
-export function pedidoDeCheckout(
-  ciclo: CicloDoPro,
-  comTeste: boolean,
-  origem: string,
-  agora: Date = new Date(),
-): PedidoDeCheckout {
-  const url = new URL(origem);
+export function checkoutRequest(
+  cycle: ProBillingCycle,
+  withTrial: boolean,
+  origin: string,
+  now: Date = new Date(),
+): CheckoutRequest {
+  const url = new URL(origin);
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
   if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
     throw new Error('origem da app precisa ser https');
   }
   const base = url.origin;
-  const hoje = todayInSaoPaulo(agora);
+  const today = todayInSaoPaulo(now);
   return {
-    ciclo,
-    valorEmCentavos: PRECOS_DO_PRO[ciclo],
-    formas: comTeste ? ['cartao'] : ['cartao', 'pix'],
-    primeiraCobranca: comTeste ? somarDias(hoje, DIAS_DE_TESTE) : hoje,
-    voltas: {
-      sucesso: `${base}/plano/retorno?pagamento=feito`,
-      cancelado: `${base}/plano/retorno?pagamento=cancelado`,
-      expirado: `${base}/plano/retorno?pagamento=expirado`,
+    cycle: cycle,
+    amountCents: PRO_PRICES[cycle],
+    methods: withTrial ? ['cartao'] : ['cartao', 'pix'],
+    firstChargeDate: withTrial ? addDays(today, TRIAL_DAYS) : today,
+    returnUrls: {
+      success: `${base}/plano/retorno?pagamento=feito`,
+      cancelled: `${base}/plano/retorno?pagamento=cancelado`,
+      expired: `${base}/plano/retorno?pagamento=expirado`,
     },
   };
 }
 
-/** O que o webhook recebe, já validado. Só ids: o resto vem da API. */
-export interface AvisoDoGateway {
+/** What the webhook receives, already validated. Only ids: the rest comes from the API. */
+export interface GatewayNotice {
   id: string;
-  tipo: string;
-  cobrancaId: string | null;
-  assinaturaId: string | null;
+  type: string;
+  chargeId: string | null;
+  subscriptionId: string | null;
 }
 
-const PAGAMENTO_FEITO = new Set(['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED']);
-const PAGAMENTO_EM_ATRASO = new Set(['PAYMENT_OVERDUE', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED']);
-const ASSINATURA_MUDOU = new Set([
+const PAYMENT_DONE = new Set(['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED']);
+const PAYMENT_OVERDUE = new Set(['PAYMENT_OVERDUE', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED']);
+const SUBSCRIPTION_CHANGED = new Set([
   'SUBSCRIPTION_CREATED',
   'SUBSCRIPTION_UPDATED',
   'SUBSCRIPTION_INACTIVATED',
   'SUBSCRIPTION_DELETED',
 ]);
 
-/** Os tipos de aviso que mudam alguma coisa. Os outros são aceitos e ignorados. */
-export function avisoInteressa(tipo: string): boolean {
+/** The notice types that change something. The others are accepted and ignored. */
+export function noticeMatters(type: string): boolean {
   return (
-    PAGAMENTO_FEITO.has(tipo) ||
-    PAGAMENTO_EM_ATRASO.has(tipo) ||
-    ASSINATURA_MUDOU.has(tipo) ||
-    tipo === 'PAYMENT_CREATED'
+    PAYMENT_DONE.has(type) ||
+    PAYMENT_OVERDUE.has(type) ||
+    SUBSCRIPTION_CHANGED.has(type) ||
+    type === 'PAYMENT_CREATED'
   );
 }
 
 /**
- * Lê na API do gateway o objeto do aviso e diz o que muda na assinatura.
- * null: nada a fazer (objeto que não existe, não é de uma assinatura do Pro,
- * valor menor que o preço, ou tipo que não interessa). Erro de rede ou do
- * gateway sobe como GatewayIndisponivel, para o webhook pedir reenvio.
+ * Reads the notice object from the gateway API and says what changes in the subscription.
+ * null: nothing to do (object that does not exist, not from a Pro subscription,
+ * value below the price, or a type that does not matter). A network or gateway
+ * error rises as GatewayUnavailable, so the webhook asks for a resend.
  */
-export async function eventoDoAviso(
-  aviso: AvisoDoGateway,
-  gateway: GatewayDeCobranca,
-): Promise<EventoDeCobranca | null> {
-  if (!avisoInteressa(aviso.tipo)) return null;
+export async function eventFromNotice(
+  notice: GatewayNotice,
+  gateway: BillingGateway,
+): Promise<BillingEvent | null> {
+  if (!noticeMatters(notice.type)) return null;
 
-  if (ASSINATURA_MUDOU.has(aviso.tipo)) {
-    if (!aviso.assinaturaId) return null;
-    const assinatura = await gateway.buscarAssinatura(aviso.assinaturaId);
-    if (!assinatura) return null;
+  if (SUBSCRIPTION_CHANGED.has(notice.type)) {
+    if (!notice.subscriptionId) return null;
+    const subscription = await gateway.findSubscription(notice.subscriptionId);
+    if (!subscription) return null;
     const base = {
-      gateway: gateway.nome,
-      eventoId: aviso.id,
-      tipo: aviso.tipo,
-      assinaturaId: assinatura.id,
-      checkoutId: assinatura.checkoutId,
-      clienteId: assinatura.clienteId,
+      gateway: gateway.name,
+      eventId: notice.id,
+      type: notice.type,
+      subscriptionId: subscription.id,
+      checkoutId: subscription.checkoutId,
+      customerId: subscription.customerId,
     };
-    if (!assinatura.ativa) {
-      return { ...base, mudanca: { situacao: 'cancelada', proximaCobranca: null, cobrancaPendenteId: null } };
+    if (!subscription.active) {
+      return { ...base, change: { status: 'cancelada', nextChargeAt: null, pendingChargeId: null } };
     }
-    if (!assinatura.ciclo || assinatura.valorEmCentavos < PRECOS_DO_PRO[assinatura.ciclo]) return null;
-    const mudanca: MudancaDaAssinatura = {
-      ciclo: assinatura.ciclo,
-      formaDePagamento: assinatura.forma,
-      proximaCobranca: assinatura.proximaCobranca ? fimDoDia(assinatura.proximaCobranca) : null,
+    if (!subscription.cycle || subscription.amountCents < PRO_PRICES[subscription.cycle]) return null;
+    const change: SubscriptionChange = {
+      cycle: subscription.cycle,
+      paymentMethod: subscription.method,
+      nextChargeAt: subscription.nextChargeDate ? endOfDay(subscription.nextChargeDate) : null,
     };
-    // Assinatura nova com a primeira cobrança no fim do teste: começa o teste
-    // com cartão. O Pro vale até a primeira cobrança; se ela falhar, a carência
-    // conta daí.
+    // New subscription with the first charge at the end of the trial: starts the trial
+    // with a card. Pro holds until the first charge; if it fails, the grace period
+    // counts from there.
     if (
-      aviso.tipo === 'SUBSCRIPTION_CREATED' &&
-      assinatura.criadaEm &&
-      assinatura.proximaCobranca &&
-      diasEntre(assinatura.criadaEm, assinatura.proximaCobranca) >= DIAS_DE_TESTE - 1
+      notice.type === 'SUBSCRIPTION_CREATED' &&
+      subscription.createdOn &&
+      subscription.nextChargeDate &&
+      daysBetween(subscription.createdOn, subscription.nextChargeDate) >= TRIAL_DAYS - 1
     ) {
-      const fim = fimDoDia(assinatura.proximaCobranca);
-      Object.assign(mudanca, { plano: 'pro', situacao: 'teste', testeAte: fim, pagoAte: fim });
+      const end = endOfDay(subscription.nextChargeDate);
+      Object.assign(change, { plan: 'pro', status: 'teste', trialEndsAt: end, paidUntil: end });
     }
-    return { ...base, mudanca };
+    return { ...base, change };
   }
 
-  if (!aviso.cobrancaId) return null;
-  const cobranca = await gateway.buscarCobranca(aviso.cobrancaId);
-  if (!cobranca || cobranca.removida || !cobranca.assinaturaId) return null;
-  const assinatura = await gateway.buscarAssinatura(cobranca.assinaturaId);
-  if (!assinatura?.ativa || !assinatura.ciclo) return null;
+  if (!notice.chargeId) return null;
+  const billing = await gateway.findCharge(notice.chargeId);
+  if (!billing || billing.removed || !billing.subscriptionId) return null;
+  const subscription = await gateway.findSubscription(billing.subscriptionId);
+  if (!subscription?.active || !subscription.cycle) return null;
   const base = {
-    gateway: gateway.nome,
-    eventoId: aviso.id,
-    tipo: aviso.tipo,
-    assinaturaId: assinatura.id,
-    checkoutId: assinatura.checkoutId ?? cobranca.checkoutId,
-    clienteId: assinatura.clienteId ?? cobranca.clienteId,
+    gateway: gateway.name,
+    eventId: notice.id,
+    type: notice.type,
+    subscriptionId: subscription.id,
+    checkoutId: subscription.checkoutId ?? billing.checkoutId,
+    customerId: subscription.customerId ?? billing.customerId,
   };
 
-  if (PAGAMENTO_FEITO.has(aviso.tipo)) {
-    if (cobranca.situacao !== 'paga') return null;
-    if (cobranca.valorEmCentavos < PRECOS_DO_PRO[assinatura.ciclo]) return null;
-    const ate = fimDoDia(somarCiclo(cobranca.vencimento, assinatura.ciclo));
+  if (PAYMENT_DONE.has(notice.type)) {
+    if (billing.status !== 'paga') return null;
+    if (billing.amountCents < PRO_PRICES[subscription.cycle]) return null;
+    const to = endOfDay(addCycle(billing.dueDate, subscription.cycle));
     return {
       ...base,
-      mudanca: {
-        plano: 'pro',
-        situacao: 'ativa',
-        pagoAte: ate,
-        proximaCobranca: ate,
-        ciclo: assinatura.ciclo,
-        formaDePagamento: cobranca.forma,
-        finalDoCartao: cobranca.forma === 'cartao' ? cobranca.finalDoCartao : null,
-        cobrancaPendenteId: null,
+      change: {
+        plan: 'pro',
+        status: 'ativa',
+        paidUntil: to,
+        nextChargeAt: to,
+        cycle: subscription.cycle,
+        paymentMethod: billing.method,
+        cardLast4: billing.method === 'cartao' ? billing.cardLast4 : null,
+        pendingChargeId: null,
       },
     };
   }
 
-  if (PAGAMENTO_EM_ATRASO.has(aviso.tipo)) {
-    if (cobranca.situacao === 'paga' || cobranca.situacao === 'estornada') return null;
-    return { ...base, mudanca: { situacao: 'atrasada', cobrancaPendenteId: cobranca.id } };
+  if (PAYMENT_OVERDUE.has(notice.type)) {
+    if (billing.status === 'paga' || billing.status === 'estornada') return null;
+    return { ...base, change: { status: 'atrasada', pendingChargeId: billing.id } };
   }
 
-  // PAYMENT_CREATED: só o Pix em aberto interessa (a tela mostra o código).
-  if (cobranca.forma !== 'pix' || cobranca.situacao !== 'pendente') return null;
-  return { ...base, mudanca: { cobrancaPendenteId: cobranca.id } };
+  // PAYMENT_CREATED: only the open Pix matters (the screen shows the code).
+  if (billing.method !== 'pix' || billing.status !== 'pendente') return null;
+  return { ...base, change: { pendingChargeId: billing.id } };
 }
 
-export type ResultadoDoAviso = ResultadoDoEvento | 'ignorado';
+export type NoticeResult = EventResult | 'ignorado';
 
-/** Do aviso à assinatura: confere na API e aplica uma vez só. */
-export async function processarAviso(
-  aviso: AvisoDoGateway,
-  gateway: GatewayDeCobranca,
-  cobranca: CobrancaRepositorio,
-): Promise<ResultadoDoAviso> {
-  const evento = await eventoDoAviso(aviso, gateway);
-  if (!evento) return 'ignorado';
-  return cobranca.aplicarEvento(evento);
+/** From the notice to the subscription: checks the API and applies only once. */
+export async function processNotice(
+  notice: GatewayNotice,
+  gateway: BillingGateway,
+  billing: BillingRepository,
+): Promise<NoticeResult> {
+  const event = await eventFromNotice(notice, gateway);
+  if (!event) return 'ignorado';
+  return billing.applyEvent(event);
 }
 
 /**
- * O dono vai assinar o Pro: cria a página de pagamento no gateway e guarda o
- * checkout para o webhook achar a empresa. Devolve o endereço da página. O
- * banco confere de novo o dono e o teste já usado (OB003, OB004); se recusar,
- * a página criada só expira sem uso.
+ * The owner is going to subscribe to Pro: creates the payment page at the gateway and stores the
+ * checkout so the webhook finds the company. Returns the page address. The
+ * database checks the owner and the used trial again (OB003, OB004); if it refuses,
+ * the created page just expires unused.
  */
-export async function abrirCheckout(
-  dados: Pick<Dados, 'naEmpresa'>,
-  ctx: ContextoEmpresa,
-  gateway: GatewayDeCobranca,
-  pedido: { ciclo: CicloDoPro; comTeste: boolean; origem: string },
-  agora: Date = new Date(),
+export async function openCheckout(
+  data: Pick<Data, 'forCompany'>,
+  context: CompanyContext,
+  gateway: BillingGateway,
+  request: { cycle: ProBillingCycle; withTrial: boolean; origin: string },
+  now: Date = new Date(),
 ): Promise<string> {
-  return dados.naEmpresa(ctx, async (repos) => {
-    if (!podeMudarOPlano(await repos.membros.meuPapel())) throw new SoODonoMudaOPlano();
-    const assinatura = await repos.assinatura.daEmpresa();
-    const cobranca = await repos.assinatura.cobranca();
-    if (pedido.comTeste && (assinatura.testeAte !== null || assinatura.plano === 'pro')) {
-      throw new TesteJaUsado();
+  return data.forCompany(context, async (repos) => {
+    if (!canChangePlan(await repos.members.myRole())) throw new OnlyOwnerChangesPlan();
+    const subscription = await repos.subscription.forCompany();
+    const billing = await repos.subscription.billing();
+    if (request.withTrial && (subscription.trialEndsAt !== null || subscription.plan === 'pro')) {
+      throw new TrialAlreadyUsed();
     }
-    if (!podeAbrirCheckout(assinatura, cobranca.formaDePagamento, agora)) {
-      throw new AssinaturaEmOutraSituacao();
+    if (!canOpenCheckout(subscription, billing.paymentMethod, now)) {
+      throw new SubscriptionInOtherStatus();
     }
-    const criado = await gateway.criarCheckout(
-      pedidoDeCheckout(pedido.ciclo, pedido.comTeste, pedido.origem, agora),
+    const created = await gateway.createCheckout(
+      checkoutRequest(request.cycle, request.withTrial, request.origin, now),
     );
-    await repos.assinatura.iniciarCheckout(gateway.nome, criado.id, pedido.comTeste);
-    return criado.link;
+    await repos.subscription.startCheckout(gateway.name, created.id, request.withTrial);
+    return created.link;
   });
 }
 
 /**
- * Pode ir para a página de pagamento: no Grátis, com o Pro cancelado, ou no
- * teste com Pix (é o pagamento do fim do teste). Com o Pro em dia ou em atraso
- * no cartão, não: abriria uma segunda assinatura.
+ * May go to the payment page: on Free, with Pro canceled, or during the
+ * Pix trial (it is the payment at the end of the trial). With Pro up to date or overdue
+ * on the card, no: it would open a second subscription.
  */
-export function podeAbrirCheckout(a: Assinatura, forma: FormaDePagamento | null, agora: Date): boolean {
-  if (a.plano !== 'pro' || planoVigente(a, agora) === 'free') return true;
-  if (a.situacao === 'cancelada') return true;
-  return a.situacao === 'teste' && forma === 'pix';
+export function canOpenCheckout(a: Subscription, method: PaymentMethod | null, now: Date): boolean {
+  if (a.plan !== 'pro' || currentPlan(a, now) === 'free') return true;
+  if (a.status === 'cancelada') return true;
+  return a.status === 'teste' && method === 'pix';
 }
 
 /**
- * O dono cancela o Pro: encerra a assinatura no gateway e depois marca no
- * banco. Nessa ordem, se o gateway falhar nada muda e a pessoa tenta de novo;
- * se o banco falhar depois, o aviso do gateway (assinatura removida) termina o
- * cancelamento. Devolve até quando o Pro vale.
+ * The owner cancels Pro: ends the subscription at the gateway and then marks it in the
+ * database. In that order, if the gateway fails nothing changes and the person tries again;
+ * if the database fails afterwards, the gateway notice (subscription removed) finishes the
+ * cancellation. Returns until when Pro holds.
  */
-export async function cancelarPro(
-  dados: Pick<Dados, 'naEmpresa'>,
-  ctx: ContextoEmpresa,
-  gateway: GatewayDeCobranca,
+export async function cancelPro(
+  data: Pick<Data, 'forCompany'>,
+  context: CompanyContext,
+  gateway: BillingGateway,
 ): Promise<Date> {
-  return dados.naEmpresa(ctx, async (repos) => {
-    if (!podeMudarOPlano(await repos.membros.meuPapel())) throw new SoODonoMudaOPlano();
-    const assinatura = await repos.assinatura.daEmpresa();
-    if (assinatura.plano !== 'pro' || !SITUACOES_QUE_CANCELAM.has(assinatura.situacao)) {
-      throw new AssinaturaEmOutraSituacao();
+  return data.forCompany(context, async (repos) => {
+    if (!canChangePlan(await repos.members.myRole())) throw new OnlyOwnerChangesPlan();
+    const subscription = await repos.subscription.forCompany();
+    if (subscription.plan !== 'pro' || !CANCELLING_STATUSES.has(subscription.status)) {
+      throw new SubscriptionInOtherStatus();
     }
-    const { gatewayAssinaturaId } = await repos.assinatura.cobranca();
-    if (gatewayAssinaturaId) await gateway.cancelarAssinatura(gatewayAssinaturaId);
-    return repos.assinatura.cancelar();
+    const { gatewaySubscriptionId: gatewaySubscriptionId } = await repos.subscription.billing();
+    if (gatewaySubscriptionId) await gateway.cancelSubscription(gatewaySubscriptionId);
+    return repos.subscription.cancel();
   });
 }
 
-const SITUACOES_QUE_CANCELAM = new Set<Assinatura['situacao']>(['teste', 'ativa', 'atrasada']);
+const CANCELLING_STATUSES = new Set<Subscription['status']>(['teste', 'ativa', 'atrasada']);

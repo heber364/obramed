@@ -18,7 +18,7 @@ const { tinta, destaque, textoSobreTinta } = coresDoPdf;
 export default async function Previa({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const obra = await obraDoToken(token);
-  const nome = obra?.obra;
+  const nome = obra?.project;
 
   return new ImageResponse(
     <div

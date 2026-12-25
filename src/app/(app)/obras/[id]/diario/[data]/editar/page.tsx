@@ -14,7 +14,7 @@ export default async function EditarDia({ params }: { params: Promise<{ id: stri
   return (
     <FormularioDoDia
       obraId={obra.id}
-      obraNome={obra.nome}
+      obraNome={obra.name}
       hoje={todayInSaoPaulo()}
       edicao={diaDaLinha(registro)}
       equipe={equipe}

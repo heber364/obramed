@@ -5,7 +5,7 @@ import {
   envioSchema,
   origemDaPropriaApp,
 } from '@/app/(app)/obras/[id]/fotos/validation';
-import { TAMANHO_MAXIMO } from '@/domain/rules/photos';
+import { MAX_SIZE } from '@/domain/rules/photos';
 import { JPEG_COM_EXIF, WEBP_ANIMADO } from './images.fixtures';
 
 const arquivo = (bytes: Uint8Array | string, tipo = 'image/jpeg') =>
@@ -44,7 +44,7 @@ describe('campos do envio', () => {
     const vazio = envioSchema.safeParse({ foto: arquivo(''), miniatura: ok });
     expect(vazio.success).toBe(false);
     const grande = envioSchema.safeParse({
-      foto: arquivo(new Uint8Array(TAMANHO_MAXIMO + 1)),
+      foto: arquivo(new Uint8Array(MAX_SIZE + 1)),
       miniatura: ok,
     });
     expect(grande.error?.issues[0]?.message).toBe(MENSAGENS_DAS_FOTOS.grande);

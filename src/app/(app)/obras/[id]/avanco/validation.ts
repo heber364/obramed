@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { EtapaNaLista } from '@/domain/entities';
-import { MAXIMO_DE_ETAPAS, NOME_MAXIMO } from '@/domain/rules/stages';
+import type { StageInList } from '@/domain/entities';
+import { MAX_STAGES, NAME_MAX } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
 
 // Formulários do avanço físico (issue #16). A obra e a empresa não vêm daqui:
@@ -16,7 +16,7 @@ const percentual = (mensagem: string) =>
 
 const etapaSchema = z.object({
   id: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.uuid().optional()),
-  nome: z.string().trim().min(1, T.errors.nameRequired).max(NOME_MAXIMO, T.errors.nameTooLong(NOME_MAXIMO)),
+  nome: z.string().trim().min(1, T.errors.nameRequired).max(NAME_MAX, T.errors.nameTooLong(NAME_MAX)),
   peso: percentual(T.errors.weightRange),
 });
 
@@ -35,27 +35,27 @@ export interface ErroDaEtapa {
  */
 export function lerFormularioDeEtapas(
   form: FormData,
-): { ok: true; lista: EtapaNaLista[] } | { ok: false; erros: ErroDaEtapa[] } {
+): { ok: true; lista: StageInList[] } | { ok: false; erros: ErroDaEtapa[] } {
   const ids = form.getAll('id');
   const nomes = form.getAll('nome');
   const pesos = form.getAll('peso');
   if (ids.length !== nomes.length || nomes.length !== pesos.length) {
     return { ok: false, erros: [{ linha: 0, campo: 'lista', mensagem: T.errors.checkStages }] };
   }
-  if (nomes.length > MAXIMO_DE_ETAPAS) {
+  if (nomes.length > MAX_STAGES) {
     return {
       ok: false,
-      erros: [{ linha: 0, campo: 'lista', mensagem: T.errors.tooManyStages(MAXIMO_DE_ETAPAS) }],
+      erros: [{ linha: 0, campo: 'lista', mensagem: T.errors.tooManyStages(MAX_STAGES) }],
     };
   }
 
-  const lista: EtapaNaLista[] = [];
+  const lista: StageInList[] = [];
   const erros: ErroDaEtapa[] = [];
   nomes.forEach((nome, linha) => {
     const r = etapaSchema.safeParse({ id: ids[linha], nome, peso: pesos[linha] });
     if (r.success) {
       const { id, nome: nomeLido, peso } = r.data;
-      lista.push(id ? { id, nome: nomeLido, peso } : { nome: nomeLido, peso });
+      lista.push(id ? { id, name: nomeLido, weight: peso } : { name: nomeLido, weight: peso });
       return;
     }
     for (const issue of r.error.issues) {

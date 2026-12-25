@@ -1,6 +1,6 @@
 import 'server-only';
 import { del, get, put } from '@vercel/blob';
-import type { ArmazenamentoDeArquivos } from '@/domain/storage';
+import type { FileStorage } from '@/domain/storage';
 
 /**
  * Adaptador da porta ArmazenamentoDeArquivos no Vercel Blob privado (#13).
@@ -17,9 +17,9 @@ export interface SdkDoBlob {
   del: typeof del;
 }
 
-export function criarArmazenamentoBlob(sdk: SdkDoBlob = { put, get, del }): ArmazenamentoDeArquivos {
+export function criarArmazenamentoBlob(sdk: SdkDoBlob = { put, get, del }): FileStorage {
   return {
-    async gravar(chave, bytes, tipo) {
+    async write(chave, bytes, tipo) {
       // Sem sufixo aleatório (a chave já é aleatória e é a que a tabela guarda)
       // e sem sobrescrever: chave repetida dá erro, como a porta pede.
       await sdk.put(chave, Buffer.from(bytes), {
@@ -30,13 +30,13 @@ export function criarArmazenamentoBlob(sdk: SdkDoBlob = { put, get, del }): Arma
       });
     },
 
-    async ler(chave) {
+    async read(chave) {
       const achado = await sdk.get(chave, { access: 'private' });
       if (!achado || achado.statusCode !== 200) return null;
-      return { bytes: achado.stream, tamanho: achado.blob.size };
+      return { bytes: achado.stream, size: achado.blob.size };
     },
 
-    async apagar(chave) {
+    async delete(chave) {
       await sdk.del(chave);
     },
   };

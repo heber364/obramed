@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { IconeAlerta, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
-import type { Clima } from '@/domain/entities';
-import { CLIMAS, SERVICOS_MAXIMO } from '@/domain/rules/diary';
+import type { Weather } from '@/domain/entities';
+import { WEATHERS, MAX_SERVICES_LENGTH } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { dayAndMonth } from '@/lib/dates';
 import { diaTemRegistro, photosOfDate, salvarDia, type EstadoDoDia } from './actions';
@@ -46,9 +46,9 @@ export function FormularioDoDia({
   /** Fotos que o dia já tem (#72). */
   fotos: FotoDaTela[];
 }) {
-  const [data, setData] = useState(edicao?.data ?? hoje);
-  const [clima, setClima] = useState<Clima | undefined>(edicao?.clima);
-  const [servicos, setServicos] = useState(edicao?.servicos ?? '');
+  const [data, setData] = useState(edicao?.date ?? hoje);
+  const [clima, setClima] = useState<Weather | undefined>(edicao?.weather);
+  const [servicos, setServicos] = useState(edicao?.services ?? '');
   const [ocupado, setOcupado] = useState<string>();
   const [fotoSubindo, setFotoSubindo] = useState(false);
   // Photos of the date picked after opening (new day only, issue 145).
@@ -102,7 +102,7 @@ export function FormularioDoDia({
         },
       );
     }
-    if (nova === edicao?.data) return;
+    if (nova === edicao?.date) return;
     try {
       const tem = await diaTemRegistro(obraId, nova);
       // Só vale a resposta da última data escolhida.
@@ -117,14 +117,14 @@ export function FormularioDoDia({
     if (!proximo) return;
     evento.preventDefault();
     setClima(proximo);
-    climaRefs.current[CLIMAS.findIndex((c) => c.valor === proximo)]?.focus();
+    climaRefs.current[WEATHERS.findIndex((c) => c.value === proximo)]?.focus();
   }
 
-  const diaOcupado = (ocupado ?? estado.diaJaRegistrado) === data && data !== edicao?.data ? data : undefined;
+  const diaOcupado = (ocupado ?? estado.diaJaRegistrado) === data && data !== edicao?.date ? data : undefined;
   const erros = estado.erros ?? {};
   const erroGeral = estado.falha ? T.saveFailedTryAgain : diaOcupado ? undefined : estado.erro;
-  const voltarPara = edicao ? `/obras/${obraId}/diario/${edicao.data}` : `/obras/${obraId}/diario`;
-  const climaEscolhido = CLIMAS.findIndex((c) => c.valor === clima);
+  const voltarPara = edicao ? `/obras/${obraId}/diario/${edicao.date}` : `/obras/${obraId}/diario`;
+  const climaEscolhido = WEATHERS.findIndex((c) => c.value === clima);
 
   return (
     <main>
@@ -150,7 +150,7 @@ export function FormularioDoDia({
         )}
 
         <input type="hidden" name="obraId" value={obraId} />
-        {edicao && <input type="hidden" name="dataOriginal" value={edicao.data} />}
+        {edicao && <input type="hidden" name="dataOriginal" value={edicao.date} />}
         <input type="hidden" name="clima" value={clima ?? ''} />
 
         <fieldset className="pilha" disabled={enviando}>
@@ -189,12 +189,12 @@ export function FormularioDoDia({
               aria-describedby={erros.clima ? 'dia-erro-clima' : undefined}
               onKeyDown={teclaNoClima}
             >
-              {CLIMAS.map((opcao, i) => {
-                const escolhido = opcao.valor === clima;
+              {WEATHERS.map((opcao, i) => {
+                const escolhido = opcao.value === clima;
                 const focavel = escolhido || (climaEscolhido < 0 && i === 0);
                 return (
                   <button
-                    key={opcao.valor}
+                    key={opcao.value}
                     ref={(el) => {
                       climaRefs.current[i] = el;
                     }}
@@ -203,10 +203,10 @@ export function FormularioDoDia({
                     aria-checked={escolhido}
                     tabIndex={focavel ? 0 : -1}
                     className="clima__opcao"
-                    onClick={() => setClima(opcao.valor)}
+                    onClick={() => setClima(opcao.value)}
                   >
-                    <IconeDoClima clima={opcao.valor} />
-                    {opcao.rotulo}
+                    <IconeDoClima clima={opcao.value} />
+                    {opcao.label}
                   </button>
                 );
               })}
@@ -220,7 +220,7 @@ export function FormularioDoDia({
 
           <QuemVeioHoje
             obraId={obraId}
-            origem={edicao?.data ?? 'hoje'}
+            origem={edicao?.date ?? 'hoje'}
             equipe={equipe}
             avulsosRef={equipeRef}
             {...(erros.equipe && { erro: erros.equipe })}
@@ -241,7 +241,7 @@ export function FormularioDoDia({
               name="servicos"
               className="campo__entrada"
               rows={3}
-              maxLength={SERVICOS_MAXIMO}
+              maxLength={MAX_SERVICES_LENGTH}
               placeholder={T.form.servicesPlaceholder}
               value={servicos}
               aria-required="true"

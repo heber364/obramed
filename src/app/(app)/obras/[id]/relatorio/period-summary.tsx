@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { IconeErro } from '@/app/icons';
 import { ConviteDoPro } from '@/app/plans/pro-invite';
 import { SeloPro } from '@/app/plans/pro-badge';
-import type { ResumoDasDespesas } from '@/domain/rules/report';
+import type { ExpensesSummary } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
 import { formatReais } from '@/lib/money';
 import { lancamentosDoResumo, nomeDaLinhaDeEtapa, percentualDoResumo } from './summary-format';
@@ -20,7 +20,7 @@ export interface PlanoDoResumo {
   podeAssinar: boolean;
 }
 
-type Resultado = { tipo: 'erro' } | { tipo: 'pronto'; resumo: ResumoDasDespesas };
+type Resultado = { tipo: 'erro' } | { tipo: 'pronto'; resumo: ExpensesSummary };
 type Estado = { tipo: 'carregando' } | Resultado;
 
 interface Linha {
@@ -59,7 +59,7 @@ export function ResumoDoPeriodo({
     fetch(`/obras/${obraId}/relatorio/resumo?${busca}`, { cache: 'no-store', signal: parar.signal })
       .then(async (resposta) => {
         if (!resposta.ok) throw new Error('resumo');
-        const resumo = (await resposta.json()) as ResumoDasDespesas;
+        const resumo = (await resposta.json()) as ExpensesSummary;
         setLido({ pedido, resultado: { tipo: 'pronto', resumo } });
       })
       .catch(() => {
@@ -77,20 +77,20 @@ export function ResumoDoPeriodo({
   const linhas: Linha[] = !resumo
     ? []
     : mostraEtapa
-      ? (resumo.porEtapa ?? []).map((l) => ({
-          chave: l.etapaId ?? 'sem-etapa',
+      ? (resumo.byStage ?? []).map((l) => ({
+          chave: l.stageId ?? 'sem-etapa',
           nome: nomeDaLinhaDeEtapa(l),
-          quantidade: l.quantidade,
-          totalCentavos: l.totalCentavos,
-          decimosDePercentual: l.decimosDePercentual,
-          semEtapa: l.etapaId === null,
+          quantidade: l.count,
+          totalCentavos: l.totalCents,
+          decimosDePercentual: l.tenthsOfPercent,
+          semEtapa: l.stageId === null,
         }))
-      : resumo.porCategoria.map((l) => ({
-          chave: l.valor,
-          nome: l.rotulo,
-          quantidade: l.quantidade,
-          totalCentavos: l.totalCentavos,
-          decimosDePercentual: l.decimosDePercentual,
+      : resumo.byCategory.map((l) => ({
+          chave: l.value,
+          nome: l.label,
+          quantidade: l.count,
+          totalCentavos: l.totalCents,
+          decimosDePercentual: l.tenthsOfPercent,
         }));
 
   function tocarNaAba(qual: 'categoria' | 'etapa') {
@@ -107,7 +107,7 @@ export function ResumoDoPeriodo({
       <div className="resumo-do-periodo__topo">
         <h2 className="resumo-do-periodo__titulo">{titulo}</h2>
         {resumo && (
-          <b className="resumo-do-periodo__total">{T.summary.amount(formatReais(resumo.totalCentavos))}</b>
+          <b className="resumo-do-periodo__total">{T.summary.amount(formatReais(resumo.totalCents))}</b>
         )}
       </div>
 
@@ -169,8 +169,8 @@ export function ResumoDoPeriodo({
             </button>
           </div>
         )}
-        {resumo && resumo.quantidade === 0 && <p className="resumo-do-periodo__vazio">{T.summary.empty}</p>}
-        {resumo && resumo.quantidade > 0 && (
+        {resumo && resumo.count === 0 && <p className="resumo-do-periodo__vazio">{T.summary.empty}</p>}
+        {resumo && resumo.count > 0 && (
           <ul className="resumo-do-periodo__lista">
             {linhas.map((l) => (
               <li

@@ -17,7 +17,7 @@ export default async function FolhaDaCategoria({
   const { obra, lancamento, destino, tipoInicial } = await carregarEscolha(id, await searchParams);
   await exigirObraEditavel(obra.id);
   return (
-    <FolhaDoLancar titulo={tituloDaFolha(lancamento ? 'trocar' : 'categoria')} sub={obra.nome}>
+    <FolhaDoLancar titulo={tituloDaFolha(lancamento ? 'trocar' : 'categoria')} sub={obra.name}>
       <EscolhaDeCategoria destino={destino} tipoInicial={tipoInicial} />
     </FolhaDoLancar>
   );

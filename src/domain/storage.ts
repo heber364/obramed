@@ -1,19 +1,20 @@
-import type { TipoDeImagem } from './entities';
+import type { ImageType } from './entities';
 
 /**
- * Porta do armazenamento dos bytes das fotos (#13). Em produção, o Vercel
- * Blob privado; em desenvolvimento e nos testes, um adaptador em memória.
- * Trocar por MinIO ou S3 depois é escrever outro adaptador desta porta.
+ * Port for storing the photo bytes (#13). In production, private Vercel
+ * Blob; in development and tests, an in-memory adapter. Switching to MinIO or
+ * S3 later means writing another adapter for this port.
  *
- * A porta não sabe de empresa: a chave é só aleatória e quem liga a foto à
- * empresa é a tabela arquivos, onde o RLS protege. Por isso nada aqui gera
- * link público: a leitura passa sempre pela rota da app, que confere a sessão.
+ * The port knows nothing about companies: the key is just random, and what ties
+ * a photo to a company is the files table, where RLS protects it. That is why
+ * nothing here creates a public link: reading always goes through the app route,
+ * which checks the session.
  */
-export interface ArmazenamentoDeArquivos {
-  /** Grava um objeto novo. Chave que já existe é erro: nunca sobrescreve. */
-  gravar(chave: string, bytes: Uint8Array, tipo: TipoDeImagem): Promise<void>;
-  /** null se a chave não existe. */
-  ler(chave: string): Promise<{ bytes: ReadableStream<Uint8Array>; tamanho: number } | null>;
-  /** Apagar chave que não existe não é erro. */
-  apagar(chave: string): Promise<void>;
+export interface FileStorage {
+  /** Writes a new object. A key that already exists is an error: it never overwrites. */
+  write(key: string, bytes: Uint8Array, type: ImageType): Promise<void>;
+  /** null if the key does not exist. */
+  read(key: string): Promise<{ bytes: ReadableStream<Uint8Array>; size: number } | null>;
+  /** Deleting a key that does not exist is not an error. */
+  delete(key: string): Promise<void>;
 }

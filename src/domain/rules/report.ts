@@ -1,117 +1,111 @@
-import type { Lancamento, Obra, TotalPorCategoria } from '../entities';
-import type { RepositoriosDaEmpresa } from '../repositories';
+import type { Entry, Project, TotalByCategory } from '../entities';
+import type { CompanyRepositories } from '../repositories';
 import { shiftMonth, isValidDate, formatDate, TIME_ZONE, monthBounds, monthOf, monthName } from '@/lib/dates';
-import {
-  resumirTotais,
-  rotuloDaCategoria,
-  totaisDoTipo,
-  type LinhaPorCategoria,
-  type Resumo,
-} from './entries';
+import { summarizeTotals, categoryLabel, totalsOfType, type CategoryRow, type Summary } from './entries';
 import { labels } from '@/i18n/pt-BR/labels';
-import { despesasPorEtapa, SEM_ETAPA, type LinhaPorEtapa } from './expense-by-stage';
+import { expensesByStage, NO_STAGE, type StageRow } from './expense-by-stage';
 
-// Relatório financeiro do período (issue #12). Aqui ficam só o período e os
-// números; o desenho do PDF fica junto da rota que o gera.
+// Financial report of the period (issue #12). Only the period and the numbers live
+// here; the PDF drawing stays with the route that generates it.
 
-/** As opções da tela: este mês, o mês anterior, desde o início ou duas datas. */
-export type EscolhaDePeriodo = 'mes' | 'mes-anterior' | 'inicio' | 'datas';
+/** The screen options: this month, the previous month, since the start or two dates. */
+export type PeriodChoice = 'mes' | 'mes-anterior' | 'inicio' | 'datas';
 
-export interface PedidoDePeriodo {
-  escolha: EscolhaDePeriodo;
-  /** Só para "datas": AAAA-MM-DD, as duas inclusivas. */
-  de?: string;
-  ate?: string;
+export interface PeriodRequest {
+  choice: PeriodChoice;
+  /** Only for "datas": YYYY-MM-DD, both inclusive. */
+  from?: string;
+  to?: string;
 }
 
-export interface Periodo {
-  /** Sem `de` quer dizer sem limite no começo (obra sem data de início). */
-  de?: string;
-  ate: string;
-  /** "Dezembro 2026", "Desde 02/09/2026" ou "01/12/2026 a 16/12/2026". */
-  rotulo: string;
-  /** Pedaço do nome do arquivo: "2026-12", "inicio" ou "2026-12-01-a-2026-12-16". */
-  sufixoDoArquivo: string;
+export interface Period {
+  /** Without `from` means no limit at the start (project without a start date). */
+  from?: string;
+  to: string;
+  /** "Dezembro 2026", "Desde 02/09/2026" or "01/12/2026 a 16/12/2026". */
+  label: string;
+  /** Part of the file name: "2026-12", "inicio" or "2026-12-01-a-2026-12-16". */
+  fileSuffix: string;
 }
 
-export type ErroDePeriodo = 'datas-invalidas' | 'datas-invertidas';
+export type PeriodError = 'datas-invalidas' | 'datas-invertidas';
 
 /**
- * Transforma a escolha da tela em datas. `hoje` comes from `todayInSaoPaulo()`.
- * "Desde o início" usa a data de início da obra; sem ela, pega tudo até hoje.
+ * Turns the screen choice into dates. `today` comes from `todayInSaoPaulo()`.
+ * "Desde o início" uses the project start date; without it, it takes everything up to today.
  */
-export function resolverPeriodo(
-  pedido: PedidoDePeriodo,
-  hoje: string,
-  obra: Pick<Obra, 'inicio'>,
-): Periodo | { erro: ErroDePeriodo } {
-  switch (pedido.escolha) {
+export function resolvePeriod(
+  request: PeriodRequest,
+  today: string,
+  project: Pick<Project, 'startDate'>,
+): Period | { error: PeriodError } {
+  switch (request.choice) {
     case 'mes':
     case 'mes-anterior': {
-      const mes = pedido.escolha === 'mes' ? monthOf(hoje) : shiftMonth(monthOf(hoje), -1);
-      return { ...monthBounds(mes), rotulo: monthName(mes), sufixoDoArquivo: mes };
+      const month = request.choice === 'mes' ? monthOf(today) : shiftMonth(monthOf(today), -1);
+      return { ...monthBounds(month), label: monthName(month), fileSuffix: month };
     }
     case 'inicio': {
-      const inicio = obra.inicio ?? undefined;
+      const startDate = project.startDate ?? undefined;
       return {
-        de: inicio,
-        ate: hoje,
-        rotulo: inicio ? labels.period.since(formatDate(inicio)) : labels.period.sinceStart,
-        sufixoDoArquivo: 'inicio',
+        from: startDate,
+        to: today,
+        label: startDate ? labels.period.since(formatDate(startDate)) : labels.period.sinceStart,
+        fileSuffix: 'inicio',
       };
     }
     case 'datas': {
-      const { de, ate } = pedido;
-      if (!de || !ate || !isValidDate(de) || !isValidDate(ate)) return { erro: 'datas-invalidas' };
-      if (de > ate) return { erro: 'datas-invertidas' };
+      const { from: from, to: to } = request;
+      if (!from || !to || !isValidDate(from) || !isValidDate(to)) return { error: 'datas-invalidas' };
+      if (from > to) return { error: 'datas-invertidas' };
       return {
-        de,
-        ate,
-        rotulo: labels.period.range(formatDate(de), formatDate(ate)),
-        sufixoDoArquivo: `${de}-a-${ate}`,
+        from: from,
+        to: to,
+        label: labels.period.range(formatDate(from), formatDate(to)),
+        fileSuffix: `${from}-a-${to}`,
       };
     }
   }
 }
 
-export interface LinhaDoRelatorio extends LinhaPorCategoria {
-  /** Parte do total do tipo, em décimos de ponto percentual: 382 = 38,2%. */
-  decimosDePercentual: number;
+export interface ReportRow extends CategoryRow {
+  /** Share of the type total, in tenths of a percentage point: 382 = 38.2%. */
+  tenthsOfPercent: number;
 }
 
-export interface LancamentoDoRelatorio {
+export interface ReportEntry {
   /** "16/12/2026". */
-  data: string;
-  tipo: 'Despesa' | 'Receita';
-  categoria: string;
-  descricao: string;
+  date: string;
+  type: 'Despesa' | 'Receita';
+  category: string;
+  description: string;
   /**
-   * Coluna Etapa, só no Pro (issue 105): o nome da etapa, "Sem etapa", ou "—" na
-   * receita. null no Grátis, que não mostra a coluna.
+   * Stage column, Pro only (issue 105): the stage name, "Sem etapa", or "—" on
+   * income. null on Free, which does not show the column.
    */
-  etapa: string | null;
-  lancadoPor: string;
-  /** Negativo para despesa, positivo para receita. */
-  valorComSinalCentavos: number;
+  stage: string | null;
+  postedBy: string;
+  /** Negative for expense, positive for income. */
+  signedAmountCents: number;
 }
 
-export interface Relatorio {
-  obra: string;
-  periodo: string;
-  /** "16/12/2026 às 21:40", no fuso de São Paulo. */
-  geradoEm: string;
-  resumo: Resumo;
-  despesas: LinhaDoRelatorio[];
-  totalDespesas: { quantidade: number; totalCentavos: number };
-  receitas: LinhaDoRelatorio[];
-  totalReceitas: { quantidade: number; totalCentavos: number };
-  /** Seção "Investimento por etapa", só no Pro (issue 105). null no Grátis. */
-  despesasPorEtapa: LinhaPorEtapa[] | null;
-  /** Do mais antigo para o mais novo. */
-  lancamentos: LancamentoDoRelatorio[];
+export interface Report {
+  project: string;
+  period: string;
+  /** "16/12/2026 às 21:40", in the São Paulo time zone. */
+  generatedAt: string;
+  summary: Summary;
+  expenses: ReportRow[];
+  totalExpenses: { count: number; totalCents: number };
+  income: ReportRow[];
+  totalIncome: { count: number; totalCents: number };
+  /** "Investimento por etapa" section, Pro only (issue 105). null on Free. */
+  expensesByStage: StageRow[] | null;
+  /** From oldest to newest. */
+  entries: ReportEntry[];
 }
 
-const horaEmSaoPaulo = new Intl.DateTimeFormat('pt-BR', {
+const timeInSaoPaulo = new Intl.DateTimeFormat('pt-BR', {
   timeZone: TIME_ZONE,
   day: '2-digit',
   month: '2-digit',
@@ -122,138 +116,138 @@ const horaEmSaoPaulo = new Intl.DateTimeFormat('pt-BR', {
 });
 
 /** 2026-12-17T00:40Z → "16/12/2026 às 21:40". */
-export function formatarGeradoEm(quando: Date): string {
-  const p = Object.fromEntries(horaEmSaoPaulo.formatToParts(quando).map((x) => [x.type, x.value]));
+export function formatGeneratedAt(when: Date): string {
+  const p = Object.fromEntries(timeInSaoPaulo.formatToParts(when).map((x) => [x.type, x.value]));
   return `${p.day}/${p.month}/${p.year} às ${p.hour}:${p.minute}`;
 }
 
 /**
- * Parte de um total em décimos de ponto percentual, arredondando para o mais
- * próximo. Total zero dá zero (categoria sem lançamento aparece com 0%).
+ * Share of a total in tenths of a percentage point, rounding to the nearest.
+ * A zero total gives zero (a category without entries shows up with 0%).
  */
-export function decimosDePercentual(parte: number, total: number): number {
-  return total > 0 ? Math.round((parte * 1000) / total) : 0;
+export function tenthsOfPercent(part: number, total: number): number {
+  return total > 0 ? Math.round((part * 1000) / total) : 0;
 }
 
-function linhasDoTipo(totais: readonly TotalPorCategoria[], tipo: 'despesa' | 'receita') {
-  const linhas = totaisDoTipo(totais, tipo);
-  const total = linhas.reduce(
-    (soma, l) => ({
-      quantidade: soma.quantidade + l.quantidade,
-      totalCentavos: soma.totalCentavos + l.totalCentavos,
+function rowsOfType(totals: readonly TotalByCategory[], type: 'despesa' | 'receita') {
+  const rows = totalsOfType(totals, type);
+  const total = rows.reduce(
+    (sum, l) => ({
+      count: sum.count + l.count,
+      totalCents: sum.totalCents + l.totalCents,
     }),
-    { quantidade: 0, totalCentavos: 0 },
+    { count: 0, totalCents: 0 },
   );
   return {
-    linhas: linhas.map((l) => ({
+    rows: rows.map((l) => ({
       ...l,
-      decimosDePercentual: decimosDePercentual(l.totalCentavos, total.totalCentavos),
+      tenthsOfPercent: tenthsOfPercent(l.totalCents, total.totalCents),
     })),
     total,
   };
 }
 
-/** Junta o que o PDF mostra. `lancamentos` vem de `listar`, do mais novo para o mais antigo. */
-export function montarRelatorio(entrada: {
-  obra: Pick<Obra, 'nome'>;
-  periodo: Pick<Periodo, 'rotulo'>;
-  totais: readonly TotalPorCategoria[];
-  lancamentos: readonly Lancamento[];
-  geradoEm: Date;
-  /** As linhas por etapa no Pro; null ou ausente no Grátis. */
-  despesasPorEtapa?: LinhaPorEtapa[] | null;
-}): Relatorio {
-  const porEtapa = entrada.despesasPorEtapa ?? null;
-  const despesas = linhasDoTipo(entrada.totais, 'despesa');
-  const receitas = linhasDoTipo(entrada.totais, 'receita');
+/** Gathers what the PDF shows. `entries` comes from `list`, from newest to oldest. */
+export function buildReport(input: {
+  project: Pick<Project, 'name'>;
+  period: Pick<Period, 'label'>;
+  totals: readonly TotalByCategory[];
+  entries: readonly Entry[];
+  generatedAt: Date;
+  /** The rows by stage on Pro; null or absent on Free. */
+  expensesByStage?: StageRow[] | null;
+}): Report {
+  const byStage = input.expensesByStage ?? null;
+  const expenses = rowsOfType(input.totals, 'despesa');
+  const income = rowsOfType(input.totals, 'receita');
   return {
-    obra: entrada.obra.nome,
-    periodo: entrada.periodo.rotulo,
-    geradoEm: formatarGeradoEm(entrada.geradoEm),
-    resumo: resumirTotais(entrada.totais),
-    despesas: despesas.linhas,
-    totalDespesas: despesas.total,
-    receitas: receitas.linhas,
-    totalReceitas: receitas.total,
-    despesasPorEtapa: porEtapa,
-    lancamentos: [...entrada.lancamentos].reverse().map((l) => ({
-      data: formatDate(l.data),
-      tipo: l.tipo === 'despesa' ? 'Despesa' : 'Receita',
-      categoria: rotuloDaCategoria(l.tipo, l.categoria),
-      descricao: l.descricao ?? '',
-      etapa: porEtapa === null ? null : l.tipo === 'receita' ? '—' : (l.etapaNome ?? SEM_ETAPA),
-      lancadoPor: l.criadoPorNome ?? '',
-      valorComSinalCentavos: l.tipo === 'despesa' ? -l.valorCentavos : l.valorCentavos,
+    project: input.project.name,
+    period: input.period.label,
+    generatedAt: formatGeneratedAt(input.generatedAt),
+    summary: summarizeTotals(input.totals),
+    expenses: expenses.rows,
+    totalExpenses: expenses.total,
+    income: income.rows,
+    totalIncome: income.total,
+    expensesByStage: byStage,
+    entries: [...input.entries].reverse().map((l) => ({
+      date: formatDate(l.date),
+      type: l.type === 'despesa' ? 'Despesa' : 'Receita',
+      category: categoryLabel(l.type, l.category),
+      description: l.description ?? '',
+      stage: byStage === null ? null : l.type === 'receita' ? '—' : (l.stageName ?? NO_STAGE),
+      postedBy: l.createdByName ?? '',
+      signedAmountCents: l.type === 'despesa' ? -l.amountCents : l.amountCents,
     })),
   };
 }
 
 /**
- * Lê e monta o relatório de uma obra ativa da empresa. Roda dentro de
- * `naEmpresa`. Obra de outra empresa, arquivada ou que não existe dão
- * undefined; período impossível dá o erro.
+ * Reads and builds the report of an active project of the company. Runs inside
+ * `forCompany`. A project from another company, archived or nonexistent gives
+ * undefined; an impossible period gives the error.
  */
-export async function relatorioDaObra(
-  repos: RepositoriosDaEmpresa,
-  obraId: string,
-  pedido: PedidoDePeriodo,
-  hoje: string,
-  agora: Date,
-): Promise<{ relatorio: Relatorio; periodo: Periodo } | { erro: ErroDePeriodo } | undefined> {
-  const obra = await repos.obras.buscar(obraId);
-  if (!obra || obra.arquivadaEm) return undefined;
-  const periodo = resolverPeriodo(pedido, hoje, obra);
-  if ('erro' in periodo) return periodo;
-  const filtro = { obraId: obra.id, de: periodo.de, ate: periodo.ate };
-  const totais = await repos.lancamentos.totaisPorCategoria(filtro);
-  const lancamentos = await repos.lancamentos.listar(filtro);
-  // O total por etapa é do Pro: no Grátis volta null e o PDF sai sem a seção.
-  const porEtapa = await despesasPorEtapa(repos, filtro, agora);
+export async function projectReport(
+  repos: CompanyRepositories,
+  projectId: string,
+  request: PeriodRequest,
+  today: string,
+  now: Date,
+): Promise<{ report: Report; period: Period } | { error: PeriodError } | undefined> {
+  const project = await repos.projects.find(projectId);
+  if (!project || project.archivedAt) return undefined;
+  const period = resolvePeriod(request, today, project);
+  if ('error' in period) return period;
+  const filter = { projectId: project.id, from: period.from, to: period.to };
+  const totals = await repos.entries.totalsByCategory(filter);
+  const entries = await repos.entries.list(filter);
+  // The total by stage is Pro: on Free it returns null and the PDF comes out without the section.
+  const byStage = await expensesByStage(repos, filter, now);
   return {
-    relatorio: montarRelatorio({
-      obra,
-      periodo,
-      totais,
-      lancamentos,
-      geradoEm: agora,
-      despesasPorEtapa: porEtapa,
+    report: buildReport({
+      project: project,
+      period: period,
+      totals: totals,
+      entries: entries,
+      generatedAt: now,
+      expensesByStage: byStage,
     }),
-    periodo,
+    period: period,
   };
 }
 
-/** O card "Despesas de [mês]" da tela do relatório (issue 105). */
-export interface ResumoDasDespesas {
-  quantidade: number;
-  totalCentavos: number;
-  /** Aba "Por categoria", para todos os planos. */
-  porCategoria: LinhaDoRelatorio[];
-  /** Aba "Por etapa", só no Pro. null no Grátis: a soma por etapa não sai do servidor. */
-  porEtapa: LinhaPorEtapa[] | null;
+/** The "Despesas de [mês]" card of the report screen (issue 105). */
+export interface ExpensesSummary {
+  count: number;
+  totalCents: number;
+  /** "Por categoria" tab, for every plan. */
+  byCategory: ReportRow[];
+  /** "Por etapa" tab, Pro only. null on Free: the sum by stage does not leave the server. */
+  byStage: StageRow[] | null;
 }
 
 /**
- * Lê o resumo das despesas do período de uma obra ativa da empresa, dentro de
- * `naEmpresa`. Obra de outra empresa, arquivada ou que não existe dão
- * undefined; período impossível dá o erro.
+ * Reads the expense summary of the period of an active project of the company,
+ * inside `forCompany`. A project from another company, archived or nonexistent
+ * gives undefined; an impossible period gives the error.
  */
-export async function resumoDasDespesas(
-  repos: RepositoriosDaEmpresa,
-  obraId: string,
-  pedido: PedidoDePeriodo,
-  hoje: string,
-  agora: Date,
-): Promise<ResumoDasDespesas | { erro: ErroDePeriodo } | undefined> {
-  const obra = await repos.obras.buscar(obraId);
-  if (!obra || obra.arquivadaEm) return undefined;
-  const periodo = resolverPeriodo(pedido, hoje, obra);
-  if ('erro' in periodo) return periodo;
-  const filtro = { obraId: obra.id, de: periodo.de, ate: periodo.ate };
-  const despesas = linhasDoTipo(await repos.lancamentos.totaisPorCategoria(filtro), 'despesa');
+export async function expensesSummary(
+  repos: CompanyRepositories,
+  projectId: string,
+  request: PeriodRequest,
+  today: string,
+  now: Date,
+): Promise<ExpensesSummary | { error: PeriodError } | undefined> {
+  const project = await repos.projects.find(projectId);
+  if (!project || project.archivedAt) return undefined;
+  const period = resolvePeriod(request, today, project);
+  if ('error' in period) return period;
+  const filter = { projectId: project.id, from: period.from, to: period.to };
+  const expenses = rowsOfType(await repos.entries.totalsByCategory(filter), 'despesa');
   return {
-    quantidade: despesas.total.quantidade,
-    totalCentavos: despesas.total.totalCentavos,
-    porCategoria: despesas.linhas,
-    porEtapa: await despesasPorEtapa(repos, filtro, agora),
+    count: expenses.total.count,
+    totalCents: expenses.total.totalCents,
+    byCategory: expenses.rows,
+    byStage: await expensesByStage(repos, filter, now),
   };
 }

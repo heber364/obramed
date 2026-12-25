@@ -16,8 +16,8 @@ describe('textos do resumo do relatório', () => {
     expect(percentualDoResumo(0)).toBe('0,0%');
     expect(lancamentosDoResumo(1)).toBe('1 lançamento');
     expect(lancamentosDoResumo(0)).toBe('0 lançamentos');
-    expect(nomeDaLinhaDeEtapa({ nome: 'Reboco', arquivada: true })).toBe('Reboco (arquivada)');
-    expect(nomeDaLinhaDeEtapa({ nome: 'Sem etapa', arquivada: false })).toBe('Sem etapa');
+    expect(nomeDaLinhaDeEtapa({ name: 'Reboco', archived: true })).toBe('Reboco (arquivada)');
+    expect(nomeDaLinhaDeEtapa({ name: 'Sem etapa', archived: false })).toBe('Sem etapa');
   });
 
   it('o texto do PDF muda com o plano', () => {

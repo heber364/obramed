@@ -19,18 +19,18 @@ let obraDaA = '';
 let obraDaB = '';
 let lancamentoDaB = '';
 
-async function criarEmpresaComDono(empresaId: string, usuarioId: string, nome: string): Promise<string> {
+async function criarEmpresaComDono(companyId: string, userId: string, nome: string): Promise<string> {
   return comEmpresa(
-    { empresaId, usuarioId },
+    { companyId, userId },
     async (trx) => {
       await trx
         .insertInto('usuarios')
-        .values({ id: usuarioId, email: `${usuarioId}@teste.invalid`, nome, senha_hash: 'x' })
+        .values({ id: userId, email: `${userId}@teste.invalid`, nome, senha_hash: 'x' })
         .execute();
-      await trx.insertInto('empresas').values({ id: empresaId, nome }).execute();
+      await trx.insertInto('empresas').values({ id: companyId, nome }).execute();
       await trx
         .insertInto('membros')
-        .values({ empresa_id: empresaId, usuario_id: usuarioId, papel: 'dono' })
+        .values({ empresa_id: companyId, usuario_id: userId, papel: 'dono' })
         .execute();
       const obra = await trx
         .insertInto('obras')
@@ -57,7 +57,7 @@ beforeAll(async () => {
   obraDaA = await criarEmpresaComDono(empresaA, usuarioA, 'Empresa A');
   obraDaB = await criarEmpresaComDono(empresaB, usuarioB, 'Empresa B');
   const lancamento = await comEmpresa(
-    { empresaId: empresaB, usuarioId: usuarioB },
+    { companyId: empresaB, userId: usuarioB },
     (trx) =>
       trx
         .insertInto('lancamentos')
@@ -73,7 +73,7 @@ afterAll(async () => {
   await db.destroy();
 });
 
-const ctxA = { empresaId: empresaA, usuarioId: usuarioA };
+const ctxA = { companyId: empresaA, userId: usuarioA };
 
 describe('isolamento entre empresas', () => {
   it('sem empresa definida, o banco não devolve nada', async () => {
@@ -211,14 +211,14 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
   });
 
   it('a aplicação não apaga lançamento de verdade, nem o próprio', async () => {
-    const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+    const ctxB = { companyId: empresaB, userId: usuarioB };
     await expect(
       comEmpresa(ctxB, (trx) => trx.deleteFrom('lancamentos').where('id', '=', lancamentoDaB).execute(), db),
     ).rejects.toThrow(/permission denied/);
   });
 
   it('apagar uma obra com lançamentos dá erro, em vez de levar o dinheiro junto', async () => {
-    const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+    const ctxB = { companyId: empresaB, userId: usuarioB };
     await expect(
       comEmpresa(ctxB, (trx) => trx.deleteFrom('obras').where('id', '=', obraDaB).execute(), db),
     ).rejects.toThrow(/lancamentos_obra_da_empresa/);
@@ -256,7 +256,7 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
 });
 
 describe('isolamento das etapas e do histórico do andamento', () => {
-  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  const ctxB = { companyId: empresaB, userId: usuarioB };
   let etapaDaA = '';
   let etapaDaB = '';
 
@@ -394,7 +394,7 @@ describe('isolamento das etapas e do histórico do andamento', () => {
 });
 
 describe('despesa ligada a uma etapa (#105)', () => {
-  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  const ctxB = { companyId: empresaB, userId: usuarioB };
   let etapaDaA = '';
   let etapaDeOutraObraDaA = '';
   let etapaDaB = '';
@@ -555,7 +555,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
 });
 
 describe('isolamento do diário de obra', () => {
-  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  const ctxB = { companyId: empresaB, userId: usuarioB };
   let registroDaB = '';
 
   function diaDeTeste(obraId: string, data = '2026-12-15') {
@@ -681,7 +681,7 @@ describe('isolamento do diário de obra', () => {
 });
 
 describe('isolamento da equipe e de quem veio no dia (#73)', () => {
-  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  const ctxB = { companyId: empresaB, userId: usuarioB };
   let pessoaDaA = '';
   let pessoaDaB = '';
   let registroDaA = '';
@@ -896,7 +896,7 @@ describe('regras do banco que protegem features futuras', () => {
 });
 
 describe('isolamento das fotos', () => {
-  const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+  const ctxB = { companyId: empresaB, userId: usuarioB };
   let fotoDaB = '';
 
   function fotoDeTeste(obraId: string) {

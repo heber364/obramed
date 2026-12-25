@@ -5,9 +5,9 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
-import { GatewayIndisponivel } from '@/domain/billing';
-import { abrirCheckout, cancelarPro } from '@/domain/rules/billing';
-import { AssinaturaEmOutraSituacao, SoODonoMudaOPlano, TesteJaUsado } from '@/domain/rules/plans';
+import { GatewayUnavailable } from '@/domain/billing';
+import { openCheckout, cancelPro } from '@/domain/rules/billing';
+import { SubscriptionInOtherStatus, OnlyOwnerChangesPlan, TrialAlreadyUsed } from '@/domain/rules/plans';
 import { gatewayDeCobranca } from '@/infra/billing';
 import { dados } from '@/infra/data';
 
@@ -48,11 +48,15 @@ export async function irParaOPagamento(form: FormData): Promise<void> {
 
   let link: string;
   try {
-    link = await abrirCheckout(dados(), sessao, gateway, { ciclo, comTeste, origem: await origemDaApp() });
+    link = await openCheckout(dados(), sessao, gateway, {
+      cycle: ciclo,
+      withTrial: comTeste,
+      origin: await origemDaApp(),
+    });
   } catch (erro) {
-    if (erro instanceof GatewayIndisponivel) redirect(`${volta}erro=asaas`);
-    if (erro instanceof TesteJaUsado) redirect('/plano/assinar');
-    if (erro instanceof SoODonoMudaOPlano || erro instanceof AssinaturaEmOutraSituacao) redirect('/plano');
+    if (erro instanceof GatewayUnavailable) redirect(`${volta}erro=asaas`);
+    if (erro instanceof TrialAlreadyUsed) redirect('/plano/assinar');
+    if (erro instanceof OnlyOwnerChangesPlan || erro instanceof SubscriptionInOtherStatus) redirect('/plano');
     throw erro;
   }
   redirect(link);
@@ -64,10 +68,10 @@ export async function comecarOTesteComPix(form: FormData): Promise<void> {
   const lido = soOCiclo.safeParse({ ciclo: form.get('ciclo') });
   if (!lido.success) redirect('/plano');
   try {
-    await dados().naEmpresa(sessao, (repos) => repos.assinatura.iniciarTesteComPix(lido.data.ciclo));
+    await dados().forCompany(sessao, (repos) => repos.subscription.startPixTrial(lido.data.ciclo));
   } catch (erro) {
-    if (erro instanceof TesteJaUsado) redirect('/plano/assinar');
-    if (erro instanceof SoODonoMudaOPlano || erro instanceof AssinaturaEmOutraSituacao) redirect('/plano');
+    if (erro instanceof TrialAlreadyUsed) redirect('/plano/assinar');
+    if (erro instanceof OnlyOwnerChangesPlan || erro instanceof SubscriptionInOtherStatus) redirect('/plano');
     throw erro;
   }
   mudouOPlano();
@@ -80,10 +84,10 @@ export async function cancelarOPro(): Promise<void> {
   const gateway = gatewayDeCobranca();
   try {
     // Sem gateway ligado só o teste com Pix cancela: ele não passa pelo Asaas.
-    await cancelarPro(dados(), sessao, gateway ?? semGateway);
+    await cancelPro(dados(), sessao, gateway ?? semGateway);
   } catch (erro) {
-    if (erro instanceof GatewayIndisponivel) redirect('/plano/cancelar?erro=asaas');
-    if (erro instanceof SoODonoMudaOPlano || erro instanceof AssinaturaEmOutraSituacao) redirect('/plano');
+    if (erro instanceof GatewayUnavailable) redirect('/plano/cancelar?erro=asaas');
+    if (erro instanceof OnlyOwnerChangesPlan || erro instanceof SubscriptionInOtherStatus) redirect('/plano');
     throw erro;
   }
   mudouOPlano();
@@ -101,14 +105,14 @@ function mudouOPlano(): void {
 
 /** Gateway que só falha: o teste com Pix cancela sem ele. */
 const semGateway = {
-  nome: 'nenhum',
-  criarCheckout: falha,
-  buscarAssinatura: falha,
-  buscarCobranca: falha,
-  pixDaCobranca: falha,
-  cancelarAssinatura: falha,
+  name: 'nenhum',
+  createCheckout: falha,
+  findSubscription: falha,
+  findCharge: falha,
+  chargePix: falha,
+  cancelSubscription: falha,
 };
 
 async function falha(): Promise<never> {
-  throw new GatewayIndisponivel('cobrança não ligada');
+  throw new GatewayUnavailable('cobrança não ligada');
 }

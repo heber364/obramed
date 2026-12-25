@@ -1,400 +1,399 @@
-// Entidades do domínio: o formato dos dados como o app entende, sem nenhuma
-// referência a banco, SQL ou biblioteca. É isto que as features usam.
+// Domain entities: the shape of the data as the app understands it, with no
+// reference to the database, SQL or any library. This is what the features use.
 
-export type Papel = 'dono' | 'admin' | 'membro';
+export type Role = 'dono' | 'admin' | 'membro';
 
-export interface Usuario {
+export interface User {
   id: string;
   email: string;
-  nome: string;
-  senhaHash: string;
+  name: string;
+  passwordHash: string;
 }
 
-export interface Sessao {
+export interface Session {
   idHash: string;
-  usuarioId: string;
-  empresaId: string;
-  expiraEm: Date;
+  userId: string;
+  companyId: string;
+  expiresAt: Date;
 }
 
-export interface Obra {
+export interface Project {
   id: string;
-  empresaId: string;
-  nome: string;
-  endereco: string | null;
-  /** Data civil de início, no formato AAAA-MM-DD (sem fuso). */
-  inicio: string | null;
-  /** Dinheiro sempre em centavos, inteiro. */
-  valorPrevistoCentavos: number | null;
-  criadaPor: string | null;
-  /** Nome de quem criou, para a tela de dados da obra. */
-  criadaPorNome: string | null;
-  criadoEm: Date;
-  /** Preenchida quando a obra é arquivada; obra arquivada sai da tela inicial. */
-  arquivadaEm: Date | null;
+  companyId: string;
+  name: string;
+  address: string | null;
+  /** Calendar start date, as YYYY-MM-DD (no time zone). */
+  startDate: string | null;
+  /** Money is always in cents, an integer. */
+  plannedValueCents: number | null;
+  createdBy: string | null;
+  /** Name of the person who created it, for the project data screen. */
+  createdByName: string | null;
+  createdAt: Date;
+  /** Filled in when the project is archived; an archived project leaves the home screen. */
+  archivedAt: Date | null;
 }
 
-export interface NovaObra {
-  nome: string;
-  endereco?: string | null;
-  inicio?: string | null;
-  valorPrevistoCentavos?: number | null;
+export interface NewProject {
+  name: string;
+  address?: string | null;
+  startDate?: string | null;
+  plannedValueCents?: number | null;
 }
 
-export type AlteracaoDeObra = Partial<NovaObra>;
+export type ProjectChanges = Partial<NewProject>;
 
-export type TipoDeLancamento = 'despesa' | 'receita';
+export type EntryType = 'despesa' | 'receita';
 
-export type CategoriaDeDespesa = 'material' | 'mao_de_obra' | 'projeto_e_taxas' | 'equipamento' | 'outros';
-export type CategoriaDeReceita = 'parcela_caixa' | 'recurso_proprio' | 'outros';
-export type Categoria = CategoriaDeDespesa | CategoriaDeReceita;
+export type ExpenseCategory = 'material' | 'mao_de_obra' | 'projeto_e_taxas' | 'equipamento' | 'outros';
+export type IncomeCategory = 'parcela_caixa' | 'recurso_proprio' | 'outros';
+export type Category = ExpenseCategory | IncomeCategory;
 
-export interface Lancamento {
+export interface Entry {
   id: string;
-  empresaId: string;
-  obraId: string;
-  tipo: TipoDeLancamento;
-  categoria: Categoria;
-  /** Sempre maior que zero; o tipo diz se entrou ou saiu. */
-  valorCentavos: number;
-  /** Data civil, AAAA-MM-DD. */
-  data: string;
-  descricao: string | null;
-  /** Etapa da despesa (issue 105, só no Pro). null é "Sem etapa"; receita é sempre null. */
-  etapaId: string | null;
-  /** Nome atual da etapa (renomear muda aqui também), mesmo se ela foi arquivada. */
-  etapaNome: string | null;
-  criadoPor: string | null;
-  criadoPorNome: string | null;
-  criadoEm: Date;
-  alteradoPor: string | null;
-  alteradoPorNome: string | null;
-  alteradoEm: Date | null;
+  companyId: string;
+  projectId: string;
+  type: EntryType;
+  category: Category;
+  /** Always above zero; the type says whether it came in or went out. */
+  amountCents: number;
+  /** Calendar date, YYYY-MM-DD. */
+  date: string;
+  description: string | null;
+  /** Stage of the expense (issue 105, Pro only). null is "Sem etapa"; income is always null. */
+  stageId: string | null;
+  /** Current stage name (renaming changes it here too), even if the stage was archived. */
+  stageName: string | null;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: Date;
+  updatedBy: string | null;
+  updatedByName: string | null;
+  updatedAt: Date | null;
 }
 
-export interface NovoLancamento {
-  obraId: string;
-  tipo: TipoDeLancamento;
-  categoria: Categoria;
-  valorCentavos: number;
-  data: string;
-  descricao?: string | null;
-  /** Etapa da mesma obra (issue 105). Ao alterar, undefined mantém a que está. */
-  etapaId?: string | null;
+export interface NewEntry {
+  projectId: string;
+  type: EntryType;
+  category: Category;
+  amountCents: number;
+  date: string;
+  description?: string | null;
+  /** Stage of the same project (issue 105). When changing, undefined keeps the current one. */
+  stageId?: string | null;
 }
 
-export type AlteracaoDeLancamento = Partial<Omit<NovoLancamento, 'obraId'>>;
+export type EntryChanges = Partial<Omit<NewEntry, 'projectId'>>;
 
-export interface FiltroDeLancamentos {
-  obraId: string;
-  /** Datas AAAA-MM-DD, as duas inclusivas. */
-  de?: string;
-  ate?: string;
-  tipo?: TipoDeLancamento;
-  /** "outros" existe nos dois tipos: use junto com tipo para não misturar. */
-  categoria?: Categoria;
+export interface EntryFilter {
+  projectId: string;
+  /** Dates as YYYY-MM-DD, both inclusive. */
+  from?: string;
+  to?: string;
+  type?: EntryType;
+  /** "outros" exists in both types: use it together with the type so they do not get mixed. */
+  category?: Category;
 }
 
-export interface TotalPorCategoria {
-  tipo: TipoDeLancamento;
-  categoria: Categoria;
-  quantidade: number;
-  totalCentavos: number;
+export interface TotalByCategory {
+  type: EntryType;
+  category: Category;
+  count: number;
+  totalCents: number;
 }
 
-/** Soma das despesas de uma etapa (issue 105). etapaId null é "Sem etapa". */
-export interface TotalPorEtapa {
-  etapaId: string | null;
-  /** Nome atual; null só em "Sem etapa". */
-  nome: string | null;
-  /** Posição no Avanço; null só em "Sem etapa". */
-  ordem: number | null;
-  arquivada: boolean;
-  quantidade: number;
-  totalCentavos: number;
+/** Sum of the expenses of a stage (issue 105). stageId null is "Sem etapa". */
+export interface TotalByStage {
+  stageId: string | null;
+  /** Current name; null only in "Sem etapa". */
+  name: string | null;
+  /** Position in the progress list; null only in "Sem etapa". */
+  position: number | null;
+  archived: boolean;
+  count: number;
+  totalCents: number;
 }
 
-/** Etapa da obra (#16). Peso e percentual vão de 0 a 100. */
-export interface Etapa {
+/** Stage of the project (#16). Weight and percentage go from 0 to 100. */
+export interface Stage {
   id: string;
-  empresaId: string;
-  obraId: string;
-  nome: string;
-  /** Posição na lista, de 0 em diante. */
-  ordem: number;
-  peso: number;
-  percentualConcluido: number;
-  alteradoPor: string | null;
-  alteradoPorNome: string | null;
-  alteradoEm: Date | null;
+  companyId: string;
+  projectId: string;
+  name: string;
+  /** Position in the list, from 0 onwards. */
+  position: number;
+  weight: number;
+  percentComplete: number;
+  updatedBy: string | null;
+  updatedByName: string | null;
+  updatedAt: Date | null;
 }
 
-/** Uma linha da lista de etapas ao salvar. Sem id, é etapa nova (começa em 0%). */
-export interface EtapaNaLista {
+/** One row of the stage list when saving. Without an id, it is a new stage (starts at 0%). */
+export interface StageInList {
   id?: string;
-  nome: string;
-  peso: number;
+  name: string;
+  weight: number;
 }
 
-/** Uma mudança no andamento de uma etapa. O histórico não se edita. */
-export interface MudancaDeAndamento {
+/** A change in the progress of a stage. The history is not edited. */
+export interface ProgressChange {
   id: string;
-  etapaId: string;
-  de: number;
-  para: number;
-  criadoPor: string | null;
-  criadoPorNome: string | null;
-  criadoEm: Date;
+  stageId: string;
+  from: number;
+  to: number;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: Date;
 }
 
-export interface ResultadoDoAndamento {
+export interface ProgressResult {
   /**
-   * salvo: mudou e entrou no histórico. sem_mudanca: já estava nesse valor.
-   * mudou_antes: alguém mudou a etapa depois que a pessoa abriu a tela; nada foi gravado.
+   * salvo: it changed and entered the history. sem_mudanca: it was already at that value.
+   * mudou_antes: someone changed the stage after the person opened the screen; nothing was saved.
    */
-  situacao: 'salvo' | 'sem_mudanca' | 'mudou_antes';
-  etapa: Etapa;
+  status: 'salvo' | 'sem_mudanca' | 'mudou_antes';
+  stage: Stage;
 }
 
-export type Clima = 'sol' | 'nublado' | 'chuva' | 'chuva_forte';
+export type Weather = 'sol' | 'nublado' | 'chuva' | 'chuva_forte';
 
-/** Um dia do diário de obra (#14). Um só por obra por dia. */
-export interface RegistroDoDiario {
+/** A day of the project diary (#14). Only one per project per day. */
+export interface DiaryEntry {
   id: string;
-  empresaId: string;
-  obraId: string;
-  /** Data civil, AAAA-MM-DD. */
-  data: string;
-  clima: Clima;
-  /** Pessoas na obra, de 0 a 999. */
-  equipe: number;
-  /** O que foi feito, até 500 letras. Texto puro: a tela mostra escapado. */
-  servicos: string;
-  criadoPor: string | null;
-  criadoPorNome: string | null;
-  criadoEm: Date;
-  alteradoPor: string | null;
-  alteradoPorNome: string | null;
-  alteradoEm: Date | null;
+  companyId: string;
+  projectId: string;
+  /** Calendar date, YYYY-MM-DD. */
+  date: string;
+  weather: Weather;
+  /** People on the project, from 0 to 999. */
+  crewSize: number;
+  /** What was done, up to 500 characters. Plain text: the screen shows it escaped. */
+  services: string;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: Date;
+  updatedBy: string | null;
+  updatedByName: string | null;
+  updatedAt: Date | null;
 }
 
-export interface NovoRegistroDoDiario {
-  obraId: string;
-  data: string;
-  clima: Clima;
-  equipe: number;
-  servicos: string;
+export interface NewDiaryEntry {
+  projectId: string;
+  date: string;
+  weather: Weather;
+  crewSize: number;
+  services: string;
 }
 
-export type AlteracaoDoRegistro = Partial<Omit<NovoRegistroDoDiario, 'obraId'>>;
+export type DiaryEntryChanges = Partial<Omit<NewDiaryEntry, 'projectId'>>;
 
-/** dia_ja_registrado: a obra já tem registro nessa data; nada foi gravado. */
-export type ResultadoDoRegistro =
-  { situacao: 'salvo'; registro: RegistroDoDiario } | { situacao: 'dia_ja_registrado' };
+/** dia_ja_registrado: the project already has an entry on that date; nothing was saved. */
+export type DiaryEntryResult = { status: 'salvo'; entry: DiaryEntry } | { status: 'dia_ja_registrado' };
 
-export interface PaginaDoDiario {
-  /** Só dias anteriores a esta data (AAAA-MM-DD), para carregar mais ao rolar. */
-  antesDe?: string;
-  /** Quantos dias, de 1 a 100. Padrão 20. */
-  limite?: number;
+export interface DiaryPage {
+  /** Only days before this date (YYYY-MM-DD), to load more while scrolling. */
+  before?: string;
+  /** How many days, from 1 to 100. Default 20. */
+  limit?: number;
 }
 
 /**
- * Uma pessoa da equipe da conta (#73), que serve para todas as obras. O nome
- * é dado pessoal: só aparece dentro da app. O link do dono e o PDF mostram só
- * a função.
+ * A person of the account crew (#73), valid for all projects. The name is
+ * personal data: it only shows inside the app. The owner link and the PDF show only
+ * the job title.
  */
-export interface PessoaDaEquipe {
+export interface CrewMember {
   id: string;
-  /** Até 80 letras. */
-  nome: string;
-  /** Até 60 letras. */
-  funcao: string;
-  criadoEm: Date;
-  /** "Tirar da equipe" arquiva; os dias antigos em que a pessoa aparece continuam iguais. */
-  arquivadaEm: Date | null;
+  /** Up to 80 characters. */
+  name: string;
+  /** Up to 60 characters. */
+  jobTitle: string;
+  createdAt: Date;
+  /** "Tirar da equipe" archives; the old days in which the person appears stay the same. */
+  archivedAt: Date | null;
 }
 
-export interface NovaPessoaDaEquipe {
-  nome: string;
-  funcao: string;
+export interface NewCrewMember {
+  name: string;
+  jobTitle: string;
 }
 
-/** Quem veio num dia do diário, com a função que tinha naquele dia. */
-export interface PresencaDoDia {
-  pessoaId: string;
-  funcao: string;
+/** Who came on a diary day, with the job title they had on that day. */
+export interface DayAttendance {
+  memberId: string;
+  jobTitle: string;
 }
 
-/** Uma linha de "2 pedreiros, 1 servente" no link do dono. */
-export interface FuncaoDoDia {
-  funcao: string;
-  quantidade: number;
+/** A line of "2 pedreiros, 1 servente" on the owner link. */
+export interface JobTitleCount {
+  jobTitle: string;
+  count: number;
 }
 
-export type TipoDeImagem = 'image/jpeg' | 'image/png' | 'image/webp';
+export type ImageType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 /**
- * Uma foto da obra (#13). Os bytes ficam no armazenamento; aqui ficam a chave
- * do objeto e os dados conferidos no envio. A tela nunca recebe a chave: a
- * foto sai pela rota /fotos/[id], que confere a sessão.
+ * A project photo (#13). The bytes live in storage; here live the object key
+ * and the data checked on upload. The screen never receives the key: the photo
+ * goes out through the /fotos/[id] route, which checks the session.
  */
-export interface Arquivo {
+export interface Photo {
   id: string;
-  empresaId: string;
-  obraId: string;
-  chave: string;
-  chaveMiniatura: string;
-  /** Tipo conferido pelos bytes no envio. É o que a rota devolve. */
-  tipo: TipoDeImagem;
-  tipoMiniatura: TipoDeImagem;
+  companyId: string;
+  projectId: string;
+  key: string;
+  thumbnailKey: string;
+  /** Type checked from the bytes on upload. It is what the route returns. */
+  type: ImageType;
+  thumbnailType: ImageType;
   /** Bytes. */
-  tamanho: number;
-  tamanhoMiniatura: number;
-  largura: number;
-  altura: number;
-  criadoPor: string | null;
-  criadoPorNome: string | null;
-  criadoEm: Date;
-  /** AAAA-MM-DD: o dia do diário a que a foto pertence (#72), que pode não ser o do envio. */
-  dataDoDiario: string;
+  size: number;
+  thumbnailSize: number;
+  width: number;
+  height: number;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: Date;
+  /** YYYY-MM-DD: the diary day the photo belongs to (#72), which may not be the upload day. */
+  diaryDate: string;
 }
 
-export interface NovoArquivo {
-  obraId: string;
-  chave: string;
-  chaveMiniatura: string;
-  tipo: TipoDeImagem;
-  tipoMiniatura: TipoDeImagem;
-  tamanho: number;
-  tamanhoMiniatura: number;
-  largura: number;
-  altura: number;
-  /** AAAA-MM-DD. O dia do diário aberto na tela, ou hoje em São Paulo. */
-  dataDoDiario: string;
+export interface NewPhoto {
+  projectId: string;
+  key: string;
+  thumbnailKey: string;
+  type: ImageType;
+  thumbnailType: ImageType;
+  size: number;
+  thumbnailSize: number;
+  width: number;
+  height: number;
+  /** YYYY-MM-DD. The diary day open on screen, or today in São Paulo. */
+  diaryDate: string;
 }
 
-/** Qual empresa e qual usuário estão ativos numa operação. Vem sempre da sessão. */
-export interface ContextoEmpresa {
-  empresaId: string;
-  usuarioId: string;
+/** Which company and which user are active in an operation. Always comes from the session. */
+export interface CompanyContext {
+  companyId: string;
+  userId: string;
 }
 
 /**
- * Link do dono da obra (#15). O banco guarda só o hash do token; o token
- * aparece uma vez, logo depois de gerar.
+ * Owner link of the project (#15). The database keeps only the token hash; the
+ * token shows up once, right after being generated.
  */
-export interface LinkDoDono {
+export interface OwnerLink {
   id: string;
-  obraId: string;
-  valeAte: Date;
-  criadoEm: Date;
-  criadoPorNome: string | null;
+  projectId: string;
+  validUntil: Date;
+  createdAt: Date;
+  createdByName: string | null;
 }
 
-/** Um dia do diário como o dono vê: sem quem registrou. */
-export interface DiaDoLink {
-  /** AAAA-MM-DD */
-  data: string;
-  clima: Clima;
-  equipe: number;
-  servicos: string;
+/** A diary day as the owner sees it: without who registered it. */
+export interface OwnerLinkDay {
+  /** YYYY-MM-DD */
+  date: string;
+  weather: Weather;
+  crewSize: number;
+  services: string;
   /**
-   * Funções de quem foi marcado no dia, com quantas pessoas em cada uma, da
-   * mais numerosa para a menos (#73). Nunca nomes. Quem veio sem cadastro
-   * entra só em `equipe`.
+   * Job titles of the people marked on the day, with how many people in each, from
+   * the most numerous to the least (#73). Never names. People who came without
+   * a record count only in `crewSize`.
    */
-  funcoes: FuncaoDoDia[];
-  /** Ids das fotos ligadas a esse dia do diário, da mais antiga para a mais nova. */
-  fotos: string[];
+  jobTitles: JobTitleCount[];
+  /** Ids of the photos linked to that diary day, from oldest to newest. */
+  photos: string[];
 }
 
 /**
- * O que a página pública mostra. Lista fechada, montada no banco: nunca
- * lançamentos, endereço, valor previsto ou nomes de quem registrou.
+ * What the public page shows. A closed list, built in the database: never
+ * entries, address, planned amount or names of who registered.
  */
-export interface ObraDoLink {
-  obra: string;
-  empresa: string;
-  /** AAAA-MM-DD */
-  inicio: string | null;
-  /** null quando a obra não tem etapas. */
-  percentual: number | null;
-  totalGastoCentavos: number;
-  atualizadoEm: Date | null;
-  /** 10 dias por vez, do mais novo para o mais antigo. */
-  dias: DiaDoLink[];
-  maisDias: boolean;
+export interface OwnerLinkProject {
+  project: string;
+  company: string;
+  /** YYYY-MM-DD */
+  startDate: string | null;
+  /** null when the project has no stages. */
+  percent: number | null;
+  totalSpentCents: number;
+  updatedAt: Date | null;
+  /** 10 days at a time, from newest to oldest. */
+  days: OwnerLinkDay[];
+  hasMoreDays: boolean;
 }
 
-export interface FotoDoLink {
-  chave: string;
-  tipo: TipoDeImagem;
-  chaveMiniatura: string;
-  tipoMiniatura: TipoDeImagem;
+export interface OwnerLinkPhoto {
+  key: string;
+  type: ImageType;
+  thumbnailKey: string;
+  thumbnailType: ImageType;
 }
 
-/** Situação da assinatura no gateway de cobrança (#75, #79). */
-export type SituacaoDaAssinatura = 'teste' | 'ativa' | 'atrasada' | 'cancelada';
+/** Subscription status at the billing gateway (#75, #79). */
+export type SubscriptionStatus = 'teste' | 'ativa' | 'atrasada' | 'cancelada';
 
 /**
- * Assinatura da empresa (#75). A app só lê: quem muda é a cobrança. Toda
- * empresa tem uma, que nasce no Grátis. Qual plano vale agora sai de
- * `planoVigente` (src/domain/rules/plans.ts), não do campo `plano` sozinho.
+ * Subscription of the company (#75). The app only reads: billing is what changes
+ * it. Every company has one, born on Free. Which plan applies now comes from
+ * `currentPlan` (src/domain/rules/plans.ts), not from the `plan` field alone.
  */
-export interface Assinatura {
-  plano: 'free' | 'pro';
-  situacao: SituacaoDaAssinatura | null;
-  testeAte: Date | null;
-  pagoAte: Date | null;
+export interface Subscription {
+  plan: 'free' | 'pro';
+  status: SubscriptionStatus | null;
+  trialEndsAt: Date | null;
+  paidUntil: Date | null;
 }
 
-/** Como o Pro é pago (#79). */
-export type CicloDoPro = 'mensal' | 'anual';
-export type FormaDePagamento = 'cartao' | 'pix';
+/** How Pro is paid (#79). */
+export type ProBillingCycle = 'mensal' | 'anual';
+export type PaymentMethod = 'cartao' | 'pix';
 
 /**
- * O que a app sabe da cobrança da empresa (#79), além da assinatura. Nunca o
- * número do cartão: só os 4 últimos dígitos, que o gateway devolve.
+ * What the app knows about the company billing (#79), besides the subscription.
+ * Never the card number: only the last 4 digits, which the gateway returns.
  */
-export interface DadosDaCobranca {
-  ciclo: CicloDoPro | null;
-  formaDePagamento: FormaDePagamento | null;
-  finalDoCartao: string | null;
-  proximaCobranca: Date | null;
-  /** Cobrança em aberto no gateway (Pix a pagar ou pagamento atrasado). */
-  cobrancaPendenteId: string | null;
+export interface BillingData {
+  cycle: ProBillingCycle | null;
+  paymentMethod: PaymentMethod | null;
+  cardLast4: string | null;
+  nextChargeAt: Date | null;
+  /** Open charge at the gateway (Pix to pay or overdue payment). */
+  pendingChargeId: string | null;
   gateway: string | null;
-  gatewayAssinaturaId: string | null;
+  gatewaySubscriptionId: string | null;
 }
 
 /**
- * O que um evento do gateway muda na assinatura (#79). Só as chaves
- * presentes mudam; `null` limpa o campo. Sai do que a app leu na API do
- * gateway, nunca do corpo do evento.
+ * What a gateway event changes in the subscription (#79). Only the keys present
+ * change; `null` clears the field. It comes from what the app read in the gateway
+ * API, never from the event body.
  */
-export interface MudancaDaAssinatura {
-  plano?: 'free' | 'pro';
-  situacao?: SituacaoDaAssinatura | null;
-  testeAte?: Date | null;
-  pagoAte?: Date | null;
-  proximaCobranca?: Date | null;
-  ciclo?: CicloDoPro | null;
-  formaDePagamento?: FormaDePagamento | null;
-  finalDoCartao?: string | null;
-  cobrancaPendenteId?: string | null;
+export interface SubscriptionChange {
+  plan?: 'free' | 'pro';
+  status?: SubscriptionStatus | null;
+  trialEndsAt?: Date | null;
+  paidUntil?: Date | null;
+  nextChargeAt?: Date | null;
+  cycle?: ProBillingCycle | null;
+  paymentMethod?: PaymentMethod | null;
+  cardLast4?: string | null;
+  pendingChargeId?: string | null;
 }
 
-/** Um evento do webhook já conferido na API do gateway (#79). */
-export interface EventoDeCobranca {
+/** A webhook event already checked against the gateway API (#79). */
+export interface BillingEvent {
   gateway: string;
-  eventoId: string;
-  tipo: string;
-  /** Por onde achar a empresa: a assinatura já ligada ou o checkout que a criou. */
-  assinaturaId: string | null;
+  eventId: string;
+  type: string;
+  /** How to find the company: the subscription already linked or the checkout that created it. */
+  subscriptionId: string | null;
   checkoutId: string | null;
-  clienteId: string | null;
-  mudanca: MudancaDaAssinatura;
+  customerId: string | null;
+  change: SubscriptionChange;
 }
 
-export type ResultadoDoEvento = 'aplicado' | 'repetido' | 'sem_empresa';
+export type EventResult = 'aplicado' | 'repetido' | 'sem_empresa';

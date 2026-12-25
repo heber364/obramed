@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { IconeOk } from '@/app/icons';
-import type { TipoDeLancamento } from '@/domain/entities';
-import { CATEGORIAS } from '@/domain/rules/entries';
+import type { EntryType } from '@/domain/entities';
+import { CATEGORIES } from '@/domain/rules/entries';
 import { money as T } from '@/i18n/pt-BR/money';
 import { IconeDaCategoria } from '../category-icon';
 import { useFolhaDoLancar } from './entry-sheet';
@@ -15,9 +15,9 @@ export function EscolhaDeCategoria({
 }: {
   /** Tela que recebe ?tipo=&categoria= (o valor de um novo lançamento, ou a edição). */
   destino: string;
-  tipoInicial: TipoDeLancamento;
+  tipoInicial: EntryType;
 }) {
-  const [tipo, setTipo] = useState<TipoDeLancamento>(tipoInicial);
+  const [tipo, setTipo] = useState<EntryType>(tipoInicial);
   // Na folha (issue 117), o próximo passo troca a folha no lugar (o voltar
   // fecha a folha inteira). Na página própria, link comum: a navegação do Next
   // abriria a folha por cima da página.
@@ -28,17 +28,17 @@ export function EscolhaDeCategoria({
       <SeletorDeTipo tipo={tipo} aoTrocar={setTipo} />
       <h2 className="card__rotulo">{tipo === 'despesa' ? T.flow.expenseOf : T.flow.incomeFrom}</h2>
       <ul className="grade-categorias">
-        {CATEGORIAS[tipo].map((c) => (
-          <li key={c.valor}>
+        {CATEGORIES[tipo].map((c) => (
+          <li key={c.value}>
             {naFolha ? (
-              <Link className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.valor}`} replace>
-                <IconeDaCategoria categoria={c.valor} />
-                {c.rotulo}
+              <Link className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.value}`} replace>
+                <IconeDaCategoria categoria={c.value} />
+                {c.label}
               </Link>
             ) : (
-              <a className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.valor}`}>
-                <IconeDaCategoria categoria={c.valor} />
-                {c.rotulo}
+              <a className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.value}`}>
+                <IconeDaCategoria categoria={c.value} />
+                {c.label}
               </a>
             )}
           </li>
@@ -48,14 +48,8 @@ export function EscolhaDeCategoria({
   );
 }
 
-export function SeletorDeTipo({
-  tipo,
-  aoTrocar,
-}: {
-  tipo: TipoDeLancamento;
-  aoTrocar: (tipo: TipoDeLancamento) => void;
-}) {
-  const opcoes: [TipoDeLancamento, string][] = [
+export function SeletorDeTipo({ tipo, aoTrocar }: { tipo: EntryType; aoTrocar: (tipo: EntryType) => void }) {
+  const opcoes: [EntryType, string][] = [
     ['despesa', T.kind.expense.title],
     ['receita', T.kind.income.title],
   ];

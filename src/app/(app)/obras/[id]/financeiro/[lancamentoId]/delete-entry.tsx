@@ -3,7 +3,7 @@
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useRef } from 'react';
 import { IconeErro } from '@/app/icons';
-import type { TipoDeLancamento } from '@/domain/entities';
+import type { EntryType } from '@/domain/entities';
 import { money as T } from '@/i18n/pt-BR/money';
 import { excluirLancamento, type EstadoDoLancamento } from '../actions';
 
@@ -17,7 +17,7 @@ export function ExcluirLancamento({
   resumo,
 }: {
   id: string;
-  tipo: TipoDeLancamento;
+  tipo: EntryType;
   /** "R$ 1.480,00 · Material · 10/12/2026 · Cimento" */
   resumo: string;
 }) {

@@ -13,10 +13,10 @@ export default async function EditarObra({ params }: { params: Promise<{ id: str
       modo="editar"
       obraId={obra.id}
       valoresIniciais={{
-        nome: obra.nome,
-        inicio: obra.inicio ?? '',
-        endereco: obra.endereco ?? '',
-        valorPrevisto: obra.valorPrevistoCentavos ? formatReais(obra.valorPrevistoCentavos) : '',
+        nome: obra.name,
+        inicio: obra.startDate ?? '',
+        endereco: obra.address ?? '',
+        valorPrevisto: obra.plannedValueCents ? formatReais(obra.plannedValueCents) : '',
       }}
     />
   );

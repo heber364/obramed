@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type RefObject } from 'react';
 import { IconeEditar, IconeEquipe, IconeMais, IconeMenos } from '@/app/icons';
-import { EQUIPE_MAXIMA } from '@/domain/rules/diary';
+import { MAX_CREW_SIZE } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import type { EquipeDoFormulario } from './load';
 import { equipeDigitada, equipeMaisUm, totalDoDia, totalNaObra } from './diary-helpers';
@@ -34,7 +34,7 @@ export function QuemVeioHoje({
   const naEquipe = new Set(equipe.pessoas.map((p) => p.id));
   const ontem = equipe.ontem.filter((id) => naEquipe.has(id));
   const total = totalDoDia(marcados.size, avulsos);
-  const cheio = total >= EQUIPE_MAXIMA;
+  const cheio = total >= MAX_CREW_SIZE;
   const linkDaEquipe = `/obras/${obraId}/equipe?de=${encodeURIComponent(origem)}`;
 
   function marcar(id: string, veio: boolean) {

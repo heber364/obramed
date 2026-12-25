@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { coresDoPdf as cor } from '@/app/theme';
-import type { LinhaPorEtapa } from '@/domain/rules/expense-by-stage';
-import type { LinhaDoRelatorio, Relatorio } from '@/domain/rules/report';
+import type { StageRow } from '@/domain/rules/expense-by-stage';
+import type { ReportRow, Report } from '@/domain/rules/report';
 import { formatReais } from '@/lib/money';
 
 // Desenha o relatório financeiro em PDF, no servidor (issue #12, board "PDF do
@@ -68,7 +68,7 @@ interface Coluna {
 
 type Doc = PDFKit.PDFDocument;
 
-function cabecalhoDaPrimeiraPagina(doc: Doc, r: Relatorio): void {
+function cabecalhoDaPrimeiraPagina(doc: Doc, r: Report): void {
   const altura = 34;
   doc.rect(0, 0, LARGURA_A4, altura).fill(cor.tinta);
   doc.rect(0, altura, LARGURA_A4, 4.5).fill(cor.destaque);
@@ -81,22 +81,22 @@ function cabecalhoDaPrimeiraPagina(doc: Doc, r: Relatorio): void {
   doc.y = altura + 4.5 + 22;
   doc.fillColor(cor.texto).font(NEGRITO).fontSize(20).text('Relatório financeiro', MARGEM);
   doc.moveDown(0.2);
-  doc.font(NEGRITO).fontSize(14).text(paraWinAnsi(r.obra), { width: LARGURA_UTIL });
+  doc.font(NEGRITO).fontSize(14).text(paraWinAnsi(r.project), { width: LARGURA_UTIL });
   doc.moveDown(0.2);
-  doc.fillColor(cor.textoSuave).font(FONTE).fontSize(CORPO).text(`Período: ${r.periodo}`);
-  doc.text(`Gerado em ${r.geradoEm}`);
+  doc.fillColor(cor.textoSuave).font(FONTE).fontSize(CORPO).text(`Período: ${r.period}`);
+  doc.text(`Gerado em ${r.generatedAt}`);
   doc.moveDown(1);
 }
 
-function caixasDeTotais(doc: Doc, r: Relatorio): void {
+function caixasDeTotais(doc: Doc, r: Report): void {
   const espaco = 10;
   const largura = (LARGURA_UTIL - 2 * espaco) / 3;
   const altura = 52;
   const y = doc.y;
   const caixas: [string, string, boolean][] = [
-    ['Entrou', reais(r.resumo.entrouCentavos, true), false],
-    ['Saiu', reais(-r.resumo.saiuCentavos), false],
-    ['Saldo', reais(r.resumo.saldoCentavos), true],
+    ['Entrou', reais(r.summary.incomeCents, true), false],
+    ['Saiu', reais(-r.summary.expenseCents), false],
+    ['Saldo', reais(r.summary.balanceCents), true],
   ];
   caixas.forEach(([rotulo, valor, forte], i) => {
     const x = MARGEM + i * (largura + espaco);
@@ -193,8 +193,8 @@ const COLUNAS_POR_CATEGORIA: Coluna[] = [
 function tabelaPorCategoria(
   doc: Doc,
   nome: string,
-  linhas: readonly LinhaDoRelatorio[],
-  total: { quantidade: number; totalCentavos: number },
+  linhas: readonly ReportRow[],
+  total: { count: number; totalCents: number },
 ): void {
   titulo(doc, nome);
   linhaDeTabela(
@@ -208,7 +208,7 @@ function tabelaPorCategoria(
     linhaDeTabela(
       doc,
       COLUNAS_POR_CATEGORIA,
-      [l.rotulo, String(l.quantidade), reais(l.totalCentavos), percentual(l.decimosDePercentual)],
+      [l.label, String(l.count), reais(l.totalCents), percentual(l.tenthsOfPercent)],
       { tamanho: CORPO },
     );
   }
@@ -222,12 +222,7 @@ function tabelaPorCategoria(
   linhaDeTabela(
     doc,
     COLUNAS_POR_CATEGORIA,
-    [
-      'Total',
-      String(total.quantidade),
-      reais(total.totalCentavos),
-      total.totalCentavos > 0 ? '100,0%' : '0,0%',
-    ],
+    ['Total', String(total.count), reais(total.totalCents), total.totalCents > 0 ? '100,0%' : '0,0%'],
     { tamanho: CORPO, negrito: true },
   );
   doc.moveDown(1.2);
@@ -239,8 +234,8 @@ const COLUNAS_POR_ETAPA: Coluna[] = [
 ];
 
 /** "Fundação", "Reboco (arquivada)" ou "Sem etapa". */
-function nomeNoPdf(l: LinhaPorEtapa): string {
-  return paraWinAnsi(l.arquivada ? `${l.nome} (arquivada)` : l.nome);
+function nomeNoPdf(l: StageRow): string {
+  return paraWinAnsi(l.archived ? `${l.name} (arquivada)` : l.name);
 }
 
 /**
@@ -248,7 +243,7 @@ function nomeNoPdf(l: LinhaPorEtapa): string {
  * etapas ativas na ordem do Avanço, as arquivadas com gasto e "Sem etapa" no
  * fim, separada por uma linha forte e em itálico.
  */
-function tabelaPorEtapa(doc: Doc, linhas: readonly LinhaPorEtapa[]): void {
+function tabelaPorEtapa(doc: Doc, linhas: readonly StageRow[]): void {
   titulo(doc, 'Investimento por etapa');
   linhaDeTabela(
     doc,
@@ -256,10 +251,10 @@ function tabelaPorEtapa(doc: Doc, linhas: readonly LinhaPorEtapa[]): void {
     COLUNAS_POR_ETAPA.map((c) => c.titulo),
     { tamanho: CORPO, negrito: true, fundo: cor.fundoDoCabecalho },
   );
-  const total = { quantidade: 0, totalCentavos: 0 };
+  const total = { count: 0, totalCents: 0 };
   for (const l of linhas) {
     caber(doc, 24);
-    const semEtapa = l.etapaId === null;
+    const semEtapa = l.stageId === null;
     if (semEtapa)
       doc
         .lineWidth(1.5)
@@ -270,11 +265,11 @@ function tabelaPorEtapa(doc: Doc, linhas: readonly LinhaPorEtapa[]): void {
     linhaDeTabela(
       doc,
       COLUNAS_POR_ETAPA,
-      [nomeNoPdf(l), String(l.quantidade), reais(l.totalCentavos), percentual(l.decimosDePercentual)],
+      [nomeNoPdf(l), String(l.count), reais(l.totalCents), percentual(l.tenthsOfPercent)],
       { tamanho: CORPO, italico: semEtapa },
     );
-    total.quantidade += l.quantidade;
-    total.totalCentavos += l.totalCentavos;
+    total.count += l.count;
+    total.totalCents += l.totalCents;
   }
   caber(doc, 24);
   doc
@@ -286,12 +281,7 @@ function tabelaPorEtapa(doc: Doc, linhas: readonly LinhaPorEtapa[]): void {
   linhaDeTabela(
     doc,
     COLUNAS_POR_ETAPA,
-    [
-      'Total',
-      String(total.quantidade),
-      reais(total.totalCentavos),
-      total.totalCentavos > 0 ? '100,0%' : '0,0%',
-    ],
+    ['Total', String(total.count), reais(total.totalCents), total.totalCents > 0 ? '100,0%' : '0,0%'],
     { tamanho: CORPO, negrito: true },
   );
   doc.moveDown(1.2);
@@ -326,11 +316,11 @@ function cabecalhoDaLista(doc: Doc, colunas: readonly Coluna[]): void {
   );
 }
 
-function listaDoPeriodo(doc: Doc, r: Relatorio): void {
-  const comEtapa = r.despesasPorEtapa !== null;
+function listaDoPeriodo(doc: Doc, r: Report): void {
+  const comEtapa = r.expensesByStage !== null;
   const colunas = comEtapa ? COLUNAS_DA_LISTA_COM_ETAPA : COLUNAS_DA_LISTA;
   titulo(doc, 'Lançamentos do período');
-  if (r.lancamentos.length === 0) {
+  if (r.entries.length === 0) {
     doc
       .fillColor(cor.textoSuave)
       .font(FONTE)
@@ -340,28 +330,28 @@ function listaDoPeriodo(doc: Doc, r: Relatorio): void {
   }
   cabecalhoDaLista(doc, colunas);
   const colunaDoValor = colunas.length - 1;
-  for (const l of r.lancamentos) {
+  for (const l of r.entries) {
     const celulas = [
-      l.data,
-      l.tipo,
-      l.categoria,
-      ...(comEtapa ? [paraWinAnsi(l.etapa ?? '')] : []),
-      paraWinAnsi(l.descricao),
-      paraWinAnsi(l.lancadoPor),
-      reais(l.valorComSinalCentavos, true),
+      l.date,
+      l.type,
+      l.category,
+      ...(comEtapa ? [paraWinAnsi(l.stage ?? '')] : []),
+      paraWinAnsi(l.description),
+      paraWinAnsi(l.postedBy),
+      reais(l.signedAmountCents, true),
     ];
     // O cabeçalho da tabela se repete em cada página nova.
     if (caber(doc, alturaDaLinha(doc, colunas, celulas, LISTA))) cabecalhoDaLista(doc, colunas);
     linhaDeTabela(doc, colunas, celulas, {
       tamanho: LISTA,
-      corDe: (i) => (i === colunaDoValor && l.valorComSinalCentavos > 0 ? cor.sucesso : cor.texto),
+      corDe: (i) => (i === colunaDoValor && l.signedAmountCents > 0 ? cor.sucesso : cor.texto),
     });
   }
 }
 
-function rodapes(doc: Doc, r: Relatorio): void {
+function rodapes(doc: Doc, r: Report): void {
   const { start, count } = doc.bufferedPageRange();
-  const esquerda = paraWinAnsi(`${r.obra} · ${r.periodo}`);
+  const esquerda = paraWinAnsi(`${r.project} · ${r.period}`);
   for (let i = start; i < start + count; i++) {
     doc.switchToPage(i);
     // O rodapé fica dentro da margem de baixo: sem isso o PDFKit abriria outra página.
@@ -383,14 +373,14 @@ export interface PdfGerado {
 }
 
 /** Gera o PDF inteiro em memória. `comprimir: false` só nos testes, para ler o texto. */
-export function gerarPdfFinanceiro(r: Relatorio, opcoes: { comprimir?: boolean } = {}): Promise<PdfGerado> {
+export function gerarPdfFinanceiro(r: Report, opcoes: { comprimir?: boolean } = {}): Promise<PdfGerado> {
   const doc = new PDFDocument({
     size: 'A4',
     margins: { top: MARGEM, bottom: MARGEM, left: MARGEM, right: MARGEM },
     bufferPages: true,
     compress: opcoes.comprimir ?? true,
     info: {
-      Title: paraWinAnsi(`Relatório financeiro · ${r.obra} · ${r.periodo}`),
+      Title: paraWinAnsi(`Relatório financeiro · ${r.project} · ${r.period}`),
       Producer: 'OBRAMED',
       Creator: 'OBRAMED',
     },
@@ -404,11 +394,11 @@ export function gerarPdfFinanceiro(r: Relatorio, opcoes: { comprimir?: boolean }
 
   cabecalhoDaPrimeiraPagina(doc, r);
   caixasDeTotais(doc, r);
-  tabelaPorCategoria(doc, 'Despesas por categoria', r.despesas, r.totalDespesas);
-  if (r.despesasPorEtapa) {
+  tabelaPorCategoria(doc, 'Despesas por categoria', r.expenses, r.totalExpenses);
+  if (r.expensesByStage) {
     // No Pro, a primeira página fica com as despesas; receitas e a lista
     // seguem na página seguinte (issue 105, E-pdf-1 e E-pdf-2).
-    tabelaPorEtapa(doc, r.despesasPorEtapa);
+    tabelaPorEtapa(doc, r.expensesByStage);
     doc
       .fillColor(cor.textoSuave)
       .font(FONTE)
@@ -416,7 +406,7 @@ export function gerarPdfFinanceiro(r: Relatorio, opcoes: { comprimir?: boolean }
       .text('Receitas e lançamentos do período continuam na próxima página.', MARGEM);
     doc.addPage();
   }
-  tabelaPorCategoria(doc, 'Receitas por categoria', r.receitas, r.totalReceitas);
+  tabelaPorCategoria(doc, 'Receitas por categoria', r.income, r.totalIncome);
   listaDoPeriodo(doc, r);
   const paginas = doc.bufferedPageRange().count;
   rodapes(doc, r);

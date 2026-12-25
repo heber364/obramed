@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { requireSession } from '@/auth/require-session';
 import { dados } from '@/infra/data';
-import { meuPlano } from '@/domain/rules/my-plan';
-import { confirmacaoDoCancelar } from '@/domain/rules/plan-notices';
+import { myPlan } from '@/domain/rules/my-plan';
+import { cancelConfirmation } from '@/domain/rules/plan-notices';
 import { IconeOk, IconeVoltar } from '@/app/icons';
 import { plans } from '@/i18n/pt-BR/plans';
 import { CorpoDoMeuPlano } from './my-plan';
@@ -17,20 +17,20 @@ export default async function PaginaMeuPlano({
   searchParams: Promise<{ cancelado?: string }>;
 }) {
   const sessao = await requireSession();
-  const { plano, assinatura } = await dados().naEmpresa(sessao, async (repos) => {
-    const assinatura = await repos.assinatura.daEmpresa();
-    const plano = meuPlano(
+  const { plano, assinatura } = await dados().forCompany(sessao, async (repos) => {
+    const assinatura = await repos.subscription.forCompany();
+    const plano = myPlan(
       assinatura,
-      { obrasAtivas: await repos.obras.contarAtivas(), espacoUsado: await repos.arquivos.espacoUsado() },
-      await repos.membros.meuPapel(),
+      { activeProjects: await repos.projects.countActive(), usedSpace: await repos.photos.usedSpace() },
+      await repos.members.myRole(),
       new Date(),
-      await repos.assinatura.cobranca(),
+      await repos.subscription.billing(),
     );
     return { plano, assinatura };
   });
   const { cancelado } = await searchParams;
-  const valeAte = assinatura.pagoAte ?? assinatura.testeAte;
-  const mostrarCancelado = cancelado === '1' && assinatura.situacao === 'cancelada' && valeAte !== null;
+  const valeAte = assinatura.paidUntil ?? assinatura.trialEndsAt;
+  const mostrarCancelado = cancelado === '1' && assinatura.status === 'cancelada' && valeAte !== null;
 
   return (
     <main>
@@ -45,7 +45,7 @@ export default async function PaginaMeuPlano({
       {mostrarCancelado && (
         <div className="aviso aviso--sucesso" role="status">
           <IconeOk />
-          <p>{confirmacaoDoCancelar(valeAte)}</p>
+          <p>{cancelConfirmation(valeAte)}</p>
         </div>
       )}
       <CorpoDoMeuPlano plano={plano} />

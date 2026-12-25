@@ -1,20 +1,20 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
-import type { Categoria, Lancamento, Obra, TipoDeLancamento } from '@/domain/entities';
-import { ehCategoriaDoTipo, ehTipoDeLancamento, resumirTotais, type Resumo } from '@/domain/rules/entries';
+import type { Category, Entry, Project, EntryType } from '@/domain/entities';
+import { isCategoryOfType, isEntryType, summarizeTotals, type Summary } from '@/domain/rules/entries';
 import { dados } from '@/infra/data';
 import { monthBounds } from '@/lib/dates';
 
 export interface Filtro {
-  tipo: TipoDeLancamento;
-  categoria: Categoria;
+  tipo: EntryType;
+  categoria: Category;
 }
 
 /** "despesa.material" → filtro; qualquer outra coisa → sem filtro. */
 export function lerFiltro(texto: string | undefined): Filtro | undefined {
   const [tipo, categoria] = (texto ?? '').split('.');
-  if (!ehTipoDeLancamento(tipo) || !ehCategoriaDoTipo(tipo, categoria)) return undefined;
+  if (!isEntryType(tipo) || !isCategoryOfType(tipo, categoria)) return undefined;
   return { tipo, categoria };
 }
 
@@ -23,12 +23,12 @@ export function textoDoFiltro(f: Filtro): string {
 }
 
 export interface TelaDoDinheiro {
-  obra: Obra;
-  resumo: Resumo;
-  lancamentos: Lancamento[];
+  obra: Project;
+  resumo: Summary;
+  lancamentos: Entry[];
   /** Soma da lista quando há filtro. */
   totalDoFiltroCentavos: number;
-  lancado: Lancamento | undefined;
+  lancado: Entry | undefined;
 }
 
 /** Tudo o que a lista do mês mostra, numa transação só e da empresa da sessão. */
@@ -39,19 +39,22 @@ export async function carregarDinheiro(
   lancadoId: string | undefined,
 ): Promise<TelaDoDinheiro> {
   const sessao = await requireSession();
-  const tela = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(obraId);
-    if (!obra || obra.arquivadaEm) return undefined;
-    const periodo = { obraId: obra.id, ...monthBounds(mes) };
-    const totais = await repos.lancamentos.totaisPorCategoria(periodo);
-    const lancamentos = await repos.lancamentos.listar({ ...periodo, ...filtro });
-    const lancado = lancadoId ? await repos.lancamentos.buscar(lancadoId) : undefined;
+  const tela = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(obraId);
+    if (!obra || obra.archivedAt) return undefined;
+    const periodo = { projectId: obra.id, ...monthBounds(mes) };
+    const totais = await repos.entries.totalsByCategory(periodo);
+    const lancamentos = await repos.entries.list({
+      ...periodo,
+      ...(filtro && { type: filtro.tipo, category: filtro.categoria }),
+    });
+    const lancado = lancadoId ? await repos.entries.find(lancadoId) : undefined;
     return {
       obra,
-      resumo: resumirTotais(totais),
+      resumo: summarizeTotals(totais),
       lancamentos,
-      totalDoFiltroCentavos: lancamentos.reduce((soma, l) => soma + l.valorCentavos, 0),
-      lancado: lancado?.obraId === obra.id ? lancado : undefined,
+      totalDoFiltroCentavos: lancamentos.reduce((soma, l) => soma + l.amountCents, 0),
+      lancado: lancado?.projectId === obra.id ? lancado : undefined,
     };
   });
   if (!tela) notFound();
@@ -65,13 +68,13 @@ export async function carregarDinheiro(
 export async function carregarLancamento(
   obraId: string,
   lancamentoId: string,
-): Promise<{ obra: Obra; lancamento: Lancamento }> {
+): Promise<{ obra: Project; lancamento: Entry }> {
   const sessao = await requireSession();
-  const achado = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(obraId);
-    if (!obra || obra.arquivadaEm) return undefined;
-    const lancamento = await repos.lancamentos.buscar(lancamentoId);
-    if (!lancamento || lancamento.obraId !== obra.id) return undefined;
+  const achado = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(obraId);
+    if (!obra || obra.archivedAt) return undefined;
+    const lancamento = await repos.entries.find(lancamentoId);
+    if (!lancamento || lancamento.projectId !== obra.id) return undefined;
     return { obra, lancamento };
   });
   if (!achado) notFound();

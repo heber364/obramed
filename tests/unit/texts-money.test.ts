@@ -6,15 +6,15 @@ import {
   signedAmount,
 } from '@/app/(app)/obras/[id]/financeiro/entry-format';
 
-describe('textos das telas de dinheiro', () => {
-  it('despesa leva "−" e receita leva "+"', () => {
+describe('money screen texts', () => {
+  it('an expense carries "−" and an income carries "+"', () => {
     expect(signedAmount({ type: 'despesa', amountCents: 148000 })).toBe('−R$ 1.480,00');
     expect(signedAmount({ type: 'receita', amountCents: 5000000 })).toBe('+R$ 50.000,00');
     expect(typeName({ type: 'despesa' })).toBe('Despesa');
     expect(typeName({ type: 'receita' })).toBe('Receita');
   });
 
-  it('resumo do lançamento, com e sem descrição', () => {
+  it('entry summary, with and without a description', () => {
     const base = {
       type: 'despesa',
       category: 'material',
@@ -27,10 +27,10 @@ describe('textos das telas de dinheiro', () => {
     expect(entrySummary({ ...base, description: null })).toBe('R$ 1.480,00 · Material · 10/12/2026');
   });
 
-  it('quem e quando usa a data de São Paulo', () => {
-    // 01:30 em UTC do dia 17 ainda é dia 16 em São Paulo.
-    const instante = new Date('2026-12-17T01:30:00Z');
-    expect(whoAndWhen('Ana Teste', instante)).toBe('Ana Teste, em 16/12/2026');
-    expect(whoAndWhen(null, instante)).toBe('Em 16/12/2026');
+  it('who and when uses the São Paulo date', () => {
+    // 01:30 in UTC on day 17 is still day 16 in São Paulo.
+    const instant = new Date('2026-12-17T01:30:00Z');
+    expect(whoAndWhen('Ana Teste', instant)).toBe('Ana Teste, em 16/12/2026');
+    expect(whoAndWhen(null, instant)).toBe('Em 16/12/2026');
   });
 });

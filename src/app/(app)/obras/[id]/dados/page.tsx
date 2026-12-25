@@ -1,13 +1,13 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
-import { ROTA_DO_PLANO } from '@/app/plans/helpers';
-import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icons';
+import { ReadOnlyBanner, EditLink, projectIsReadOnly } from '@/app/plans/read-only';
+import { PLAN_ROUTE } from '@/app/plans/helpers';
+import { ShareIcon, CheckIcon, BackIcon } from '@/app/icons';
 import { formatDate, todayInSaoPaulo } from '@/lib/dates';
 import { formatReais } from '@/lib/money';
 import { findActiveProject } from '../find-project';
-import { SairDaConta } from '../../../sign-out-button';
+import { SignOutOfAccount } from '../../../sign-out-button';
 import { ArchiveProject } from './archive-project';
-import { reabrirPrimeirosPassos } from '../../../primeiros-passos/actions';
+import { reopenFirstSteps } from '../../../primeiros-passos/actions';
 import { firstSteps } from '@/i18n/pt-BR/first-steps';
 import { projects } from '@/i18n/pt-BR/projects';
 
@@ -24,25 +24,25 @@ export default async function ProjectData({
   const project = await findActiveProject(id);
   const { salvos: saved } = await searchParams;
   // createdAt is an instant in UTC; the date shown is the São Paulo one.
-  const readOnly = await obraEstaSoConsulta(project.id);
+  const readOnly = await projectIsReadOnly(project.id);
   const createdAt = formatDate(todayInSaoPaulo(project.createdAt));
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={`/obras/${project.id}`} aria-label={T.backToHome}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
         </div>
       </header>
-      {readOnly && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
         {saved === '1' && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{T.saved}</p>
           </div>
         )}
@@ -77,32 +77,32 @@ export default async function ProjectData({
         </dl>
 
         <Link className="card__link" href={`/obras/${project.id}/link-do-dono`}>
-          <IconeCompartilhar />
+          <ShareIcon />
           {T.ownerLink}
         </Link>
 
-        <form action={reabrirPrimeirosPassos}>
+        <form action={reopenFirstSteps}>
           <input type="hidden" name="obraId" value={project.id} />
           <button type="submit" className="card__link botao-texto">
             {firstSteps.title}
           </button>
         </form>
 
-        <LinkDeEditar
-          soConsulta={readOnly}
+        <EditLink
+          readOnly={readOnly}
           className="botao botao--secundario"
           href={`/obras/${project.id}/dados/editar`}
         >
           {T.editData}
-        </LinkDeEditar>
+        </EditLink>
 
         <section className="secao" aria-labelledby="conta-titulo">
           <h2 id="conta-titulo">{T.account}</h2>
-          <Link className="botao botao--secundario" href={ROTA_DO_PLANO}>
+          <Link className="botao botao--secundario" href={PLAN_ROUTE}>
             {T.myPlan}
           </Link>
           <p>{T.accountHelp}</p>
-          <SairDaConta />
+          <SignOutOfAccount />
         </section>
 
         <section className="zona-perigo" aria-labelledby="arquivar-titulo">

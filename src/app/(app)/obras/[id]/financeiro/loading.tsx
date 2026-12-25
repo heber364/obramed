@@ -1,4 +1,4 @@
-import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icons';
+import { ForwardIcon, CheckIcon, ReportIcon, BackIcon } from '@/app/icons';
 import { money } from '@/i18n/pt-BR/money';
 import { CHIPS } from './chips';
 import { StoppedIcon, ProjectSubtitle, Text } from '../project-skeleton';
@@ -14,7 +14,7 @@ export default function LoadingFinance() {
           <ProjectSubtitle className="cabecalho-tela__titulo-curto" />
         </div>
         <StoppedIcon>
-          <IconeRelatorio />
+          <ReportIcon />
         </StoppedIcon>
       </header>
       <div className="pilha">
@@ -23,13 +23,13 @@ export default function LoadingFinance() {
         </p>
         <div className="seletor-mes" aria-hidden="true">
           <span className="seletor-mes__seta">
-            <IconeVoltar />
+            <BackIcon />
           </span>
           <p className="seletor-mes__nome">
             <Text width="curta" />
           </p>
           <span className="seletor-mes__seta" aria-disabled="true">
-            <IconeAvancar />
+            <ForwardIcon />
           </span>
         </div>
         <div className="totais-mes" aria-hidden="true">
@@ -46,7 +46,7 @@ export default function LoadingFinance() {
         </div>
         <div className="chips" aria-hidden="true">
           <span className="chips__chip" aria-current="true">
-            <IconeOk />
+            <CheckIcon />
             {money.list.all}
           </span>
           {CHIPS.map((c) => (

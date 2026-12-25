@@ -1,33 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { applyKey, isKey, type Key } from '@/app/(app)/obras/[id]/lancar/keypad';
 
-const digitar = (teclas: Key[], inicio = 0) => teclas.reduce(applyKey, inicio);
+const typeKeys = (keys: Key[], start = 0) => keys.reduce(applyKey, start);
 
-describe('teclado do valor', () => {
-  it('entra pelos centavos', () => {
-    expect(digitar(['1', '4', '8', '0', '0', '0'])).toBe(1_480_00);
-    expect(digitar(['5'])).toBe(5);
-    expect(digitar(['1', '00'])).toBe(100);
+describe('amount keypad', () => {
+  it('enters through the cents', () => {
+    expect(typeKeys(['1', '4', '8', '0', '0', '0'])).toBe(1_480_00);
+    expect(typeKeys(['5'])).toBe(5);
+    expect(typeKeys(['1', '00'])).toBe(100);
   });
 
-  it('zero à esquerda não conta', () => {
-    expect(digitar(['0', '0', '00', '7'])).toBe(7);
+  it('a leading zero does not count', () => {
+    expect(typeKeys(['0', '0', '00', '7'])).toBe(7);
   });
 
-  it('apagar tira o último número', () => {
-    expect(digitar(['1', '4', '8', 'apagar'])).toBe(14);
-    expect(digitar(['apagar'])).toBe(0);
+  it('delete removes the last digit', () => {
+    expect(typeKeys(['1', '4', '8', 'apagar'])).toBe(14);
+    expect(typeKeys(['apagar'])).toBe(0);
   });
 
-  it('para no teto de R$ 9.999.999,99', () => {
-    const noTeto = digitar(['9', '9', '9', '9', '9', '9', '9', '9', '9']);
-    expect(noTeto).toBe(999_999_999);
-    expect(applyKey(noTeto, '1')).toBe(noTeto);
-    expect(applyKey(noTeto, '00')).toBe(noTeto);
+  it('stops at the ceiling of R$ 9.999.999,99', () => {
+    const atCeiling = typeKeys(['9', '9', '9', '9', '9', '9', '9', '9', '9']);
+    expect(atCeiling).toBe(999_999_999);
+    expect(applyKey(atCeiling, '1')).toBe(atCeiling);
+    expect(applyKey(atCeiling, '00')).toBe(atCeiling);
     expect(applyKey(12_345_678, '00')).toBe(12_345_678);
   });
 
-  it('reconhece só as teclas que existem', () => {
+  it('recognizes only the keys that exist', () => {
     expect(isKey('7')).toBe(true);
     expect(isKey('00')).toBe(true);
     expect(isKey('apagar')).toBe(true);

@@ -1,10 +1,10 @@
-// Roda uma vez antes dos testes: aplica as migrações no banco de teste.
-// Os testes de integração exigem um Postgres de verdade (docker compose ou o
-// serviço da CI). Sem ele, eles FALHAM de propósito: teste de isolamento que
-// é pulado em silêncio não protege ninguém.
-import { aplicarMigracoes } from '../scripts/migrate';
+// Runs once before the tests: applies the migrations to the test database.
+// The integration tests require a real Postgres (docker compose or the CI
+// service). Without it, they FAIL on purpose: an isolation test that is
+// silently skipped protects no one.
+import { applyMigrations } from '../scripts/migrate';
 
-export default async function prepararBanco(): Promise<void> {
+export default async function prepareDatabase(): Promise<void> {
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url || !process.env.DATABASE_URL) {
     throw new Error(
@@ -14,5 +14,5 @@ export default async function prepararBanco(): Promise<void> {
   if (!/teste|test/.test(new URL(url).pathname)) {
     throw new Error('Por segurança, o nome do banco de teste precisa conter "teste".');
   }
-  await aplicarMigracoes(url, process.env.DB_APP_LOGIN ?? new URL(process.env.DATABASE_URL).username);
+  await applyMigrations(url, process.env.DB_APP_LOGIN ?? new URL(process.env.DATABASE_URL).username);
 }

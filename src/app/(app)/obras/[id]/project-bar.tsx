@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSelectedLayoutSegments } from 'next/navigation';
-import { IconeAvanco, IconeDiario, IconeDinheiro, IconeInicio, IconeMais } from '@/app/icons';
+import { ProgressIcon, DiaryIcon, MoneyIcon, HomeIcon, PlusIcon } from '@/app/icons';
 import { projects } from '@/i18n/pt-BR/projects';
 import { HideWithKeyboard } from './hide-with-keyboard';
 import { projectScreen, type ProjectScreen } from './project-screen';
@@ -37,7 +37,7 @@ export function ProjectTabs({
   const currentIf = (screen: ProjectScreen) => (current === screen ? 'page' : undefined);
   const more = (
     <span className="barra-inferior__mais" aria-hidden="true">
-      <IconeMais />
+      <PlusIcon />
     </span>
   );
   return (
@@ -45,11 +45,11 @@ export function ProjectTabs({
       <div className="barra-inferior__esmaecer" aria-hidden="true" />
       <nav className="barra-inferior" aria-label={T.label}>
         <Link href={`/obras/${projectId}`} aria-current={currentIf('inicio')}>
-          <IconeInicio />
+          <HomeIcon />
           {T.home}
         </Link>
         <Link href={`/obras/${projectId}/financeiro`} aria-current={currentIf('financeiro')}>
-          <IconeDinheiro />
+          <MoneyIcon />
           {T.finance}
         </Link>
         {readOnly ? (
@@ -70,11 +70,11 @@ export function ProjectTabs({
           </Link>
         )}
         <Link href={`/obras/${projectId}/diario`} aria-current={currentIf('diario')}>
-          <IconeDiario />
+          <DiaryIcon />
           {T.diary}
         </Link>
         <Link href={`/obras/${projectId}/avanco`} aria-current={currentIf('avanco')}>
-          <IconeAvanco />
+          <ProgressIcon />
           {T.progress}
         </Link>
       </nav>

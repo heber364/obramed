@@ -6,26 +6,26 @@ import type { OwnerLinkProject } from '@/domain/entities';
 import { data } from '@/infra/data';
 import { isValidDate } from '@/lib/dates';
 
-// Leitura da página do dono (#15): sem sessão. O formato do token é conferido
-// com zod antes de ir ao banco, e o banco só recebe o hash. Link vencido,
-// revogado, errado ou de obra arquivada dão todos undefined.
+// Reading the owner page (issue 15): no session. The token format is checked with
+// zod before going to the database, and the database only receives the hash. An expired,
+// revoked, wrong or archived-project link all give undefined.
 
 const tokenSchema = z.string().regex(LINK_TOKEN_FORMAT);
 
-export function hashDoToken(token: string): Buffer | undefined {
+export function hashOfToken(token: string): Buffer | undefined {
   const t = tokenSchema.safeParse(token);
   return t.success ? hashLinkToken(t.data) : undefined;
 }
 
-export function diaAntesValido(antes: unknown): string | undefined {
-  return typeof antes === 'string' && isValidDate(antes) ? antes : undefined;
+export function dayBeforeValid(before: unknown): string | undefined {
+  return typeof before === 'string' && isValidDate(before) ? before : undefined;
 }
 
-/** Uma ida ao banco por requisição, dividida entre a página e os metadados. */
-export const obraDoToken = cache(
-  async (token: string, antes?: string): Promise<OwnerLinkProject | undefined> => {
-    const hash = hashDoToken(token);
+/** One trip to the database per request, shared between the page and the metadata. */
+export const tokenProject = cache(
+  async (token: string, before?: string): Promise<OwnerLinkProject | undefined> => {
+    const hash = hashOfToken(token);
     if (!hash) return undefined;
-    return data().publicReader.projectForLink(hash, antes);
+    return data().publicReader.projectForLink(hash, before);
   },
 );

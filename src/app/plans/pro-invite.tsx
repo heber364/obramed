@@ -2,86 +2,92 @@
 
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { IconeEstrela, IconeFechar } from '@/app/icons';
+import { StarIcon, CloseIcon } from '@/app/icons';
 import { plans as T } from '@/i18n/pt-BR/plans';
-import { SeloPro } from './pro-badge';
-import { botaoDoConvite, CONVITES, ROTA_DO_PLANO, type MotivoDoConvite } from './helpers';
+import { ProBadge } from './pro-badge';
+import { invitationButton, INVITATIONS, PLAN_ROUTE, type InvitationReason } from './helpers';
 
-export interface PropsDoConvite {
-  motivo: MotivoDoConvite;
-  /** A empresa já usou o teste: o botão diz "Assinar o Pro". */
-  testeUsado: boolean;
-  /** Só o dono assina. Admin e membro veem o texto de pedir ao responsável. */
-  podeAssinar: boolean;
-  /** O botão de baixo. Sem ele, fica "Agora não", que só fecha. */
-  secundario?: { rotulo: string; href: string };
-  onFechar: () => void;
+export interface InvitationProps {
+  reason: InvitationReason;
+  /** The company already used the trial: the button says "Subscribe to Pro". */
+  trialUsed: boolean;
+  /** Only the owner subscribes. Admin and member see the text asking the person in charge. */
+  canSubscribe: boolean;
+  /** The bottom button. Without it, "Not now" remains, which only closes. */
+  secondary?: { label: string; href: string };
+  onClose: () => void;
 }
 
 /**
- * Convite do Pro: folha que sobe sobre a tela em que a pessoa estava. Só abre
- * quando a pessoa toca em algo (design da #75). É um <dialog> modal: o foco
- * fica preso dentro e Esc fecha.
+ * Pro invite: a sheet that slides up over the screen the person was on. It only opens
+ * when the person taps something (design of issue 75). It is a modal <dialog>: focus
+ * stays trapped inside and Esc closes.
  */
-export function ConviteDoPro({ motivo, testeUsado, podeAssinar, secundario, onFechar }: PropsDoConvite) {
-  const dialogo = useRef<HTMLDialogElement>(null);
-  const texto = CONVITES[motivo];
-  const idTitulo = `convite-${motivo}-titulo`;
-  const idTexto = `convite-${motivo}-texto`;
+export function ProInvitation({
+  reason: motivo,
+  trialUsed: testeUsado,
+  canSubscribe: podeAssinar,
+  secondary: secundario,
+  onClose: onClose,
+}: InvitationProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const text = INVITATIONS[motivo];
+  const idTitle = `convite-${motivo}-titulo`;
+  const idText = `convite-${motivo}-texto`;
 
   useEffect(() => {
-    const d = dialogo.current;
+    const d = dialog.current;
     if (d && !d.open) d.showModal();
   }, []);
 
   return (
     <dialog
-      ref={dialogo}
+      ref={dialog}
       className="folha convite-do-pro"
-      aria-labelledby={idTitulo}
-      aria-describedby={idTexto}
-      onClose={onFechar}
+      aria-labelledby={idTitle}
+      aria-describedby={idText}
+      onClose={onClose}
     >
       <div className="pilha">
         <div className="folha__topo">
           <div className="convite-do-pro__titulo">
-            <SeloPro />
-            <h2 id={idTitulo} className="folha__titulo">
-              {texto.titulo}
+            <ProBadge />
+            <h2 id={idTitle} className="folha__titulo">
+              {text.title}
             </h2>
           </div>
           <button
             type="button"
             className="botao-icone"
             aria-label={T.close}
-            onClick={() => dialogo.current?.close()}
+            onClick={() => dialog.current?.close()}
           >
-            <IconeFechar />
+            <CloseIcon />
           </button>
         </div>
-        <p id={idTexto}>{texto.texto}</p>
+        <p id={idText}>{text.text}</p>
         {podeAssinar ? (
           <>
-            <Link className="botao" href={ROTA_DO_PLANO}>
-              <IconeEstrela />
-              {botaoDoConvite(testeUsado)}
+            <Link className="botao" href={PLAN_ROUTE}>
+              <StarIcon />
+              {invitationButton(testeUsado)}
             </Link>
             {secundario ? (
               <Link className="botao botao--secundario" href={secundario.href}>
-                {secundario.rotulo}
+                {secundario.label}
               </Link>
             ) : (
               <button
                 type="button"
                 className="botao botao--secundario"
-                onClick={() => dialogo.current?.close()}
+                onClick={() => dialog.current?.close()}
               >
                 {T.notNow}
               </button>
             )}
           </>
         ) : (
-          <p className="convite-do-pro__pedir">{texto.semPermissao}</p>
+          <p className="convite-do-pro__pedir">{text.withoutPermission}</p>
         )}
       </div>
     </dialog>

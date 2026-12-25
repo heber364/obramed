@@ -4,7 +4,7 @@ import { requireSession } from '@/auth/require-session';
 import type { Stage, Project } from '@/domain/entities';
 import { summarizeTotals, type Summary } from '@/domain/rules/entries';
 import { data } from '@/infra/data';
-import { obraEstaSoConsulta } from '@/app/plans/read-only';
+import { projectIsReadOnly } from '@/app/plans/read-only';
 
 /**
  * Active project of the session's company, or the screen "Essa obra não está mais aqui".
@@ -48,5 +48,5 @@ export async function loadProjectBar(id: string): Promise<{ projectId: string; r
   const session = await requireSession();
   const project = await data().forCompany(session, (repos) => repos.projects.find(id));
   if (!project || project.archivedAt) return null;
-  return { projectId: project.id, readOnly: await obraEstaSoConsulta(project.id) };
+  return { projectId: project.id, readOnly: await projectIsReadOnly(project.id) };
 }

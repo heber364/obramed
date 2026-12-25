@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { coresDoPdf as cor } from '@/app/theme';
+import { pdfColors as cor } from '@/app/theme';
 import type { StageRow } from '@/domain/rules/expense-by-stage';
 import type { ReportRow, Report } from '@/domain/rules/report';
 import { formatReais } from '@/lib/money';

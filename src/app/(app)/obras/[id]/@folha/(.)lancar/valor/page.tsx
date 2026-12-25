@@ -2,7 +2,7 @@ import { loadAmount } from '@/app/(app)/obras/[id]/lancar/load-screens';
 import { PostSheet } from '@/app/(app)/obras/[id]/lancar/entry-sheet';
 import { sheetTitle } from '@/app/(app)/obras/[id]/lancar/sheet-format';
 import { AmountForm } from '@/app/(app)/obras/[id]/lancar/valor/amount-form';
-import { exigirObraEditavel } from '@/app/plans/read-only';
+import { requireEditableProject } from '@/app/plans/read-only';
 
 // Post sheet, step 2 (the amount), opened over the current screen.
 
@@ -15,7 +15,7 @@ export default async function AmountSheet({
 }) {
   const { id } = await params;
   const { project: project, props } = await loadAmount(id, await searchParams);
-  await exigirObraEditavel(project.id);
+  await requireEditableProject(project.id);
   return (
     <PostSheet title={sheetTitle('valor')} sub={project.name} high>
       <AmountForm {...props} />

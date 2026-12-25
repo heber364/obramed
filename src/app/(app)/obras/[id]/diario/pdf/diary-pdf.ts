@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { coresDoPdf as cor } from '@/app/theme';
+import { pdfColors as cor } from '@/app/theme';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import type { PdfDay, PdfDiary, PdfPhoto } from '@/domain/rules/diary-pdf';
 import { weatherLabel } from '@/domain/rules/diary';

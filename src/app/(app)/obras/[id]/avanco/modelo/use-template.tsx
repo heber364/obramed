@@ -2,7 +2,7 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState } from 'react';
-import { IconeErro } from '@/app/icons';
+import { ErrorIcon } from '@/app/icons';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { applySingleStoryHouseTemplate, type StagesState } from '../actions';
 
@@ -25,7 +25,7 @@ export function UseTemplate({ projectId }: { projectId: string }) {
       <input type="hidden" name="obraId" value={projectId} />
       {state.error && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <p>{state.error}</p>
         </div>
       )}

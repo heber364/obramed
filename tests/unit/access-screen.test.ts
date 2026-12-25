@@ -1,248 +1,250 @@
-// Tela de login e de cadastro "Placa de obra" (issue #67): textos exatos,
-// conferência dos campos antes de enviar, alertas do servidor e as peças de
-// acessibilidade (h1, aria-pressed, aria-invalid, aria-describedby).
+// "Site sign" login and sign-up screen (issue 67): exact texts, field checks
+// before sending, server alerts and the accessibility pieces (h1, aria-pressed,
+// aria-invalid, aria-describedby).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  ERRO_DE_BLOQUEIO,
-  ERRO_DE_LOGIN,
-  avisoDoServidor,
-  conferirCadastro,
-  conferirEntrar,
-  emailValido,
-  primeiroComErro,
+  BLOCK_ERROR,
+  LOGIN_ERROR,
+  serverNotice,
+  checkSignUp,
+  checkSignIn,
+  validEmail,
+  firstWithError,
 } from '@/app/access';
 import { auth } from '@/i18n/pt-BR/auth';
-import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from '@/app/access-fields';
-import { PlacaDeObra } from '@/app/project-sign';
+import { TopNotice, SubmitButton, PasswordField, TextField } from '@/app/access-fields';
+import { ProjectSign } from '@/app/project-sign';
 
 vi.mock('@/auth/actions', () => ({ signIn: async () => ({}), signUp: async () => ({}) }));
 
-const { default: PaginaEntrar } = await import('@/app/entrar/page');
-const { default: PaginaCadastro } = await import('@/app/cadastro/page');
+const { default: SignInPage } = await import('@/app/entrar/page');
+const { default: SignUpPage } = await import('@/app/cadastro/page');
 
-const RAIZ = path.resolve(import.meta.dirname, '..', '..', 'src');
-const html = (elemento: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(elemento);
-const nada = () => {};
-/** A tag <input> com esse name, para conferir os atributos sem depender da ordem. */
-const entrada = (saida: string, nome: string) =>
-  saida.match(new RegExp(`<input[^>]*name="${nome}"[^>]*>`))?.[0] ?? '';
+const ROOT_DIR = path.resolve(import.meta.dirname, '..', '..', 'src');
+const html = (element: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(element);
+const nothing = () => {};
+/** The <input> tag with that name, to check the attributes without depending on the order. */
+const input = (output: string, name: string) =>
+  output.match(new RegExp(`<input[^>]*name="${name}"[^>]*>`))?.[0] ?? '';
 
-describe('conferência antes de enviar', () => {
-  it.each(['nome@email.com', ' ana.souza@obra.com.br ', 'a@b.co'])('aceita %s', (email) => {
-    expect(emailValido(email)).toBe(true);
+describe('check before sending', () => {
+  it.each(['nome@email.com', ' ana.souza@obra.com.br ', 'a@b.co'])('accepts %s', (email) => {
+    expect(validEmail(email)).toBe(true);
   });
 
   it.each(['', 'nome', 'nome@', 'nome@email', 'nome@email.c', 'no me@email.com', '@email.com'])(
     'recusa "%s"',
     (email) => {
-      expect(emailValido(email)).toBe(false);
+      expect(validEmail(email)).toBe(false);
     },
   );
 
-  it('login: e-mail errado e senha vazia com os textos da issue', () => {
-    expect(conferirEntrar({ email: 'nome@', senha: '' })).toEqual({
+  it("login: wrong email and empty password with the issue's texts", () => {
+    expect(checkSignIn({ email: 'nome@', senha: '' })).toEqual({
       email: 'Confira o e-mail. Ele precisa de @ e do final, como nome@email.com.',
       senha: 'Digite sua senha.',
     });
-    expect(conferirEntrar({ email: 'nome@email.com', senha: 'x' })).toEqual({});
+    expect(checkSignIn({ email: 'nome@email.com', senha: 'x' })).toEqual({});
   });
 
-  it('cadastro: nome, empresa, e-mail e senha de 10 caracteres', () => {
-    expect(conferirCadastro({ nome: ' ', empresa: '', email: 'x', senha: '123456789' })).toEqual({
+  it('sign-up: name, company, email and a 10-character password', () => {
+    expect(checkSignUp({ nome: ' ', empresa: '', email: 'x', senha: '123456789' })).toEqual({
       nome: auth.errors.nameEmpty,
       empresa: auth.errors.companyEmpty,
       email: auth.errors.invalidEmail,
       senha: auth.errors.passwordShort,
     });
     expect(
-      conferirCadastro({ nome: 'Ana', empresa: 'Obra Teste', email: 'ana@teste.com', senha: '1234567890' }),
+      checkSignUp({ nome: 'Ana', empresa: 'Obra Teste', email: 'ana@teste.com', senha: '1234567890' }),
     ).toEqual({});
   });
 
-  it('o foco vai para o primeiro campo errado, na ordem da tela', () => {
-    expect(primeiroComErro(['email', 'senha'], { senha: 'x' })).toBe('senha');
-    expect(primeiroComErro(['email', 'senha'], { senha: 'x', email: 'y' })).toBe('email');
-    expect(primeiroComErro(['email', 'senha'], {})).toBeUndefined();
+  it('focus goes to the first wrong field, in the screen order', () => {
+    expect(firstWithError(['email', 'senha'], { senha: 'x' })).toBe('senha');
+    expect(firstWithError(['email', 'senha'], { senha: 'x', email: 'y' })).toBe('email');
+    expect(firstWithError(['email', 'senha'], {})).toBeUndefined();
   });
 });
 
-describe('alerta do servidor', () => {
-  it('lê as mesmas mensagens que src/auth/actions.ts devolve', () => {
-    const acoes = readFileSync(path.join(RAIZ, 'auth', 'actions.ts'), 'utf8');
-    expect(acoes).toContain('auth.server.wrongLogin');
-    expect(acoes).toContain('auth.server.blocked');
-    expect(ERRO_DE_LOGIN).toBe(auth.server.wrongLogin);
-    expect(ERRO_DE_BLOQUEIO).toBe(auth.server.blocked);
+describe('server alert', () => {
+  it('reads the same messages that src/auth/actions.ts returns', () => {
+    const actions = readFileSync(path.join(ROOT_DIR, 'auth', 'actions.ts'), 'utf8');
+    expect(actions).toContain('auth.server.wrongLogin');
+    expect(actions).toContain('auth.server.blocked');
+    expect(LOGIN_ERROR).toBe(auth.server.wrongLogin);
+    expect(BLOCK_ERROR).toBe(auth.server.blocked);
   });
 
-  it('senha errada: alerta vermelho com a linha das maiúsculas', () => {
-    const aviso = avisoDoServidor('E-mail ou senha incorretos.');
-    expect(aviso).toEqual({
-      tipo: 'erro',
-      titulo: 'E-mail ou senha incorretos.',
-      detalhe: 'Confira as letras maiúsculas e tente de novo.',
+  it('wrong password: red alert with the caps line', () => {
+    const notice = serverNotice('E-mail ou senha incorretos.');
+    expect(notice).toEqual({
+      type: 'erro',
+      title: 'E-mail ou senha incorretos.',
+      detail: 'Confira as letras maiúsculas e tente de novo.',
     });
-    const saida = html(createElement(AvisoDoTopo, { aviso }));
-    expect(saida).toMatch(/^<div class="aviso aviso--erro" role="alert">/);
-    expect(saida).toContain('Confira as letras maiúsculas e tente de novo.');
+    const output = html(createElement(TopNotice, { notice: notice }));
+    expect(output).toMatch(/^<div class="aviso aviso--erro" role="alert">/);
+    expect(output).toContain('Confira as letras maiúsculas e tente de novo.');
   });
 
-  it('bloqueio: alerta laranja', () => {
-    const aviso = avisoDoServidor('Muitas tentativas. Espere 15 minutos e tente de novo.');
-    expect(aviso).toMatchObject({ tipo: 'bloqueado', titulo: 'Muitas tentativas.' });
-    const saida = html(createElement(AvisoDoTopo, { aviso }));
-    expect(saida).toMatch(/^<div class="aviso aviso--alerta" role="alert">/);
-    expect(saida).toContain('Espere 15 minutos e tente de novo.');
+  it('lockout: orange alert', () => {
+    const notice = serverNotice('Muitas tentativas. Espere 15 minutos e tente de novo.');
+    expect(notice).toMatchObject({ type: 'bloqueado', title: 'Muitas tentativas.' });
+    const output = html(createElement(TopNotice, { notice: notice }));
+    expect(output).toMatch(/^<div class="aviso aviso--alerta" role="alert">/);
+    expect(output).toContain('Espere 15 minutos e tente de novo.');
   });
 
-  it('outra mensagem (cadastro) vira alerta vermelho sem segunda linha', () => {
-    expect(avisoDoServidor('Não foi possível criar a conta com esse e-mail.')).toEqual({
-      tipo: 'erro',
-      titulo: 'Não foi possível criar a conta com esse e-mail.',
+  it('another message (sign-up) becomes a red alert without a second line', () => {
+    expect(serverNotice('Não foi possível criar a conta com esse e-mail.')).toEqual({
+      type: 'erro',
+      title: 'Não foi possível criar a conta com esse e-mail.',
     });
-    expect(avisoDoServidor(undefined)).toBeUndefined();
-    expect(html(createElement(AvisoDoTopo, {}))).toBe('');
+    expect(serverNotice(undefined)).toBeUndefined();
+    expect(html(createElement(TopNotice, {}))).toBe('');
   });
 });
 
-describe('peças do formulário', () => {
-  it('campo com erro: borda de erro, mensagem ligada por aria-describedby', () => {
-    const saida = html(
-      createElement(CampoTexto, {
+describe('form pieces', () => {
+  it('field with an error: error border, message tied by aria-describedby', () => {
+    const output = html(
+      createElement(TextField, {
         id: 'x-email',
-        nome: 'email',
-        rotulo: 'E-mail',
-        valor: 'nome@',
-        aoMudar: nada,
-        erro: auth.errors.invalidEmail,
+        name: 'email',
+        label: 'E-mail',
+        value: 'nome@',
+        onChange: nothing,
+        error: auth.errors.invalidEmail,
       }),
     );
-    expect(saida).toContain('aria-invalid="true"');
-    expect(saida).toContain('aria-describedby="x-email-erro"');
-    expect(saida).toContain(`<span id="x-email-erro" class="campo__erro">${auth.errors.invalidEmail}</span>`);
+    expect(output).toContain('aria-invalid="true"');
+    expect(output).toContain('aria-describedby="x-email-erro"');
+    expect(output).toContain(
+      `<span id="x-email-erro" class="campo__erro">${auth.errors.invalidEmail}</span>`,
+    );
   });
 
-  it('senha: botão Mostrar com aria-pressed dentro do campo, ajuda e erro descritos', () => {
-    const saida = html(
-      createElement(CampoSenha, {
+  it('password: Show button with aria-pressed inside the field, help and error described', () => {
+    const output = html(
+      createElement(PasswordField, {
         id: 'x-senha',
-        nome: 'senha',
-        rotulo: 'Senha',
-        valor: '',
-        aoMudar: nada,
-        ajuda: auth.signUp.passwordHelp,
-        erro: auth.errors.passwordShort,
+        name: 'senha',
+        label: 'Senha',
+        value: '',
+        onChange: nothing,
+        help: auth.signUp.passwordHelp,
+        error: auth.errors.passwordShort,
       }),
     );
-    expect(saida).toContain('type="password"');
-    expect(saida).toMatch(
+    expect(output).toContain('type="password"');
+    expect(output).toMatch(
       /<button type="button" class="campo-senha__mostrar" aria-label="Mostrar senha" aria-pressed="false"/,
     );
-    expect(saida).toContain('Mostrar</button>');
-    expect(saida).toContain('aria-describedby="x-senha-ajuda x-senha-erro"');
-    expect(saida).toContain('Mínimo de 10 caracteres.');
+    expect(output).toContain('Mostrar</button>');
+    expect(output).toContain('aria-describedby="x-senha-ajuda x-senha-erro"');
+    expect(output).toContain('Mínimo de 10 caracteres.');
   });
 
-  it('carregando: campo só de leitura e botão "Entrando…" ocupado', () => {
-    const campo = html(
-      createElement(CampoTexto, {
+  it('loading: read-only field and busy "Entrando…" button', () => {
+    const field = html(
+      createElement(TextField, {
         id: 'a',
-        nome: 'a',
-        rotulo: 'A',
-        valor: '',
-        aoMudar: nada,
-        somenteLeitura: true,
+        name: 'a',
+        label: 'A',
+        value: '',
+        onChange: nothing,
+        readOnly: true,
       }),
     );
-    expect(campo).toContain('readOnly=""');
-    const botao = html(
-      createElement(BotaoEnviar, { texto: 'Entrar', textoEnviando: 'Entrando…', enviando: true }),
+    expect(field).toContain('readOnly=""');
+    const button = html(
+      createElement(SubmitButton, { text: 'Entrar', sendingText: 'Entrando…', sending: true }),
     );
-    expect(botao).toContain('aria-busy="true"');
-    expect(botao).toContain('>Entrando…</button>');
-    expect(botao).not.toContain('disabled');
+    expect(button).toContain('aria-busy="true"');
+    expect(button).toContain('>Entrando…</button>');
+    expect(button).not.toContain('disabled');
   });
 
-  it('bloqueado: botão desativado', () => {
-    const botao = html(
-      createElement(BotaoEnviar, {
-        texto: 'Entrar',
-        textoEnviando: 'Entrando…',
-        enviando: false,
-        desativado: true,
+  it('locked out: disabled button', () => {
+    const button = html(
+      createElement(SubmitButton, {
+        text: 'Entrar',
+        sendingText: 'Entrando…',
+        sending: false,
+        disabled: true,
       }),
     );
-    expect(botao).toContain('disabled=""');
-    expect(botao).toContain('>Entrar</button>');
+    expect(button).toContain('disabled=""');
+    expect(button).toContain('>Entrar</button>');
   });
 });
 
-describe('placa de obra', () => {
-  it('marca em texto num <p>, quadrado escondido do leitor de tela e as duas frases', () => {
-    const saida = html(createElement(PlacaDeObra));
-    expect(saida).toContain('<span class="faixa-zebrada" aria-hidden="true"></span>');
-    expect(saida).toContain(
+describe('site sign', () => {
+  it('brand as text in a <p>, square hidden from the screen reader and the two phrases', () => {
+    const output = html(createElement(ProjectSign));
+    expect(output).toContain('<span class="faixa-zebrada" aria-hidden="true"></span>');
+    expect(output).toContain(
       '<p class="placa__marca"><span class="placa__quadrado" aria-hidden="true"></span>OBRAMED</p>',
     );
-    expect(saida).toContain('Sua obra no celular.');
-    expect(saida).toContain('Gastos, diário com fotos e avanço da obra, num lugar só.');
-    expect(saida).not.toContain('<h1');
+    expect(output).toContain('Sua obra no celular.');
+    expect(output).toContain('Gastos, diário com fotos e avanço da obra, num lugar só.');
+    expect(output).not.toContain('<h1');
   });
 
-  it('compacta: só a frase 1', () => {
-    const saida = html(createElement(PlacaDeObra, { compacta: true }));
-    expect(saida).toMatch(/^<header class="placa placa--compacta">/);
-    expect(saida).toContain('Sua obra no celular.');
-    expect(saida).not.toContain('Gastos, diário');
-  });
-});
-
-describe('páginas', () => {
-  it('login: placa, h1 "Entrar", campos e "Criar conta" com cara de botão', () => {
-    const saida = html(createElement(PaginaEntrar));
-    expect(saida.indexOf('placa')).toBeLessThan(saida.indexOf('<h1>Entrar</h1>'));
-    expect(saida).toContain('noValidate=""');
-    expect(entrada(saida, 'email')).toContain('type="email"');
-    expect(entrada(saida, 'email')).toContain('autoComplete="email"');
-    expect(saida).toContain('inputMode="email"');
-    expect(saida).toContain('placeholder="nome@email.com"');
-    expect(entrada(saida, 'senha')).toContain('autoComplete="current-password"');
-    expect(saida).toContain('Ainda não tem conta?');
-    expect(saida).toContain('<a class="botao botao--secundario" href="/cadastro">Criar conta</a>');
-  });
-
-  it('cadastro: placa compacta, h1 "Criar conta", ajuda da senha e "Já tem conta? Entrar"', () => {
-    const saida = html(createElement(PaginaCadastro));
-    expect(saida).toContain('placa--compacta');
-    expect(saida).toContain('<h1>Criar conta</h1>');
-    for (const rotulo of ['Seu nome', 'Empresa ou obra', 'E-mail', 'Senha'])
-      expect(saida).toContain(`>${rotulo}</label>`);
-    expect(entrada(saida, 'senha')).toContain('autoComplete="new-password"');
-    expect(saida).toContain('Mínimo de 10 caracteres.');
-    expect(saida).toMatch(/Já tem conta\?.*<a href="\/entrar">Entrar<\/a>/);
+  it('compact: only phrase 1', () => {
+    const output = html(createElement(ProjectSign, { compact: true }));
+    expect(output).toMatch(/^<header class="placa placa--compacta">/);
+    expect(output).toContain('Sua obra no celular.');
+    expect(output).not.toContain('Gastos, diário');
   });
 });
 
-describe('estilo da placa', () => {
-  const css = readFileSync(path.join(RAIZ, 'app', 'components.css'), 'utf8');
-  const regra = (seletor: string) => {
-    const inicio = css.indexOf(`\n${seletor} {\n`);
-    if (inicio < 0) throw new Error(`regra ${seletor} não existe em components.css`);
-    return css.slice(inicio, css.indexOf('}', inicio));
+describe('pages', () => {
+  it('login: sign, h1 "Entrar", fields and "Criar conta" looking like a button', () => {
+    const output = html(createElement(SignInPage));
+    expect(output.indexOf('placa')).toBeLessThan(output.indexOf('<h1>Entrar</h1>'));
+    expect(output).toContain('noValidate=""');
+    expect(input(output, 'email')).toContain('type="email"');
+    expect(input(output, 'email')).toContain('autoComplete="email"');
+    expect(output).toContain('inputMode="email"');
+    expect(output).toContain('placeholder="nome@email.com"');
+    expect(input(output, 'senha')).toContain('autoComplete="current-password"');
+    expect(output).toContain('Ainda não tem conta?');
+    expect(output).toContain('<a class="botao botao--secundario" href="/cadastro">Criar conta</a>');
+  });
+
+  it('sign-up: compact sign, h1 "Criar conta", password help and "Já tem conta? Entrar"', () => {
+    const output = html(createElement(SignUpPage));
+    expect(output).toContain('placa--compacta');
+    expect(output).toContain('<h1>Criar conta</h1>');
+    for (const label of ['Seu nome', 'Empresa ou obra', 'E-mail', 'Senha'])
+      expect(output).toContain(`>${label}</label>`);
+    expect(input(output, 'senha')).toContain('autoComplete="new-password"');
+    expect(output).toContain('Mínimo de 10 caracteres.');
+    expect(output).toMatch(/Já tem conta\?.*<a href="\/entrar">Entrar<\/a>/);
+  });
+});
+
+describe('sign style', () => {
+  const css = readFileSync(path.join(ROOT_DIR, 'app', 'components.css'), 'utf8');
+  const rule = (selector: string) => {
+    const start = css.indexOf(`\n${selector} {\n`);
+    if (start < 0) throw new Error(`regra ${selector} não existe em components.css`);
+    return css.slice(start, css.indexOf('}', start));
   };
 
-  it('a faixa zebrada é uma classe com as cores dos tokens', () => {
-    const faixa = regra('.faixa-zebrada');
-    expect(faixa).toContain('repeating-linear-gradient(');
-    expect(faixa).toContain('var(--cor-primaria)');
-    expect(faixa).toContain('var(--cor-tinta)');
+  it('the striped band is a class with the token colors', () => {
+    const banner = rule('.faixa-zebrada');
+    expect(banner).toContain('repeating-linear-gradient(');
+    expect(banner).toContain('var(--cor-primaria)');
+    expect(banner).toContain('var(--cor-tinta)');
   });
 
-  it('o botão Mostrar tem a altura de toque', () => {
-    expect(regra('.campo-senha__mostrar')).toContain('min-height: var(--alvo-de-toque);');
+  it('the Show button has the touch height', () => {
+    expect(rule('.campo-senha__mostrar')).toContain('min-height: var(--alvo-de-toque);');
   });
 });

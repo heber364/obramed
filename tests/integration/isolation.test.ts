@@ -1,7 +1,7 @@
 /**
- * Testes que PROVAM o isolamento entre empresas. Eles conectam com o mesmo
- * login que a aplicação usa (DATABASE_URL) e usam os mesmos helpers
- * (comEmpresa/comUsuario). Se algum falhar, o PR não entra.
+ * Tests that PROVE isolation between companies. They connect with the same
+ * login the application uses (DATABASE_URL) and use the same helpers
+ * (withCompany/withUser). If any fails, the PR does not get in.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -11,41 +11,41 @@ import { withCompany, withUser } from '@/infra/postgres/context';
 
 const db = createDb(process.env.DATABASE_URL!);
 
-const empresaA = randomUUID();
-const empresaB = randomUUID();
-const usuarioA = randomUUID();
-const usuarioB = randomUUID();
-let obraDaA = '';
-let obraDaB = '';
-let lancamentoDaB = '';
+const companyA = randomUUID();
+const companyB = randomUUID();
+const userA = randomUUID();
+const userB = randomUUID();
+let projectOfA = '';
+let projectOfB = '';
+let entryOfB = '';
 
-async function criarEmpresaComDono(companyId: string, userId: string, nome: string): Promise<string> {
+async function createCompanyWithOwner(companyId: string, userId: string, name: string): Promise<string> {
   return withCompany(
     { companyId, userId },
     async (trx) => {
       await trx
         .insertInto('usuarios')
-        .values({ id: userId, email: `${userId}@teste.invalid`, nome, senha_hash: 'x' })
+        .values({ id: userId, email: `${userId}@teste.invalid`, nome: name, senha_hash: 'x' })
         .execute();
-      await trx.insertInto('empresas').values({ id: companyId, nome }).execute();
+      await trx.insertInto('empresas').values({ id: companyId, nome: name }).execute();
       await trx
         .insertInto('membros')
         .values({ empresa_id: companyId, usuario_id: userId, papel: 'dono' })
         .execute();
-      const obra = await trx
+      const project = await trx
         .insertInto('obras')
-        .values({ nome: `Obra de ${nome}` })
+        .values({ nome: `Obra de ${name}` })
         .returning('id')
         .executeTakeFirstOrThrow();
-      return obra.id;
+      return project.id;
     },
     db,
   );
 }
 
-function lancamentoDeTeste(obraId: string) {
+function testEntry(projectId: string) {
   return {
-    obra_id: obraId,
+    obra_id: projectId,
     tipo: 'despesa' as const,
     categoria: 'material',
     valor_centavos: 1_480_00,
@@ -54,95 +54,91 @@ function lancamentoDeTeste(obraId: string) {
 }
 
 beforeAll(async () => {
-  obraDaA = await criarEmpresaComDono(empresaA, usuarioA, 'Empresa A');
-  obraDaB = await criarEmpresaComDono(empresaB, usuarioB, 'Empresa B');
-  const lancamento = await withCompany(
-    { companyId: empresaB, userId: usuarioB },
+  projectOfA = await createCompanyWithOwner(companyA, userA, 'Empresa A');
+  projectOfB = await createCompanyWithOwner(companyB, userB, 'Empresa B');
+  const entry = await withCompany(
+    { companyId: companyB, userId: userB },
     (trx) =>
-      trx
-        .insertInto('lancamentos')
-        .values(lancamentoDeTeste(obraDaB))
-        .returning('id')
-        .executeTakeFirstOrThrow(),
+      trx.insertInto('lancamentos').values(testEntry(projectOfB)).returning('id').executeTakeFirstOrThrow(),
     db,
   );
-  lancamentoDaB = lancamento.id;
+  entryOfB = entry.id;
 });
 
 afterAll(async () => {
   await db.destroy();
 });
 
-const ctxA = { companyId: empresaA, userId: usuarioA };
+const ctxA = { companyId: companyA, userId: userA };
 
-describe('isolamento entre empresas', () => {
-  it('sem empresa definida, o banco não devolve nada', async () => {
-    const obras = await db.selectFrom('obras').selectAll().execute();
-    const empresas = await db.selectFrom('empresas').selectAll().execute();
-    expect(obras).toHaveLength(0);
-    expect(empresas).toHaveLength(0);
+describe('isolation between companies', () => {
+  it('with no company defined, the database returns nothing', async () => {
+    const projects = await db.selectFrom('obras').selectAll().execute();
+    const companies = await db.selectFrom('empresas').selectAll().execute();
+    expect(projects).toHaveLength(0);
+    expect(companies).toHaveLength(0);
   });
 
-  it('a empresa A vê só as próprias obras, mesmo sem WHERE', async () => {
-    const obras = await withCompany(ctxA, (trx) => trx.selectFrom('obras').selectAll().execute(), db);
-    expect(obras.length).toBeGreaterThan(0);
-    expect(obras.every((o) => o.empresa_id === empresaA)).toBe(true);
+  it('company A sees only its own projects, even without WHERE', async () => {
+    const projects = await withCompany(ctxA, (trx) => trx.selectFrom('obras').selectAll().execute(), db);
+    expect(projects.length).toBeGreaterThan(0);
+    expect(projects.every((o) => o.empresa_id === companyA)).toBe(true);
   });
 
-  it('a empresa A não acha a obra da B nem pelo id', async () => {
-    const obra = await withCompany(
+  it("company A cannot find B's project, not even by id", async () => {
+    const project = await withCompany(
       ctxA,
-      (trx) => trx.selectFrom('obras').selectAll().where('id', '=', obraDaB).executeTakeFirst(),
+      (trx) => trx.selectFrom('obras').selectAll().where('id', '=', projectOfB).executeTakeFirst(),
       db,
     );
-    expect(obra).toBeUndefined();
+    expect(project).toBeUndefined();
   });
 
-  it('a empresa A não grava obra em nome da B', async () => {
+  it('company A cannot write a project on behalf of B', async () => {
     await expect(
       withCompany(
         ctxA,
-        (trx) => trx.insertInto('obras').values({ nome: 'invasão', empresa_id: empresaB }).execute(),
+        (trx) => trx.insertInto('obras').values({ nome: 'invasão', empresa_id: companyB }).execute(),
         db,
       ),
     ).rejects.toThrow(/row-level security/);
   });
 
-  it('a empresa A não altera nem apaga a obra da B', async () => {
-    const resultado = await withCompany(
+  it("company A cannot change or delete B's project", async () => {
+    const result = await withCompany(
       ctxA,
       async (trx) => {
-        const alterou = await trx
+        const changed = await trx
           .updateTable('obras')
           .set({ nome: 'x' })
-          .where('id', '=', obraDaB)
+          .where('id', '=', projectOfB)
           .executeTakeFirst();
-        const apagou = await trx.deleteFrom('obras').where('id', '=', obraDaB).executeTakeFirst();
-        return { alterou: alterou.numUpdatedRows, apagou: apagou.numDeletedRows };
+        const didErase = await trx.deleteFrom('obras').where('id', '=', projectOfB).executeTakeFirst();
+        return { alterou: changed.numUpdatedRows, apagou: didErase.numDeletedRows };
       },
       db,
     );
-    expect(resultado).toEqual({ alterou: 0n, apagou: 0n });
+    expect(result).toEqual({ alterou: 0n, apagou: 0n });
   });
 
-  it('a empresa A não move a própria obra para a B', async () => {
+  it('company A cannot move its own project to B', async () => {
     await expect(
-      withCompany(ctxA, (trx) => trx.updateTable('obras').set({ empresa_id: empresaB }).execute(), db),
+      withCompany(ctxA, (trx) => trx.updateTable('obras').set({ empresa_id: companyB }).execute(), db),
     ).rejects.toThrow(/row-level security/);
   });
 
-  it('o contexto não vaza para a próxima transação da mesma conexão', async () => {
+  it('the context does not leak to the next transaction of the same connection', async () => {
     await withCompany(ctxA, (trx) => trx.selectFrom('obras').selectAll().execute(), db);
-    const depois = await sql<{ empresa: string | null }>`select empresa_atual() as empresa`.execute(db);
-    expect(depois.rows[0]?.empresa ?? null).toBeNull();
+    const after = await sql<{ empresa: string | null }>`select empresa_atual() as empresa`.execute(db);
+    expect(after.rows[0]?.empresa ?? null).toBeNull();
   });
 
-  it('o usuário vê as próprias filiações no login, e não as dos outros', async () => {
-    const membros = await withUser(usuarioA, (trx) => trx.selectFrom('membros').selectAll().execute(), db);
-    expect(membros.map((m) => m.empresa_id)).toEqual([empresaA]);
+  it('the user sees their own memberships at login, and not those of others', async () => {
+    const members = await withUser(userA, (trx) => trx.selectFrom('membros').selectAll().execute(), db);
+    expect(members.map((m) => m.empresa_id)).toEqual([companyA]);
   });
 
-  it('a aplicação não consegue desligar o RLS', async () => {
+  it('the application cannot turn RLS off', async () => {
     await expect(
       db.transaction().execute(async (trx) => {
         await sql`set local row_security = off`.execute(trx);
@@ -152,79 +148,75 @@ describe('isolamento entre empresas', () => {
   });
 });
 
-describe('isolamento dos lançamentos (receitas e despesas)', () => {
-  it('sem empresa definida, não aparece nenhum lançamento', async () => {
+describe('isolation of entries (income and expenses)', () => {
+  it('with no company defined, no entry shows up', async () => {
     expect(await db.selectFrom('lancamentos').selectAll().execute()).toHaveLength(0);
   });
 
-  it('a empresa A não vê os lançamentos da B, mesmo sem WHERE e pelo id', async () => {
-    const vistos = await withCompany(ctxA, (trx) => trx.selectFrom('lancamentos').selectAll().execute(), db);
-    expect(vistos.every((l) => l.empresa_id === empresaA)).toBe(true);
-    expect(vistos.some((l) => l.id === lancamentoDaB)).toBe(false);
+  it("company A does not see B's entries, even without WHERE and by id", async () => {
+    const seen = await withCompany(ctxA, (trx) => trx.selectFrom('lancamentos').selectAll().execute(), db);
+    expect(seen.every((l) => l.empresa_id === companyA)).toBe(true);
+    expect(seen.some((l) => l.id === entryOfB)).toBe(false);
   });
 
-  it('a empresa A não lança na obra da B', async () => {
-    // O lançamento fica com a empresa A (default empresa_atual()), mas a
-    // chave estrangeira composta exige que a obra seja da mesma empresa.
+  it("company A cannot record in B's project", async () => {
+    // The entry stays with company A (default current_company()), but the
+    // composite foreign key requires the project to belong to the same company.
     await expect(
-      withCompany(
-        ctxA,
-        (trx) => trx.insertInto('lancamentos').values(lancamentoDeTeste(obraDaB)).execute(),
-        db,
-      ),
+      withCompany(ctxA, (trx) => trx.insertInto('lancamentos').values(testEntry(projectOfB)).execute(), db),
     ).rejects.toThrow(/lancamentos_obra_da_empresa/);
   });
 
-  it('a empresa A não grava lançamento em nome da B', async () => {
+  it('company A cannot write an entry on behalf of B', async () => {
     await expect(
       withCompany(
         ctxA,
         (trx) =>
           trx
             .insertInto('lancamentos')
-            .values({ ...lancamentoDeTeste(obraDaB), empresa_id: empresaB })
+            .values({ ...testEntry(projectOfB), empresa_id: companyB })
             .execute(),
         db,
       ),
     ).rejects.toThrow(/row-level security/);
   });
 
-  it('a empresa A não altera nem exclui o lançamento da B', async () => {
-    const resultado = await withCompany(
+  it("company A cannot change or delete B's entry", async () => {
+    const result = await withCompany(
       ctxA,
       async (trx) => {
-        const alterou = await trx
+        const changed = await trx
           .updateTable('lancamentos')
           .set({ valor_centavos: 1 })
-          .where('id', '=', lancamentoDaB)
+          .where('id', '=', entryOfB)
           .executeTakeFirst();
-        const excluiu = await trx
+        const deleted = await trx
           .updateTable('lancamentos')
           .set({ excluido_em: sql<Date>`now()` })
-          .where('id', '=', lancamentoDaB)
+          .where('id', '=', entryOfB)
           .executeTakeFirst();
-        return { alterou: alterou.numUpdatedRows, excluiu: excluiu.numUpdatedRows };
+        return { alterou: changed.numUpdatedRows, excluiu: deleted.numUpdatedRows };
       },
       db,
     );
-    expect(resultado).toEqual({ alterou: 0n, excluiu: 0n });
+    expect(result).toEqual({ alterou: 0n, excluiu: 0n });
   });
 
-  it('a aplicação não apaga lançamento de verdade, nem o próprio', async () => {
-    const ctxB = { companyId: empresaB, userId: usuarioB };
+  it('the application does not really delete an entry, not even its own', async () => {
+    const ctxB = { companyId: companyB, userId: userB };
     await expect(
-      withCompany(ctxB, (trx) => trx.deleteFrom('lancamentos').where('id', '=', lancamentoDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('lancamentos').where('id', '=', entryOfB).execute(), db),
     ).rejects.toThrow(/permission denied/);
   });
 
-  it('apagar uma obra com lançamentos dá erro, em vez de levar o dinheiro junto', async () => {
-    const ctxB = { companyId: empresaB, userId: usuarioB };
+  it('deleting a project with entries gives an error, instead of taking the money along', async () => {
+    const ctxB = { companyId: companyB, userId: userB };
     await expect(
-      withCompany(ctxB, (trx) => trx.deleteFrom('obras').where('id', '=', obraDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('obras').where('id', '=', projectOfB).execute(), db),
     ).rejects.toThrow(/lancamentos_obra_da_empresa/);
   });
 
-  it('valor zero, negativo ou acima do teto é recusado pelo banco', async () => {
+  it('zero, negative or above-ceiling amount is refused by the database', async () => {
     for (const valor_centavos of [0, -100, 1_000_000_000]) {
       await expect(
         withCompany(
@@ -232,7 +224,7 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
           (trx) =>
             trx
               .insertInto('lancamentos')
-              .values({ ...lancamentoDeTeste(obraDaA), valor_centavos })
+              .values({ ...testEntry(projectOfA), valor_centavos })
               .execute(),
           db,
         ),
@@ -240,14 +232,14 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
     }
   });
 
-  it('categoria de receita não entra como despesa', async () => {
+  it('an income category does not enter as an expense', async () => {
     await expect(
       withCompany(
         ctxA,
         (trx) =>
           trx
             .insertInto('lancamentos')
-            .values({ ...lancamentoDeTeste(obraDaA), categoria: 'parcela_caixa' })
+            .values({ ...testEntry(projectOfA), categoria: 'parcela_caixa' })
             .execute(),
         db,
       ),
@@ -255,46 +247,46 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
   });
 });
 
-describe('isolamento das etapas e do histórico do andamento', () => {
-  const ctxB = { companyId: empresaB, userId: usuarioB };
-  let etapaDaA = '';
-  let etapaDaB = '';
+describe('isolation of stages and progress history', () => {
+  const ctxB = { companyId: companyB, userId: userB };
+  let stageOfA = '';
+  let stageOfB = '';
 
-  function etapaDeTeste(obraId: string, nome = 'Fundação') {
-    return { obra_id: obraId, nome, ordem: 0, peso: 10 };
+  function testStage(projectId: string, name = 'Fundação') {
+    return { obra_id: projectId, nome: name, ordem: 0, peso: 10 };
   }
 
   beforeAll(async () => {
-    etapaDaA = (
+    stageOfA = (
       await withCompany(
         ctxA,
         (trx) =>
-          trx.insertInto('etapas').values(etapaDeTeste(obraDaA)).returning('id').executeTakeFirstOrThrow(),
+          trx.insertInto('etapas').values(testStage(projectOfA)).returning('id').executeTakeFirstOrThrow(),
         db,
       )
     ).id;
-    etapaDaB = await withCompany(
+    stageOfB = await withCompany(
       ctxB,
       async (trx) => {
-        const etapa = await trx
+        const stage = await trx
           .insertInto('etapas')
-          .values(etapaDeTeste(obraDaB))
+          .values(testStage(projectOfB))
           .returning('id')
           .executeTakeFirstOrThrow();
-        await trx.insertInto('etapas_historico').values({ etapa_id: etapa.id, de: 0, para: 30 }).execute();
-        return etapa.id;
+        await trx.insertInto('etapas_historico').values({ etapa_id: stage.id, de: 0, para: 30 }).execute();
+        return stage.id;
       },
       db,
     );
   });
 
-  it('sem empresa definida, não aparece nenhuma etapa nem histórico', async () => {
+  it('with no company defined, no stage or history shows up', async () => {
     expect(await db.selectFrom('etapas').selectAll().execute()).toHaveLength(0);
     expect(await db.selectFrom('etapas_historico').selectAll().execute()).toHaveLength(0);
   });
 
-  it('a empresa A não vê as etapas nem o histórico da B', async () => {
-    const vistos = await withCompany(
+  it("company A does not see B's stages or history", async () => {
+    const seen = await withCompany(
       ctxA,
       async (trx) => ({
         etapas: await trx.selectFrom('etapas').selectAll().execute(),
@@ -302,14 +294,14 @@ describe('isolamento das etapas e do histórico do andamento', () => {
       }),
       db,
     );
-    expect(vistos.etapas.some((e) => e.id === etapaDaB)).toBe(false);
-    expect(vistos.etapas.every((e) => e.empresa_id === empresaA)).toBe(true);
-    expect(vistos.historico.some((h) => h.etapa_id === etapaDaB)).toBe(false);
+    expect(seen.etapas.some((e) => e.id === stageOfB)).toBe(false);
+    expect(seen.etapas.every((e) => e.empresa_id === companyA)).toBe(true);
+    expect(seen.historico.some((h) => h.etapa_id === stageOfB)).toBe(false);
   });
 
-  it('a empresa A não cria etapa na obra da B, nem em nome da B', async () => {
+  it("company A cannot create a stage in B's project, nor on behalf of B", async () => {
     await expect(
-      withCompany(ctxA, (trx) => trx.insertInto('etapas').values(etapaDeTeste(obraDaB)).execute(), db),
+      withCompany(ctxA, (trx) => trx.insertInto('etapas').values(testStage(projectOfB)).execute(), db),
     ).rejects.toThrow(/etapas_obra_da_empresa/);
     await expect(
       withCompany(
@@ -317,48 +309,48 @@ describe('isolamento das etapas e do histórico do andamento', () => {
         (trx) =>
           trx
             .insertInto('etapas')
-            .values({ ...etapaDeTeste(obraDaB), empresa_id: empresaB })
+            .values({ ...testStage(projectOfB), empresa_id: companyB })
             .execute(),
         db,
       ),
     ).rejects.toThrow(/row-level security/);
   });
 
-  it('a empresa A não altera nem arquiva a etapa da B', async () => {
-    const resultado = await withCompany(
+  it("company A cannot change or archive B's stage", async () => {
+    const result = await withCompany(
       ctxA,
       async (trx) => {
-        const alterou = await trx
+        const changed = await trx
           .updateTable('etapas')
           .set({ percentual_concluido: 100 })
-          .where('id', '=', etapaDaB)
+          .where('id', '=', stageOfB)
           .executeTakeFirst();
-        const arquivou = await trx
+        const archived = await trx
           .updateTable('etapas')
           .set({ arquivada_em: sql<Date>`now()` })
-          .where('id', '=', etapaDaB)
+          .where('id', '=', stageOfB)
           .executeTakeFirst();
-        return { alterou: alterou.numUpdatedRows, arquivou: arquivou.numUpdatedRows };
+        return { alterou: changed.numUpdatedRows, arquivou: archived.numUpdatedRows };
       },
       db,
     );
-    expect(resultado).toEqual({ alterou: 0n, arquivou: 0n });
+    expect(result).toEqual({ alterou: 0n, arquivou: 0n });
   });
 
-  it('a empresa A não grava histórico na etapa da B', async () => {
+  it("company A cannot write history on B's stage", async () => {
     await expect(
       withCompany(
         ctxA,
         (trx) =>
-          trx.insertInto('etapas_historico').values({ etapa_id: etapaDaB, de: 30, para: 90 }).execute(),
+          trx.insertInto('etapas_historico').values({ etapa_id: stageOfB, de: 30, para: 90 }).execute(),
         db,
       ),
     ).rejects.toThrow(/etapas_historico_etapa_da_empresa/);
   });
 
-  it('a aplicação não apaga etapa, nem muda ou apaga o histórico, nem o próprio', async () => {
+  it('the application does not delete a stage, nor change or delete history, not even its own', async () => {
     await expect(
-      withCompany(ctxB, (trx) => trx.deleteFrom('etapas').where('id', '=', etapaDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('etapas').where('id', '=', stageOfB).execute(), db),
     ).rejects.toThrow(/permission denied/);
     await expect(
       withCompany(ctxB, (trx) => trx.updateTable('etapas_historico').set({ para: 99 }).execute(), db),
@@ -368,15 +360,15 @@ describe('isolamento das etapas e do histórico do andamento', () => {
     ).rejects.toThrow(/permission denied/);
   });
 
-  it('peso, percentual e mudança fora da regra são recusados pelo banco', async () => {
-    for (const valores of [{ peso: 101 }, { peso: -1 }, { percentual_concluido: 101 }, { nome: '' }]) {
+  it('weight, percentage and change outside the rule are refused by the database', async () => {
+    for (const values of [{ peso: 101 }, { peso: -1 }, { percentual_concluido: 101 }, { nome: '' }]) {
       await expect(
         withCompany(
           ctxA,
           (trx) =>
             trx
               .insertInto('etapas')
-              .values({ ...etapaDeTeste(obraDaA), ...valores })
+              .values({ ...testStage(projectOfA), ...values })
               .execute(),
           db,
         ),
@@ -386,59 +378,63 @@ describe('isolamento das etapas e do histórico do andamento', () => {
       withCompany(
         ctxA,
         (trx) =>
-          trx.insertInto('etapas_historico').values({ etapa_id: etapaDaA, de: 20, para: 20 }).execute(),
+          trx.insertInto('etapas_historico').values({ etapa_id: stageOfA, de: 20, para: 20 }).execute(),
         db,
       ),
     ).rejects.toThrow(/etapas_historico_muda/);
   });
 });
 
-describe('despesa ligada a uma etapa (#105)', () => {
-  const ctxB = { companyId: empresaB, userId: usuarioB };
-  let etapaDaA = '';
-  let etapaDeOutraObraDaA = '';
-  let etapaDaB = '';
-  let despesaDaA = '';
+describe('expense tied to a stage (issue 105)', () => {
+  const ctxB = { companyId: companyB, userId: userB };
+  let stageOfA = '';
+  let stageOfAOtherProject = '';
+  let stageOfB = '';
+  let expenseOfA = '';
 
-  function etapaNaObra(obraId: string, nome: string) {
-    return { obra_id: obraId, nome, ordem: 0, peso: 10 };
+  function stageInProject(projectId: string, name: string) {
+    return { obra_id: projectId, nome: name, ordem: 0, peso: 10 };
   }
 
   beforeAll(async () => {
-    ({ etapaDaA, etapaDeOutraObraDaA, despesaDaA } = await withCompany(
+    ({
+      etapaDaA: stageOfA,
+      etapaDeOutraObraDaA: stageOfAOtherProject,
+      despesaDaA: expenseOfA,
+    } = await withCompany(
       ctxA,
       async (trx) => {
-        const etapa = await trx
+        const stage = await trx
           .insertInto('etapas')
-          .values(etapaNaObra(obraDaA, 'Alvenaria'))
+          .values(stageInProject(projectOfA, 'Alvenaria'))
           .returning('id')
           .executeTakeFirstOrThrow();
-        const outraObra = await trx
+        const otherProject = await trx
           .insertInto('obras')
           .values({ nome: 'Outra obra da A' })
           .returning('id')
           .executeTakeFirstOrThrow();
-        const etapaDaOutra = await trx
+        const otherStage = await trx
           .insertInto('etapas')
-          .values(etapaNaObra(outraObra.id, 'Cobertura'))
+          .values(stageInProject(otherProject.id, 'Cobertura'))
           .returning('id')
           .executeTakeFirstOrThrow();
-        const despesa = await trx
+        const expense = await trx
           .insertInto('lancamentos')
-          .values(lancamentoDeTeste(obraDaA))
+          .values(testEntry(projectOfA))
           .returning('id')
           .executeTakeFirstOrThrow();
-        return { etapaDaA: etapa.id, etapaDeOutraObraDaA: etapaDaOutra.id, despesaDaA: despesa.id };
+        return { etapaDaA: stage.id, etapaDeOutraObraDaA: otherStage.id, despesaDaA: expense.id };
       },
       db,
     ));
-    etapaDaB = (
+    stageOfB = (
       await withCompany(
         ctxB,
         (trx) =>
           trx
             .insertInto('etapas')
-            .values(etapaNaObra(obraDaB, 'Fundação'))
+            .values(stageInProject(projectOfB, 'Fundação'))
             .returning('id')
             .executeTakeFirstOrThrow(),
         db,
@@ -446,35 +442,35 @@ describe('despesa ligada a uma etapa (#105)', () => {
     ).id;
   });
 
-  it('a despesa aceita uma etapa da mesma obra, ou nenhuma', async () => {
-    const gravadas = await withCompany(
+  it('the expense accepts a stage of the same project, or none', async () => {
+    const saved = await withCompany(
       ctxA,
       async (trx) => {
-        const comEtapa = await trx
+        const withStage = await trx
           .insertInto('lancamentos')
-          .values({ ...lancamentoDeTeste(obraDaA), etapa_id: etapaDaA })
+          .values({ ...testEntry(projectOfA), etapa_id: stageOfA })
           .returning('etapa_id')
           .executeTakeFirstOrThrow();
-        const semEtapa = await trx
+        const withoutStage = await trx
           .insertInto('lancamentos')
-          .values(lancamentoDeTeste(obraDaA))
+          .values(testEntry(projectOfA))
           .returning('etapa_id')
           .executeTakeFirstOrThrow();
-        return [comEtapa.etapa_id, semEtapa.etapa_id];
+        return [withStage.etapa_id, withoutStage.etapa_id];
       },
       db,
     );
-    expect(gravadas).toEqual([etapaDaA, null]);
+    expect(saved).toEqual([stageOfA, null]);
   });
 
-  it('a despesa da A não aponta para a etapa da B, nem ao lançar nem ao editar', async () => {
+  it("A's expense does not point to B's stage, neither when recording nor when editing", async () => {
     await expect(
       withCompany(
         ctxA,
         (trx) =>
           trx
             .insertInto('lancamentos')
-            .values({ ...lancamentoDeTeste(obraDaA), etapa_id: etapaDaB })
+            .values({ ...testEntry(projectOfA), etapa_id: stageOfB })
             .execute(),
         db,
       ),
@@ -483,27 +479,27 @@ describe('despesa ligada a uma etapa (#105)', () => {
       withCompany(
         ctxA,
         (trx) =>
-          trx.updateTable('lancamentos').set({ etapa_id: etapaDaB }).where('id', '=', despesaDaA).execute(),
+          trx.updateTable('lancamentos').set({ etapa_id: stageOfB }).where('id', '=', expenseOfA).execute(),
         db,
       ),
     ).rejects.toThrow(/lancamentos_etapa_da_obra/);
   });
 
-  it('a despesa não aponta para a etapa de outra obra da mesma empresa', async () => {
+  it('the expense does not point to the stage of another project of the same company', async () => {
     await expect(
       withCompany(
         ctxA,
         (trx) =>
           trx
             .insertInto('lancamentos')
-            .values({ ...lancamentoDeTeste(obraDaA), etapa_id: etapaDeOutraObraDaA })
+            .values({ ...testEntry(projectOfA), etapa_id: stageOfAOtherProject })
             .execute(),
         db,
       ),
     ).rejects.toThrow(/lancamentos_etapa_da_obra/);
   });
 
-  it('receita com etapa é recusada pelo banco', async () => {
+  it('income with a stage is refused by the database', async () => {
     await expect(
       withCompany(
         ctxA,
@@ -511,10 +507,10 @@ describe('despesa ligada a uma etapa (#105)', () => {
           trx
             .insertInto('lancamentos')
             .values({
-              ...lancamentoDeTeste(obraDaA),
+              ...testEntry(projectOfA),
               tipo: 'receita',
               categoria: 'parcela_caixa',
-              etapa_id: etapaDaA,
+              etapa_id: stageOfA,
             })
             .execute(),
         db,
@@ -522,54 +518,54 @@ describe('despesa ligada a uma etapa (#105)', () => {
     ).rejects.toThrow(/lancamentos_etapa_so_em_despesa/);
   });
 
-  it('arquivar a etapa não tira a etapa das despesas que ela já tem', async () => {
-    const etapaDaDespesa = await withCompany(
+  it('archiving the stage does not take the stage off the expenses that already have it', async () => {
+    const expenseStage = await withCompany(
       ctxA,
       async (trx) => {
-        const etapa = await trx
+        const stage = await trx
           .insertInto('etapas')
-          .values(etapaNaObra(obraDaA, 'Reboco'))
+          .values(stageInProject(projectOfA, 'Reboco'))
           .returning('id')
           .executeTakeFirstOrThrow();
-        const despesa = await trx
+        const expense = await trx
           .insertInto('lancamentos')
-          .values({ ...lancamentoDeTeste(obraDaA), etapa_id: etapa.id })
+          .values({ ...testEntry(projectOfA), etapa_id: stage.id })
           .returning('id')
           .executeTakeFirstOrThrow();
         await trx
           .updateTable('etapas')
           .set({ arquivada_em: sql<Date>`now()` })
-          .where('id', '=', etapa.id)
+          .where('id', '=', stage.id)
           .execute();
-        const lida = await trx
+        const readOne = await trx
           .selectFrom('lancamentos')
           .select('etapa_id')
-          .where('id', '=', despesa.id)
+          .where('id', '=', expense.id)
           .executeTakeFirstOrThrow();
-        return { esperada: etapa.id, lida: lida.etapa_id };
+        return { esperada: stage.id, lida: readOne.etapa_id };
       },
       db,
     );
-    expect(etapaDaDespesa.lida).toBe(etapaDaDespesa.esperada);
+    expect(expenseStage.lida).toBe(expenseStage.esperada);
   });
 });
 
-describe('isolamento do diário de obra', () => {
-  const ctxB = { companyId: empresaB, userId: usuarioB };
-  let registroDaB = '';
+describe('isolation of the project diary', () => {
+  const ctxB = { companyId: companyB, userId: userB };
+  let recordOfB = '';
 
-  function diaDeTeste(obraId: string, data = '2026-12-15') {
-    return { obra_id: obraId, data, clima: 'sol' as const, equipe: 6, servicos: 'Concretagem da laje' };
+  function testDay(projectId: string, data = '2026-12-15') {
+    return { obra_id: projectId, data, clima: 'sol' as const, equipe: 6, servicos: 'Concretagem da laje' };
   }
 
   beforeAll(async () => {
-    registroDaB = (
+    recordOfB = (
       await withCompany(
         ctxB,
         (trx) =>
           trx
             .insertInto('diario_registros')
-            .values(diaDeTeste(obraDaB))
+            .values(testDay(projectOfB))
             .returning('id')
             .executeTakeFirstOrThrow(),
         db,
@@ -577,31 +573,31 @@ describe('isolamento do diário de obra', () => {
     ).id;
     await withCompany(
       ctxA,
-      (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaA)).execute(),
+      (trx) => trx.insertInto('diario_registros').values(testDay(projectOfA)).execute(),
       db,
     );
   });
 
-  it('sem empresa definida, não aparece nenhum registro', async () => {
+  it('with no company defined, no entry shows up', async () => {
     expect(await db.selectFrom('diario_registros').selectAll().execute()).toHaveLength(0);
   });
 
-  it('a empresa A não vê os registros da B, mesmo sem WHERE e pelo id', async () => {
-    const vistos = await withCompany(
+  it("company A does not see B's entries, even without WHERE and by id", async () => {
+    const seen = await withCompany(
       ctxA,
       (trx) => trx.selectFrom('diario_registros').selectAll().execute(),
       db,
     );
-    expect(vistos.length).toBeGreaterThan(0);
-    expect(vistos.every((r) => r.empresa_id === empresaA)).toBe(true);
-    expect(vistos.some((r) => r.id === registroDaB)).toBe(false);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((r) => r.empresa_id === companyA)).toBe(true);
+    expect(seen.some((r) => r.id === recordOfB)).toBe(false);
   });
 
-  it('a empresa A não registra na obra da B, nem em nome da B', async () => {
+  it("company A cannot record in B's project, nor on behalf of B", async () => {
     await expect(
       withCompany(
         ctxA,
-        (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaB, '2026-12-01')).execute(),
+        (trx) => trx.insertInto('diario_registros').values(testDay(projectOfB, '2026-12-01')).execute(),
         db,
       ),
     ).rejects.toThrow(/diario_obra_da_empresa/);
@@ -611,56 +607,52 @@ describe('isolamento do diário de obra', () => {
         (trx) =>
           trx
             .insertInto('diario_registros')
-            .values({ ...diaDeTeste(obraDaB, '2026-12-01'), empresa_id: empresaB })
+            .values({ ...testDay(projectOfB, '2026-12-01'), empresa_id: companyB })
             .execute(),
         db,
       ),
     ).rejects.toThrow(/row-level security/);
   });
 
-  it('a empresa A não altera o registro da B, nem move o próprio para a B', async () => {
-    const alterou = await withCompany(
+  it("company A cannot change B's entry, nor move its own to B", async () => {
+    const changed = await withCompany(
       ctxA,
       (trx) =>
-        trx
-          .updateTable('diario_registros')
-          .set({ equipe: 0 })
-          .where('id', '=', registroDaB)
-          .executeTakeFirst(),
+        trx.updateTable('diario_registros').set({ equipe: 0 }).where('id', '=', recordOfB).executeTakeFirst(),
       db,
     );
-    expect(alterou.numUpdatedRows).toBe(0n);
+    expect(changed.numUpdatedRows).toBe(0n);
     await expect(
       withCompany(
         ctxA,
-        (trx) => trx.updateTable('diario_registros').set({ empresa_id: empresaB }).execute(),
+        (trx) => trx.updateTable('diario_registros').set({ empresa_id: companyB }).execute(),
         db,
       ),
     ).rejects.toThrow(/row-level security|diario_obra_da_empresa/);
   });
 
-  it('a aplicação não apaga registro do diário, nem o próprio', async () => {
+  it('the application does not delete a diary entry, not even its own', async () => {
     await expect(
       withCompany(
         ctxB,
-        (trx) => trx.deleteFrom('diario_registros').where('id', '=', registroDaB).execute(),
+        (trx) => trx.deleteFrom('diario_registros').where('id', '=', recordOfB).execute(),
         db,
       ),
     ).rejects.toThrow(/permission denied/);
   });
 
-  it('o banco recusa um segundo registro da mesma obra no mesmo dia', async () => {
+  it('the database refuses a second entry of the same project on the same day', async () => {
     await expect(
       withCompany(
         ctxB,
-        (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaB)).execute(),
+        (trx) => trx.insertInto('diario_registros').values(testDay(projectOfB)).execute(),
         db,
       ),
     ).rejects.toThrow(/diario_um_por_dia/);
   });
 
-  it('clima, equipe e texto fora da regra são recusados pelo banco', async () => {
-    const invalidos = [
+  it('weather, crew and text outside the rule are refused by the database', async () => {
+    const invalid = [
       { clima: 'neve' as 'sol' },
       { equipe: -1 },
       { equipe: 1000 },
@@ -668,14 +660,14 @@ describe('isolamento do diário de obra', () => {
       { servicos: '   ' },
       { servicos: 'a'.repeat(501) },
     ];
-    for (const [i, valores] of invalidos.entries()) {
+    for (const [i, values] of invalid.entries()) {
       await expect(
         withCompany(
           ctxA,
           (trx) =>
             trx
               .insertInto('diario_registros')
-              .values({ ...diaDeTeste(obraDaA, `2026-10-${String(i + 1).padStart(2, '0')}`), ...valores })
+              .values({ ...testDay(projectOfA, `2026-10-${String(i + 1).padStart(2, '0')}`), ...values })
               .execute(),
           db,
         ),
@@ -684,21 +676,21 @@ describe('isolamento do diário de obra', () => {
   });
 });
 
-describe('isolamento da equipe e de quem veio no dia (#73)', () => {
-  const ctxB = { companyId: empresaB, userId: usuarioB };
-  let pessoaDaA = '';
-  let pessoaDaB = '';
-  let registroDaA = '';
-  let registroDaB = '';
+describe('isolation of the crew and who came on the day (issue 73)', () => {
+  const ctxB = { companyId: companyB, userId: userB };
+  let personOfA = '';
+  let personOfB = '';
+  let recordOfA = '';
+  let recordOfB = '';
 
-  async function registro(ctx: typeof ctxA, obraId: string): Promise<string> {
+  async function diaryEntry(ctx: typeof ctxA, projectId: string): Promise<string> {
     return (
       await withCompany(
         ctx,
         (trx) =>
           trx
             .insertInto('diario_registros')
-            .values({ obra_id: obraId, data: '2026-11-20', clima: 'sol', equipe: 1, servicos: 'Reboco' })
+            .values({ obra_id: projectId, data: '2026-11-20', clima: 'sol', equipe: 1, servicos: 'Reboco' })
             .returning('id')
             .executeTakeFirstOrThrow(),
         db,
@@ -706,14 +698,14 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
     ).id;
   }
 
-  async function pessoa(ctx: typeof ctxA, nome: string): Promise<string> {
+  async function person(ctx: typeof ctxA, name: string): Promise<string> {
     return (
       await withCompany(
         ctx,
         (trx) =>
           trx
             .insertInto('equipe_pessoas')
-            .values({ nome, funcao: 'Pedreiro' })
+            .values({ nome: name, funcao: 'Pedreiro' })
             .returning('id')
             .executeTakeFirstOrThrow(),
         db,
@@ -722,28 +714,28 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
   }
 
   beforeAll(async () => {
-    pessoaDaA = await pessoa(ctxA, 'Pessoa da A');
-    pessoaDaB = await pessoa(ctxB, 'Pessoa da B');
-    registroDaA = await registro(ctxA, obraDaA);
-    registroDaB = await registro(ctxB, obraDaB);
+    personOfA = await person(ctxA, 'Pessoa da A');
+    personOfB = await person(ctxB, 'Pessoa da B');
+    recordOfA = await diaryEntry(ctxA, projectOfA);
+    recordOfB = await diaryEntry(ctxB, projectOfB);
     await withCompany(
       ctxB,
       (trx) =>
         trx
           .insertInto('diario_presencas')
-          .values({ registro_id: registroDaB, pessoa_id: pessoaDaB, funcao: 'Pedreiro' })
+          .values({ registro_id: recordOfB, pessoa_id: personOfB, funcao: 'Pedreiro' })
           .execute(),
       db,
     );
   });
 
-  it('sem empresa definida, não aparece ninguém', async () => {
+  it('with no company defined, nobody shows up', async () => {
     expect(await db.selectFrom('equipe_pessoas').selectAll().execute()).toHaveLength(0);
     expect(await db.selectFrom('diario_presencas').selectAll().execute()).toHaveLength(0);
   });
 
-  it('a empresa A não vê a equipe nem quem veio na B, mesmo sem WHERE e pelo id', async () => {
-    const vistos = await withCompany(
+  it("company A does not see B's crew or who came, even without WHERE and by id", async () => {
+    const seen = await withCompany(
       ctxA,
       async (trx) => ({
         pessoas: await trx.selectFrom('equipe_pessoas').selectAll().execute(),
@@ -751,17 +743,17 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
       }),
       db,
     );
-    expect(vistos.pessoas.every((p) => p.empresa_id === empresaA)).toBe(true);
-    expect(vistos.pessoas.some((p) => p.id === pessoaDaB)).toBe(false);
-    expect(vistos.presencas.some((p) => p.registro_id === registroDaB)).toBe(false);
+    expect(seen.pessoas.every((p) => p.empresa_id === companyA)).toBe(true);
+    expect(seen.pessoas.some((p) => p.id === personOfB)).toBe(false);
+    expect(seen.presencas.some((p) => p.registro_id === recordOfB)).toBe(false);
   });
 
-  it('a empresa A não cadastra em nome da B, nem marca a pessoa da B ou no dia da B', async () => {
+  it("company A cannot register on behalf of B, nor mark B's person or on B's day", async () => {
     await expect(
       withCompany(
         ctxA,
         (trx) =>
-          trx.insertInto('equipe_pessoas').values({ nome: 'X', funcao: 'Y', empresa_id: empresaB }).execute(),
+          trx.insertInto('equipe_pessoas').values({ nome: 'X', funcao: 'Y', empresa_id: companyB }).execute(),
         db,
       ),
     ).rejects.toThrow(/row-level security/);
@@ -771,7 +763,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
         (trx) =>
           trx
             .insertInto('diario_presencas')
-            .values({ registro_id: registroDaA, pessoa_id: pessoaDaB, funcao: 'Pedreiro' })
+            .values({ registro_id: recordOfA, pessoa_id: personOfB, funcao: 'Pedreiro' })
             .execute(),
         db,
       ),
@@ -782,7 +774,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
         (trx) =>
           trx
             .insertInto('diario_presencas')
-            .values({ registro_id: registroDaB, pessoa_id: pessoaDaA, funcao: 'Pedreiro' })
+            .values({ registro_id: recordOfB, pessoa_id: personOfA, funcao: 'Pedreiro' })
             .execute(),
         db,
       ),
@@ -794,10 +786,10 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
           trx
             .insertInto('diario_presencas')
             .values({
-              registro_id: registroDaB,
-              pessoa_id: pessoaDaB,
+              registro_id: recordOfB,
+              pessoa_id: personOfB,
               funcao: 'Pedreiro',
-              empresa_id: empresaB,
+              empresa_id: companyB,
             })
             .execute(),
         db,
@@ -805,62 +797,62 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
     ).rejects.toThrow(/row-level security/);
   });
 
-  it('a empresa A não altera, não tira da equipe e não apaga quem veio na B', async () => {
+  it('company A cannot change, remove from the crew or delete who came at B', async () => {
     const r = await withCompany(
       ctxA,
       async (trx) => ({
         alterou: await trx
           .updateTable('equipe_pessoas')
           .set({ nome: 'Trocado', arquivada_em: new Date() })
-          .where('id', '=', pessoaDaB)
+          .where('id', '=', personOfB)
           .executeTakeFirst(),
         apagou: await trx
           .deleteFrom('diario_presencas')
-          .where('registro_id', '=', registroDaB)
+          .where('registro_id', '=', recordOfB)
           .executeTakeFirst(),
       }),
       db,
     );
     expect(r.alterou.numUpdatedRows).toBe(0n);
     expect(r.apagou.numDeletedRows).toBe(0n);
-    const daB = await withCompany(
+    const ofB = await withCompany(
       ctxB,
       async (trx) => ({
         pessoa: await trx
           .selectFrom('equipe_pessoas')
           .selectAll()
-          .where('id', '=', pessoaDaB)
+          .where('id', '=', personOfB)
           .executeTakeFirst(),
         presencas: await trx.selectFrom('diario_presencas').selectAll().execute(),
       }),
       db,
     );
-    expect(daB.pessoa).toMatchObject({ nome: 'Pessoa da B', arquivada_em: null });
-    expect(daB.presencas).toHaveLength(1);
+    expect(ofB.pessoa).toMatchObject({ nome: 'Pessoa da B', arquivada_em: null });
+    expect(ofB.presencas).toHaveLength(1);
   });
 
-  it('a empresa A não move a própria pessoa para a B', async () => {
+  it('company A cannot move its own person to B', async () => {
     await expect(
       withCompany(
         ctxA,
         (trx) =>
           trx
             .updateTable('equipe_pessoas')
-            .set({ empresa_id: empresaB } as never)
+            .set({ empresa_id: companyB } as never)
             .execute(),
         db,
       ),
     ).rejects.toThrow(/permission denied|row-level security/);
   });
 
-  it('a aplicação não apaga pessoa da equipe, nem a própria: tirar da equipe é arquivar', async () => {
+  it('the application does not delete a crew person, not even its own: removing from the crew is archiving', async () => {
     await expect(
-      withCompany(ctxB, (trx) => trx.deleteFrom('equipe_pessoas').where('id', '=', pessoaDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('equipe_pessoas').where('id', '=', personOfB).execute(), db),
     ).rejects.toThrow(/permission denied/);
   });
 
-  it('nome e função vazios ou longos são recusados pelo banco', async () => {
-    for (const valores of [
+  it('empty or long name and role are refused by the database', async () => {
+    for (const values of [
       { nome: '', funcao: 'Pedreiro' },
       { nome: '   ', funcao: 'Pedreiro' },
       { nome: 'a'.repeat(81), funcao: 'Pedreiro' },
@@ -868,26 +860,26 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
       { nome: 'Ana', funcao: 'f'.repeat(61) },
     ])
       await expect(
-        withCompany(ctxA, (trx) => trx.insertInto('equipe_pessoas').values(valores).execute(), db),
+        withCompany(ctxA, (trx) => trx.insertInto('equipe_pessoas').values(values).execute(), db),
       ).rejects.toThrow(/check constraint/);
   });
 });
 
-describe('regras do banco que protegem features futuras', () => {
-  it('o login da aplicação não é superusuário, não tem BYPASSRLS e não é dono de tabelas', async () => {
-    const papel = await sql<{ rolsuper: boolean; rolbypassrls: boolean }>`
+describe('database rules that protect future features', () => {
+  it('the application login is not a superuser, has no BYPASSRLS and does not own tables', async () => {
+    const dbRole = await sql<{ rolsuper: boolean; rolbypassrls: boolean }>`
       select rolsuper, rolbypassrls from pg_roles where rolname = current_user`.execute(db);
-    expect(papel.rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
+    expect(dbRole.rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
 
-    const donas = await sql<{ tablename: string }>`
+    const ownersF = await sql<{ tablename: string }>`
       select tablename from pg_tables where schemaname = 'public' and tableowner = current_user`.execute(db);
-    expect(donas.rows).toEqual([]);
+    expect(ownersF.rows).toEqual([]);
   });
 
-  it('toda tabela com empresa_id tem RLS ligado e forçado', async () => {
-    // Este teste pega a próxima tabela criada sem política. É ele que obriga
-    // toda feature nova a seguir o padrão.
-    const semRls = await sql<{ tabela: string }>`
+  it('every table with empresa_id has RLS on and forced', async () => {
+    // This test catches the next table created without a policy. It is what forces
+    // every new feature to follow the pattern.
+    const withoutRls = await sql<{ tabela: string }>`
       select c.relname as tabela
       from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
@@ -895,20 +887,20 @@ describe('regras do banco que protegem features futuras', () => {
       where n.nspname = 'public' and c.relkind = 'r'
         and c.relname not in ('sessoes')
         and not (c.relrowsecurity and c.relforcerowsecurity)`.execute(db);
-    expect(semRls.rows).toEqual([]);
+    expect(withoutRls.rows).toEqual([]);
   });
 });
 
-describe('isolamento das fotos', () => {
-  const ctxB = { companyId: empresaB, userId: usuarioB };
-  let fotoDaB = '';
+describe('isolation of photos', () => {
+  const ctxB = { companyId: companyB, userId: userB };
+  let photoOfB = '';
 
-  function fotoDeTeste(obraId: string) {
-    const chave = `f/${randomBytes(32).toString('base64url')}`;
+  function testPhoto(projectId: string) {
+    const key = `f/${randomBytes(32).toString('base64url')}`;
     return {
-      obra_id: obraId,
-      chave,
-      chave_miniatura: `${chave}-m`,
+      obra_id: projectId,
+      chave: key,
+      chave_miniatura: `${key}-m`,
       tipo: 'image/jpeg' as const,
       tipo_miniatura: 'image/webp' as const,
       tamanho: 1000,
@@ -919,31 +911,31 @@ describe('isolamento das fotos', () => {
   }
 
   beforeAll(async () => {
-    fotoDaB = (
+    photoOfB = (
       await withCompany(
         ctxB,
         (trx) =>
-          trx.insertInto('arquivos').values(fotoDeTeste(obraDaB)).returning('id').executeTakeFirstOrThrow(),
+          trx.insertInto('arquivos').values(testPhoto(projectOfB)).returning('id').executeTakeFirstOrThrow(),
         db,
       )
     ).id;
-    await withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(fotoDeTeste(obraDaA)).execute(), db);
+    await withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(testPhoto(projectOfA)).execute(), db);
   });
 
-  it('sem empresa definida, não aparece nenhuma foto', async () => {
+  it('with no company defined, no photo shows up', async () => {
     expect(await db.selectFrom('arquivos').selectAll().execute()).toHaveLength(0);
   });
 
-  it('a empresa A não vê as fotos da B, mesmo sem WHERE e pelo id', async () => {
-    const vistas = await withCompany(ctxA, (trx) => trx.selectFrom('arquivos').selectAll().execute(), db);
-    expect(vistas.length).toBeGreaterThan(0);
-    expect(vistas.every((f) => f.empresa_id === empresaA)).toBe(true);
-    expect(vistas.some((f) => f.id === fotoDaB)).toBe(false);
+  it("company A does not see B's photos, even without WHERE and by id", async () => {
+    const views = await withCompany(ctxA, (trx) => trx.selectFrom('arquivos').selectAll().execute(), db);
+    expect(views.length).toBeGreaterThan(0);
+    expect(views.every((f) => f.empresa_id === companyA)).toBe(true);
+    expect(views.some((f) => f.id === photoOfB)).toBe(false);
   });
 
-  it('a empresa A não grava foto na obra da B, nem em nome da B', async () => {
+  it("company A cannot write a photo in B's project, nor on behalf of B", async () => {
     await expect(
-      withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(fotoDeTeste(obraDaB)).execute(), db),
+      withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(testPhoto(projectOfB)).execute(), db),
     ).rejects.toThrow(/arquivos_obra_da_empresa/);
     await expect(
       withCompany(
@@ -951,48 +943,48 @@ describe('isolamento das fotos', () => {
         (trx) =>
           trx
             .insertInto('arquivos')
-            .values({ ...fotoDeTeste(obraDaB), empresa_id: empresaB })
+            .values({ ...testPhoto(projectOfB), empresa_id: companyB })
             .execute(),
         db,
       ),
     ).rejects.toThrow(/row-level security/);
   });
 
-  it('a empresa A não exclui a foto da B', async () => {
+  it("company A cannot delete B's photo", async () => {
     const r = await withCompany(
       ctxA,
       (trx) =>
         trx
           .updateTable('arquivos')
           .set({ excluido_em: new Date() })
-          .where('id', '=', fotoDaB)
+          .where('id', '=', photoOfB)
           .executeTakeFirst(),
       db,
     );
     expect(r.numUpdatedRows).toBe(0n);
   });
 
-  it('a empresa A não move a foto da B para outro dia (#72)', async () => {
+  it("company A cannot move B's photo to another day (issue 72)", async () => {
     const r = await withCompany(
       ctxA,
       (trx) =>
         trx
           .updateTable('arquivos')
           .set({ data_do_diario: '2026-01-01' })
-          .where('id', '=', fotoDaB)
+          .where('id', '=', photoOfB)
           .executeTakeFirst(),
       db,
     );
     expect(r.numUpdatedRows).toBe(0n);
   });
 
-  it('a aplicação só muda as colunas de exclusão e o dia do diário, e não apaga a linha', async () => {
-    for (const coluna of ['chave', 'obra_id', 'tipo', 'empresa_id', 'tamanho']) {
+  it('the application only changes the deletion columns and the diary day, and does not delete the row', async () => {
+    for (const column of ['chave', 'obra_id', 'tipo', 'empresa_id', 'tamanho']) {
       await expect(
         withCompany(
           ctxB,
           (trx) =>
-            sql`update arquivos set ${sql.ref(coluna)} = ${sql.ref(coluna)} where id = ${fotoDaB}`.execute(
+            sql`update arquivos set ${sql.ref(column)} = ${sql.ref(column)} where id = ${photoOfB}`.execute(
               trx,
             ),
           db,
@@ -1000,12 +992,12 @@ describe('isolamento das fotos', () => {
       ).rejects.toThrow(/permission denied/);
     }
     await expect(
-      withCompany(ctxB, (trx) => trx.deleteFrom('arquivos').where('id', '=', fotoDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('arquivos').where('id', '=', photoOfB).execute(), db),
     ).rejects.toThrow(/permission denied/);
   });
 
-  it('a mesma chave não entra duas vezes, nem em outra empresa', async () => {
-    const f = fotoDeTeste(obraDaA);
+  it('the same key does not enter twice, not even in another company', async () => {
+    const f = testPhoto(projectOfA);
     await withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(f).execute(), db);
     await expect(
       withCompany(
@@ -1013,15 +1005,15 @@ describe('isolamento das fotos', () => {
         (trx) =>
           trx
             .insertInto('arquivos')
-            .values({ ...f, obra_id: obraDaB })
+            .values({ ...f, obra_id: projectOfB })
             .execute(),
         db,
       ),
     ).rejects.toThrow(/duplicate key/);
   });
 
-  it('chave, tipo, tamanho e medidas fora da regra são recusados pelo banco', async () => {
-    const invalidos = [
+  it('key, type, size and measures outside the rule are refused by the database', async () => {
+    const invalid = [
       { chave: 'empresa/123/foto.jpg' },
       { chave_miniatura: 'f/outra-m' },
       { tipo: 'image/svg+xml' as 'image/jpeg' },
@@ -1031,12 +1023,12 @@ describe('isolamento das fotos', () => {
       { largura: 0 },
       { altura: 4097 },
     ];
-    for (const valores of invalidos) {
-      const base = fotoDeTeste(obraDaA);
-      const linha = { ...base, ...valores };
-      if (valores.chave) linha.chave_miniatura = `${valores.chave}-m`;
+    for (const values of invalid) {
+      const base = testPhoto(projectOfA);
+      const row = { ...base, ...values };
+      if (values.chave) row.chave_miniatura = `${values.chave}-m`;
       await expect(
-        withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(linha).execute(), db),
+        withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(row).execute(), db),
       ).rejects.toThrow(/check constraint/);
     }
   });

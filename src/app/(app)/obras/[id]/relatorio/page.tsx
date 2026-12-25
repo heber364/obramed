@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icons';
-import { planoDaTela } from '@/app/plans/load';
+import { BackIcon } from '@/app/icons';
+import { screenPlan } from '@/app/plans/load';
 import { requireSession } from '@/auth/require-session';
 import { data } from '@/infra/data';
 import { report as T } from '@/i18n/pt-BR/report';
@@ -15,7 +15,7 @@ export default async function Report({ params }: { params: Promise<{ id: string 
   const { id } = await params;
   const project = await findActiveProject(id);
   const session = await requireSession();
-  const plan = await data().forCompany(session, (repos) => planoDaTela(repos, project.id));
+  const plan = await data().forCompany(session, (repos) => screenPlan(repos, project.id));
   const today = todayInSaoPaulo();
   const month = monthOf(today);
   const previous = shiftMonth(month, -1);
@@ -39,7 +39,7 @@ export default async function Report({ params }: { params: Promise<{ id: string 
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={`/obras/${project.id}/financeiro`} aria-label={T.backToFinance}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
@@ -50,7 +50,7 @@ export default async function Report({ params }: { params: Promise<{ id: string 
         projectId={project.id}
         options={options}
         today={today}
-        plan={{ pro: plan.plano === 'pro', trialUsed: plan.testeUsado, canSubscribe: plan.podeAssinar }}
+        plan={{ pro: plan.plan === 'pro', trialUsed: plan.trialUsed, canSubscribe: plan.canSubscribe }}
       />
     </main>
   );

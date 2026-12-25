@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
-import { IconeRelatorio, IconeVoltar } from '@/app/icons';
-import { BotaoDoPro } from '@/app/plans/pro-button';
-import { planoDaTela } from '@/app/plans/load';
+import { ReportIcon, BackIcon } from '@/app/icons';
+import { ProButton } from '@/app/plans/pro-button';
+import { screenPlan } from '@/app/plans/load';
 import { PHOTOS_PER_DAY_IN_PDF } from '@/domain/rules/diary-pdf';
 import { countPdfOptions } from '@/domain/rules/pdf-options';
 import { data } from '@/infra/data';
@@ -33,8 +33,8 @@ export default async function DiaryPdfScreen({
   const found = await data().forCompany(session, async (repos) => {
     const project = await repos.projects.find(id);
     if (!project || project.archivedAt) return undefined;
-    const plan = await planoDaTela(repos, project.id);
-    const count = plan.plano === 'pro' ? await countPdfOptions(repos, project.id, day) : undefined;
+    const plan = await screenPlan(repos, project.id);
+    const count = plan.plan === 'pro' ? await countPdfOptions(repos, project.id, day) : undefined;
     return { project, plan, counts: count };
   });
   if (!found) notFound();
@@ -56,7 +56,7 @@ export default async function DiaryPdfScreen({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={back} aria-label={dailyLog.pdf.back}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
@@ -70,16 +70,16 @@ export default async function DiaryPdfScreen({
         <div className="pilha">
           <div className="vazio">
             <span className="vazio__icone">
-              <IconeRelatorio />
+              <ReportIcon />
             </span>
             <p>{T.proOnly}</p>
           </div>
-          <BotaoDoPro
-            motivo="pdf"
-            rotulo={T.title}
-            icone={<IconeRelatorio />}
-            testeUsado={plan.testeUsado}
-            podeAssinar={plan.podeAssinar}
+          <ProButton
+            reason="pdf"
+            label={T.title}
+            icon={<ReportIcon />}
+            trialUsed={plan.trialUsed}
+            canSubscribe={plan.canSubscribe}
           />
           <Link className="botao botao--secundario" href={`/obras/${project.id}/link-do-dono`}>
             {dailyLog.pdf.ownerLink}

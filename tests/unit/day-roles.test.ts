@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pluralOfJobTitle, jobTitlesText } from '@/domain/rules/day-roles';
 
-describe('funções do dia no link do dono (#73)', () => {
+describe('roles of the day on the owner link (issue 73)', () => {
   it.each([
     ['pedreiro', 'pedreiros'],
     ['servente', 'serventes'],
@@ -10,11 +10,11 @@ describe('funções do dia no link do dono (#73)', () => {
     ['pintor', 'pintores'],
     ['oficial', 'oficiais'],
     ['vigia', 'vigias'],
-  ])('%s vira %s', (funcao, plural) => {
-    expect(pluralOfJobTitle(funcao)).toBe(plural);
+  ])('%s vira %s', (role, plural) => {
+    expect(pluralOfJobTitle(role)).toBe(plural);
   });
 
-  it('junta com vírgula e "e", e põe os sem cadastro como ajudante', () => {
+  it('joins with a comma and "e", and puts the unregistered as helper', () => {
     expect(
       jobTitlesText(
         [
@@ -29,7 +29,7 @@ describe('funções do dia no link do dono (#73)', () => {
     expect(jobTitlesText([{ jobTitle: 'Servente', count: 2 }], 4)).toBe('2 serventes e 2 ajudantes');
   });
 
-  it('sem ninguém marcado, fica vazio e a tela mostra só o total', () => {
+  it('with nobody marked, it stays empty and the screen shows only the total', () => {
     expect(jobTitlesText([], 6)).toBe('');
   });
 });

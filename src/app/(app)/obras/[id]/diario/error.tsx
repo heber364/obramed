@@ -1,6 +1,6 @@
 'use client';
 
-import { IconeErro } from '@/app/icons';
+import { ErrorIcon } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 
 export default function DiaryError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -9,7 +9,7 @@ export default function DiaryError({ reset }: { error: Error & { digest?: string
       <h1 className="so-leitor">{T.loadError.srTitle}</h1>
       <div className="pilha">
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <div>
             <p className="aviso__titulo">{T.loadError.title}</p>
             <p>{T.loadError.hint}</p>

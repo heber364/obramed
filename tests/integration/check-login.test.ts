@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { verificarLoginDaApp } from '../../scripts/check-app-login';
+import { verifyAppLogin } from '../../scripts/check-app-login';
 
-describe('verificação do login da aplicação', () => {
-  it('aceita o login da app', async () => {
-    expect(await verificarLoginDaApp(process.env.DATABASE_URL!)).toEqual([]);
+describe('application login check', () => {
+  it('accepts the app login', async () => {
+    expect(await verifyAppLogin(process.env.DATABASE_URL!)).toEqual([]);
   });
 
-  it('recusa o login de migração, que é dono das tabelas e ignora o RLS', async () => {
-    const problemas = await verificarLoginDaApp(process.env.MIGRATION_DATABASE_URL!);
-    expect(problemas.length).toBeGreaterThan(0);
+  it('refuses the migration login, which owns the tables and ignores RLS', async () => {
+    const problems = await verifyAppLogin(process.env.MIGRATION_DATABASE_URL!);
+    expect(problems.length).toBeGreaterThan(0);
   });
 });

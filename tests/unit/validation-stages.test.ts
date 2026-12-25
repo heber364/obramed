@@ -3,24 +3,24 @@ import { describe, expect, it } from 'vitest';
 import { readProgressForm, readStagesForm } from '@/app/(app)/obras/[id]/avanco/validation';
 import { MAX_STAGES } from '@/domain/rules/stages';
 
-function listaDeEtapas(linhas: { id?: string; nome: string; peso: string }[]): FormData {
+function stageList(lines: { id?: string; name: string; weight: string }[]): FormData {
   const form = new FormData();
-  for (const l of linhas) {
+  for (const l of lines) {
     form.append('id', l.id ?? '');
-    form.append('nome', l.nome);
-    form.append('peso', l.peso);
+    form.append('nome', l.name);
+    form.append('peso', l.weight);
   }
   return form;
 }
 
-describe('formulário de etapas', () => {
-  it('lê as linhas na ordem; id vazio é etapa nova', () => {
+describe('stages form', () => {
+  it('reads the rows in order; an empty id is a new stage', () => {
     const id = randomUUID();
     expect(
       readStagesForm(
-        listaDeEtapas([
-          { id, nome: '  Fundação ', peso: '40' },
-          { nome: 'Alvenaria', peso: '60' },
+        stageList([
+          { id, name: '  Fundação ', weight: '40' },
+          { name: 'Alvenaria', weight: '60' },
         ]),
       ),
     ).toEqual({
@@ -32,11 +32,11 @@ describe('formulário de etapas', () => {
     });
   });
 
-  it('aponta a linha e o campo com problema', () => {
+  it('points out the row and the field with a problem', () => {
     const r = readStagesForm(
-      listaDeEtapas([
-        { nome: 'Fundação', peso: '40' },
-        { nome: '   ', peso: '101' },
+      stageList([
+        { name: 'Fundação', weight: '40' },
+        { name: '   ', weight: '101' },
       ]),
     );
     expect(r).toEqual({
@@ -48,70 +48,76 @@ describe('formulário de etapas', () => {
     });
   });
 
-  it('recusa peso negativo, quebrado ou com letra, e nome longo', () => {
+  it('refuses a negative, broken or letter weight, and a long name', () => {
     for (const peso of ['-1', '10.5', 'dez', '']) {
-      const r = readStagesForm(listaDeEtapas([{ nome: 'Fundação', peso }]));
+      const r = readStagesForm(stageList([{ name: 'Fundação', weight: peso }]));
       expect(r.ok).toBe(false);
     }
-    const r = readStagesForm(listaDeEtapas([{ nome: 'x'.repeat(61), peso: '100' }]));
+    const r = readStagesForm(stageList([{ name: 'x'.repeat(61), weight: '100' }]));
     expect(r).toEqual({
       ok: false,
       errors: [{ row: 0, field: 'nome', message: 'Use até 60 letras no nome.' }],
     });
   });
 
-  it('recusa id que não é uuid e campos desencontrados', () => {
-    expect(readStagesForm(listaDeEtapas([{ id: '1 or 1=1', nome: 'Fundação', peso: '100' }]))).toEqual({
+  it('refuses an id that is not a uuid and mismatched fields', () => {
+    expect(readStagesForm(stageList([{ id: '1 or 1=1', name: 'Fundação', weight: '100' }]))).toEqual({
       ok: false,
       errors: [{ row: 0, field: 'lista', message: 'Confira as etapas.' }],
     });
-    const form = listaDeEtapas([{ nome: 'Fundação', peso: '100' }]);
+    const form = stageList([{ name: 'Fundação', weight: '100' }]);
     form.append('nome', 'Sem peso');
     expect(readStagesForm(form).ok).toBe(false);
   });
 
-  it('recusa lista maior que o limite', () => {
-    const linhas = Array.from({ length: MAX_STAGES + 1 }, (_, i) => ({
-      nome: `Etapa ${i}`,
-      peso: '0',
+  it('refuses a list bigger than the limit', () => {
+    const lines = Array.from({ length: MAX_STAGES + 1 }, (_, i) => ({
+      name: `Etapa ${i}`,
+      weight: '0',
     }));
-    expect(readStagesForm(listaDeEtapas(linhas)).ok).toBe(false);
+    expect(readStagesForm(stageList(lines)).ok).toBe(false);
   });
 });
 
-describe('formulário de andamento', () => {
-  function andamento(campos: Record<string, string>): FormData {
+describe('progress form', () => {
+  function progress(fields: Record<string, string>): FormData {
     const form = new FormData();
-    for (const [nome, valor] of Object.entries(campos)) form.set(nome, valor);
+    for (const [name, amount] of Object.entries(fields)) form.set(name, amount);
     return form;
   }
 
-  it('lê a etapa, o novo valor e o valor que estava na tela', () => {
-    const etapaId = randomUUID();
-    expect(readProgressForm(andamento({ etapaId, percentual: '60', esperado: '50' }))).toEqual({
-      stageId: etapaId,
+  it('reads the stage, the new value and the value that was on the screen', () => {
+    const stageId = randomUUID();
+    expect(readProgressForm(progress({ etapaId: stageId, percentual: '60', esperado: '50' }))).toEqual({
+      stageId: stageId,
       percent: 60,
       expected: 50,
     });
   });
 
-  it('aceita valor digitado fora da grade de 5 (issue #71)', () => {
-    const etapaId = randomUUID();
-    expect(readProgressForm(andamento({ etapaId, percentual: '37', esperado: '35' }))).toEqual({
-      stageId: etapaId,
+  it('accepts a typed value off the grid of 5 (issue 71)', () => {
+    const stageId = randomUUID();
+    expect(readProgressForm(progress({ etapaId: stageId, percentual: '37', esperado: '35' }))).toEqual({
+      stageId: stageId,
       percent: 37,
       expected: 35,
     });
-    expect(readProgressForm(andamento({ etapaId, percentual: '37,5', esperado: '35' }))).toBeUndefined();
+    expect(
+      readProgressForm(progress({ etapaId: stageId, percentual: '37,5', esperado: '35' })),
+    ).toBeUndefined();
   });
 
-  it('recusa valor fora de 0 a 100, sem esperado ou etapa inválida', () => {
-    const etapaId = randomUUID();
-    expect(readProgressForm(andamento({ etapaId, percentual: '110', esperado: '50' }))).toBeUndefined();
-    expect(readProgressForm(andamento({ etapaId, percentual: '-10', esperado: '50' }))).toBeUndefined();
-    expect(readProgressForm(andamento({ etapaId, percentual: '60' }))).toBeUndefined();
+  it('refuses a value outside 0 to 100, with no expected value or an invalid stage', () => {
+    const stageId = randomUUID();
     expect(
-      readProgressForm(andamento({ etapaId: 'nao-e-id', percentual: '60', esperado: '50' })),
+      readProgressForm(progress({ etapaId: stageId, percentual: '110', esperado: '50' })),
+    ).toBeUndefined();
+    expect(
+      readProgressForm(progress({ etapaId: stageId, percentual: '-10', esperado: '50' })),
+    ).toBeUndefined();
+    expect(readProgressForm(progress({ etapaId: stageId, percentual: '60' }))).toBeUndefined();
+    expect(
+      readProgressForm(progress({ etapaId: 'nao-e-id', percentual: '60', esperado: '50' })),
     ).toBeUndefined();
   });
 });

@@ -1,22 +1,22 @@
-// Campo Etapa da despesa (issue 105): como o design da página 14 pediu.
+// Expense Stage field (issue 105): as the page 14 design asked.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { postedText } from '@/app/(app)/obras/[id]/financeiro/entry-format';
 import { StageField } from '@/app/(app)/obras/[id]/lancar/valor/stage-field';
-import { CONVITES } from '@/app/plans/helpers';
+import { INVITATIONS } from '@/app/plans/helpers';
 
-const etapas = [
+const stages = [
   { id: 'e1', name: 'Fundação' },
   { id: 'e2', name: 'Alvenaria' },
 ];
 
-describe('campo Etapa da despesa', () => {
-  it('no Pro, vem com a etapa da última despesa e manda o id dela', () => {
+describe('expense Stage field', () => {
+  it('on Pro, comes with the stage of the last expense and sends its id', () => {
     const html = renderToStaticMarkup(
       createElement(StageField, {
         mode: 'pro',
-        stages: etapas,
+        stages: stages,
         initial: 'e2',
         initialName: null,
         lastExpenseStage: true,
@@ -28,11 +28,11 @@ describe('campo Etapa da despesa', () => {
     expect(html).toContain('trocar');
   });
 
-  it('no Pro, sem etapa manda vazio e não diz "a mesma da última"', () => {
+  it('on Pro, with no stage sends empty and does not say "a mesma da última"', () => {
     const html = renderToStaticMarkup(
       createElement(StageField, {
         mode: 'pro',
-        stages: etapas,
+        stages: stages,
         initial: null,
         initialName: null,
         lastExpenseStage: false,
@@ -43,11 +43,11 @@ describe('campo Etapa da despesa', () => {
     expect(html).not.toContain('a mesma da última despesa');
   });
 
-  it('na edição, a etapa arquivada aparece com o nome e continua sendo mandada', () => {
+  it('when editing, the archived stage shows with its name and is still sent', () => {
     const html = renderToStaticMarkup(
       createElement(StageField, {
         mode: 'pro',
-        stages: etapas,
+        stages: stages,
         initial: 'arquivada',
         initialName: 'Reboco',
         lastExpenseStage: false,
@@ -57,7 +57,7 @@ describe('campo Etapa da despesa', () => {
     expect(html).toContain('Reboco (arquivada)');
   });
 
-  it('obra sem etapas: aviso com o link para o Avanço, sem mandar etapa', () => {
+  it('a project without stages: notice with the link to Progress, without sending a stage', () => {
     const html = renderToStaticMarkup(
       createElement(StageField, { mode: 'sem-etapas', progress: '/obras/o1/avanco' }),
     );
@@ -66,8 +66,8 @@ describe('campo Etapa da despesa', () => {
     expect(html).not.toContain('etapaId');
   });
 
-  it('no Grátis, campo tracejado com o selo PRO, sem mandar etapa (o servidor mantém a gravada)', () => {
-    const novo = renderToStaticMarkup(
+  it('on Free, dashed field with the PRO badge, without sending a stage (the server keeps the stored one)', () => {
+    const fresh = renderToStaticMarkup(
       createElement(StageField, {
         mode: 'gratis',
         savedName: null,
@@ -75,12 +75,12 @@ describe('campo Etapa da despesa', () => {
         canSubscribe: true,
       }),
     );
-    expect(novo).toContain('Ligar a uma etapa');
-    expect(novo).toContain('class="selo-pro"');
-    expect(novo).toContain('campo-da-etapa--do-pro');
-    expect(novo).not.toContain('etapaId');
+    expect(fresh).toContain('Ligar a uma etapa');
+    expect(fresh).toContain('class="selo-pro"');
+    expect(fresh).toContain('campo-da-etapa--do-pro');
+    expect(fresh).not.toContain('etapaId');
 
-    const voltou = renderToStaticMarkup(
+    const cameBack = renderToStaticMarkup(
       createElement(StageField, {
         mode: 'gratis',
         savedName: 'Alvenaria',
@@ -88,19 +88,19 @@ describe('campo Etapa da despesa', () => {
         canSubscribe: true,
       }),
     );
-    expect(voltou).toContain('Etapa: Alvenaria');
-    expect(voltou).toContain('Fica como está. Para trocar, só no Pro.');
-    expect(voltou).not.toContain('etapaId');
+    expect(cameBack).toContain('Etapa: Alvenaria');
+    expect(cameBack).toContain('Fica como está. Para trocar, só no Pro.');
+    expect(cameBack).not.toContain('etapaId');
   });
 
-  it('o convite usa os textos aprovados', () => {
-    expect(CONVITES['despesa-por-etapa'].titulo).toBe('Saiba quanto você investiu em cada etapa com o Pro');
-    expect(CONVITES['despesa-por-etapa'].texto).toContain('liga cada despesa a uma etapa da obra');
+  it('the invite uses the approved texts', () => {
+    expect(INVITATIONS['despesa-por-etapa'].title).toBe('Saiba quanto você investiu em cada etapa com o Pro');
+    expect(INVITATIONS['despesa-por-etapa'].text).toContain('liga cada despesa a uma etapa da obra');
   });
 });
 
-describe('aviso depois de salvar', () => {
-  it('diz a etapa da despesa; sem etapa, e na receita, não', () => {
+describe('notice after saving', () => {
+  it('says the expense stage; without a stage, and on income, it does not', () => {
     expect(postedText({ type: 'despesa', amountCents: 148000, stageName: 'Alvenaria' })).toBe(
       'Despesa de R$ 1.480,00 lançada em Alvenaria.',
     );

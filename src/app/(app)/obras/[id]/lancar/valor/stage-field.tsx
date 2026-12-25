@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { IconeAvanco, IconeCadeado, IconeFechar } from '@/app/icons';
-import { ConviteDoPro } from '@/app/plans/pro-invite';
-import { SeloPro } from '@/app/plans/pro-badge';
+import { ProgressIcon, LockIcon, CloseIcon } from '@/app/icons';
+import { ProInvitation } from '@/app/plans/pro-invite';
+import { ProBadge } from '@/app/plans/pro-badge';
 import { NO_STAGE } from '@/domain/rules/expense-by-stage';
 import { money as T } from '@/i18n/pt-BR/money';
 
@@ -44,7 +44,7 @@ export function StageField(props: StageFieldProps) {
   if (props.mode === 'sem-etapas') {
     return (
       <div className="campo-da-etapa campo-da-etapa--aviso">
-        <IconeAvanco />
+        <ProgressIcon />
         <span className="campo-da-etapa__texto">
           <span className="campo-da-etapa__nome">{T.stage.noStagesYet}</span>
           <Link className="campo-da-etapa__link" href={props.progress}>
@@ -68,21 +68,21 @@ function FreeStage({ savedName, trialUsed, canSubscribe }: Extract<StageFieldPro
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <IconeCadeado />
+        <LockIcon />
         <span className="campo-da-etapa__texto">
           <span className="campo-da-etapa__nome">
             {savedName ? T.stage.label(savedName) : T.stage.linkToStage}
           </span>
           {savedName && <span className="campo-da-etapa__detalhe">{T.stage.keepsAsIs}</span>}
         </span>
-        <SeloPro />
+        <ProBadge />
       </button>
       {open && (
-        <ConviteDoPro
-          motivo="despesa-por-etapa"
-          testeUsado={trialUsed}
-          podeAssinar={canSubscribe}
-          onFechar={() => setOpen(false)}
+        <ProInvitation
+          reason="despesa-por-etapa"
+          trialUsed={trialUsed}
+          canSubscribe={canSubscribe}
+          onClose={() => setOpen(false)}
         />
       )}
     </>
@@ -150,7 +150,7 @@ function ProStage({
         aria-label={T.stage.aria(nameOf(chosen))}
         onClick={() => setOpen(true)}
       >
-        <IconeAvanco />
+        <ProgressIcon />
         <span className="campo-da-etapa__texto">
           <span className="campo-da-etapa__nome">{T.stage.label(nameOf(chosen))}</span>
           {showLast && <span className="campo-da-etapa__detalhe">{T.stage.sameAsLast}</span>}
@@ -178,7 +178,7 @@ function ProStage({
                 aria-label={T.close}
                 onClick={() => dialog.current?.close()}
               >
-                <IconeFechar />
+                <CloseIcon />
               </button>
             </div>
             <div

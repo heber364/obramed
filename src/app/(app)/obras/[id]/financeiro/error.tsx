@@ -1,6 +1,6 @@
 'use client';
 
-import { IconeErro } from '@/app/icons';
+import { ErrorIcon } from '@/app/icons';
 import { money } from '@/i18n/pt-BR/money';
 
 const T = money.list;
@@ -13,7 +13,7 @@ export default function FinanceError({ reset }: { error: Error & { digest?: stri
       </header>
       <div className="pilha">
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <div>
             <p className="aviso__titulo">{T.loadError.title}</p>
             <p>{T.loadError.hint}</p>

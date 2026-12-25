@@ -1,4 +1,4 @@
-import { exigirObraEditavel } from '@/app/plans/read-only';
+import { requireEditableProject } from '@/app/plans/read-only';
 import { loadEdit } from '../../../lancar/load-screens';
 import { AmountForm } from '../../../lancar/valor/amount-form';
 
@@ -15,6 +15,6 @@ export default async function EditEntry({
   const { id, lancamentoId: entryId } = await params;
   const { project, props } = await loadEdit(id, entryId, await searchParams);
   // Read-only project on Free (#75): this screen only serves to change.
-  await exigirObraEditavel(project.id);
+  await requireEditableProject(project.id);
   return <AmountForm {...props} />;
 }

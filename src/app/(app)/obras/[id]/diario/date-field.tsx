@@ -1,7 +1,7 @@
 'use client';
 
 import type { MouseEvent, Ref } from 'react';
-import { IconeCalendario } from '@/app/icons';
+import { CalendarIcon } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { longDayLabel } from '@/lib/dates';
 
@@ -43,7 +43,7 @@ export function DateField({
     <div className="campo">
       <div className="campo-da-data">
         <span className="botao botao--secundario" aria-hidden="true">
-          <IconeCalendario />
+          <CalendarIcon />
           <span>{label}</span>
           <span className="botao__trocar">{T.form.change}</span>
         </span>

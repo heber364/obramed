@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icons';
+import { BackIcon } from '@/app/icons';
 import { team as T } from '@/i18n/pt-BR/team';
 import { loadCrew } from '../load';
 import { BringBack } from '../bring-back';
@@ -21,7 +21,7 @@ export default async function OutsideCrew({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={inCrew(project.id, '', from)} aria-label={T.backToTeam}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.out.title}</h1>

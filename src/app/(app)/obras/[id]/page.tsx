@@ -1,15 +1,15 @@
 import Link from 'next/link';
-import { IconeAjustes, IconeCamera, IconeCompartilhar, IconeOk } from '@/app/icons';
-import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/plans/billing-banner';
-import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/plans/read-only';
+import { SettingsIcon, CameraIcon, ShareIcon, CheckIcon } from '@/app/icons';
+import { AsaasReturnNotice, BillingBanner, readReturn } from '@/app/plans/billing-banner';
+import { ReadOnlyBanner, projectIsReadOnly } from '@/app/plans/read-only';
 import { projectPercent, readyStagesText } from '@/domain/rules/stages';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { longNumber, balance, projectSubtitle, totalSpent } from '../summary';
 import { findActiveProjectWithSummary } from './find-project';
-import { carregarPrimeirosPassos } from '../../primeiros-passos/load';
-import { ListaDePrimeirosPassos } from '../../primeiros-passos/list';
+import { loadFirstSteps } from '../../primeiros-passos/load';
+import { FirstStepsList } from '../../primeiros-passos/list';
 import { firstSteps } from '@/i18n/pt-BR/first-steps';
-import { rotasDosPassos } from '../../primeiros-passos/routes';
+import { stepRoutes } from '../../primeiros-passos/routes';
 import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.home;
@@ -24,9 +24,9 @@ export default async function ProjectHome({
   const { id } = await params;
   const { project, summary, stages, photos: photoCount } = await findActiveProjectWithSummary(id);
   const { criada: created, passos: stepsNotice, plano: planReturn } = await searchParams;
-  const back = lerVolta(planReturn);
-  const readOnly = await obraEstaSoConsulta(project.id);
-  const steps = await carregarPrimeirosPassos();
+  const back = readReturn(planReturn);
+  const readOnly = await projectIsReadOnly(project.id);
+  const steps = await loadFirstSteps();
 
   const subtitle = projectSubtitle(project.startDate, todayInSaoPaulo());
   const spent = totalSpent(summary.expenseCents, project.plannedValueCents);
@@ -45,24 +45,22 @@ export default async function ProjectHome({
           href={`/obras/${project.id}/link-do-dono`}
           aria-label={T.shareWithOwner}
         >
-          <IconeCompartilhar />
+          <ShareIcon />
         </Link>
         <Link className="botao-icone" href={`/obras/${project.id}/dados`} aria-label={T.projectSheet}>
-          <IconeAjustes />
+          <SettingsIcon />
         </Link>
       </header>
-      {readOnly ? <FaixaSoConsulta /> : <FaixaDaCobranca />}
+      {readOnly ? <ReadOnlyBanner /> : <BillingBanner />}
 
       <div className="pilha">
-        {back && <AvisoDaVoltaDoAsaas volta={back} />}
+        {back && <AsaasReturnNotice back={back} />}
 
-        {steps && (
-          <ListaDePrimeirosPassos passos={steps} rotas={rotasDosPassos(project.id)} obraId={project.id} />
-        )}
+        {steps && <FirstStepsList steps={steps} routes={stepRoutes(project.id)} projectId={project.id} />}
 
         {!steps && stepsNotice === 'fechada' && (
           <div className="aviso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <div>
               <p>
                 <strong>{firstSteps.dismissed}</strong>
@@ -74,7 +72,7 @@ export default async function ProjectHome({
 
         {created === '1' && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{T.created}</p>
           </div>
         )}
@@ -130,7 +128,7 @@ export default async function ProjectHome({
         </section>
 
         <Link className="card__link" href={`/obras/${project.id}/fotos`}>
-          <IconeCamera />
+          <CameraIcon />
           {photoCount === 0 ? T.photos : T.allPhotos(photoCount)}
         </Link>
       </div>

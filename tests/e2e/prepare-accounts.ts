@@ -1,8 +1,8 @@
-// Prepara o banco do teste de ponta a ponta (issue 130): duas empresas de
-// teste, cada uma com uma conta, uma obra, uma despesa e um dia no diário.
-// Só dados de mentira, num banco cujo nome tem "teste". Roda com:
+// Prepares the end-to-end test database (issue 130): two test companies,
+// each with an account, a project, an expense and a diary day.
+// Fake data only, in a database whose name has "teste". Run with:
 //   npx tsx tests/e2e/prepare-accounts.ts
-// e grava os e-mails e as obras em tests/e2e/.contas.json para o teste ler.
+// and writes the emails and projects to tests/e2e/.contas.json for the test to read.
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ import { hashPassword } from '@/auth/password';
 import { createDb } from '@/infra/postgres/client';
 import { createPostgresData } from '@/infra/postgres/data-postgres';
 import { todayInSaoPaulo } from '@/lib/dates';
-import { CONTAS, SENHA_DE_TESTE, type ContaDeTeste } from './accounts';
+import { ACCOUNTS, TEST_PASSWORD, type TestAccount } from './accounts';
 
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -18,51 +18,51 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL precisa apontar para um banco de teste (nome com "teste").');
   }
   const db = createDb(url);
-  const dados = createPostgresData(db);
-  const senhaHash = await hashPassword(SENHA_DE_TESTE);
-  const hoje = todayInSaoPaulo();
-  // Um sufixo por rodada: o mesmo banco pode receber o teste mais de uma vez.
-  const rodada = randomUUID().slice(0, 8);
+  const payload = createPostgresData(db);
+  const passwordHash = await hashPassword(TEST_PASSWORD);
+  const todayValue = todayInSaoPaulo();
+  // One suffix per run: the same database may receive the test more than once.
+  const round = randomUUID().slice(0, 8);
 
-  const preparadas: (ContaDeTeste & { email: string; obraId: string })[] = [];
-  for (const conta of CONTAS) {
+  const prepared: (TestAccount & { email: string; projectId: string })[] = [];
+  for (const account of ACCOUNTS) {
     const ctx = { companyId: randomUUID(), userId: randomUUID() };
-    const email = `${conta.chave}-${rodada}@teste.invalid`;
-    const criada = await dados.createAccount({
+    const email = `${account.key}-${round}@teste.invalid`;
+    const created = await payload.createAccount({
       ...ctx,
       email,
-      name: `Pessoa ${conta.chave}`,
-      passwordHash: senhaHash,
-      companyName: conta.empresa,
+      name: `Pessoa ${account.key}`,
+      passwordHash: passwordHash,
+      companyName: account.company,
     });
-    if (criada !== 'criada') throw new Error(`conta ${conta.chave} não foi criada: ${criada}`);
-    const obraId = await dados.forCompany(ctx, async (repos) => {
-      const obra = await repos.projects.create({ name: conta.obra });
+    if (created !== 'criada') throw new Error(`conta ${account.key} não foi criada: ${created}`);
+    const projectId = await payload.forCompany(ctx, async (repos) => {
+      const project = await repos.projects.create({ name: account.project });
       await repos.entries.create({
-        projectId: obra.id,
+        projectId: project.id,
         type: 'despesa',
         category: 'material',
         amountCents: 12_345,
-        date: hoje,
-        description: conta.despesa,
+        date: todayValue,
+        description: account.expense,
       });
       await repos.diary.create({
-        projectId: obra.id,
-        date: hoje,
+        projectId: project.id,
+        date: todayValue,
         weather: 'sol',
         crewSize: 3,
-        services: conta.diario,
+        services: account.diary,
       });
-      return obra.id;
+      return project.id;
     });
-    preparadas.push({ ...conta, email, obraId });
+    prepared.push({ ...account, email, projectId: projectId });
   }
 
-  writeFileSync(path.join(__dirname, '.contas.json'), JSON.stringify(preparadas, null, 2));
+  writeFileSync(path.join(__dirname, '.contas.json'), JSON.stringify(prepared, null, 2));
   await db.destroy();
 }
 
-main().catch((erro: unknown) => {
-  console.error(erro instanceof Error ? erro.message : erro);
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 });

@@ -2,10 +2,10 @@ import { ownerPage } from '@/i18n/pt-BR/owner-link';
 
 const T = ownerPage.invalid;
 
-// Uma tela só para link vencido, revogado, errado ou de obra arquivada (#15).
-// Não diz o motivo e não mostra nome de obra nem empresa. HTTP 404.
+// A single screen for an expired, revoked, wrong or archived-project link (issue 15).
+// It does not say the reason and shows no project or company name. HTTP 404.
 
-export default function LinkQueNaoAbre() {
+export default function DeadLink() {
   return (
     <main className="pagina-publica__conteudo">
       <section className="link-invalido">

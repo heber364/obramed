@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState, type RefObject } from 'react';
-import { IconeEditar, IconeEquipe, IconeMais, IconeMenos } from '@/app/icons';
+import { EditIcon, CrewIcon, PlusIcon, MinusIcon } from '@/app/icons';
 import { MAX_CREW_SIZE } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import type { FormCrew } from './load';
@@ -82,7 +82,7 @@ export function WhoCameToday({
               className="botao botao--secundario"
               href={`/obras/${projectId}/equipe/nova?de=${encodeURIComponent(origin)}`}
             >
-              <IconeMais />
+              <PlusIcon />
               {T.whoCame.addPerson}
             </Link>
           </div>
@@ -96,7 +96,7 @@ export function WhoCameToday({
               className="botao botao--secundario quem-veio__ontem"
               onClick={repeatYesterday}
             >
-              <IconeEquipe />
+              <CrewIcon />
               {T.whoCame.sameAsYesterday(yesterday.length)}
             </button>
           )}
@@ -136,7 +136,7 @@ export function WhoCameToday({
             onClick={() => changeOneOff(-1)}
             disabled={oneOff === '0' || oneOff === ''}
           >
-            <IconeMenos />
+            <MinusIcon />
           </button>
           <span className="contador__valor">
             <input
@@ -162,7 +162,7 @@ export function WhoCameToday({
             onClick={() => changeOneOff(1)}
             disabled={full}
           >
-            <IconeMais />
+            <PlusIcon />
           </button>
         </div>
         <p id="dia-avulsos-ajuda" className="campo__ajuda">
@@ -181,7 +181,7 @@ export function WhoCameToday({
 
       {crew.members.length > 0 && (
         <Link className="quem-veio__editar" href={crewLink}>
-          <IconeEditar />
+          <EditIcon />
           {T.whoCame.editCrew}
         </Link>
       )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { IconeCamera, IconeErro, IconeGaleria } from '@/app/icons';
+import { CameraIcon, ErrorIcon, GalleryIcon } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { createUploadQueue, type QueueSnapshot } from '../fotos/upload-queue';
 import { shrinkPhoto } from '../fotos/shrink';
@@ -162,7 +162,7 @@ export function DayPhotos({
 
       {failures.length > 0 && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <div className="pilha pilha--estreita">
             <p>
               {failuresText(failures.length)} {failures[0]?.error}
@@ -176,7 +176,7 @@ export function DayPhotos({
 
       {upload.rejected.length > 0 && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <div className="pilha pilha--estreita">
             <p className="aviso__titulo">{rejection.title}</p>
             {upload.items.length > 0 && <p>{rejection.detail}</p>}
@@ -218,7 +218,7 @@ export function DayPhotos({
               {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), sem otimização */}
               <img src={item.preview} alt={T.photos.chosen(item.name)} />
               <span className="foto-miniatura__estado">
-                {item.state === 'falhou' && <IconeErro />}
+                {item.state === 'falhou' && <ErrorIcon />}
                 {itemBand(item)}
                 {item.state === 'enviando' && (
                   <span className="progresso progresso--fina" aria-hidden="true">
@@ -233,7 +233,7 @@ export function DayPhotos({
           <>
             <li>
               <button type="button" className="foto-acrescentar" onClick={() => camera.current?.click()}>
-                <IconeCamera />
+                <CameraIcon />
                 {T.photos.takePhoto}
               </button>
             </li>
@@ -243,7 +243,7 @@ export function DayPhotos({
                 className="foto-acrescentar foto-acrescentar--suave"
                 onClick={() => gallery.current?.click()}
               >
-                <IconeGaleria />
+                <GalleryIcon />
                 {T.photos.gallery}
               </button>
             </li>

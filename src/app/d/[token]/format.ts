@@ -4,35 +4,35 @@ import { dayAndTime, todayInSaoPaulo, longDayLabel, weekdayAndDate } from '@/lib
 // Small pure helpers for the owner page (issue 15). The words are in
 // src/i18n/pt-BR/owner-link.ts. No React, to test.
 
-/** "Atualizado hoje, 16/12, às 17h40" ou "Atualizado em 15/12, às 09h00". */
-export function textoDaAtualizacao(atualizadoEm: Date, agora: Date = new Date()): string {
-  const [dia, hora] = dayAndTime(atualizadoEm).split(', ');
-  const ehHoje = todayInSaoPaulo(atualizadoEm) === todayInSaoPaulo(agora);
-  return T.updated(ehHoje, dia ?? '', hora ?? '');
+/** "Updated today, 16/12, at 17h40" or "Updated on 15/12, at 09h00". */
+export function updateText(updatedAt: Date, now: Date = new Date()): string {
+  const [day, hour] = dayAndTime(updatedAt).split(', ');
+  const isToday = todayInSaoPaulo(updatedAt) === todayInSaoPaulo(now);
+  return T.updated(isToday, day ?? '', hour ?? '');
 }
 
-/** "Hoje · Terça, 16/12", "Ontem · Segunda, 15/12" ou "Domingo, 14/12". */
-export function rotuloDoDiaPublico(data: string, hoje: string): string {
-  return longDayLabel(data, hoje);
+/** "Today · Tuesday, 16/12", "Yesterday · Monday, 15/12" or "Sunday, 14/12". */
+export function publicDayLabel(data: string, todayValue: string): string {
+  return longDayLabel(data, todayValue);
 }
 
-/** Texto alternativo da foto: "Foto de terça, 16/12". */
-export function textoDaFoto(data: string, posicao: number, total: number): string {
-  const dia = weekdayAndDate(data);
-  return T.photoAlt(`${dia.charAt(0).toLowerCase()}${dia.slice(1)}`, posicao, total);
+/** Alternative text of the photo: "Photo of Tuesday, 16/12". */
+export function photoText(data: string, position: number, total: number): string {
+  const day = weekdayAndDate(data);
+  return T.photoAlt(`${day.charAt(0).toLowerCase()}${day.slice(1)}`, position, total);
 }
 
 /**
- * Quantas fotos aparecem no card do dia e quantas ficam no bloco "+N".
- * Até 4 aparecem todas; com mais, 3 e o bloco.
+ * How many photos appear on the day card and how many stay in the "+N" block.
+ * Up to 4 all appear; with more, 3 and the block.
  */
-export function fotosDoCard(total: number): { mostrar: number; resto: number } {
-  if (total <= 4) return { mostrar: total, resto: 0 };
-  return { mostrar: 3, resto: total - 3 };
+export function cardPhotos(total: number): { show: number; rest: number } {
+  if (total <= 4) return { show: total, rest: 0 };
+  return { show: 3, rest: total - 3 };
 }
 
-/** "Obra de Lima Construções · começou em 02/09/2026". */
-export function linhaDaEmpresa(empresa: string, inicio: string | null): string {
-  if (!inicio) return T.company(empresa);
-  return T.companyStarted(empresa, `${inicio.slice(8, 10)}/${inicio.slice(5, 7)}/${inicio.slice(0, 4)}`);
+/** "Project of Lima Construções · started on 02/09/2026". */
+export function companyRow(company: string, start: string | null): string {
+  if (!start) return T.company(company);
+  return T.companyStarted(company, `${start.slice(8, 10)}/${start.slice(5, 7)}/${start.slice(0, 4)}`);
 }

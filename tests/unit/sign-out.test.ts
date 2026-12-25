@@ -1,47 +1,47 @@
-// Sair da conta (#62): o botão Sair chama a Server Action signOut(). Estes testes
-// provam que sair encerra a sessão no servidor (não só apaga o cookie), que o
-// cookie antigo deixa de abrir as páginas protegidas e que dá para entrar de
-// novo. Usam o adaptador em memória e um "navegador" de mentira (o cookie jar
-// de next/headers), sem banco e sem Next rodando.
+// Sign out (issue 62): the Sign out button calls the signOut() Server Action. These tests
+// prove that signing out ends the session on the server (not just deleting the cookie), that
+// the old cookie no longer opens protected pages and that it is possible to sign in
+// again. They use the in-memory adapter and a fake "browser" (the next/headers
+// cookie jar), with no database and no Next running.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryData } from '@/infra/memory/memory-data';
 import type { Data } from '@/domain/repositories';
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
   dados: undefined as unknown as Data,
 }));
 
 vi.mock('next/headers', () => ({
   cookies: async () => ({
-    get: (nome: string) => {
-      const value = estado.cookies.get(nome);
-      return value === undefined ? undefined : { name: nome, value };
+    get: (name: string) => {
+      const value = state.cookies.get(name);
+      return value === undefined ? undefined : { name: name, value };
     },
-    set: (nome: string, valor: string) => {
-      estado.cookies.set(nome, valor);
+    set: (name: string, amount: string) => {
+      state.cookies.set(name, amount);
     },
-    delete: (nome: string) => {
-      estado.cookies.delete(nome);
+    delete: (name: string) => {
+      state.cookies.delete(name);
     },
   }),
   headers: async () => new Headers(),
 }));
 
-// redirect() do Next interrompe a ação com uma exceção; aqui ela leva o destino.
-class Redirecionou extends Error {
-  constructor(public destino: string) {
-    super(`redirect ${destino}`);
+// Next's redirect() interrupts the action with an exception; here it carries the destination.
+class Redirected extends Error {
+  constructor(public destination: string) {
+    super(`redirect ${destination}`);
   }
 }
 vi.mock('next/navigation', () => ({
-  redirect: (destino: string) => {
-    throw new Redirecionou(destino);
+  redirect: (destination: string) => {
+    throw new Redirected(destination);
   },
 }));
 
-vi.mock('@/infra/data', () => ({ data: () => estado.dados }));
+vi.mock('@/infra/data', () => ({ data: () => state.dados }));
 
 const { signIn, signOut } = await import('@/auth/actions');
 const { SESSION_COOKIE, createSession, currentSession } = await import('@/auth/session');
@@ -49,29 +49,29 @@ const { requireSession } = await import('@/auth/require-session');
 const { hashToken } = await import('@/auth/token');
 const { hashPassword } = await import('@/auth/password');
 
-async function destinoDe(acao: Promise<unknown>): Promise<string> {
-  const erro = await acao.then(
+async function destinationFrom(action: Promise<unknown>): Promise<string> {
+  const error = await action.then(
     () => undefined,
     (e: unknown) => e,
   );
-  if (!(erro instanceof Redirecionou)) throw new Error('a ação devia redirecionar');
-  return erro.destino;
+  if (!(error instanceof Redirected)) throw new Error('a ação devia redirecionar');
+  return error.destination;
 }
 
-function cookieAtual(): string | undefined {
-  return estado.cookies.get(SESSION_COOKIE);
+function currentCookie(): string | undefined {
+  return state.cookies.get(SESSION_COOKIE);
 }
 
-describe('sair da conta (#62)', () => {
+describe('sign out (issue 62)', () => {
   let userId: string;
   let companyId: string;
 
   beforeEach(async () => {
-    estado.cookies.clear();
-    estado.dados = createMemoryData();
+    state.cookies.clear();
+    state.dados = createMemoryData();
     userId = randomUUID();
     companyId = randomUUID();
-    await estado.dados.createAccount({
+    await state.dados.createAccount({
       userId: userId,
       companyId: companyId,
       email: 'pessoa@teste.invalid',
@@ -82,46 +82,46 @@ describe('sair da conta (#62)', () => {
     await createSession(userId, companyId);
   });
 
-  it('apaga a sessão no banco, apaga o cookie e volta para o login', async () => {
-    const token = cookieAtual();
+  it('deletes the session in the database, deletes the cookie and goes back to login', async () => {
+    const token = currentCookie();
     expect(token).toBeDefined();
     const idHash = hashToken(token!);
-    expect(await estado.dados.sessions.find(idHash)).toBeDefined();
+    expect(await state.dados.sessions.find(idHash)).toBeDefined();
 
-    expect(await destinoDe(signOut())).toBe('/entrar');
+    expect(await destinationFrom(signOut())).toBe('/entrar');
 
-    expect(await estado.dados.sessions.find(idHash)).toBeUndefined();
-    expect(cookieAtual()).toBeUndefined();
+    expect(await state.dados.sessions.find(idHash)).toBeUndefined();
+    expect(currentCookie()).toBeUndefined();
   });
 
-  it('recusa quem volta com o cookie antigo', async () => {
-    const tokenAntigo = cookieAtual()!;
-    await destinoDe(signOut());
+  it('refuses whoever comes back with the old cookie', async () => {
+    const oldToken = currentCookie()!;
+    await destinationFrom(signOut());
 
-    // Alguém que guardou o cookie (outra aba, cópia do aparelho) manda de novo.
-    estado.cookies.set(SESSION_COOKIE, tokenAntigo);
+    // Someone who kept the cookie (another tab, a copy from the device) sends it again.
+    state.cookies.set(SESSION_COOKIE, oldToken);
     expect(await currentSession()).toBeNull();
-    expect(await destinoDe(requireSession())).toBe('/entrar');
+    expect(await destinationFrom(requireSession())).toBe('/entrar');
   });
 
-  it('não quebra quando não há sessão', async () => {
-    estado.cookies.clear();
-    expect(await destinoDe(signOut())).toBe('/entrar');
+  it('does not break when there is no session', async () => {
+    state.cookies.clear();
+    expect(await destinationFrom(signOut())).toBe('/entrar');
   });
 
-  it('deixa entrar de novo com e-mail e senha', async () => {
-    const tokenAntigo = cookieAtual()!;
-    await destinoDe(signOut());
+  it('allows signing in again with email and password', async () => {
+    const oldToken = currentCookie()!;
+    await destinationFrom(signOut());
 
     const form = new FormData();
     form.set('email', 'pessoa@teste.invalid');
     form.set('senha', 'senha-de-teste-longa');
-    expect(await destinoDe(signIn({}, form))).toBe('/obras');
+    expect(await destinationFrom(signIn({}, form))).toBe('/obras');
 
-    const tokenNovo = cookieAtual();
-    expect(tokenNovo).toBeDefined();
-    expect(tokenNovo).not.toBe(tokenAntigo);
-    const sessao = await requireSession();
-    expect(sessao).toMatchObject({ userId, companyId });
+    const newToken = currentCookie();
+    expect(newToken).toBeDefined();
+    expect(newToken).not.toBe(oldToken);
+    const session = await requireSession();
+    expect(session).toMatchObject({ userId, companyId });
   });
 });

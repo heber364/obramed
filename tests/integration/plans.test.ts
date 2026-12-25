@@ -1,8 +1,8 @@
 /**
- * Planos e limites no banco (#75). Conectam com o login da app
- * (DATABASE_URL); só o plano é mudado pelo dono do banco, fazendo o papel do
- * webhook. Provam que o limite de obras vale também com pedidos ao mesmo
- * tempo, que o fim do Pro não apaga nada e que a app não muda o plano.
+ * Plans and limits in the database (issue 75). They connect with the app login
+ * (DATABASE_URL); only the plan is changed by the database owner, playing the role
+ * of the webhook. They prove that the project limit also holds with simultaneous
+ * requests, that the end of Pro deletes nothing and that the app does not change the plan.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -11,7 +11,7 @@ import { GRACE_DAYS, ACTIVE_PROJECTS_ON_FREE, currentPlan } from '@/domain/rules
 import { subscriptionsRepository } from '@/infra/postgres/subscriptions-postgres';
 import { createDb } from '@/infra/postgres/client';
 import { withCompany, type Trx } from '@/infra/postgres/context';
-import { ligarPro, mudarAssinatura } from './test-plan';
+import { enablePro, changeSubscription } from './test-plan';
 
 const db = createDb(process.env.DATABASE_URL!);
 
@@ -19,9 +19,9 @@ afterAll(async () => {
   await db.destroy();
 });
 
-type Contexto = { companyId: string; userId: string };
+type Context = { companyId: string; userId: string };
 
-async function novaEmpresa(): Promise<Contexto> {
+async function newCompany(): Promise<Context> {
   const ctx = { companyId: randomUUID(), userId: randomUUID() };
   await withCompany(
     ctx,
@@ -46,33 +46,33 @@ async function novaEmpresa(): Promise<Contexto> {
   return ctx;
 }
 
-const criarObra = (trx: Trx, nome: string) =>
+const createProject = (trx: Trx, name: string) =>
   trx
     .insertInto('obras')
-    .values({ nome })
+    .values({ nome: name })
     .returning('id')
     .executeTakeFirstOrThrow()
     .then((o) => o.id);
 
-async function obras(ctx: Contexto, n: number): Promise<string[]> {
+async function projects(ctx: Context, n: number): Promise<string[]> {
   const ids: string[] = [];
-  for (let i = 1; i <= n; i++) ids.push(await withCompany(ctx, (trx) => criarObra(trx, `Obra ${i}`), db));
+  for (let i = 1; i <= n; i++) ids.push(await withCompany(ctx, (trx) => createProject(trx, `Obra ${i}`), db));
   return ids;
 }
 
-const codigoDoErro = (p: Promise<unknown>) =>
+const errorCode = (p: Promise<unknown>) =>
   p.then(
     () => 'sem erro',
     (e: unknown) => (e as { code?: string }).code ?? String(e),
   );
 
-const arquivar = (ctx: Contexto, id: string) =>
+const archive = (ctx: Context, id: string) =>
   withCompany(
     ctx,
     (trx) => trx.updateTable('obras').set({ arquivada_em: new Date() }).where('id', '=', id).execute(),
     db,
   );
-const desarquivar = (ctx: Contexto, id: string) =>
+const unarchive = (ctx: Context, id: string) =>
   withCompany(
     ctx,
     (trx) =>
@@ -83,20 +83,20 @@ const desarquivar = (ctx: Contexto, id: string) =>
         .execute(),
     db,
   );
-const renomear = (ctx: Contexto, id: string) =>
+const rename = (ctx: Context, id: string) =>
   withCompany(
     ctx,
     (trx) => trx.updateTable('obras').set({ nome: 'Nome novo' }).where('id', '=', id).execute(),
     db,
   );
-const lancar = (ctx: Contexto, obraId: string) =>
+const post = (ctx: Context, projectId: string) =>
   withCompany(
     ctx,
     (trx) =>
       trx
         .insertInto('lancamentos')
         .values({
-          obra_id: obraId,
+          obra_id: projectId,
           tipo: 'despesa',
           categoria: 'material',
           valor_centavos: 100,
@@ -106,11 +106,11 @@ const lancar = (ctx: Contexto, obraId: string) =>
     db,
   );
 
-async function minhaAssinatura(ctx: Contexto) {
+async function mySubscription(ctx: Context) {
   return withCompany(ctx, (trx) => trx.selectFrom('assinaturas').selectAll().execute(), db);
 }
 
-async function planoNoBanco(ctx: Contexto) {
+async function planInDatabase(ctx: Context) {
   return withCompany(
     ctx,
     async (trx) =>
@@ -123,21 +123,21 @@ async function planoNoBanco(ctx: Contexto) {
   );
 }
 
-describe('assinatura de cada empresa', () => {
-  it('empresa nova começa no free, na mesma transação do cadastro', async () => {
-    const ctx = await novaEmpresa();
-    expect(await minhaAssinatura(ctx)).toMatchObject([
+describe('subscription of each company', () => {
+  it('a new company starts on free, in the same transaction as the sign-up', async () => {
+    const ctx = await newCompany();
+    expect(await mySubscription(ctx)).toMatchObject([
       { empresa_id: ctx.companyId, plano: 'free', situacao: null },
     ]);
-    expect(await planoNoBanco(ctx)).toEqual({ plano: 'free', limite: ACTIVE_PROJECTS_ON_FREE });
+    expect(await planInDatabase(ctx)).toEqual({ plano: 'free', limite: ACTIVE_PROJECTS_ON_FREE });
   });
 
-  it('a empresa A não vê a assinatura da B', async () => {
-    const a = await novaEmpresa();
-    const b = await novaEmpresa();
-    await ligarPro(b.companyId);
-    expect((await minhaAssinatura(a)).map((s) => s.empresa_id)).toEqual([a.companyId]);
-    // Sem enxergar a linha da B, a função diz free para a B.
+  it("company A does not see B's subscription", async () => {
+    const a = await newCompany();
+    const b = await newCompany();
+    await enablePro(b.companyId);
+    expect((await mySubscription(a)).map((s) => s.empresa_id)).toEqual([a.companyId]);
+    // Without seeing B's row, the function says free for B.
     expect(
       await withCompany(
         a,
@@ -148,10 +148,10 @@ describe('assinatura de cada empresa', () => {
     ).toBe('free');
   });
 
-  it('o login da app não cria, não muda e não apaga assinatura, nem lê eventos de cobrança', async () => {
-    const ctx = await novaEmpresa();
+  it('the app login does not create, change or delete a subscription, nor read billing events', async () => {
+    const ctx = await newCompany();
     expect(
-      await codigoDoErro(
+      await errorCode(
         withCompany(
           ctx,
           (trx) =>
@@ -163,11 +163,11 @@ describe('assinatura de cada empresa', () => {
         ),
       ),
     ).toBe('42501');
-    expect(await codigoDoErro(withCompany(ctx, (trx) => trx.deleteFrom('assinaturas').execute(), db))).toBe(
+    expect(await errorCode(withCompany(ctx, (trx) => trx.deleteFrom('assinaturas').execute(), db))).toBe(
       '42501',
     );
     expect(
-      await codigoDoErro(
+      await errorCode(
         withCompany(
           ctx,
           (trx) => trx.insertInto('assinaturas').values({ empresa_id: ctx.companyId }).execute(),
@@ -176,28 +176,26 @@ describe('assinatura de cada empresa', () => {
       ),
     ).toBe('42501');
     expect(
-      await codigoDoErro(withCompany(ctx, (trx) => sql`select * from eventos_de_cobranca`.execute(trx), db)),
+      await errorCode(withCompany(ctx, (trx) => sql`select * from eventos_de_cobranca`.execute(trx), db)),
     ).toBe('42501');
     expect(
-      await codigoDoErro(
-        withCompany(ctx, (trx) => sql`select 1 from assinaturas for update`.execute(trx), db),
-      ),
+      await errorCode(withCompany(ctx, (trx) => sql`select 1 from assinaturas for update`.execute(trx), db)),
     ).toBe('42501');
-    expect(await minhaAssinatura(ctx)).toMatchObject([{ plano: 'free' }]);
+    expect(await mySubscription(ctx)).toMatchObject([{ plano: 'free' }]);
   });
 
-  it('teste vigente e pagamento dentro da carência valem Pro; vencidos voltam ao free', async () => {
-    const ctx = await novaEmpresa();
-    const agora = Date.now();
-    const dia = 86_400_000;
-    const casos: [Parameters<typeof mudarAssinatura>[1], string][] = [
-      [{ plano: 'pro', situacao: 'teste', teste_ate: new Date(agora + dia).toISOString() }, 'pro'],
-      [{ plano: 'pro', situacao: 'teste', teste_ate: new Date(agora - 1000).toISOString() }, 'free'],
+  it('a current trial and payment within the grace period count as Pro; expired ones go back to free', async () => {
+    const ctx = await newCompany();
+    const now = Date.now();
+    const day = 86_400_000;
+    const cases: [Parameters<typeof changeSubscription>[1], string][] = [
+      [{ plano: 'pro', situacao: 'teste', teste_ate: new Date(now + day).toISOString() }, 'pro'],
+      [{ plano: 'pro', situacao: 'teste', teste_ate: new Date(now - 1000).toISOString() }, 'free'],
       [
         {
           plano: 'pro',
           situacao: 'atrasada',
-          pago_ate: new Date(agora - (GRACE_DAYS - 1) * dia).toISOString(),
+          pago_ate: new Date(now - (GRACE_DAYS - 1) * day).toISOString(),
         },
         'pro',
       ],
@@ -205,80 +203,80 @@ describe('assinatura de cada empresa', () => {
         {
           plano: 'pro',
           situacao: 'atrasada',
-          pago_ate: new Date(agora - (GRACE_DAYS + 1) * dia).toISOString(),
+          pago_ate: new Date(now - (GRACE_DAYS + 1) * day).toISOString(),
         },
         'free',
       ],
-      [{ plano: 'free', situacao: 'cancelada', pago_ate: new Date(agora + 10 * dia).toISOString() }, 'free'],
+      [{ plano: 'free', situacao: 'cancelada', pago_ate: new Date(now + 10 * day).toISOString() }, 'free'],
     ];
-    for (const [campos, esperado] of casos) {
-      await mudarAssinatura(ctx.companyId, campos);
-      expect((await planoNoBanco(ctx))?.plano, JSON.stringify(campos)).toBe(esperado);
+    for (const [fields, expected] of cases) {
+      await changeSubscription(ctx.companyId, fields);
+      expect((await planInDatabase(ctx))?.plano, JSON.stringify(fields)).toBe(expected);
     }
   });
 });
 
-describe('limite de obras ativas', () => {
-  it(`o free cria até ${ACTIVE_PROJECTS_ON_FREE} obras; a seguinte é recusada pelo banco`, async () => {
-    const ctx = await novaEmpresa();
-    await obras(ctx, ACTIVE_PROJECTS_ON_FREE);
-    expect(await codigoDoErro(withCompany(ctx, (trx) => criarObra(trx, 'Uma a mais'), db))).toBe('OB001');
-    const ativas = await withCompany(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
-    expect(ativas).toHaveLength(ACTIVE_PROJECTS_ON_FREE);
+describe('limit of active projects', () => {
+  it(`free creates up to ${ACTIVE_PROJECTS_ON_FREE} projects; the next one is refused by the database`, async () => {
+    const ctx = await newCompany();
+    await projects(ctx, ACTIVE_PROJECTS_ON_FREE);
+    expect(await errorCode(withCompany(ctx, (trx) => createProject(trx, 'Uma a mais'), db))).toBe('OB001');
+    const activeOnes = await withCompany(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
+    expect(activeOnes).toHaveLength(ACTIVE_PROJECTS_ON_FREE);
   });
 
-  it('com 2 obras e limite 3, dois pedidos ao mesmo tempo criam só uma', async () => {
-    const ctx = await novaEmpresa();
-    await obras(ctx, 2);
-    // Cada pedido segura a transação aberta depois de inserir: sem a trava da
-    // assinatura, os dois contariam 2 obras e passariam.
-    const pedido = (nome: string) =>
+  it('with 2 projects and limit 3, two simultaneous requests create only one', async () => {
+    const ctx = await newCompany();
+    await projects(ctx, 2);
+    // Each request holds the transaction open after inserting: without the subscription
+    // lock, both would count 2 projects and pass.
+    const request = (name: string) =>
       withCompany(
         ctx,
         async (trx) => {
-          const id = await criarObra(trx, nome);
+          const id = await createProject(trx, name);
           await sql`select pg_sleep(0.3)`.execute(trx);
           return id;
         },
         db,
       );
-    const resultados = await Promise.allSettled([pedido('Pedido 1'), pedido('Pedido 2')]);
-    expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    const recusado = resultados.find((r) => r.status === 'rejected');
-    expect((recusado as PromiseRejectedResult).reason).toMatchObject({ code: 'OB001' });
-    const ativas = await withCompany(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
-    expect(ativas).toHaveLength(3);
+    const results = await Promise.allSettled([request('Pedido 1'), request('Pedido 2')]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const refused = results.find((r) => r.status === 'rejected');
+    expect((refused as PromiseRejectedResult).reason).toMatchObject({ code: 'OB001' });
+    const activeOnes = await withCompany(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
+    expect(activeOnes).toHaveLength(3);
   });
 
-  it('desarquivar também respeita o limite; arquivar libera a vaga', async () => {
-    const ctx = await novaEmpresa();
-    const [primeira] = await obras(ctx, 3);
-    await arquivar(ctx, primeira!);
-    await withCompany(ctx, (trx) => criarObra(trx, 'Na vaga da arquivada'), db);
-    expect(await codigoDoErro(desarquivar(ctx, primeira!))).toBe('OB001');
+  it('unarchiving also respects the limit; archiving frees the slot', async () => {
+    const ctx = await newCompany();
+    const [first] = await projects(ctx, 3);
+    await archive(ctx, first!);
+    await withCompany(ctx, (trx) => createProject(trx, 'Na vaga da arquivada'), db);
+    expect(await errorCode(unarchive(ctx, first!))).toBe('OB001');
   });
 
-  it('no Pro (ligado pelo dono do banco), cria a 4ª obra e desarquiva sem limite', async () => {
-    const ctx = await novaEmpresa();
-    await ligarPro(ctx.companyId);
-    const ids = await obras(ctx, ACTIVE_PROJECTS_ON_FREE + 2);
+  it('on Pro (turned on by the database owner), creates the 4th project and unarchives with no limit', async () => {
+    const ctx = await newCompany();
+    await enablePro(ctx.companyId);
+    const ids = await projects(ctx, ACTIVE_PROJECTS_ON_FREE + 2);
     expect(ids).toHaveLength(5);
-    await arquivar(ctx, ids[0]!);
-    await desarquivar(ctx, ids[0]!);
-    expect(await planoNoBanco(ctx)).toEqual({ plano: 'pro', limite: null });
+    await archive(ctx, ids[0]!);
+    await unarchive(ctx, ids[0]!);
+    expect(await planInDatabase(ctx)).toEqual({ plano: 'pro', limite: null });
   });
 });
 
-describe('fim do Pro: nada é apagado, o que passa do limite fica só para consulta', () => {
-  it('obras além da 3ª recusam alteração e lançamento; arquivar continua livre', async () => {
-    const ctx = await novaEmpresa();
-    await ligarPro(ctx.companyId);
-    const ids = await obras(ctx, 5);
-    for (const id of ids) await lancar(ctx, id);
-    await mudarAssinatura(ctx.companyId, { plano: 'free', situacao: 'cancelada' });
+describe('end of Pro: nothing is deleted, what is over the limit becomes view only', () => {
+  it('projects beyond the 3rd refuse changes and entries; archiving stays free', async () => {
+    const ctx = await newCompany();
+    await enablePro(ctx.companyId);
+    const ids = await projects(ctx, 5);
+    for (const id of ids) await post(ctx, id);
+    await changeSubscription(ctx.companyId, { plano: 'free', situacao: 'cancelada' });
 
     // Nada sumiu.
-    const contagem = await withCompany(
+    const count = await withCompany(
       ctx,
       async (trx) => ({
         obras: (await trx.selectFrom('obras').select('id').where('arquivada_em', 'is', null).execute())
@@ -287,16 +285,16 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
       }),
       db,
     );
-    expect(contagem).toEqual({ obras: 5, lancamentos: 5 });
+    expect(count).toEqual({ obras: 5, lancamentos: 5 });
 
-    // As 3 primeiras (pela ordem de criação) seguem livres.
-    await renomear(ctx, ids[2]!);
-    await lancar(ctx, ids[2]!);
+    // The first 3 (by creation order) stay free.
+    await rename(ctx, ids[2]!);
+    await post(ctx, ids[2]!);
     // A 4ª e a 5ª, só consulta.
-    expect(await codigoDoErro(renomear(ctx, ids[3]!))).toBe('OB002');
-    expect(await codigoDoErro(lancar(ctx, ids[4]!))).toBe('OB002');
+    expect(await errorCode(rename(ctx, ids[3]!))).toBe('OB002');
+    expect(await errorCode(post(ctx, ids[4]!))).toBe('OB002');
     expect(
-      await codigoDoErro(
+      await errorCode(
         withCompany(
           ctx,
           (trx) =>
@@ -309,62 +307,62 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
         ),
       ),
     ).toBe('OB002');
-    const leitura = await withCompany(
+    const reading = await withCompany(
       ctx,
       (trx) => trx.selectFrom('lancamentos').select('id').where('obra_id', '=', ids[4]!).execute(),
       db,
     );
-    expect(leitura).toHaveLength(1);
+    expect(reading).toHaveLength(1);
 
-    // Arquivar a 4ª é livre; a 5ª continua além do limite.
-    await arquivar(ctx, ids[3]!);
-    expect(await codigoDoErro(renomear(ctx, ids[4]!))).toBe('OB002');
+    // Archiving the 4th is free; the 5th is still beyond the limit.
+    await archive(ctx, ids[3]!);
+    expect(await errorCode(rename(ctx, ids[4]!))).toBe('OB002');
     // Arquivar a 1ª abre a vaga: a 5ª vira a 3ª ativa.
-    await arquivar(ctx, ids[0]!);
-    await renomear(ctx, ids[4]!);
-    await lancar(ctx, ids[4]!);
+    await archive(ctx, ids[0]!);
+    await rename(ctx, ids[4]!);
+    await post(ctx, ids[4]!);
   });
 
-  it('a regra do domínio e as funções do banco dão o mesmo plano e o mesmo limite', async () => {
-    const DIA = 24 * 60 * 60 * 1000;
-    const casos = [
+  it('the domain rule and the database functions give the same plan and the same limit', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const cases = [
       { plano: 'free' as const, situacao: null },
-      { plano: 'pro' as const, situacao: 'teste', teste_ate: new Date(Date.now() + DIA).toISOString() },
-      { plano: 'pro' as const, situacao: 'teste', teste_ate: new Date(Date.now() - DIA).toISOString() },
-      { plano: 'pro' as const, situacao: 'ativa', pago_ate: new Date(Date.now() + 10 * DIA).toISOString() },
-      { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 2 * DIA).toISOString() },
-      { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 4 * DIA).toISOString() },
-      // Migração 0011: cancelado vale até pago_ate, sem carência.
-      { plano: 'pro' as const, situacao: 'cancelada', pago_ate: new Date(Date.now() + DIA).toISOString() },
-      { plano: 'pro' as const, situacao: 'cancelada', pago_ate: new Date(Date.now() - DIA).toISOString() },
-      // Teste com Pix vencido: os 3 dias de carência são o prazo do 1º Pix.
+      { plano: 'pro' as const, situacao: 'teste', teste_ate: new Date(Date.now() + DAY).toISOString() },
+      { plano: 'pro' as const, situacao: 'teste', teste_ate: new Date(Date.now() - DAY).toISOString() },
+      { plano: 'pro' as const, situacao: 'ativa', pago_ate: new Date(Date.now() + 10 * DAY).toISOString() },
+      { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 2 * DAY).toISOString() },
+      { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 4 * DAY).toISOString() },
+      // Migration 0011: cancelled is valid until pago_ate, with no grace.
+      { plano: 'pro' as const, situacao: 'cancelada', pago_ate: new Date(Date.now() + DAY).toISOString() },
+      { plano: 'pro' as const, situacao: 'cancelada', pago_ate: new Date(Date.now() - DAY).toISOString() },
+      // Expired Pix trial: the 3 grace days are the deadline of the 1st Pix.
       {
         plano: 'pro' as const,
         situacao: 'teste',
-        teste_ate: new Date(Date.now() - DIA).toISOString(),
-        pago_ate: new Date(Date.now() - DIA).toISOString(),
+        teste_ate: new Date(Date.now() - DAY).toISOString(),
+        pago_ate: new Date(Date.now() - DAY).toISOString(),
       },
     ];
-    for (const caso of casos) {
-      const ctx = await novaEmpresa();
-      await mudarAssinatura(ctx.companyId, caso);
-      const { doBanco, limite, assinatura } = await withCompany(
+    for (const scenarioCase of cases) {
+      const ctx = await newCompany();
+      await changeSubscription(ctx.companyId, scenarioCase);
+      const { fromDatabase, limite, assinatura } = await withCompany(
         ctx,
         async (trx) => {
           const { rows } = await sql<{ plano: string; limite: number | null }>`
             select plano_vigente(${ctx.companyId}::uuid)::text as plano, limite_de_obras(${ctx.companyId}::uuid) as limite
           `.execute(trx);
           return {
-            doBanco: rows[0]!.plano,
+            fromDatabase: rows[0]!.plano,
             limite: rows[0]!.limite,
             assinatura: await subscriptionsRepository(trx, ctx.companyId).forCompany(),
           };
         },
         db,
       );
-      const doDominio = currentPlan(assinatura, new Date());
-      expect(doDominio, JSON.stringify(caso)).toBe(doBanco);
-      expect(limite).toBe(doDominio === 'pro' ? null : ACTIVE_PROJECTS_ON_FREE);
+      const ofDomain = currentPlan(assinatura, new Date());
+      expect(ofDomain, JSON.stringify(scenarioCase)).toBe(fromDatabase);
+      expect(limite).toBe(ofDomain === 'pro' ? null : ACTIVE_PROJECTS_ON_FREE);
     }
   });
 });

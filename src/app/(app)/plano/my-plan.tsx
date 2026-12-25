@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { NOT_OWNER_NOTICE, type MyPlan, type MyPlanStatus } from '@/domain/rules/my-plan';
-import { SeloPro } from '@/app/plans/pro-badge';
+import { ProBadge } from '@/app/plans/pro-badge';
 import { plans } from '@/i18n/pt-BR/plans';
-import { caminhoDaAcao } from '@/app/plans/helpers';
+import { actionPath } from '@/app/plans/helpers';
 
 const T = plans.myPlan;
 
-const COR_DA_ETIQUETA: Record<MyPlanStatus, string> = {
+const LABEL_COLOR: Record<MyPlanStatus, string> = {
   gratis: '',
   teste: 'etiqueta--alerta',
   pro: 'etiqueta--sucesso',
@@ -14,19 +14,19 @@ const COR_DA_ETIQUETA: Record<MyPlanStatus, string> = {
   cancelado: '',
 };
 
-/** Corpo de Meu plano (#76): situação, uso e o botão da situação (só para o dono). */
-export function CorpoDoMeuPlano({ plano }: { plano: MyPlan }) {
-  const { button: botao } = plano;
+/** Body of My plan (issue 76): status, usage and the status button (owner only). */
+export function MyPlanBody({ plan: plan }: { plan: MyPlan }) {
+  const { button: button } = plan;
   return (
     <div className="pilha">
       <section className="card meu-plano__topo" aria-label={T.status}>
-        {plano.badge && (
+        {plan.badge && (
           <div className="meu-plano__selos">
-            <SeloPro />
-            <span className={`etiqueta ${COR_DA_ETIQUETA[plano.status]}`}>{plano.badge}</span>
+            <ProBadge />
+            <span className={`etiqueta ${LABEL_COLOR[plan.status]}`}>{plan.badge}</span>
           </div>
         )}
-        <p className="meu-plano__frase">{plano.sentence}</p>
+        <p className="meu-plano__frase">{plan.sentence}</p>
       </section>
 
       <section className="card meu-plano__uso" aria-labelledby="uso-titulo">
@@ -34,22 +34,22 @@ export function CorpoDoMeuPlano({ plano }: { plano: MyPlan }) {
           {T.usage}
         </h2>
         <dl>
-          {plano.usage.map((linha) => (
-            <div key={linha.label}>
-              <dt>{linha.label}</dt>
-              <dd>{linha.value}</dd>
+          {plan.usage.map((row) => (
+            <div key={row.label}>
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
             </div>
           ))}
         </dl>
         <span className="progresso progresso--fina" aria-hidden="true">
-          <span className="progresso__barra" style={{ width: `${plano.usedSpacePercent}%` }} />
+          <span className="progresso__barra" style={{ width: `${plan.usedSpacePercent}%` }} />
         </span>
       </section>
 
-      <section className={`meu-plano__acao${botao?.danger ? ' meu-plano__acao--perigo' : ''}`}>
-        {botao ? (
-          <Link className="botao" href={caminhoDaAcao(botao.action)}>
-            {botao.label}
+      <section className={`meu-plano__acao${button?.danger ? ' meu-plano__acao--perigo' : ''}`}>
+        {button ? (
+          <Link className="botao" href={actionPath(button.action)}>
+            {button.label}
           </Link>
         ) : (
           <p className="meu-plano__aviso">{NOT_OWNER_NOTICE}</p>

@@ -9,9 +9,9 @@ import {
 import type { Entry } from '@/domain/entities';
 import { buildReport } from '@/domain/rules/report';
 
-// Lê o texto de um PDF gerado sem compressão: a Helvetica do PDFKit escreve
-// cada texto como trechos em hexadecimal (Windows-1252) dentro de [ ... ] TJ.
-function textosDoPdf(bytes: Uint8Array): string[] {
+// Reads the text of a PDF generated without compression: PDFKit's Helvetica writes
+// each text as hexadecimal chunks (Windows-1252) inside [ ... ] TJ.
+function pdfTexts(bytes: Uint8Array): string[] {
   const pdf = new TextDecoder('latin1').decode(bytes);
   const win1252 = new TextDecoder('windows-1252');
   return [...pdf.matchAll(/\[([^\]]*)\]\s*TJ/g)].map((m) => {
@@ -20,7 +20,7 @@ function textosDoPdf(bytes: Uint8Array): string[] {
   });
 }
 
-function lancamentos(n: number): Entry[] {
+function entries(n: number): Entry[] {
   return Array.from({ length: n }, (_, i) => ({
     id: `id-${i}`,
     companyId: 'empresa-de-teste',
@@ -41,18 +41,18 @@ function lancamentos(n: number): Entry[] {
   }));
 }
 
-function relatorio(n: number) {
+function report(n: number) {
   return buildReport({
     project: { name: 'Casa Teste' },
     period: { label: 'Dezembro 2026' },
     totals: [{ type: 'despesa', category: 'material', count: 6, totalCents: 972000 }],
-    entries: lancamentos(n),
+    entries: entries(n),
     generatedAt: new Date('2026-12-17T00:40:00Z'),
   });
 }
 
-describe('textos do PDF', () => {
-  it('valores com o sinal que a Helvetica sabe escrever', () => {
+describe('PDF texts', () => {
+  it('amounts with the sign Helvetica can write', () => {
     expect(pdfMoney(148000)).toBe('R$ 1.480,00');
     expect(pdfMoney(-148000)).toBe(`${LESS}R$ 1.480,00`);
     expect(pdfMoney(5000000, true)).toBe('+R$ 50.000,00');
@@ -62,7 +62,7 @@ describe('textos do PDF', () => {
     expect(percent(0)).toBe('0,0%');
   });
 
-  it('troca o que a fonte não tem por "?", mas mantém os acentos', () => {
+  it('replaces what the font lacks with "?", but keeps the accents', () => {
     expect(toWinAnsi('Mão de obra, ação, Ç')).toBe('Mão de obra, ação, Ç');
     expect(toWinAnsi('Pedreiro 😀 ok')).toBe('Pedreiro ? ok');
     expect(toWinAnsi('a\u2212b')).toBe(`a${LESS}b`);
@@ -70,13 +70,13 @@ describe('textos do PDF', () => {
   });
 });
 
-describe('PDF do relatório financeiro', () => {
-  it('é um PDF com título, obra, período, totais e rodapé', async () => {
-    const pdf = await generatePdfFinance(relatorio(3), { compress: false });
+describe('financial report PDF', () => {
+  it('is a PDF with title, project, period, totals and footer', async () => {
+    const pdf = await generatePdfFinance(report(3), { compress: false });
     expect(new TextDecoder('latin1').decode(pdf.bytes.slice(0, 5))).toBe('%PDF-');
     expect(pdf.pages).toBe(1);
-    const textos = textosDoPdf(pdf.bytes);
-    for (const esperado of [
+    const texts = pdfTexts(pdf.bytes);
+    for (const expected of [
       'OBRAMED',
       'Relatório financeiro',
       'Casa Teste',
@@ -89,34 +89,34 @@ describe('PDF do relatório financeiro', () => {
       `${LESS}R$ 9.720,00`,
       'Página 1 de 1',
     ]) {
-      expect(textos, esperado).toContain(esperado);
+      expect(texts, expected).toContain(expected);
     }
   });
 
-  it('sem lançamentos no período, diz isso', async () => {
-    const pdf = await generatePdfFinance(relatorio(0), { compress: false });
-    expect(textosDoPdf(pdf.bytes)).toContain('Nenhum lançamento neste período.');
+  it('with no entries in the period, says so', async () => {
+    const pdf = await generatePdfFinance(report(0), { compress: false });
+    expect(pdfTexts(pdf.bytes)).toContain('Nenhum lançamento neste período.');
   });
 
-  it('lista longa quebra em páginas, repete o cabeçalho da tabela e numera todas', async () => {
-    const pdf = await generatePdfFinance(relatorio(120), { compress: false });
+  it('a long list breaks into pages, repeats the table header and numbers them all', async () => {
+    const pdf = await generatePdfFinance(report(120), { compress: false });
     expect(pdf.pages).toBeGreaterThan(2);
-    const textos = textosDoPdf(pdf.bytes);
-    expect(textos.filter((t) => t === 'Lançado por')).toHaveLength(pdf.pages);
-    for (let p = 1; p <= pdf.pages; p++) expect(textos).toContain(`Página ${p} de ${pdf.pages}`);
-    expect(textos.filter((t) => t === 'Casa Teste · Dezembro 2026')).toHaveLength(pdf.pages);
+    const texts = pdfTexts(pdf.bytes);
+    expect(texts.filter((t) => t === 'Lançado por')).toHaveLength(pdf.pages);
+    for (let p = 1; p <= pdf.pages; p++) expect(texts).toContain(`Página ${p} de ${pdf.pages}`);
+    expect(texts.filter((t) => t === 'Casa Teste · Dezembro 2026')).toHaveLength(pdf.pages);
   });
 
-  it('comprimido por padrão', async () => {
-    const solto = await generatePdfFinance(relatorio(40), { compress: false });
-    const comprimido = await generatePdfFinance(relatorio(40));
-    expect(comprimido.bytes.length).toBeLessThan(solto.bytes.length);
+  it('compressed by default', async () => {
+    const loose = await generatePdfFinance(report(40), { compress: false });
+    const compressed = await generatePdfFinance(report(40));
+    expect(compressed.bytes.length).toBeLessThan(loose.bytes.length);
   });
 });
 
-describe('PDF financeiro com despesa por etapa (issue 105)', () => {
-  function relatorioDoPro() {
-    const comEtapa = lancamentos(5).map((l, i) =>
+describe('financial PDF with expense by stage (issue 105)', () => {
+  function proReport() {
+    const withStage = entries(5).map((l, i) =>
       l.type === 'despesa'
         ? { ...l, stageId: i === 1 ? null : 'e1', stageName: i === 1 ? null : 'Alvenaria' }
         : l,
@@ -125,7 +125,7 @@ describe('PDF financeiro com despesa por etapa (issue 105)', () => {
       project: { name: 'Casa Teste' },
       period: { label: 'Dezembro 2026' },
       totals: [{ type: 'despesa', category: 'material', count: 4, totalCents: 40010 }],
-      entries: comEtapa,
+      entries: withStage,
       generatedAt: new Date('2026-12-17T00:40:00Z'),
       expensesByStage: [
         {
@@ -156,11 +156,11 @@ describe('PDF financeiro com despesa por etapa (issue 105)', () => {
     });
   }
 
-  it('no Pro, traz "Investimento por etapa" na página 1 e a coluna Etapa na lista da página 2', async () => {
-    const pdf = await generatePdfFinance(relatorioDoPro(), { compress: false });
+  it('on Pro, brings "Investimento por etapa" on page 1 and the Stage column in the list on page 2', async () => {
+    const pdf = await generatePdfFinance(proReport(), { compress: false });
     expect(pdf.pages).toBe(2);
-    const textos = textosDoPdf(pdf.bytes);
-    for (const esperado of [
+    const texts = pdfTexts(pdf.bytes);
+    for (const expected of [
       'Investimento por etapa',
       'Alvenaria',
       'Reboco (arquivada)',
@@ -171,13 +171,13 @@ describe('PDF financeiro com despesa por etapa (issue 105)', () => {
       '—',
       'Página 2 de 2',
     ]) {
-      expect(textos, esperado).toContain(esperado);
+      expect(texts, expected).toContain(expected);
     }
   });
 
-  it('no Grátis, sai como antes: sem a seção e sem a coluna', async () => {
-    const textos = textosDoPdf((await generatePdfFinance(relatorio(3), { compress: false })).bytes);
-    expect(textos).not.toContain('Investimento por etapa');
-    expect(textos).not.toContain('Etapa');
+  it('on Free, it comes out as before: without the section and the column', async () => {
+    const texts = pdfTexts((await generatePdfFinance(report(3), { compress: false })).bytes);
+    expect(texts).not.toContain('Investimento por etapa');
+    expect(texts).not.toContain('Etapa');
   });
 });

@@ -1,6 +1,6 @@
-// Barra flutuante das telas da obra (issue 116): cinco itens com o Lançar no
-// centro, o item atual marcado para o leitor de tela e o Lançar desligado na
-// obra só para consulta. E a regra que decide se o teclado está aberto.
+// Floating bar of the project screens (issue 116): five items with Launch in the
+// center, the current item marked for the screen reader and Launch disabled on a
+// view-only project. And the rule that decides whether the keyboard is open.
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
@@ -8,80 +8,80 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { opensKeyboard, KEYBOARD_SHRINK, keyboardOpen } from '@/app/(app)/obras/[id]/keyboard-open';
 
-const navegacao = vi.hoisted(() => ({ segments: [] as string[] | null }));
-vi.mock('next/navigation', () => ({ useSelectedLayoutSegments: () => navegacao.segments }));
+const navigation = vi.hoisted(() => ({ segments: [] as string[] | null }));
+vi.mock('next/navigation', () => ({ useSelectedLayoutSegments: () => navigation.segments }));
 
-const { ProjectTabs: AbasDaObra, ProjectBar: BarraDaObra } =
+const { ProjectTabs: ProjectTabs, ProjectBar: ProjectBillingBar } =
   await import('@/app/(app)/obras/[id]/project-bar');
 
-const OBRA = '11111111-1111-4111-8111-111111111111';
+const PROJECT = '11111111-1111-4111-8111-111111111111';
 
-function abas(atual: 'inicio' | 'financeiro' | 'diario' | 'avanco', soConsulta = false): string {
+function tabs(current: 'inicio' | 'financeiro' | 'diario' | 'avanco', readOnly = false): string {
   return renderToStaticMarkup(
-    createElement(AbasDaObra, { projectId: OBRA, current: atual, readOnly: soConsulta }),
+    createElement(ProjectTabs, { projectId: PROJECT, current: current, readOnly: readOnly }),
   );
 }
 
-describe('barra da obra', () => {
-  it('tem as quatro telas e o Lançar no centro', () => {
-    const html = abas('inicio');
+describe('project bar', () => {
+  it('has the four screens and Launch in the center', () => {
+    const html = tabs('inicio');
     const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
-    const itens = [...nav.matchAll(/<(?:a|span) [^>]*?(?:href="([^"]*)")?[^>]*>/g)]
+    const items = [...nav.matchAll(/<(?:a|span) [^>]*?(?:href="([^"]*)")?[^>]*>/g)]
       .map((m) => m[0])
       .filter((tag) => tag.startsWith('<a') || tag.includes('barra-inferior__lancar'));
-    expect(itens).toHaveLength(5);
-    expect(itens[2]).toContain('barra-inferior__lancar');
-    expect(itens[2]).toContain(`href="/obras/${OBRA}/lancar"`);
-    expect(itens[2]).toContain('aria-label="Lançar despesa ou receita"');
+    expect(items).toHaveLength(5);
+    expect(items[2]).toContain('barra-inferior__lancar');
+    expect(items[2]).toContain(`href="/obras/${PROJECT}/lancar"`);
+    expect(items[2]).toContain('aria-label="Lançar despesa ou receita"');
   });
 
   it.each(['inicio', 'financeiro', 'diario', 'avanco'] as const)(
     'marca só a tela atual (%s) com aria-current',
-    (tela) => {
-      const html = abas(tela);
+    (screen) => {
+      const html = tabs(screen);
       expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-      const caminho = tela === 'inicio' ? `/obras/${OBRA}` : `/obras/${OBRA}/${tela}`;
-      expect(html).toContain(`aria-current="page" href="${caminho}"`);
+      const path = screen === 'inicio' ? `/obras/${PROJECT}` : `/obras/${PROJECT}/${screen}`;
+      expect(html).toContain(`aria-current="page" href="${path}"`);
     },
   );
 
-  it('na obra só para consulta, o Lançar fica na barra, desligado e sem link', () => {
-    const html = abas('inicio', true);
+  it('on a view-only project, Launch stays in the bar, disabled and with no link', () => {
+    const html = tabs('inicio', true);
     expect(html).not.toContain('/lancar');
     expect(html).toMatch(/<span class="barra-inferior__lancar" aria-disabled="true"/);
   });
 
-  it('o nome "Lançar" fica num elemento próprio, também na obra só para consulta', () => {
-    for (const soConsulta of [false, true]) {
-      expect(abas('inicio', soConsulta)).toMatch(
+  it('the name "Lançar" sits in its own element, also on the view-only project', () => {
+    for (const readOnly of [false, true]) {
+      expect(tabs('inicio', readOnly)).toMatch(
         /<span class="barra-inferior__vaga" aria-hidden="true"><\/span><span class="barra-inferior__mais" aria-hidden="true">.*?<\/span><span class="barra-inferior__rotulo">Lançar<\/span>/,
       );
     }
   });
 
-  it('o esmaecimento atrás da barra é só decoração', () => {
-    expect(abas('diario')).toContain('<div class="barra-inferior__esmaecer" aria-hidden="true">');
+  it('the fade behind the bar is only decoration', () => {
+    expect(tabs('diario')).toContain('<div class="barra-inferior__esmaecer" aria-hidden="true">');
   });
 });
 
-describe('barra no layout da obra (issue 128)', () => {
-  function barra(segmentos: string[] | null, soConsulta = false): string {
-    navegacao.segments = segmentos;
-    return renderToStaticMarkup(createElement(BarraDaObra, { projectId: OBRA, readOnly: soConsulta }));
+describe('bar in the project layout (issue 128)', () => {
+  function bar(segments: string[] | null, readOnly = false): string {
+    navigation.segments = segments;
+    return renderToStaticMarkup(createElement(ProjectBillingBar, { projectId: PROJECT, readOnly: readOnly }));
   }
 
   it.each([
-    [[], `/obras/${OBRA}`],
-    [['__PAGE__'], `/obras/${OBRA}`],
-    [['financeiro'], `/obras/${OBRA}/financeiro`],
-    [['financeiro', '__PAGE__?{"mes":"2026-12"}'], `/obras/${OBRA}/financeiro`],
-    [['diario'], `/obras/${OBRA}/diario`],
-    [['avanco'], `/obras/${OBRA}/avanco`],
-    [['fotos'], `/obras/${OBRA}`],
-  ])('a aba marcada sai do endereço (%j)', (segmentos, caminho) => {
-    const html = barra(segmentos);
+    [[], `/obras/${PROJECT}`],
+    [['__PAGE__'], `/obras/${PROJECT}`],
+    [['financeiro'], `/obras/${PROJECT}/financeiro`],
+    [['financeiro', '__PAGE__?{"mes":"2026-12"}'], `/obras/${PROJECT}/financeiro`],
+    [['diario'], `/obras/${PROJECT}/diario`],
+    [['avanco'], `/obras/${PROJECT}/avanco`],
+    [['fotos'], `/obras/${PROJECT}`],
+  ])('a aba marcada sai do endereço (%j)', (segments, path) => {
+    const html = bar(segments);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toContain(`aria-current="page" href="${caminho}"`);
+    expect(html).toContain(`aria-current="page" href="${path}"`);
   });
 
   it.each([
@@ -95,77 +95,77 @@ describe('barra no layout da obra (issue 128)', () => {
     [['avanco', 'etapas']],
     [['constructor']],
     [null],
-  ])('não aparece fora das cinco telas (%j)', (segmentos) => {
-    expect(barra(segmentos)).toBe('');
+  ])('não aparece fora das cinco telas (%j)', (segments) => {
+    expect(bar(segments)).toBe('');
   });
 
-  it('o Lançar segue o "só para consulta" que o layout leu', () => {
-    expect(barra(['financeiro'], true)).toMatch(/<span class="barra-inferior__lancar" aria-disabled="true"/);
-    expect(barra(['financeiro'], false)).toContain(`href="/obras/${OBRA}/lancar"`);
+  it('Launch follows the "view only" that the layout read', () => {
+    expect(bar(['financeiro'], true)).toMatch(/<span class="barra-inferior__lancar" aria-disabled="true"/);
+    expect(bar(['financeiro'], false)).toContain(`href="/obras/${PROJECT}/lancar"`);
   });
 });
 
-describe('a barra fica parada ao trocar de aba (issue 128)', () => {
-  const PASTA = path.resolve(__dirname, '../../src/app/(app)/obras/[id]');
+describe('the bar stays still when switching tabs (issue 128)', () => {
+  const FOLDER = path.resolve(__dirname, '../../src/app/(app)/obras/[id]');
 
-  function arquivos(pasta: string): string[] {
-    return readdirSync(pasta, { withFileTypes: true }).flatMap((e) =>
-      e.isDirectory() ? arquivos(path.join(pasta, e.name)) : [path.join(pasta, e.name)],
+  function files(folder: string): string[] {
+    return readdirSync(folder, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? files(path.join(folder, e.name)) : [path.join(folder, e.name)],
     );
   }
 
-  it('nenhuma tela da obra desenha a barra: só o layout', () => {
-    const comBarra = arquivos(PASTA)
+  it('no project screen draws the bar: only the layout', () => {
+    const withBar = files(FOLDER)
       .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('project-bar.tsx'))
       .filter((f) => /<ProjectBar|ProjectTabs|from '\.{1,2}\/project-bar'/.test(readFileSync(f, 'utf8')))
-      .map((f) => path.relative(PASTA, f));
-    expect(comBarra).toEqual(['layout.tsx']);
+      .map((f) => path.relative(FOLDER, f));
+    expect(withBar).toEqual(['layout.tsx']);
   });
 
-  it('o layout desenha a barra entre a tela e a folha do Lançar', () => {
-    const layout = readFileSync(path.join(PASTA, 'layout.tsx'), 'utf8');
-    const tela = layout.indexOf('{children}');
-    const aBarra = layout.indexOf('<ProjectBar');
-    const folha = layout.indexOf('{sheet}');
-    expect(tela).toBeGreaterThan(-1);
-    expect(aBarra).toBeGreaterThan(tela);
-    expect(folha).toBeGreaterThan(aBarra);
+  it('the layout draws the bar between the screen and the Launch sheet', () => {
+    const layout = readFileSync(path.join(FOLDER, 'layout.tsx'), 'utf8');
+    const screen = layout.indexOf('{children}');
+    const theBar = layout.indexOf('<ProjectBar');
+    const sheet = layout.indexOf('{sheet}');
+    expect(screen).toBeGreaterThan(-1);
+    expect(theBar).toBeGreaterThan(screen);
+    expect(sheet).toBeGreaterThan(theBar);
   });
 
-  it('as cinco telas são filhas diretas desse layout, sem template nem layout no meio', () => {
-    // Um template.tsx é refeito a cada navegação, e um layout próprio da aba
-    // ficaria entre a barra e a tela: os dois desmontariam o que está embaixo.
-    for (const tela of ['', 'financeiro', 'diario', 'avanco', 'fotos']) {
-      expect(readdirSync(path.join(PASTA, tela))).toContain('page.tsx');
+  it('the five screens are direct children of that layout, with no template or layout in between', () => {
+    // A template.tsx is redone on every navigation, and a tab's own layout
+    // would sit between the bar and the screen: both would unmount what is below.
+    for (const screen of ['', 'financeiro', 'diario', 'avanco', 'fotos']) {
+      expect(readdirSync(path.join(FOLDER, screen))).toContain('page.tsx');
     }
-    const extras = arquivos(PASTA)
-      .map((f) => path.relative(PASTA, f))
+    const extras = files(FOLDER)
+      .map((f) => path.relative(FOLDER, f))
       .filter((f) => /(^|\/)(template|layout)\.tsx$/.test(f) && f !== 'layout.tsx');
     expect(extras).toEqual([]);
   });
 
-  it('as abas usam o Link do Next, que troca só o meio da tela', () => {
-    const html = abas('inicio');
+  it("the tabs use Next's Link, which swaps only the middle of the screen", () => {
+    const html = tabs('inicio');
     const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
     expect(nav.match(/<a /g)).toHaveLength(5);
-    const fonte = readFileSync(path.join(PASTA, 'project-bar.tsx'), 'utf8');
-    expect(fonte).toContain("import Link from 'next/link';");
-    expect(fonte).not.toMatch(/<a\s/);
+    const font = readFileSync(path.join(FOLDER, 'project-bar.tsx'), 'utf8');
+    expect(font).toContain("import Link from 'next/link';");
+    expect(font).not.toMatch(/<a\s/);
   });
 });
 
-describe('teclado aberto', () => {
+describe('keyboard open', () => {
   const base = { heightNoKeyboard: 800, editing: true };
 
-  it('abre quando a área visível encolhe com um campo de texto em foco', () => {
+  it('opens when the visible area shrinks with a text field in focus', () => {
     expect(keyboardOpen({ ...base, visibleHeight: 450 })).toBe(true);
   });
 
-  it('não abre com encolhimento pequeno (barra do navegador sumindo)', () => {
+  it('does not open with a small shrink (browser bar disappearing)', () => {
     expect(keyboardOpen({ ...base, visibleHeight: 800 - KEYBOARD_SHRINK })).toBe(false);
   });
 
-  it('não abre sem campo de texto em foco', () => {
+  it('does not open with no text field in focus', () => {
     expect(keyboardOpen({ ...base, editing: false, visibleHeight: 450 })).toBe(false);
   });
 
@@ -180,11 +180,11 @@ describe('teclado aberto', () => {
     [{ tagName: 'INPUT', type: 'file' }, false],
     [{ tagName: 'BUTTON' }, false],
     [{ tagName: 'A' }, false],
-  ])('%o abre teclado: %s', (elemento, esperado) => {
-    expect(opensKeyboard(elemento)).toBe(esperado);
+  ])('%o abre teclado: %s', (element, expected) => {
+    expect(opensKeyboard(element)).toBe(expected);
   });
 
-  it('nada em foco não abre teclado', () => {
+  it('nothing in focus does not open the keyboard', () => {
     expect(opensKeyboard(null)).toBe(false);
   });
 });

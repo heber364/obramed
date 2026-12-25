@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Entry, TotalByCategory } from '@/domain/entities';
 import { tenthsOfPercent, formatGeneratedAt, buildReport, resolvePeriod } from '@/domain/rules/report';
 
-const HOJE = '2026-12-16';
+const TODAY = '2026-12-16';
 
-function lancamento(parcial: Partial<Entry>): Entry {
+function entry(partial: Partial<Entry>): Entry {
   return {
     id: 'id-de-teste',
     companyId: 'empresa-de-teste',
@@ -22,47 +22,47 @@ function lancamento(parcial: Partial<Entry>): Entry {
     updatedBy: null,
     updatedByName: null,
     updatedAt: null,
-    ...parcial,
+    ...partial,
   };
 }
 
-describe('período do relatório', () => {
-  it('este mês e o mês anterior, com o nome do mês', () => {
-    expect(resolvePeriod({ choice: 'mes' }, HOJE, { startDate: null })).toEqual({
+describe('report period', () => {
+  it('this month and the previous month, with the month name', () => {
+    expect(resolvePeriod({ choice: 'mes' }, TODAY, { startDate: null })).toEqual({
       from: '2026-12-01',
       to: '2026-12-31',
       label: 'Dezembro 2026',
       fileSuffix: '2026-12',
     });
-    expect(resolvePeriod({ choice: 'mes-anterior' }, HOJE, { startDate: null })).toMatchObject({
+    expect(resolvePeriod({ choice: 'mes-anterior' }, TODAY, { startDate: null })).toMatchObject({
       from: '2026-11-01',
       to: '2026-11-30',
       label: 'Novembro 2026',
     });
   });
 
-  it('o mês anterior a janeiro é dezembro do ano anterior', () => {
+  it('the month before January is December of the previous year', () => {
     expect(resolvePeriod({ choice: 'mes-anterior' }, '2027-01-05', { startDate: null })).toMatchObject({
       from: '2026-12-01',
       label: 'Dezembro 2026',
     });
   });
 
-  it('desde o início usa a data de início da obra, ou pega tudo se ela não tiver', () => {
-    expect(resolvePeriod({ choice: 'inicio' }, HOJE, { startDate: '2026-09-02' })).toEqual({
+  it('since the start uses the project start date, or takes everything if it has none', () => {
+    expect(resolvePeriod({ choice: 'inicio' }, TODAY, { startDate: '2026-09-02' })).toEqual({
       from: '2026-09-02',
-      to: HOJE,
+      to: TODAY,
       label: 'Desde 02/09/2026',
       fileSuffix: 'inicio',
     });
-    const semInicio = resolvePeriod({ choice: 'inicio' }, HOJE, { startDate: null });
-    expect(semInicio).toMatchObject({ to: HOJE, label: 'Desde o início da obra' });
-    expect(semInicio).not.toHaveProperty('de', expect.anything());
+    const withoutStart = resolvePeriod({ choice: 'inicio' }, TODAY, { startDate: null });
+    expect(withoutStart).toMatchObject({ to: TODAY, label: 'Desde o início da obra' });
+    expect(withoutStart).not.toHaveProperty('de', expect.anything());
   });
 
-  it('datas escolhidas: válidas, inválidas e invertidas', () => {
+  it('chosen dates: valid, invalid and inverted', () => {
     expect(
-      resolvePeriod({ choice: 'datas', from: '2026-12-01', to: '2026-12-16' }, HOJE, { startDate: null }),
+      resolvePeriod({ choice: 'datas', from: '2026-12-01', to: '2026-12-16' }, TODAY, { startDate: null }),
     ).toEqual({
       from: '2026-12-01',
       to: '2026-12-16',
@@ -70,35 +70,35 @@ describe('período do relatório', () => {
       fileSuffix: '2026-12-01-a-2026-12-16',
     });
     expect(
-      resolvePeriod({ choice: 'datas', from: '2026-02-30', to: '2026-03-01' }, HOJE, { startDate: null }),
+      resolvePeriod({ choice: 'datas', from: '2026-02-30', to: '2026-03-01' }, TODAY, { startDate: null }),
     ).toEqual({
       error: 'datas-invalidas',
     });
-    expect(resolvePeriod({ choice: 'datas', from: '2026-12-01' }, HOJE, { startDate: null })).toEqual({
+    expect(resolvePeriod({ choice: 'datas', from: '2026-12-01' }, TODAY, { startDate: null })).toEqual({
       error: 'datas-invalidas',
     });
     expect(
-      resolvePeriod({ choice: 'datas', from: '2026-12-10', to: '2026-12-01' }, HOJE, { startDate: null }),
+      resolvePeriod({ choice: 'datas', from: '2026-12-10', to: '2026-12-01' }, TODAY, { startDate: null }),
     ).toEqual({
       error: 'datas-invertidas',
     });
   });
 });
 
-describe('números do relatório', () => {
-  it('percentual em décimos, arredondado, e zero quando não há total', () => {
+describe('report numbers', () => {
+  it('percentage in tenths, rounded, and zero when there is no total', () => {
     expect(tenthsOfPercent(972000, 2472000)).toBe(393);
     expect(tenthsOfPercent(1500000, 2472000)).toBe(607);
     expect(tenthsOfPercent(1, 3)).toBe(333);
     expect(tenthsOfPercent(0, 0)).toBe(0);
   });
 
-  it('a hora de geração é a de São Paulo', () => {
+  it("the generation time is São Paulo's", () => {
     expect(formatGeneratedAt(new Date('2026-12-17T00:40:00Z'))).toBe('16/12/2026 às 21:40');
   });
 
-  it('todas as categorias aparecem, com zero onde não houve lançamento', () => {
-    const totais: TotalByCategory[] = [
+  it('all categories show up, with zero where there was no entry', () => {
+    const totals: TotalByCategory[] = [
       { type: 'despesa', category: 'material', count: 6, totalCents: 972000 },
       { type: 'despesa', category: 'mao_de_obra', count: 2, totalCents: 1500000 },
       { type: 'receita', category: 'parcela_caixa', count: 1, totalCents: 5000000 },
@@ -106,7 +106,7 @@ describe('números do relatório', () => {
     const r = buildReport({
       project: { name: 'Casa Teste' },
       period: { label: 'Dezembro 2026' },
-      totals: totais,
+      totals: totals,
       entries: [],
       generatedAt: new Date('2026-12-16T15:00:00Z'),
     });
@@ -123,20 +123,20 @@ describe('números do relatório', () => {
     expect(r.totalIncome).toEqual({ count: 1, totalCents: 5000000 });
   });
 
-  it('a lista vai do mais antigo para o mais novo, com sinal e sem nulos', () => {
+  it('the list goes from the oldest to the newest, with sign and no nulls', () => {
     const r = buildReport({
       project: { name: 'Casa Teste' },
       period: { label: 'Dezembro 2026' },
       totals: [],
-      // listar() devolve do mais novo para o mais antigo.
+      // list() returns from the newest to the oldest.
       entries: [
-        lancamento({
+        entry({
           type: 'receita',
           category: 'parcela_caixa',
           amountCents: 5000000,
           date: '2026-12-12',
         }),
-        lancamento({ description: 'Cimento', createdByName: 'Pessoa de teste', date: '2026-12-10' }),
+        entry({ description: 'Cimento', createdByName: 'Pessoa de teste', date: '2026-12-10' }),
       ],
       generatedAt: new Date(),
     });

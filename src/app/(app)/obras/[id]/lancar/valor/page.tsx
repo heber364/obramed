@@ -1,4 +1,4 @@
-import { exigirObraEditavel } from '@/app/plans/read-only';
+import { requireEditableProject } from '@/app/plans/read-only';
 import { loadAmount } from '../load-screens';
 import { AmountForm } from './amount-form';
 
@@ -15,6 +15,6 @@ export default async function EntryAmount({
   const { id } = await params;
   const { project, props } = await loadAmount(id, await searchParams);
   //   // Read-only project on Free (#75): this screen only serves to change.
-  await exigirObraEditavel(project.id);
+  await requireEditableProject(project.id);
   return <AmountForm {...props} />;
 }

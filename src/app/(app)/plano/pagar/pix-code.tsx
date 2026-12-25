@@ -2,41 +2,41 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PIX } from '@/domain/rules/plan-notices';
-import { IconeOk } from '@/app/icons';
+import { CheckIcon } from '@/app/icons';
 
-/** O código Pix copia e cola com o botão de copiar. */
-export function CodigoPix({ codigo }: { codigo: string }) {
-  const [copiado, setCopiado] = useState(false);
-  const saidaRef = useRef<HTMLParagraphElement>(null);
+/** The copy-and-paste Pix code with the copy button. */
+export function PixCode({ code: code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  const outputRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    if (!copiado) return;
-    const t = setTimeout(() => setCopiado(false), 3000);
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 3000);
     return () => clearTimeout(t);
-  }, [copiado]);
+  }, [copied]);
 
-  async function copiar() {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(codigo);
-      setCopiado(true);
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
     } catch {
-      // Sem permissão de área de transferência: seleciona para copiar na mão.
-      const saida = saidaRef.current;
-      if (saida) window.getSelection()?.selectAllChildren(saida);
+      // No clipboard permission: select it so it can be copied by hand.
+      const output = outputRef.current;
+      if (output) window.getSelection()?.selectAllChildren(output);
     }
   }
 
   return (
     <div className="pilha">
-      <p ref={saidaRef} className="pix__codigo">
-        {codigo}
+      <p ref={outputRef} className="pix__codigo">
+        {code}
       </p>
-      <button className="botao" type="button" onClick={copiar}>
-        {copiado ? <IconeOk /> : null}
-        {copiado ? PIX.copied : PIX.copy}
+      <button className="botao" type="button" onClick={copy}>
+        {copied ? <CheckIcon /> : null}
+        {copied ? PIX.copied : PIX.copy}
       </button>
       <p className="visualmente-escondido" role="status">
-        {copiado ? PIX.copied : ''}
+        {copied ? PIX.copied : ''}
       </p>
     </div>
   );

@@ -10,8 +10,8 @@ import {
   dayFooter,
 } from '@/app/(app)/obras/[id]/diario/diary-helpers';
 
-describe('textos das telas do diário', () => {
-  it('avisa o dia salvo e ignora data inválida', () => {
+describe('diary screen texts', () => {
+  it('warns about the saved day and ignores an invalid date', () => {
     expect(savedNotice({ registrado: '2026-12-16' })).toBe('Dia 16/12 registrado.');
     expect(savedNotice({ atualizado: '2026-12-15' })).toBe('Dia 15/12 atualizado.');
     expect(savedNotice({ registrado: '<script>' })).toBeUndefined();
@@ -19,7 +19,7 @@ describe('textos das telas do diário', () => {
     expect(savedNotice({})).toBeUndefined();
   });
 
-  it('monta o rodapé com quem registrou e editou, na hora de São Paulo', () => {
+  it('builds the footer with who recorded and edited, in São Paulo time', () => {
     const base = {
       date: '2026-12-15',
       createdByName: 'Paulo Lima',
@@ -37,7 +37,7 @@ describe('textos das telas do diário', () => {
     expect(dayFooter({ ...base, createdByName: null })).toBe('Registrado às 17h40.');
   });
 
-  it('troca o clima pelas setas, dando a volta', () => {
+  it('swaps the weather with the arrows, wrapping around', () => {
     expect(weatherByKey(undefined, 'ArrowRight')).toBe('sol');
     expect(weatherByKey('sol', 'ArrowRight')).toBe('nublado');
     expect(weatherByKey('chuva_forte', 'ArrowDown')).toBe('sol');
@@ -48,7 +48,7 @@ describe('textos das telas do diário', () => {
     expect(weatherByKey('sol', 'a')).toBeNull();
   });
 
-  it('mantém a equipe entre 0 e 999', () => {
+  it('keeps the crew between 0 and 999', () => {
     expect(typedCrew('12a')).toBe('12');
     expect(typedCrew('')).toBe('');
     expect(typedCrew('1234')).toBe('123');
@@ -61,7 +61,7 @@ describe('textos das telas do diário', () => {
     expect(crewWord('0')).toBe('pessoas');
   });
 
-  it('conta as letras e só avisa o leitor de tela perto do fim', () => {
+  it('counts the letters and only warns the screen reader near the end', () => {
     expect(lettersCount('a'.repeat(62))).toBe('62 de 500');
     expect(lettersNotice('a'.repeat(449))).toBe('');
     expect(lettersNotice('a'.repeat(450))).toBe('Faltam 50 letras.');

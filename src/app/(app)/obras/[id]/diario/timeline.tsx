@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { IconeEquipe, IconeErro } from '@/app/icons';
+import { CrewIcon, ErrorIcon } from '@/app/icons';
 import { weatherLabel, crewText } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { shortDayLabel } from '@/lib/dates';
@@ -91,7 +91,7 @@ export function Timeline({
                     {weatherLabel(day.weather)}
                   </span>
                   <span>
-                    <IconeEquipe />
+                    <CrewIcon />
                     {crewText(day.crewSize)}
                   </span>
                 </span>
@@ -105,7 +105,7 @@ export function Timeline({
       <div ref={end}>
         {failed && (
           <div className="aviso aviso--erro" role="alert">
-            <IconeErro />
+            <ErrorIcon />
             <div>
               <p className="aviso__titulo">{T.timeline.loadMoreError}</p>
               <p>{T.loadError.hint}</p>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useImperativeHandle, useRef, useState, useTransition, type PointerEvent, type Ref } from 'react';
-import { IconeAvancar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
+import { ForwardIcon, ErrorIcon, CloseIcon, BackIcon } from '@/app/icons';
 import { photos as T } from '@/i18n/pt-BR/photos';
 import { removePhoto } from './actions';
 import { descriptionToDelete, sentAt, type ScreenPhoto } from './photo-helpers';
@@ -113,7 +113,7 @@ export function PhotosViewer({
           aria-label={T.viewer.close}
           onClick={() => viewer.current?.close()}
         >
-          <IconeFechar />
+          <CloseIcon />
         </button>
         <p className="visor__contador">{T.viewer.counter((openIndex ?? 0) + 1, photos.length)}</p>
       </div>
@@ -135,7 +135,7 @@ export function PhotosViewer({
             aria-label={T.viewer.previous}
             onClick={() => swap(-1)}
           >
-            <IconeVoltar />
+            <BackIcon />
           </button>
         )}
         {current &&
@@ -175,7 +175,7 @@ export function PhotosViewer({
             aria-label={T.viewer.next}
             onClick={() => swap(1)}
           >
-            <IconeAvancar />
+            <ForwardIcon />
           </button>
         )}
       </div>
@@ -207,7 +207,7 @@ export function PhotosViewer({
           <p>{T.viewer.deleteWarning}</p>
           {deleteFailure && (
             <div className="aviso aviso--erro" role="alert">
-              <IconeErro />
+              <ErrorIcon />
               <p>{T.viewer.deleteFailed}</p>
             </div>
           )}

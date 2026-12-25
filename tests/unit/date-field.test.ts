@@ -1,7 +1,6 @@
-// Bug #53: no celular, tocar em "trocar" não abria o calendário. O campo de
-// data ficava escondido (1 px, recortado) e era aberto por código com
-// showPicker(), que não funciona em todo celular. Agora o próprio campo fica
-// por cima do botão e recebe o toque.
+// Bug 53: on the phone, tapping "change" did not open the calendar. The date
+// field was hidden (1 px, clipped) and opened by code with showPicker(), which does not
+// work on every phone. Now the field itself sits over the button and receives the tap.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
@@ -14,54 +13,54 @@ const CSS = readFileSync(
   'utf8',
 );
 
-function regra(seletor: string): string {
-  const inicio = CSS.indexOf(`\n${seletor} {\n`);
-  if (inicio < 0) throw new Error(`regra ${seletor} não existe em components.css`);
-  return CSS.slice(inicio, CSS.indexOf('}', inicio));
+function rule(selector: string): string {
+  const start = CSS.indexOf(`\n${selector} {\n`);
+  if (start < 0) throw new Error(`regra ${selector} não existe em components.css`);
+  return CSS.slice(start, CSS.indexOf('}', start));
 }
 
-function campoDeData(props: { date: string; today: string; error?: string }): string {
+function dateField(props: { date: string; today: string; error?: string }): string {
   const html = renderToStaticMarkup(createElement(DateField, { ...props, onSwitch: () => {} }));
-  const entrada = html.match(/<input[^>]*type="date"[^>]*>/)?.[0];
-  if (!entrada) throw new Error('sem campo de data');
-  return entrada;
+  const input = html.match(/<input[^>]*type="date"[^>]*>/)?.[0];
+  if (!input) throw new Error('sem campo de data');
+  return input;
 }
 
-describe('data do diário (bug #53)', () => {
-  it('o toque cai no próprio campo de data, que não fica escondido', () => {
-    const entrada = campoDeData({ date: '2026-12-17', today: '2026-12-17' });
-    expect(entrada).toContain('class="campo-da-data__entrada"');
-    expect(entrada).not.toContain('so-leitor');
-    expect(entrada).not.toContain('aria-hidden');
-    expect(entrada).not.toContain('tabindex="-1"');
-    expect(entrada).toContain('name="data"');
-    expect(entrada).toContain('max="2026-12-17"');
-    expect(entrada).toContain('aria-label="Data: Hoje · Quinta, 17/12. Toque para trocar."');
+describe('diary date (bug 53)', () => {
+  it('the tap lands on the date field itself, which is not hidden', () => {
+    const input = dateField({ date: '2026-12-17', today: '2026-12-17' });
+    expect(input).toContain('class="campo-da-data__entrada"');
+    expect(input).not.toContain('so-leitor');
+    expect(input).not.toContain('aria-hidden');
+    expect(input).not.toContain('tabindex="-1"');
+    expect(input).toContain('name="data"');
+    expect(input).toContain('max="2026-12-17"');
+    expect(input).toContain('aria-label="Data: Hoje · Quinta, 17/12. Toque para trocar."');
   });
 
-  it('o campo cobre o botão inteiro e fica invisível por cima dele', () => {
-    expect(regra('.campo-da-data')).toContain('position: relative;');
-    const entrada = regra('.campo-da-data__entrada');
-    expect(entrada).toContain('position: absolute;');
-    expect(entrada).toContain('inset: 0;');
-    expect(entrada).toContain('opacity: 0;');
-    expect(entrada).not.toContain('pointer-events: none');
+  it('the field covers the whole button and is invisible on top of it', () => {
+    expect(rule('.campo-da-data')).toContain('position: relative;');
+    const input = rule('.campo-da-data__entrada');
+    expect(input).toContain('position: absolute;');
+    expect(input).toContain('inset: 0;');
+    expect(input).toContain('opacity: 0;');
+    expect(input).not.toContain('pointer-events: none');
   });
 
-  it('não depende de um botão que abre o calendário por código', () => {
+  it('does not depend on a button that opens the calendar by code', () => {
     const html = renderToStaticMarkup(
       createElement(DateField, { date: '2026-12-16', today: '2026-12-17', onSwitch: () => {} }),
     );
     expect(html).not.toContain('<button');
   });
 
-  it('liga o erro ao campo', () => {
-    const entrada = campoDeData({
+  it('ties the error to the field', () => {
+    const input = dateField({
       date: '2026-12-18',
       today: '2026-12-17',
       error: 'Escolha um dia até hoje.',
     });
-    expect(entrada).toContain('aria-invalid="true"');
-    expect(entrada).toContain('aria-describedby="dia-erro-data"');
+    expect(input).toContain('aria-invalid="true"');
+    expect(input).toContain('aria-describedby="dia-erro-data"');
   });
 });

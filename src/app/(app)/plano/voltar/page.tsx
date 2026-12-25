@@ -1,2 +1,2 @@
-// "Voltar a assinar" (#79) é a mesma tela de assinar.
+// "Subscribe again" (issue 79) is the same screen as subscribe.
 export { default } from '../assinar/page';

@@ -1,35 +1,35 @@
-// Cores que o navegador e o sistema do celular leem fora do CSS: a cor da
-// barra do navegador (themeColor) e o fundo da tela de abertura do app
-// instalado (manifest). Precisam ser iguais a --cor-primaria e --cor-fundo em
-// tokens.css (o teste tests/unit/tokens.test.ts confere).
-export const tema = {
+// Colors that the browser and the phone system read outside CSS: the browser bar
+// color (themeColor) and the background of the installed app's splash screen
+// (manifest). They must equal --cor-primaria and --cor-fundo in tokens.css
+// (tests/unit/tokens.test.ts checks it).
+export const theme = {
   corPrimaria: '#ffc20e',
   corFundo: '#f4f2ed',
 } as const;
 
-// Cores do relatório em PDF, que é desenhado no servidor e não lê CSS. Cada
-// uma espelha um token de tokens.css (o mesmo teste confere).
-export const coresDoPdf = {
-  /** --cor-tinta: faixa do topo e linha do total. */
+// Colors of the PDF report, which is drawn on the server and does not read CSS. Each
+// one mirrors a token in tokens.css (the same test checks it).
+export const pdfColors = {
+  /** --cor-tinta: top strip and total line. */
   tinta: '#32302c',
-  /** --cor-primaria: o filete amarelo, o único amarelo do PDF. */
+  /** --cor-primaria: the yellow rule, the only yellow in the PDF. */
   destaque: '#ffc20e',
-  /** --cor-texto-sobre-tinta: a marca na faixa do topo. */
+  /** --cor-texto-sobre-tinta: the brand on the top strip. */
   textoSobreTinta: '#f4f2ed',
   /** --cor-texto */
   texto: '#32302c',
   /** --cor-texto-suave: rótulos, período e rodapé. */
   textoSuave: '#4a4843',
-  /** --cor-borda: linhas das tabelas e das caixas. */
+  /** --cor-borda: lines of the tables and boxes. */
   borda: '#6b6862',
-  /** --cor-superficie-desativada: fundo do cabeçalho das tabelas. */
+  /** --cor-superficie-desativada: background of the table header. */
   fundoDoCabecalho: '#e9e6df',
-  /** --cor-sucesso: valor de receita. */
+  /** --cor-sucesso: income value. */
   sucesso: '#1e7a3c',
 } as const;
 
-/** Qual token de tokens.css cada cor do PDF espelha. */
-export const tokensDasCoresDoPdf: Record<keyof typeof coresDoPdf, string> = {
+/** Which tokens.css token each PDF color mirrors. */
+export const pdfColorTokens: Record<keyof typeof pdfColors, string> = {
   tinta: '--cor-tinta',
   destaque: '--cor-primaria',
   textoSobreTinta: '--cor-texto-sobre-tinta',

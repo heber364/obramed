@@ -23,14 +23,14 @@ import {
 } from '@/domain/rules/diary-pdf';
 import { createMemoryStorage } from '@/infra/memory/memory-storage';
 import { createMemoryData } from '@/infra/memory/memory-data';
-import { JPEG_COM_EXIF } from './images.fixtures';
+import { JPEG_WITH_EXIF } from './images.fixtures';
 
-const AGORA = new Date('2026-12-16T21:10:00Z');
-const DIA_MS = 86_400_000;
-const JPEG = Uint8Array.from(Buffer.from(JPEG_COM_EXIF, 'base64'));
+const NOW = new Date('2026-12-16T21:10:00Z');
+const DAY_MS = 86_400_000;
+const JPEG = Uint8Array.from(Buffer.from(JPEG_WITH_EXIF, 'base64'));
 
-// Lê o texto de um PDF sem compressão, como em financial-pdf.test.ts.
-function textoDoPdf(bytes: Uint8Array): string {
+// Reads the text of an uncompressed PDF, as in financial-pdf.test.ts.
+function pdfText(bytes: Uint8Array): string {
   const pdf = new TextDecoder('latin1').decode(bytes);
   const win1252 = new TextDecoder('windows-1252');
   return [...pdf.matchAll(/\[([^\]]*)\]\s*TJ/g)]
@@ -41,12 +41,12 @@ function textoDoPdf(bytes: Uint8Array): string {
     .join(' ');
 }
 
-function periodo(de: string, ate: string): PdfPeriod {
-  return { from: de, to: ate, label: labelForTwoDates(de, ate), fileSuffix: `${de}-a-${ate}` };
+function period(from: string, to: string): PdfPeriod {
+  return { from: from, to: to, label: labelForTwoDates(from, to), fileSuffix: `${from}-a-${to}` };
 }
 
-describe('período do PDF do diário', () => {
-  it('dia, semana de domingo a sábado e mês do dia aberto', () => {
+describe('diary PDF period', () => {
+  it('day, week from Sunday to Saturday and month of the open day', () => {
     expect(resolvePdfPeriod({ choice: 'dia', day: '2026-12-15' })).toEqual({
       from: '2026-12-15',
       to: '2026-12-15',
@@ -68,7 +68,7 @@ describe('período do PDF do diário', () => {
     });
   });
 
-  it('escolher datas vai até 31 dias; mais que isso dá erro claro', () => {
+  it('picking dates goes up to 31 days; more than that gives a clear error', () => {
     expect(
       resolvePdfPeriod({ choice: 'datas', day: '2026-12-15', from: '2026-12-01', to: '2026-12-31' }),
     ).toMatchObject({ from: '2026-12-01', to: '2026-12-31', label: '01/12 a 31/12/2026' });
@@ -88,7 +88,7 @@ describe('período do PDF do diário', () => {
     expect(resolvePdfPeriod({ choice: 'dia', day: '2026-13-01' })).toEqual({ error: 'datas-invalidas' });
   });
 
-  it('a URL é conferida com zod', () => {
+  it('the URL is checked with zod', () => {
     expect(diaryPdfRequest.safeParse({ periodo: 'mes', dia: '2026-12-15', fotos: '1' }).success).toBe(true);
     expect(diaryPdfRequest.safeParse({ periodo: 'ano', dia: '2026-12-15' }).success).toBe(false);
     expect(diaryPdfRequest.safeParse({ periodo: 'dia', dia: "'; drop table" }).success).toBe(false);
@@ -98,32 +98,32 @@ describe('período do PDF do diário', () => {
   });
 });
 
-describe('equipe no PDF', () => {
-  const presencas = [
+describe('crew in the PDF', () => {
+  const attendance = [
     { memberId: 'p1', jobTitle: 'Pedreiro' },
     { memberId: 'p2', jobTitle: 'Servente' },
     { memberId: 'p3', jobTitle: 'pedreiro' },
   ];
 
-  it('sem nomes, só a função, a mais numerosa primeiro', () => {
-    expect(jobTitlesOfDay(presencas)).toEqual([
+  it('no names, only the role, the most numerous first', () => {
+    expect(jobTitlesOfDay(attendance)).toEqual([
       { jobTitle: 'Pedreiro', count: 2 },
       { jobTitle: 'Servente', count: 1 },
     ]);
   });
 
-  it('com nomes só quando pedem, e quem veio sem cadastro vira ajudante', () => {
-    const nomes = new Map([
+  it('with names only when asked, and whoever came unregistered becomes helper', () => {
+    const names = new Map([
       ['p1', 'Ana'],
       ['p2', 'Bruno'],
     ]);
-    expect(lineWithNames(presencas, nomes, 5)).toBe(
+    expect(lineWithNames(attendance, names, 5)).toBe(
       'Ana (pedreiro), Bruno (servente), pedreiro e 2 ajudantes',
     );
-    expect(lineWithNames([], nomes, 3)).toBe('');
+    expect(lineWithNames([], names, 3)).toBe('');
   });
 
-  it('textos do bloco do dia e nome do arquivo', () => {
+  it('day block texts and file name', () => {
     expect(daySummary({ weather: 'sol', crewSize: 6 })).toBe('Sol · 6 na obra');
     expect(daySummary({ weather: 'chuva_forte', crewSize: 0 })).toBe('Chuva forte · ninguém na obra');
     expect(diasRegistrados(1)).toBe('1 dia registrado');
@@ -135,43 +135,43 @@ describe('equipe no PDF', () => {
   });
 });
 
-async function criarEmpresa(d: ReturnType<typeof createMemoryData>, nome: string, pro: boolean) {
+async function createCompany(d: ReturnType<typeof createMemoryData>, name: string, pro: boolean) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
     userId,
     companyId,
     email: `${userId}@teste.invalid`,
-    name: `Pessoa da ${nome}`,
+    name: `Pessoa da ${name}`,
     passwordHash: 'hash-de-teste',
-    companyName: nome,
+    companyName: name,
   });
   if (pro)
     d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'ativa',
       trialEndsAt: null,
-      paidUntil: new Date(AGORA.getTime() + 30 * DIA_MS),
+      paidUntil: new Date(NOW.getTime() + 30 * DAY_MS),
     });
   return { companyId, userId };
 }
 
-async function cenario() {
+async function scenario() {
   const d = createMemoryData();
-  const a = await criarEmpresa(d, 'Empresa A', true);
-  const b = await criarEmpresa(d, 'Empresa B', true);
-  const obra = await d.forCompany(a, (r) =>
+  const a = await createCompany(d, 'Empresa A', true);
+  const b = await createCompany(d, 'Empresa B', true);
+  const project = await d.forCompany(a, (r) =>
     r.projects.create({ name: 'Casa Teste', startDate: '2026-11-02' }),
   );
   const ana = await d.forCompany(a, (r) => r.crew.create({ name: 'Ana Teste', jobTitle: 'Pedreira' }));
   const bia = await d.forCompany(a, (r) => r.crew.create({ name: 'Bia Teste', jobTitle: 'Pedreira' }));
-  // 7 dias registrados de 09/12 a 15/12, com 20 fotos no total; um dia fora do período.
-  const fotosPorDia = [6, 3, 3, 3, 2, 2, 1];
-  for (const [i, n] of fotosPorDia.entries()) {
+  // 7 days recorded from 09/12 to 15/12, with 20 photos in total; one day outside the period.
+  const photosPerDay = [6, 3, 3, 3, 2, 2, 1];
+  for (const [i, n] of photosPerDay.entries()) {
     const data = `2026-12-${String(9 + i).padStart(2, '0')}`;
     const r = await d.forCompany(a, (repos) =>
       repos.diary.create({
-        projectId: obra.id,
+        projectId: project.id,
         date: data,
         weather: 'sol',
         crewSize: 3,
@@ -183,7 +183,7 @@ async function cenario() {
     for (let f = 0; f < n; f++)
       await d.forCompany(a, (repos) =>
         repos.photos.create({
-          projectId: obra.id,
+          projectId: project.id,
           key: `f/${randomUUID()}`,
           thumbnailKey: `m/${randomUUID()}`,
           type: 'image/jpeg',
@@ -198,23 +198,23 @@ async function cenario() {
   }
   await d.forCompany(a, (repos) =>
     repos.diary.create({
-      projectId: obra.id,
+      projectId: project.id,
       date: '2026-11-20',
       weather: 'chuva',
       crewSize: 1,
       services: 'Fora',
     }),
   );
-  return { d, a, b, obra };
+  return { d, a, b, project };
 }
 
-const SEM_NOMES = { photos: true, names: false };
+const NO_NAMES = { photos: true, names: false };
 
-describe('montar o diário do PDF', () => {
-  it('só os dias do período, com até 4 fotos por dia e a equipe por função', async () => {
-    const { d, a, obra } = await cenario();
+describe('building the diary PDF', () => {
+  it('only the days of the period, with up to 4 photos per day and the crew by role', async () => {
+    const { d, a, project } = await scenario();
     const r = await d.forCompany(a, (repos) =>
-      buildPdfDiary(repos, obra.id, periodo('2026-12-01', '2026-12-31'), SEM_NOMES, AGORA),
+      buildPdfDiary(repos, project.id, period('2026-12-01', '2026-12-31'), NO_NAMES, NOW),
     );
     if (r.status !== 'pronto') throw new Error(r.status);
     expect(r.diary.days.map((x) => x.date)).toEqual([
@@ -234,15 +234,15 @@ describe('montar o diário do PDF', () => {
     expect(JSON.stringify(r.diary)).not.toContain('Ana Teste');
   });
 
-  it('nomes da equipe só quando marcados; sem fotos quando desmarcadas', async () => {
-    const { d, a, obra } = await cenario();
+  it('crew names only when marked; no photos when unmarked', async () => {
+    const { d, a, project } = await scenario();
     const r = await d.forCompany(a, (repos) =>
       buildPdfDiary(
         repos,
-        obra.id,
-        periodo('2026-12-09', '2026-12-09'),
+        project.id,
+        period('2026-12-09', '2026-12-09'),
         { photos: false, names: true },
-        AGORA,
+        NOW,
       ),
     );
     if (r.status !== 'pronto') throw new Error(r.status);
@@ -250,49 +250,49 @@ describe('montar o diário do PDF', () => {
     expect(r.diary.totalPhotos).toBe(0);
   });
 
-  it('no Grátis a regra recusa, mesmo chamando direto', async () => {
+  it('on Free the rule refuses, even when called directly', async () => {
     const d = createMemoryData();
-    const gratis = await criarEmpresa(d, 'Empresa Grátis', false);
-    const obra = await d.forCompany(gratis, (r) => r.projects.create({ name: 'Casa Grátis' }));
-    const r = await d.forCompany(gratis, (repos) =>
-      buildPdfDiary(repos, obra.id, periodo('2026-12-01', '2026-12-31'), SEM_NOMES, AGORA),
+    const free = await createCompany(d, 'Empresa Grátis', false);
+    const project = await d.forCompany(free, (r) => r.projects.create({ name: 'Casa Grátis' }));
+    const r = await d.forCompany(free, (repos) =>
+      buildPdfDiary(repos, project.id, period('2026-12-01', '2026-12-31'), NO_NAMES, NOW),
     );
     expect(r).toEqual({ status: 'so_pro' });
   });
 
-  it('teste do Pro vencido também é Grátis', async () => {
-    const { d, a, obra } = await cenario();
+  it('an expired Pro trial is also Free', async () => {
+    const { d, a, project } = await scenario();
     d.changeSubscription(a.companyId, {
       plan: 'pro',
       status: 'teste',
-      trialEndsAt: new Date(AGORA.getTime() - DIA_MS),
+      trialEndsAt: new Date(NOW.getTime() - DAY_MS),
       paidUntil: null,
     });
     const r = await d.forCompany(a, (repos) =>
-      buildPdfDiary(repos, obra.id, periodo('2026-12-01', '2026-12-31'), SEM_NOMES, AGORA),
+      buildPdfDiary(repos, project.id, period('2026-12-01', '2026-12-31'), NO_NAMES, NOW),
     );
     expect(r).toEqual({ status: 'so_pro' });
   });
 
-  it('só sai dado da empresa de quem pediu: a obra da A, pedida pela B, não existe', async () => {
-    const { d, b, obra } = await cenario();
+  it("only data of the asking company comes out: A's project, asked by B, does not exist", async () => {
+    const { d, b, project } = await scenario();
     const r = await d.forCompany(b, (repos) =>
-      buildPdfDiary(repos, obra.id, periodo('2026-12-01', '2026-12-31'), SEM_NOMES, AGORA),
+      buildPdfDiary(repos, project.id, period('2026-12-01', '2026-12-31'), NO_NAMES, NOW),
     );
     expect(r).toEqual({ status: 'sem_obra' });
   });
 
-  it('obra arquivada não gera PDF', async () => {
-    const { d, a, obra } = await cenario();
-    await d.forCompany(a, (r) => r.projects.archive(obra.id));
+  it('an archived project does not generate a PDF', async () => {
+    const { d, a, project } = await scenario();
+    await d.forCompany(a, (r) => r.projects.archive(project.id));
     const r = await d.forCompany(a, (repos) =>
-      buildPdfDiary(repos, obra.id, periodo('2026-12-01', '2026-12-31'), SEM_NOMES, AGORA),
+      buildPdfDiary(repos, project.id, period('2026-12-01', '2026-12-31'), NO_NAMES, NOW),
     );
     expect(r).toEqual({ status: 'sem_obra' });
   });
 });
 
-function arquivo(id: string, tipoMiniatura: Photo['thumbnailType'] = 'image/jpeg'): Photo {
+function file(id: string, thumbnailType: Photo['thumbnailType'] = 'image/jpeg'): Photo {
   return {
     id,
     companyId: 'empresa-de-teste',
@@ -300,88 +300,88 @@ function arquivo(id: string, tipoMiniatura: Photo['thumbnailType'] = 'image/jpeg
     key: `f/${id}`,
     thumbnailKey: `m/${id}`,
     type: 'image/jpeg',
-    thumbnailType: tipoMiniatura,
+    thumbnailType: thumbnailType,
     size: JPEG.length,
     thumbnailSize: JPEG.length,
     width: 24,
     height: 16,
     createdBy: null,
     createdByName: null,
-    createdAt: AGORA,
+    createdAt: NOW,
     diaryDate: '2026-12-15',
   };
 }
 
-describe('fotos do PDF', () => {
-  it('lê as miniaturas; a que falta ou é WebP fica de fora', async () => {
-    const loja = createMemoryStorage();
-    await loja.write('m/a', JPEG, 'image/jpeg');
-    await loja.write('m/c', JPEG, 'image/webp');
-    const lidas = await readPdfPhotos(loja, [arquivo('a'), arquivo('b'), arquivo('c', 'image/webp')]);
-    expect([...lidas.keys()]).toEqual(['a']);
-    expect(lidas.get('a')?.bytes).toEqual(JPEG);
+describe('PDF photos', () => {
+  it('reads the thumbnails; one that is missing or WebP is left out', async () => {
+    const store = createMemoryStorage();
+    await store.write('m/a', JPEG, 'image/jpeg');
+    await store.write('m/c', JPEG, 'image/webp');
+    const readOnes = await readPdfPhotos(store, [file('a'), file('b'), file('c', 'image/webp')]);
+    expect([...readOnes.keys()]).toEqual(['a']);
+    expect(readOnes.get('a')?.bytes).toEqual(JPEG);
   });
 });
 
-function diarioDeTeste(dias: number, fotosPorDia: number): PdfDiary {
+function testDiary(days: number, photosPerDay: number): PdfDiary {
   return {
     project: 'Casa Rua das Acácias',
-    period: periodo('2026-12-09', '2026-12-15'),
+    period: period('2026-12-09', '2026-12-15'),
     generatedAt: '16/12/2026, 18h10',
-    totalPhotos: dias * fotosPorDia,
-    days: Array.from({ length: dias }, (_, i) => ({
+    totalPhotos: days * photosPerDay,
+    days: Array.from({ length: days }, (_, i) => ({
       date: `2026-12-${String(15 - i).padStart(2, '0')}`,
       weather: 'sol' as const,
       crewSize: 6,
       crewLine: '1 mestre de obras, 2 pedreiros e 3 ajudantes',
       services: 'Concretagem da laje do 2º andar. Chegaram 40 sacos de cimento. 🧱',
-      photos: Array.from({ length: fotosPorDia }, (_, f) => arquivo(`d${i}-f${f}`)),
+      photos: Array.from({ length: photosPerDay }, (_, f) => file(`d${i}-f${f}`)),
     })),
   };
 }
 
-describe('PDF do diário', () => {
-  it('7 dias com 20 fotos: abre como PDF, com as fotos embutidas e o rodapé em todas as páginas', async () => {
-    const d = diarioDeTeste(7, 3);
+describe('diary PDF', () => {
+  it('7 days with 20 photos: opens as a PDF, with the photos embedded and the footer on every page', async () => {
+    const d = testDiary(7, 3);
     d.days[0]!.photos = d.days[0]!.photos.slice(0, 2);
-    const fotos = new Map(d.days.flatMap((x) => x.photos).map((f) => [f.id, { bytes: JPEG }]));
-    expect(fotos.size).toBe(20);
-    const pdf = await generateDiaryPdf(d, fotos, { compress: false });
-    const bruto = new TextDecoder('latin1').decode(pdf.bytes);
-    expect(bruto.startsWith('%PDF-')).toBe(true);
-    // A mesma imagem entra uma vez por foto.
-    expect(bruto.match(/\/Subtype \/Image/g)).toHaveLength(20);
-    const texto = textoDoPdf(pdf.bytes);
-    expect(texto).toContain('Diário de obra');
-    expect(texto).toContain('Casa Rua das Acácias');
-    expect(texto).toContain('SEG · 14/12');
-    expect(texto).toContain('SOL · 6 NA OBRA');
-    expect(texto).toContain('1 mestre de obras, 2 pedreiros e 3 ajudantes');
-    expect(texto).toContain('7 dias registrados');
-    expect(texto).toContain('Não tem valores nem lançamentos.');
-    expect(texto).toContain(`Página ${pdf.pages} de ${pdf.pages} · OBRAMED`);
-    expect(texto).not.toContain('R$');
-    // Leve o bastante para mandar no WhatsApp.
+    const photos = new Map(d.days.flatMap((x) => x.photos).map((f) => [f.id, { bytes: JPEG }]));
+    expect(photos.size).toBe(20);
+    const pdf = await generateDiaryPdf(d, photos, { compress: false });
+    const raw = new TextDecoder('latin1').decode(pdf.bytes);
+    expect(raw.startsWith('%PDF-')).toBe(true);
+    // The same image goes in once per photo.
+    expect(raw.match(/\/Subtype \/Image/g)).toHaveLength(20);
+    const text = pdfText(pdf.bytes);
+    expect(text).toContain('Diário de obra');
+    expect(text).toContain('Casa Rua das Acácias');
+    expect(text).toContain('SEG · 14/12');
+    expect(text).toContain('SOL · 6 NA OBRA');
+    expect(text).toContain('1 mestre de obras, 2 pedreiros e 3 ajudantes');
+    expect(text).toContain('7 dias registrados');
+    expect(text).toContain('Não tem valores nem lançamentos.');
+    expect(text).toContain(`Página ${pdf.pages} de ${pdf.pages} · OBRAMED`);
+    expect(text).not.toContain('R$');
+    // Light enough to send on WhatsApp.
     expect(pdf.bytes.length).toBeLessThan(2 * 1024 * 1024);
   });
 
-  it('31 dias com 4 fotos cabem, em várias páginas', async () => {
-    const d = diarioDeTeste(31, 4);
+  it('31 days with 4 photos fit, on several pages', async () => {
+    const d = testDiary(31, 4);
     d.days.forEach((x, i) => (x.date = `2026-12-${String(31 - i).padStart(2, '0')}`));
-    const fotos = new Map(d.days.flatMap((x) => x.photos).map((f) => [f.id, { bytes: JPEG }]));
-    const pdf = await generateDiaryPdf(d, fotos);
+    const photos = new Map(d.days.flatMap((x) => x.photos).map((f) => [f.id, { bytes: JPEG }]));
+    const pdf = await generateDiaryPdf(d, photos);
     expect(pdf.pages).toBeGreaterThan(5);
   });
 
-  it('foto que não veio vira quadro "Foto indisponível"; sem dias, avisa', async () => {
-    const d = diarioDeTeste(1, 2);
+  it('a photo that did not come becomes a "Foto indisponível" box; with no days, it warns', async () => {
+    const d = testDiary(1, 2);
     const com = await generateDiaryPdf(d, new Map([['d0-f0', { bytes: new Uint8Array([1, 2, 3]) }]]), {
       compress: false,
     });
-    expect(textoDoPdf(com.bytes).match(/Foto indisponível/g)).toHaveLength(2);
-    const vazio = await generateDiaryPdf({ ...d, days: [], totalPhotos: 0 }, new Map(), {
+    expect(pdfText(com.bytes).match(/Foto indisponível/g)).toHaveLength(2);
+    const empty = await generateDiaryPdf({ ...d, days: [], totalPhotos: 0 }, new Map(), {
       compress: false,
     });
-    expect(textoDoPdf(vazio.bytes)).toContain('Nenhum dia registrado neste período.');
+    expect(pdfText(empty.bytes)).toContain('Nenhum dia registrado neste período.');
   });
 });

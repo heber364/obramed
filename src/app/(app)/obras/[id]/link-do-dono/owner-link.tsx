@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { IconeAlerta, IconeCompartilhar, IconeErro, IconeFechar, IconeOk, IconeRelogio } from '@/app/icons';
+import { AlertIcon, ShareIcon, ErrorIcon, CloseIcon, CheckIcon, ClockIcon } from '@/app/icons';
 import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
 import { generateLink, revokeLink } from './actions';
 import { whatsAppLink, messageToOwner, validityText, expiredText, type ScreenLink } from './link-helpers';
@@ -80,14 +80,14 @@ export function OwnerLink({
         <>
           {state.phase === 'revogado' && (
             <div className="aviso aviso--sucesso" role="status">
-              <IconeOk />
+              <CheckIcon />
               <p>{T.revoked}</p>
             </div>
           )}
 
           {expired && (
             <div className="aviso aviso--alerta">
-              <IconeAlerta />
+              <AlertIcon />
               <div>
                 <p>
                   <strong>{expiredText(expired)}</strong>
@@ -103,7 +103,7 @@ export function OwnerLink({
                 {T.active}
               </p>
               <p className="ajuda-com-icone">
-                <IconeRelogio />
+                <ClockIcon />
                 {validityText(active)}
               </p>
               <p className="card__legenda">{T.onlyOnce}</p>
@@ -132,7 +132,7 @@ export function OwnerLink({
 
             {state.error === 'gerar' && (
               <div className="aviso aviso--erro" role="alert">
-                <IconeErro />
+                <ErrorIcon />
                 <p>{T.generateFailed}</p>
               </div>
             )}
@@ -168,7 +168,7 @@ export function OwnerLink({
           <p>{T.revokeDialogHint}</p>
           {state.error === 'revogar' && (
             <div className="aviso aviso--erro" role="alert">
-              <IconeErro />
+              <ErrorIcon />
               <p>{T.revokeFailed}</p>
             </div>
           )}
@@ -197,13 +197,13 @@ function OwnerView() {
         <p className="card__rotulo">{T.sees.title}</p>
         <ul className="lista-marcada">
           <li>
-            <IconeOk /> {T.sees.progress}
+            <CheckIcon /> {T.sees.progress}
           </li>
           <li>
-            <IconeOk /> {T.sees.spent}
+            <CheckIcon /> {T.sees.spent}
           </li>
           <li>
-            <IconeOk /> {T.sees.diary}
+            <CheckIcon /> {T.sees.diary}
           </li>
         </ul>
       </div>
@@ -211,10 +211,10 @@ function OwnerView() {
         <p className="card__rotulo">{T.sees.notTitle}</p>
         <ul className="lista-marcada lista-marcada--nao">
           <li>
-            <IconeFechar /> {T.sees.entries}
+            <CloseIcon /> {T.sees.entries}
           </li>
           <li>
-            <IconeFechar /> {T.sees.address}
+            <CloseIcon /> {T.sees.address}
           </li>
         </ul>
       </div>
@@ -258,7 +258,7 @@ function ReadyLink({ url, link, projectName }: { url: string; link: ScreenLink; 
   return (
     <>
       <div className="aviso aviso--sucesso" role="status">
-        <IconeOk />
+        <CheckIcon />
         <p>{T.ready}</p>
       </div>
 
@@ -277,7 +277,7 @@ function ReadyLink({ url, link, projectName }: { url: string; link: ScreenLink; 
           >
             {copied ? (
               <>
-                <IconeOk /> {T.copied}
+                <CheckIcon /> {T.copied}
               </>
             ) : (
               T.copy
@@ -285,7 +285,7 @@ function ReadyLink({ url, link, projectName }: { url: string; link: ScreenLink; 
           </button>
         </div>
         <p className="ajuda-com-icone">
-          <IconeRelogio />
+          <ClockIcon />
           {validityText(link)}
         </p>
         <p className="so-leitor" aria-live="polite">
@@ -305,7 +305,7 @@ function ReadyLink({ url, link, projectName }: { url: string; link: ScreenLink; 
           rel="noopener noreferrer"
           onClick={share}
         >
-          <IconeCompartilhar />
+          <ShareIcon />
           {T.whatsapp}
         </a>
       </div>

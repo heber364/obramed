@@ -2,38 +2,38 @@ import 'server-only';
 import { LINK_HEADERS } from '@/domain/rules/owner-link';
 import { storage } from '@/infra/storage';
 import { data } from '@/infra/data';
-import { hashDoToken } from '../read';
+import { hashOfToken } from '../read';
 
-// Foto da página do dono (#15): o banco confere que o link vale e que a foto é
-// da obra daquele link. A página não recebe chave nem endereço do armazenamento.
+// Photo on the owner page (issue 15): the database checks that the link is valid and the photo
+// belongs to that link's project. The page receives no key or storage address.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function naoAchou(): Response {
+function notFound(): Response {
   return new Response('Foto não encontrada.', {
     status: 404,
     headers: { ...LINK_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' },
   });
 }
 
-export async function lerFotoDoLink(
+export async function readLinkPhoto(
   token: string,
   id: string,
-  versao: 'foto' | 'miniatura',
+  version: 'foto' | 'miniatura',
 ): Promise<Response> {
-  const hash = hashDoToken(token);
-  if (!hash || !UUID.test(id)) return naoAchou();
-  const loja = storage();
-  if (!loja) return naoAchou();
-  const foto = await data().publicReader.photoForLink(hash, id);
-  if (!foto) return naoAchou();
-  const objeto = await loja.read(versao === 'foto' ? foto.key : foto.thumbnailKey);
-  if (!objeto) return naoAchou();
-  return new Response(objeto.bytes, {
+  const hash = hashOfToken(token);
+  if (!hash || !UUID.test(id)) return notFound();
+  const store = storage();
+  if (!store) return notFound();
+  const photo = await data().publicReader.photoForLink(hash, id);
+  if (!photo) return notFound();
+  const object = await store.read(version === 'foto' ? photo.key : photo.thumbnailKey);
+  if (!object) return notFound();
+  return new Response(object.bytes, {
     headers: {
       ...LINK_HEADERS,
-      'Content-Type': versao === 'foto' ? foto.type : foto.thumbnailType,
-      'Content-Length': String(objeto.size),
+      'Content-Type': version === 'foto' ? photo.type : photo.thumbnailType,
+      'Content-Length': String(object.size),
       'Content-Disposition': 'inline',
     },
   });

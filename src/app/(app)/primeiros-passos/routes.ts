@@ -4,15 +4,15 @@ import type { Step } from '@/domain/rules/first-steps';
 // src/i18n/pt-BR/first-steps.ts.
 
 /** Without a project yet, every step starts by creating one. */
-export function rotasDosPassos(obraId: string | null): Record<Step, string> {
-  if (!obraId) {
-    const criar = '/obras?nova=1';
-    return { obra: criar, dia: criar, foto: criar, link: criar };
+export function stepRoutes(projectId: string | null): Record<Step, string> {
+  if (!projectId) {
+    const create = '/obras?nova=1';
+    return { obra: create, dia: create, foto: create, link: create };
   }
   return {
     obra: '/obras?nova=1',
-    dia: `/obras/${obraId}/diario/hoje`,
-    foto: `/obras/${obraId}/fotos`,
-    link: `/obras/${obraId}/link-do-dono`,
+    dia: `/obras/${projectId}/diario/hoje`,
+    foto: `/obras/${projectId}/fotos`,
+    link: `/obras/${projectId}/link-do-dono`,
   };
 }

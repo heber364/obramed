@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { IconeAlerta, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
+import { AlertIcon, ErrorIcon, CloseIcon, BackIcon } from '@/app/icons';
 import type { Weather } from '@/domain/entities';
 import { WEATHERS, MAX_SERVICES_LENGTH } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
@@ -130,21 +130,21 @@ export function DayForm({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={backTo} aria-label={T.form.backWithoutSaving}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{edit ? T.form.editTitle : T.title}</h1>
           <p className="cabecalho-tela__sub">{projectName}</p>
         </div>
         <Link className="botao-icone" href={backTo} aria-label={T.form.closeWithoutSaving}>
-          <IconeFechar />
+          <CloseIcon />
         </Link>
       </header>
 
       <form action={send} noValidate aria-busy={sending || undefined} className="pilha">
         {generalError && (
           <div className="aviso aviso--erro" role="alert">
-            <IconeErro />
+            <ErrorIcon />
             <p>{generalError}</p>
           </div>
         )}
@@ -166,7 +166,7 @@ export function DayForm({
 
           {busyDay && (
             <div className="aviso aviso--alerta" role="alert">
-              <IconeAlerta />
+              <AlertIcon />
               <div className="pilha pilha--estreita">
                 <p>{T.dayTaken(dayAndMonth(busyDay))}</p>
                 <Link className="botao botao--secundario" href={`/obras/${projectId}/diario/${busyDay}`}>

@@ -14,9 +14,9 @@ import {
 } from '@/domain/rules/diary';
 import { createMemoryData } from '@/infra/memory/memory-data';
 
-const HOJE = '2026-12-16';
+const TODAY = '2026-12-16';
 
-async function conta(d: ReturnType<typeof createMemoryData>) {
+async function account(d: ReturnType<typeof createMemoryData>) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -30,150 +30,160 @@ async function conta(d: ReturnType<typeof createMemoryData>) {
   return { companyId, userId };
 }
 
-async function empresaComObra() {
+async function companyWithProject() {
   const d = createMemoryData();
-  const ctx = await conta(d);
-  const obra = await d.forCompany(ctx, (r) => r.projects.create({ name: 'Casa Teste' }));
-  return { d, ctx, obra };
+  const ctx = await account(d);
+  const project = await d.forCompany(ctx, (r) => r.projects.create({ name: 'Casa Teste' }));
+  return { d, ctx, project };
 }
 
-const dia = (obraId: string, data = HOJE): NewDiaryEntry => ({
-  projectId: obraId,
+const day = (projectId: string, data = TODAY): NewDiaryEntry => ({
+  projectId: projectId,
   date: data,
   weather: 'nublado',
   crewSize: 4,
   services: 'Alvenaria do muro dos fundos',
 });
 
-describe('regras do diário', () => {
-  it('climas na ordem dos botões, com nome', () => {
+describe('diary rules', () => {
+  it('weathers in the button order, with a name', () => {
     expect(WEATHERS.map((c) => c.label)).toEqual(['Sol', 'Nublado', 'Chuva', 'Chuva forte']);
     expect(isWeather('chuva_forte')).toBe(true);
     expect(isWeather('neve')).toBe(false);
     expect(weatherLabel('chuva_forte')).toBe('Chuva forte');
   });
 
-  it('equipe em texto', () => {
+  it('crew as text', () => {
     expect(crewText(0)).toBe('Ninguém');
     expect(crewText(1)).toBe('1 pessoa');
     expect(crewText(12)).toBe('12 pessoas');
   });
 
-  it('registra hoje e ontem, mas não amanhã', async () => {
-    const { d, ctx, obra } = await empresaComObra();
-    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id), HOJE))).toMatchObject({
+  it('records today and yesterday, but not tomorrow', async () => {
+    const { d, ctx, project } = await companyWithProject();
+    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id), TODAY))).toMatchObject({
       status: 'salvo',
-      entry: { date: HOJE, weather: 'nublado' },
+      entry: { date: TODAY, weather: 'nublado' },
     });
     expect(
-      await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id, '2026-12-15'), HOJE)),
+      await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id, '2026-12-15'), TODAY)),
     ).toMatchObject({ status: 'salvo' });
-    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id, '2026-12-17'), HOJE))).toEqual({
-      status: 'data_futura',
-    });
+    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id, '2026-12-17'), TODAY))).toEqual(
+      {
+        status: 'data_futura',
+      },
+    );
   });
 
-  it('segundo registro no mesmo dia volta dia já registrado', async () => {
-    const { d, ctx, obra } = await empresaComObra();
-    await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id), HOJE));
-    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id), HOJE))).toEqual({
+  it('a second entry on the same day returns day already recorded', async () => {
+    const { d, ctx, project } = await companyWithProject();
+    await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id), TODAY));
+    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id), TODAY))).toEqual({
       status: 'dia_ja_registrado',
     });
   });
 
-  it('não registra em obra arquivada, de outra empresa ou que não existe', async () => {
-    const { d, ctx, obra } = await empresaComObra();
-    const outra = await conta(d);
-    const obraDaOutra = await d.forCompany(outra, (r) => r.projects.create({ name: 'Obra da outra' }));
-    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obraDaOutra.id), HOJE))).toEqual({
-      status: 'sem_obra',
-    });
-    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(randomUUID()), HOJE))).toEqual({
-      status: 'sem_obra',
-    });
-    await d.forCompany(ctx, (r) => r.projects.archive(obra.id));
-    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id), HOJE))).toEqual({
-      status: 'sem_obra',
-    });
-  });
-
-  it('edita o dia pela data, inclusive trocando a data', async () => {
-    const { d, ctx, obra } = await empresaComObra();
-    await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id, '2026-12-14'), HOJE));
-    const editado = await d.forCompany(ctx, (r) =>
-      editDiaryEntry(r, obra.id, '2026-12-14', { date: '2026-12-13', crewSize: 7 }, HOJE),
+  it('does not record in an archived project, of another company or one that does not exist', async () => {
+    const { d, ctx, project } = await companyWithProject();
+    const other = await account(d);
+    const otherCompanyProject = await d.forCompany(other, (r) =>
+      r.projects.create({ name: 'Obra da outra' }),
     );
-    expect(editado).toMatchObject({ status: 'salvo', entry: { date: '2026-12-13', crewSize: 7 } });
-    expect(await d.forCompany(ctx, (r) => entryOfActiveProject(r, obra.id, '2026-12-14'))).toBeUndefined();
+    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, day(otherCompanyProject.id), TODAY))).toEqual({
+      status: 'sem_obra',
+    });
+    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, day(randomUUID()), TODAY))).toEqual({
+      status: 'sem_obra',
+    });
+    await d.forCompany(ctx, (r) => r.projects.archive(project.id));
+    expect(await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id), TODAY))).toEqual({
+      status: 'sem_obra',
+    });
   });
 
-  it('editar para uma data com registro ou no futuro não muda nada', async () => {
-    const { d, ctx, obra } = await empresaComObra();
-    await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id, '2026-12-14'), HOJE));
-    await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id, '2026-12-15'), HOJE));
+  it('edits the day by date, including changing the date', async () => {
+    const { d, ctx, project } = await companyWithProject();
+    await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id, '2026-12-14'), TODAY));
+    const edited = await d.forCompany(ctx, (r) =>
+      editDiaryEntry(r, project.id, '2026-12-14', { date: '2026-12-13', crewSize: 7 }, TODAY),
+    );
+    expect(edited).toMatchObject({ status: 'salvo', entry: { date: '2026-12-13', crewSize: 7 } });
+    expect(await d.forCompany(ctx, (r) => entryOfActiveProject(r, project.id, '2026-12-14'))).toBeUndefined();
+  });
+
+  it('editing to a date with an entry or in the future changes nothing', async () => {
+    const { d, ctx, project } = await companyWithProject();
+    await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id, '2026-12-14'), TODAY));
+    await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id, '2026-12-15'), TODAY));
     expect(
-      await d.forCompany(ctx, (r) => editDiaryEntry(r, obra.id, '2026-12-15', { date: '2026-12-14' }, HOJE)),
+      await d.forCompany(ctx, (r) =>
+        editDiaryEntry(r, project.id, '2026-12-15', { date: '2026-12-14' }, TODAY),
+      ),
     ).toEqual({ status: 'dia_ja_registrado' });
     expect(
-      await d.forCompany(ctx, (r) => editDiaryEntry(r, obra.id, '2026-12-15', { date: '2026-12-20' }, HOJE)),
+      await d.forCompany(ctx, (r) =>
+        editDiaryEntry(r, project.id, '2026-12-15', { date: '2026-12-20' }, TODAY),
+      ),
     ).toEqual({ status: 'data_futura' });
-    expect(await d.forCompany(ctx, (r) => entryOfActiveProject(r, obra.id, '2026-12-15'))).toMatchObject({
+    expect(await d.forCompany(ctx, (r) => entryOfActiveProject(r, project.id, '2026-12-15'))).toMatchObject({
       crewSize: 4,
     });
   });
 
-  it('editar dia sem registro ou de obra arquivada volta sem_obra', async () => {
-    const { d, ctx, obra } = await empresaComObra();
+  it('editing a day with no entry or of an archived project returns no_project', async () => {
+    const { d, ctx, project } = await companyWithProject();
     expect(
-      await d.forCompany(ctx, (r) => editDiaryEntry(r, obra.id, '2026-12-10', { crewSize: 1 }, HOJE)),
+      await d.forCompany(ctx, (r) => editDiaryEntry(r, project.id, '2026-12-10', { crewSize: 1 }, TODAY)),
     ).toEqual({ status: 'sem_obra' });
-    await d.forCompany(ctx, (r) => createDiaryEntry(r, dia(obra.id), HOJE));
-    await d.forCompany(ctx, (r) => r.projects.archive(obra.id));
-    expect(await d.forCompany(ctx, (r) => editDiaryEntry(r, obra.id, HOJE, { crewSize: 1 }, HOJE))).toEqual({
+    await d.forCompany(ctx, (r) => createDiaryEntry(r, day(project.id), TODAY));
+    await d.forCompany(ctx, (r) => r.projects.archive(project.id));
+    expect(
+      await d.forCompany(ctx, (r) => editDiaryEntry(r, project.id, TODAY, { crewSize: 1 }, TODAY)),
+    ).toEqual({
       status: 'sem_obra',
     });
-    expect(await d.forCompany(ctx, (r) => entryOfActiveProject(r, obra.id, HOJE))).toBeUndefined();
+    expect(await d.forCompany(ctx, (r) => entryOfActiveProject(r, project.id, TODAY))).toBeUndefined();
   });
 
-  it('linha do tempo em páginas de 20, do mais novo para o mais antigo', async () => {
-    const { d, ctx, obra } = await empresaComObra();
+  it('timeline in pages of 20, from the newest to the oldest', async () => {
+    const { d, ctx, project } = await companyWithProject();
     await d.forCompany(ctx, async (r) => {
       for (let i = 1; i <= 25; i++)
-        await createDiaryEntry(r, dia(obra.id, `2026-11-${String(i).padStart(2, '0')}`), HOJE);
+        await createDiaryEntry(r, day(project.id, `2026-11-${String(i).padStart(2, '0')}`), TODAY);
     });
-    const primeira = await d.forCompany(ctx, (r) => timeline(r, obra.id));
-    expect(primeira?.entries).toHaveLength(DAYS_PER_PAGE);
-    expect(primeira?.entries[0]?.date).toBe('2026-11-25');
-    expect(primeira?.nextBefore).toBe('2026-11-06');
-    const segunda = await d.forCompany(ctx, (r) => timeline(r, obra.id, primeira?.nextBefore));
-    expect(segunda?.entries.map((x) => x.date)).toEqual([
+    const first = await d.forCompany(ctx, (r) => timeline(r, project.id));
+    expect(first?.entries).toHaveLength(DAYS_PER_PAGE);
+    expect(first?.entries[0]?.date).toBe('2026-11-25');
+    expect(first?.nextBefore).toBe('2026-11-06');
+    const monday = await d.forCompany(ctx, (r) => timeline(r, project.id, first?.nextBefore));
+    expect(monday?.entries.map((x) => x.date)).toEqual([
       '2026-11-05',
       '2026-11-04',
       '2026-11-03',
       '2026-11-02',
       '2026-11-01',
     ]);
-    expect(segunda?.nextBefore).toBeUndefined();
+    expect(monday?.nextBefore).toBeUndefined();
   });
 
-  it('linha do tempo com exatamente 20 dias não pede outra página', async () => {
-    const { d, ctx, obra } = await empresaComObra();
+  it('a timeline with exactly 20 days does not ask for another page', async () => {
+    const { d, ctx, project } = await companyWithProject();
     await d.forCompany(ctx, async (r) => {
       for (let i = 1; i <= 20; i++)
-        await createDiaryEntry(r, dia(obra.id, `2026-11-${String(i).padStart(2, '0')}`), HOJE);
+        await createDiaryEntry(r, day(project.id, `2026-11-${String(i).padStart(2, '0')}`), TODAY);
     });
-    const pagina = await d.forCompany(ctx, (r) => timeline(r, obra.id));
-    expect(pagina?.entries).toHaveLength(20);
-    expect(pagina?.nextBefore).toBeUndefined();
+    const page = await d.forCompany(ctx, (r) => timeline(r, project.id));
+    expect(page?.entries).toHaveLength(20);
+    expect(page?.nextBefore).toBeUndefined();
   });
 
-  it('linha do tempo vazia, e undefined para obra arquivada', async () => {
-    const { d, ctx, obra } = await empresaComObra();
-    expect(await d.forCompany(ctx, (r) => timeline(r, obra.id))).toEqual({
+  it('empty timeline, and undefined for an archived project', async () => {
+    const { d, ctx, project } = await companyWithProject();
+    expect(await d.forCompany(ctx, (r) => timeline(r, project.id))).toEqual({
       entries: [],
       nextBefore: undefined,
     });
-    await d.forCompany(ctx, (r) => r.projects.archive(obra.id));
-    expect(await d.forCompany(ctx, (r) => timeline(r, obra.id))).toBeUndefined();
+    await d.forCompany(ctx, (r) => r.projects.archive(project.id));
+    expect(await d.forCompany(ctx, (r) => timeline(r, project.id))).toBeUndefined();
   });
 });

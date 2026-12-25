@@ -1,19 +1,19 @@
 import { afterAll } from 'vitest';
 import { createDb } from '@/infra/postgres/client';
 import { createPostgresData } from '@/infra/postgres/data-postgres';
-import { testarContratoDeDados } from '../contract/data.contract';
-import { mudarAssinatura } from './test-plan';
+import { testDataContract } from '../contract/data.contract';
+import { changeSubscription } from './test-plan';
 
-// Mesmo contrato do adaptador em memória, agora contra o Postgres de verdade,
-// com o login da aplicação (sujeito ao RLS).
+// Same contract as the in-memory adapter, now against real Postgres,
+// with the application login (subject to RLS).
 const db = createDb(process.env.DATABASE_URL!);
 afterAll(() => db.destroy());
 
-testarContratoDeDados(
+testDataContract(
   'Postgres',
   () => createPostgresData(db),
   (_d, companyId, a) =>
-    mudarAssinatura(companyId, {
+    changeSubscription(companyId, {
       plano: a.plan,
       situacao: a.status,
       teste_ate: a.trialEndsAt?.toISOString() ?? null,

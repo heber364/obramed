@@ -2,7 +2,7 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useRef } from 'react';
-import { IconeErro } from '@/app/icons';
+import { ErrorIcon } from '@/app/icons';
 import type { EntryType } from '@/domain/entities';
 import { money as T } from '@/i18n/pt-BR/money';
 import { deleteEntry, type EntryState } from '../actions';
@@ -60,7 +60,7 @@ export function DeleteEntry({
           <p>{T.detail.deleteHint}</p>
           {message && (
             <div className="aviso aviso--erro" role="alert">
-              <IconeErro />
+              <ErrorIcon />
               <p>{message}</p>
             </div>
           )}

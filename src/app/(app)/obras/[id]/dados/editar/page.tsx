@@ -1,4 +1,4 @@
-import { exigirObraEditavel } from '@/app/plans/read-only';
+import { requireEditableProject } from '@/app/plans/read-only';
 import { formatReais } from '@/lib/money';
 import { ProjectForm } from '../../../project-form';
 import { findActiveProject } from '../../find-project';
@@ -7,7 +7,7 @@ export default async function EditProject({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const project = await findActiveProject(id);
   // Read-only project on Free (#75): this screen only serves to change.
-  await exigirObraEditavel(project.id);
+  await requireEditableProject(project.id);
   return (
     <ProjectForm
       mode="editar"

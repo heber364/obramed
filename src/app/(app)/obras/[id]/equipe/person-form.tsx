@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { IconeErro, IconeFechar, IconeOk } from '@/app/icons';
-import { FUNCAO_OUTRA, funcaoNaTela } from '@/app/(app)/equipe/validation';
+import { ErrorIcon, CloseIcon, CheckIcon } from '@/app/icons';
+import { ROLE_OTHER, roleOnScreen } from '@/app/(app)/equipe/validation';
 import { JOB_TITLE_MAX, SUGGESTED_JOB_TITLES, NAME_MAX } from '@/domain/rules/crew';
 import { team as T } from '@/i18n/pt-BR/team';
 import { saveMember, type MemberState } from './actions';
@@ -16,10 +16,10 @@ interface State extends MemberState {
   attempt: number;
 }
 
-const OPTIONS = [...SUGGESTED_JOB_TITLES, FUNCAO_OUTRA] as const;
+const OPTIONS = [...SUGGESTED_JOB_TITLES, ROLE_OTHER] as const;
 
 function optionLabel(option: string): string {
-  return option === FUNCAO_OUTRA ? T.form.other : option;
+  return option === ROLE_OTHER ? T.form.other : option;
 }
 
 /**
@@ -39,10 +39,10 @@ export function MemberForm({
   member?: { id: string; name: string; jobTitle: string };
   notice?: string;
 }) {
-  const initial = member ? funcaoNaTela(member.jobTitle) : { funcao: '', funcaoOutra: '' };
+  const initial = member ? roleOnScreen(member.jobTitle) : { role: '', otherRole: '' };
   const [name, setName] = useState(member?.name ?? '');
-  const [jobTitle, setJobTitle] = useState(initial.funcao);
-  const [otherJobTitle, setJobTitleOther] = useState(initial.funcaoOutra);
+  const [jobTitle, setJobTitle] = useState(initial.role);
+  const [otherJobTitle, setJobTitleOther] = useState(initial.otherRole);
   const nameRef = useRef<HTMLInputElement>(null);
   const jobTitleRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const otherRef = useRef<HTMLInputElement>(null);
@@ -91,20 +91,20 @@ export function MemberForm({
           <p className="cabecalho-tela__sub">{projectName}</p>
         </div>
         <Link className="botao-icone" href={list} aria-label={T.form.closeWithoutSaving}>
-          <IconeFechar />
+          <CloseIcon />
         </Link>
       </header>
 
       <form action={send} noValidate aria-busy={sending || undefined} className="pilha">
         {notice && !generalError && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{notice}</p>
           </div>
         )}
         {generalError && (
           <div className="aviso aviso--erro" role="alert">
-            <IconeErro />
+            <ErrorIcon />
             <p>{generalError}</p>
           </div>
         )}
@@ -184,7 +184,7 @@ export function MemberForm({
             )}
           </div>
 
-          {jobTitle === FUNCAO_OUTRA && (
+          {jobTitle === ROLE_OTHER && (
             <div className="campo">
               <label className="campo__rotulo" htmlFor="pessoa-funcao-outra">
                 {T.form.whichRole}

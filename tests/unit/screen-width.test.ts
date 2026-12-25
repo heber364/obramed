@@ -1,8 +1,8 @@
-// Bug #55: depois de gerar o link do dono, a tela ficava mais larga que o
-// celular. O link é um texto longo sem quebra; numa grade com coluna "auto",
-// a coluna cresce até a largura do texto e leva junto tudo o que está na mesma
-// pilha (botão Copiar, Mandar no WhatsApp, Revogar link). Com minmax(0, 1fr),
-// a coluna fica na largura da tela e o link encolhe com reticências.
+// Bug 55: after generating the owner link, the screen got wider than the
+// phone. The link is a long text with no break; in a grid with an "auto" column,
+// the column grows to the width of the text and takes along everything in the same
+// stack (Copy button, Send on WhatsApp, Revoke link). With minmax(0, 1fr),
+// the column stays at the screen width and the link shrinks with an ellipsis.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -12,60 +12,63 @@ const CSS = readFileSync(
   'utf8',
 );
 
-function regra(seletor: string): string {
-  const inicio = CSS.indexOf(`\n${seletor} {\n`);
-  if (inicio < 0) throw new Error(`regra ${seletor} não existe em components.css`);
-  return CSS.slice(inicio, CSS.indexOf('}', inicio));
+function rule(selector: string): string {
+  const start = CSS.indexOf(`\n${selector} {\n`);
+  if (start < 0) throw new Error(`regra ${selector} não existe em components.css`);
+  return CSS.slice(start, CSS.indexOf('}', start));
 }
 
-describe('nada estoura a largura do celular (bug #55)', () => {
-  it.each(['.pilha', '.campo'])('%s é uma grade de uma coluna que não cresce além da tela', (seletor) => {
-    const corpo = regra(seletor);
-    expect(corpo).toContain('display: grid;');
-    expect(corpo).toContain('grid-template-columns: minmax(0, 1fr);');
+describe('nothing overflows the phone width (bug 55)', () => {
+  it.each(['.pilha', '.campo'])('%s is a one-column grid that does not grow past the screen', (selector) => {
+    const body = rule(selector);
+    expect(body).toContain('display: grid;');
+    expect(body).toContain('grid-template-columns: minmax(0, 1fr);');
   });
 
-  it('o link encolhe com reticências ao lado do botão Copiar', () => {
-    expect(regra('.campo-link')).toContain('display: flex;');
-    const saida = regra('.campo-link__saida');
-    expect(saida).toContain('min-width: 0;');
-    expect(saida).toContain('overflow: hidden;');
-    expect(saida).toContain('white-space: nowrap;');
-    expect(saida).toContain('text-overflow: ellipsis;');
+  it('the link shrinks with an ellipsis next to the Copy button', () => {
+    expect(rule('.campo-link')).toContain('display: flex;');
+    const output = rule('.campo-link__saida');
+    expect(output).toContain('min-width: 0;');
+    expect(output).toContain('overflow: hidden;');
+    expect(output).toContain('white-space: nowrap;');
+    expect(output).toContain('text-overflow: ellipsis;');
   });
 });
 
-// Bug #143: o cartão "Primeiros passos" passava da borda direita em 375 px. A
-// grade do cartão e da lista tinha coluna "auto": o botão (nowrap) e a palavra
-// mais longa do texto alargavam a coluna além da tela. A coluna precisa ser
-// minmax(0, 1fr) e, em tela estreita, o botão desce para baixo do texto.
-describe('cartão Primeiros passos cabe na tela (bug #143)', () => {
+// Bug 143: the "First steps" card went past the right edge at 375 px. The
+// card and list grid had an "auto" column: the (nowrap) button and the longest
+// word of the text widened the column beyond the screen. The column must be
+// minmax(0, 1fr) and, on a narrow screen, the button drops below the text.
+describe('First steps card fits the screen (bug 143)', () => {
   it.each(['.primeiros-passos', '.primeiros-passos__lista'])(
     '%s é uma grade de uma coluna que não cresce além da tela',
-    (seletor) => {
-      expect(regra(seletor)).toContain('grid-template-columns: minmax(0, 1fr);');
+    (selector) => {
+      expect(rule(selector)).toContain('grid-template-columns: minmax(0, 1fr);');
     },
   );
 
-  it('o botão quebra para baixo do texto em vez de espremê-lo', () => {
-    expect(regra('.primeiros-passos__passo')).toContain('flex-wrap: wrap;');
-    const texto = regra('.primeiros-passos__texto');
-    expect(texto).toContain('min-width: 0;');
-    expect(texto).toMatch(/flex: 1 1 [\d.]+rem;/);
+  it('the button breaks below the text instead of squeezing it', () => {
+    expect(rule('.primeiros-passos__passo')).toContain('flex-wrap: wrap;');
+    const text = rule('.primeiros-passos__texto');
+    expect(text).toContain('min-width: 0;');
+    expect(text).toMatch(/flex: 1 1 [\d.]+rem;/);
   });
 });
 
-// Bug #142: no Financeiro, a descrição longa de um lançamento alargava a coluna
-// da lista (grade com coluna "auto") e a tela passava de 375 e 390 px. A coluna
-// precisa ser minmax(0, 1fr) e a descrição encolher com reticências.
-describe('lista de lançamentos cabe na tela (bug #142)', () => {
-  it.each(['.lista', '.grupo-dia'])('%s é uma grade de uma coluna que não cresce além da tela', (seletor) => {
-    expect(regra(seletor)).toContain('grid-template-columns: minmax(0, 1fr);');
-  });
+// Bug 142: in Finance, the long description of an entry widened the list column
+// (grid with an "auto" column) and the screen went past 375 and 390 px. The column
+// must be minmax(0, 1fr) and the description shrink with an ellipsis.
+describe('entries list fits the screen (bug 142)', () => {
+  it.each(['.lista', '.grupo-dia'])(
+    '%s is a one-column grid that does not grow past the screen',
+    (selector) => {
+      expect(rule(selector)).toContain('grid-template-columns: minmax(0, 1fr);');
+    },
+  );
 
-  it('a descrição do lançamento encolhe com reticências ao lado do valor', () => {
-    expect(regra('.lancamento__texto')).toContain('min-width: 0;');
-    const sub = regra('.lancamento__sub');
+  it('the entry description shrinks with an ellipsis next to the amount', () => {
+    expect(rule('.lancamento__texto')).toContain('min-width: 0;');
+    const sub = rule('.lancamento__sub');
     expect(sub).toContain('overflow: hidden;');
     expect(sub).toContain('text-overflow: ellipsis;');
     expect(sub).toContain('white-space: nowrap;');

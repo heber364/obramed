@@ -7,28 +7,28 @@ import {
   expiredText,
 } from '@/app/(app)/obras/[id]/link-do-dono/link-helpers';
 
-const agora = new Date('2026-12-16T20:40:00Z'); // 17h40 em São Paulo
+const now = new Date('2026-12-16T20:40:00Z'); // 17h40 in São Paulo
 
-describe('textos do link do dono', () => {
-  it('validade com data de São Paulo, quando e quem gerou', () => {
+describe('owner link texts', () => {
+  it('validity with São Paulo date, when and who generated it', () => {
     const link = {
       validUntil: '2027-03-16T20:40:00Z',
       createdAt: '2026-12-16T20:40:00Z',
       createdByName: 'Paulo Lima',
     };
-    expect(validityText(link, agora)).toBe('Vale até 16/03/2027 · gerado hoje por Paulo Lima.');
-    expect(validityText({ ...link, createdAt: '2026-12-02T12:00:00Z', createdByName: null }, agora)).toBe(
+    expect(validityText(link, now)).toBe('Vale até 16/03/2027 · gerado hoje por Paulo Lima.');
+    expect(validityText({ ...link, createdAt: '2026-12-02T12:00:00Z', createdByName: null }, now)).toBe(
       'Vale até 16/03/2027 · gerado em 02/12.',
     );
-    // 01h30 em UTC ainda é dia 16 em São Paulo.
-    expect(validityText({ ...link, validUntil: '2027-03-17T01:30:00Z' }, agora)).toContain('16/03/2027');
+    // 01h30 in UTC is still day 16 in São Paulo.
+    expect(validityText({ ...link, validUntil: '2027-03-17T01:30:00Z' }, now)).toContain('16/03/2027');
   });
 
-  it('link vencido', () => {
+  it('expired link', () => {
     expect(expiredText({ validUntil: '2026-12-15T23:00:00Z' })).toBe('O link venceu em 15/12');
   });
 
-  it('mensagem do WhatsApp com o nome da obra e o link, codificada', () => {
+  it('WhatsApp message with the project name and the link, encoded', () => {
     const msg = messageToOwner('Casa Jardim & Cia', 'https://obramed.exemplo/d/abc');
     expect(msg).toBe(
       'Oi! Este é o link para acompanhar a obra Casa Jardim & Cia: https://obramed.exemplo/d/abc\n' +
@@ -39,7 +39,7 @@ describe('textos do link do dono', () => {
     expect(url.searchParams.get('text')).toBe(msg);
   });
 
-  it('origem do pedido: https por padrão, http só no local, host estranho não passa', () => {
+  it('request origin: https by default, http only locally, a strange host does not pass', () => {
     expect(requestOrigin('obramed.vercel.app', null)).toBe('https://obramed.vercel.app');
     expect(requestOrigin('obramed.vercel.app', 'https')).toBe('https://obramed.vercel.app');
     expect(requestOrigin('localhost:3100', null)).toBe('http://localhost:3100');

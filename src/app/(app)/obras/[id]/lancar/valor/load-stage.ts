@@ -3,7 +3,7 @@ import { requireSession } from '@/auth/require-session';
 import type { Entry } from '@/domain/entities';
 import { stageChoice } from '@/domain/rules/expense-by-stage';
 import { data } from '@/infra/data';
-import { planoDaTela } from '@/app/plans/load';
+import { screenPlan } from '@/app/plans/load';
 import type { StageFieldProps } from './stage-field';
 
 /**
@@ -19,12 +19,12 @@ export async function loadStageField(
   return data().forCompany(session, async (repos): Promise<StageFieldProps> => {
     const choice = await stageChoice(repos, projectId, new Date());
     if (choice.plan !== 'pro') {
-      const plan = await planoDaTela(repos, projectId);
+      const plan = await screenPlan(repos, projectId);
       return {
         mode: 'gratis',
         savedName: current?.stageName ?? null,
-        trialUsed: plan.testeUsado,
-        canSubscribe: plan.podeAssinar,
+        trialUsed: plan.trialUsed,
+        canSubscribe: plan.canSubscribe,
       };
     }
     const currentStage = current ? current.stageId : choice.initial;

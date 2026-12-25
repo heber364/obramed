@@ -1,27 +1,27 @@
-// "Quem veio hoje" no formulário do dia (#73): o que a tela manda no envio.
+// "Who came today" in the day form (issue 73): what the screen sends on submit.
 import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { WhoCameToday } from '@/app/(app)/obras/[id]/diario/who-came-today';
 import { noSignup, dayTotal, projectTotal } from '@/app/(app)/obras/[id]/diario/diary-helpers';
 
-const OBRA = '11111111-1111-4111-8111-111111111111';
+const PROJECT = '11111111-1111-4111-8111-111111111111';
 const ZE = '22222222-2222-4222-8222-222222222222';
 const ANA = '33333333-3333-4333-8333-333333333333';
 
-function tela(equipe: Parameters<typeof WhoCameToday>[0]['crew']) {
+function screen(crew: Parameters<typeof WhoCameToday>[0]['crew']) {
   return renderToStaticMarkup(
     createElement(WhoCameToday, {
-      projectId: OBRA,
+      projectId: PROJECT,
       origin: 'hoje',
-      crew: equipe,
+      crew: crew,
       oneOffRef: createRef<HTMLInputElement>(),
     }),
   );
 }
 
-describe('textos do "Quem veio hoje" (#73)', () => {
-  it('soma marcados e avulsos, sem passar de 999', () => {
+describe('"Quem veio hoje" texts (issue 73)', () => {
+  it('sums marked and loose, without going past 999', () => {
     expect(dayTotal(5, '1')).toBe(6);
     expect(dayTotal(2, '')).toBe(2);
     expect(dayTotal(998, '5')).toBe(999);
@@ -30,19 +30,19 @@ describe('textos do "Quem veio hoje" (#73)', () => {
   });
 });
 
-describe('"Quem veio hoje" (#73)', () => {
-  it('sem equipe: convida a cadastrar e deixa contar só quantos vieram', () => {
-    const html = tela({ members: [], marked: [], oneOff: 4, yesterday: [] });
+describe('"Quem veio hoje" (issue 73)', () => {
+  it('with no crew: invites to register and lets you count only how many came', () => {
+    const html = screen({ members: [], marked: [], oneOff: 4, yesterday: [] });
     expect(html).toContain('Cadastre a equipe uma vez');
-    expect(html).toContain(`/obras/${OBRA}/equipe/nova?de=hoje`);
+    expect(html).toContain(`/obras/${PROJECT}/equipe/nova?de=hoje`);
     expect(html).toContain('Outros sem cadastro');
     expect(html).toContain('4 na obra');
     expect(html).toContain('name="equipe" value="4"');
     expect(html).not.toContain('Mesma equipe de ontem');
   });
 
-  it('com equipe: lista com marcados, total e o atalho de ontem', () => {
-    const html = tela({
+  it("with a crew: list with marked, total and yesterday's shortcut", () => {
+    const html = screen({
       members: [
         { id: ANA, name: 'Ana', jobTitle: 'Servente' },
         { id: ZE, name: 'Zé Carlos', jobTitle: 'Mestre de obras' },
@@ -60,11 +60,11 @@ describe('"Quem veio hoje" (#73)', () => {
     expect(html).toContain('name="quem_veio" value="1"');
     expect(html).toContain('Mesma equipe de ontem · 2');
     expect(html).toContain('Cadastrar ou editar a equipe');
-    expect(html).toContain(`/obras/${OBRA}/equipe?de=hoje`);
+    expect(html).toContain(`/obras/${PROJECT}/equipe?de=hoje`);
   });
 
-  it('o atalho de ontem não conta quem saiu da equipe', () => {
-    const html = tela({
+  it("yesterday's shortcut does not count whoever left the crew", () => {
+    const html = screen({
       members: [{ id: ZE, name: 'Zé', jobTitle: 'Pedreiro' }],
       marked: [],
       oneOff: 0,

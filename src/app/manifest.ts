@@ -1,14 +1,14 @@
 import type { MetadataRoute } from 'next';
-import { tema } from './theme';
+import { theme } from './theme';
 
-// Manifesto do PWA: permite instalar o OBRAMED na tela inicial do celular.
-// O service worker (uso offline) fica para depois do MVP, porque cache
-// offline de dados de obra precisa de cuidado para não deixar dados de uma
-// conta no aparelho depois do logout.
-// Ícone "Estêncil OB" (issue #68): letras OB amarelas sobre a tinta. Os
-// maskable deixam as letras na zona segura, porque o Android recorta o ícone.
-// Favicon (icon.svg e favicon.ico) e ícone do iPhone (apple-icon.png) ficam em
-// src/app e o Next os acha pela convenção de nomes.
+// PWA manifest: lets OBRAMED be installed on the phone home screen.
+// The service worker (offline use) is left for after the MVP, because offline
+// caching of project data needs care so it does not leave one account's data
+// on the device after logout.
+// "Stencil OB" icon (issue 68): yellow OB letters on ink. The maskable ones
+// keep the letters in the safe zone, because Android crops the icon.
+// Favicon (icon.svg and favicon.ico) and iPhone icon (apple-icon.png) live in
+// src/app and Next finds them by the naming convention.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'OBRAMED',
@@ -17,8 +17,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: tema.corFundo,
-    theme_color: tema.corPrimaria,
+    background_color: theme.corFundo,
+    theme_color: theme.corPrimaria,
     lang: 'pt-BR',
     icons: [
       { src: '/icones/icone-192.png', sizes: '192x192', type: 'image/png' },

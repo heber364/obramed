@@ -1,66 +1,66 @@
-// Bug #100: na folha "Compartilhar o diário", o botão de fechar aparecia como
-// um quadrado vazio. A folha é um <dialog> que fica dentro do <header
-// class="cabecalho-tela"> da página do dia, e a regra dos botões do cabeçalho
-// pintava o X com a cor do texto sobre tinta, que é a cor do fundo da folha.
-// O que se via era só o contorno de foco. Estes testes conferem que um botão
-// de ícone dentro de uma folha no cabeçalho volta à cor do texto da folha.
+// Bug 100: in the "Share the diary" sheet, the close button showed as an empty
+// square. The sheet is a <dialog> that sits inside the day page's <header
+// class="cabecalho-tela">, and the header buttons rule painted the X with the
+// text-on-ink color, which is the sheet's background color. All that showed was
+// the focus outline. These tests check that an icon button inside a sheet in the
+// header goes back to the sheet's text color.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const APP = path.resolve(import.meta.dirname, '..', '..', 'src', 'app');
 const TOKENS = readFileSync(path.join(APP, 'tokens.css'), 'utf8');
-const COMPONENTES = readFileSync(path.join(APP, 'components.css'), 'utf8');
+const COMPONENTS = readFileSync(path.join(APP, 'components.css'), 'utf8');
 
-function regra(seletor: string): string {
-  const inicio = COMPONENTES.indexOf(`\n${seletor} {\n`);
-  if (inicio < 0) throw new Error(`regra ${seletor} não existe`);
-  return COMPONENTES.slice(inicio, COMPONENTES.indexOf('}', inicio));
+function rule(selector: string): string {
+  const start = COMPONENTS.indexOf(`\n${selector} {\n`);
+  if (start < 0) throw new Error(`regra ${selector} não existe`);
+  return COMPONENTS.slice(start, COMPONENTS.indexOf('}', start));
 }
 
-function cor(seletor: string): string {
-  const valor = regra(seletor).match(/\n\s*color:\s*([^;]+);/)?.[1];
-  if (!valor) throw new Error(`${seletor} não tem color`);
-  return valor.trim();
+function color(selector: string): string {
+  const amount = rule(selector).match(/\n\s*color:\s*([^;]+);/)?.[1];
+  if (!amount) throw new Error(`${selector} não tem color`);
+  return amount.trim();
 }
 
-function token(nome: string): string {
-  const valor = TOKENS.match(new RegExp(`${nome}:\\s*([^;]+);`))?.[1];
-  if (!valor) throw new Error(`token ${nome} não existe`);
-  return valor.trim().toLowerCase();
+function token(name: string): string {
+  const amount = TOKENS.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1];
+  if (!amount) throw new Error(`token ${name} não existe`);
+  return amount.trim().toLowerCase();
 }
 
-function valorDe(expressao: string): string {
-  const nome = expressao.match(/^var\((--[a-z0-9-]+)\)$/)?.[1];
-  return nome ? token(nome) : expressao.toLowerCase();
+function amountOf(expression: string): string {
+  const name = expression.match(/^var\((--[a-z0-9-]+)\)$/)?.[1];
+  return name ? token(name) : expression.toLowerCase();
 }
 
-describe('folha aberta de dentro do cabeçalho (bug #100)', () => {
-  it('o X de uma folha no cabeçalho não fica da cor do fundo da folha', () => {
-    const fundoDaFolha = valorDe(
-      regra('.folha')
+describe('sheet opened from inside the header (bug 100)', () => {
+  it('the X of a sheet in the header does not take the sheet background color', () => {
+    const sheetBackground = amountOf(
+      rule('.folha')
         .match(/\n\s*background:\s*([^;]+);/)?.[1]
         ?.trim() ?? '',
     );
-    expect(valorDe(cor('.cabecalho-tela dialog .botao-icone'))).not.toBe(fundoDaFolha);
+    expect(amountOf(color('.cabecalho-tela dialog .botao-icone'))).not.toBe(sheetBackground);
   });
 
-  it('o X volta à cor do texto da folha', () => {
-    expect(cor('.cabecalho-tela dialog .botao-icone')).toBe(cor('.folha'));
+  it("the X goes back to the sheet's text color", () => {
+    expect(color('.cabecalho-tela dialog .botao-icone')).toBe(color('.folha'));
   });
 
-  it('a regra da folha vem depois da regra do cabeçalho e pesa mais', () => {
-    const cabecalho = COMPONENTES.indexOf('\n.cabecalho-tela .botao-icone {\n');
-    const folha = COMPONENTES.indexOf('\n.cabecalho-tela dialog .botao-icone {\n');
-    expect(cabecalho).toBeGreaterThan(-1);
-    expect(folha).toBeGreaterThan(cabecalho);
+  it('the sheet rule comes after the header rule and weighs more', () => {
+    const header = COMPONENTS.indexOf('\n.cabecalho-tela .botao-icone {\n');
+    const sheet = COMPONENTS.indexOf('\n.cabecalho-tela dialog .botao-icone {\n');
+    expect(header).toBeGreaterThan(-1);
+    expect(sheet).toBeGreaterThan(header);
   });
 
-  it('o X pressionado continua legível sobre o amarelo', () => {
-    expect(cor('.cabecalho-tela dialog .botao-icone:active')).toBe(cor('.botao-icone:active'));
+  it('the pressed X is still readable over the yellow', () => {
+    expect(color('.cabecalho-tela dialog .botao-icone:active')).toBe(color('.botao-icone:active'));
   });
 
-  it('o problema existia: sem a correção, o cabeçalho pintaria o X da cor do fundo da folha', () => {
-    expect(valorDe(cor('.cabecalho-tela .botao-icone'))).toBe(valorDe('var(--cor-fundo)'));
+  it('the problem existed: without the fix, the header would paint the X in the sheet background color', () => {
+    expect(amountOf(color('.cabecalho-tela .botao-icone'))).toBe(amountOf('var(--cor-fundo)'));
   });
 });

@@ -6,7 +6,7 @@ import type { Stage, ProgressChange, Project } from '@/domain/entities';
 import { projectPercent, percentAtStartOfDay, dayVariation } from '@/domain/rules/stages';
 import { data } from '@/infra/data';
 import { startOfDayInSaoPaulo } from '@/lib/dates';
-import { planoDaTela, type PlanoDaTela } from '@/app/plans/load';
+import { screenPlan, type ScreenPlan } from '@/app/plans/load';
 
 const idSchema = z.uuid();
 
@@ -28,7 +28,7 @@ export interface ProgressScreen {
   /** "Subiu de 62% hoje", only right after saving. */
   variation: string | null;
   /** Creating stages and changing weights is Pro (#75). */
-  plan: PlanoDaTela;
+  plan: ScreenPlan;
 }
 
 /** Everything the progress screen shows, in a single transaction and of the session's company. */
@@ -59,7 +59,7 @@ export async function loadProgress(
       open: stages.find((e) => e.id === openId),
       updated,
       variation,
-      plan: await planoDaTela(repos, project.id),
+      plan: await screenPlan(repos, project.id),
     };
   });
   if (!screen) notFound();

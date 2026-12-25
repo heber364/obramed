@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeAvancar, IconeEquipe, IconeMais, IconeOk, IconeVoltar } from '@/app/icons';
+import { ForwardIcon, CrewIcon, PlusIcon, CheckIcon, BackIcon } from '@/app/icons';
 import { team as T } from '@/i18n/pt-BR/team';
 import { crewNotice, initials, readOrigin, inCrew, backFromCrew } from './crew-helpers';
 import { loadCrew } from './load';
@@ -22,7 +22,7 @@ export default async function Crew({
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={backFromCrew(project.id, from)} aria-label={T.backToDiary}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
@@ -33,7 +33,7 @@ export default async function Crew({
       <div className="pilha">
         {notice && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{notice}</p>
           </div>
         )}
@@ -41,7 +41,7 @@ export default async function Crew({
         {members.length === 0 ? (
           <div className="equipe-vazia">
             <span className="vazio__icone">
-              <IconeEquipe />
+              <CrewIcon />
             </span>
             <h2 className="equipe-vazia__titulo">{T.empty.title}</h2>
             <p>{T.empty.text}</p>
@@ -68,7 +68,7 @@ export default async function Crew({
                       <strong>{p.name}</strong>
                       <span>{p.jobTitle}</span>
                     </span>
-                    <IconeAvancar />
+                    <ForwardIcon />
                   </Link>
                 </li>
               ))}
@@ -85,7 +85,7 @@ export default async function Crew({
 
       <div className="barra-acoes">
         <Link className="botao" href={inCrew(project.id, '/nova', from)}>
-          <IconeMais />
+          <PlusIcon />
           {T.addPerson}
         </Link>
       </div>

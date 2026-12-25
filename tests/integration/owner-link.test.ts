@@ -1,8 +1,8 @@
 /**
- * Link do dono (#15): a única leitura sem sessão. Estes testes provam que as
- * funções obra_do_link e foto_do_link só mostram a obra do link, só a lista
- * fechada de campos, e que a tabela links_do_dono segue isolada por empresa.
- * Conectam com o mesmo login que a aplicação usa (DATABASE_URL).
+ * Owner link (issue 15): the only read without a session. These tests prove that the
+ * functions obra_do_link and foto_do_link only show the link's project, only the closed
+ * list of fields, and that the links_do_dono table stays isolated per company.
+ * They connect with the same login the application uses (DATABASE_URL).
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -11,42 +11,42 @@ import { projectPercent } from '@/domain/rules/stages';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { createDb } from '@/infra/postgres/client';
 import { withCompany, type Trx } from '@/infra/postgres/context';
-import { ligarPro } from './test-plan';
+import { enablePro } from './test-plan';
 
 const db = createDb(process.env.DATABASE_URL!);
 
-const empresaA = randomUUID();
-const empresaB = randomUUID();
-const usuarioA = randomUUID();
-const usuarioB = randomUUID();
-const ctxA = { companyId: empresaA, userId: usuarioA };
-const ctxB = { companyId: empresaB, userId: usuarioB };
+const companyA = randomUUID();
+const companyB = randomUUID();
+const userA = randomUUID();
+const userB = randomUUID();
+const ctxA = { companyId: companyA, userId: userA };
+const ctxB = { companyId: companyB, userId: userB };
 
-let obraA = '';
-let outraObraA = '';
-let obraB = '';
-let fotoA = '';
-let fotoAtrasadaA = '';
-let fotoExcluidaA = '';
-let fotoOutraObraA = '';
-let fotoB = '';
+let projectA = '';
+let otherProjectA = '';
+let projectB = '';
+let photoA = '';
+let latePhotoA = '';
+let deletedPhotoA = '';
+let otherProjectPhotoA = '';
+let photoB = '';
 
-const DIA = 86_400_000;
-const novoToken = () => randomBytes(32);
-const hashDe = (token: Buffer) => createHash('sha256').update(token).digest();
+const DAY = 86_400_000;
+const newToken = () => randomBytes(32);
+const hashOf = (token: Buffer) => createHash('sha256').update(token).digest();
 
-const tokenA = novoToken();
-const tokenB = novoToken();
-const tokenVencido = novoToken();
-const tokenRevogado = novoToken();
-const tokenOutraObraA = novoToken();
+const tokenA = newToken();
+const tokenB = newToken();
+const expiredToken = newToken();
+const revokedToken = newToken();
+const otherProjectTokenA = newToken();
 
-// Valores fáceis de achar no JSON, se algum vazar.
-const DESPESAS = [123_457, 678_913, 111_119];
-const DESPESA_EXCLUIDA = 999_997;
-const RECEITA = 5_555_551;
+// Values easy to find in the JSON, if any leaks.
+const EXPENSES = [123_457, 678_913, 111_119];
+const DELETED_EXPENSE = 999_997;
+const INCOME = 5_555_551;
 
-async function criarEmpresa(companyId: string, userId: string, nome: string): Promise<void> {
+async function createCompany(companyId: string, userId: string, name: string): Promise<void> {
   await withCompany(
     { companyId, userId },
     async (trx) => {
@@ -55,11 +55,11 @@ async function criarEmpresa(companyId: string, userId: string, nome: string): Pr
         .values({
           id: userId,
           email: `${userId}@teste.invalid`,
-          nome: `Pessoa ${nome}`,
+          nome: `Pessoa ${name}`,
           senha_hash: 'x',
         })
         .execute();
-      await trx.insertInto('empresas').values({ id: companyId, nome }).execute();
+      await trx.insertInto('empresas').values({ id: companyId, nome: name }).execute();
       await trx
         .insertInto('membros')
         .values({ empresa_id: companyId, usuario_id: userId, papel: 'dono' })
@@ -67,68 +67,78 @@ async function criarEmpresa(companyId: string, userId: string, nome: string): Pr
     },
     db,
   );
-  // Os testes criam várias obras na mesma empresa: mais que as 3 do free (#75).
-  await ligarPro(companyId);
+  // The tests create several projects in the same company: more than the 3 of free (issue 75).
+  await enablePro(companyId);
 }
 
-async function criarObra(trx: Trx, nome: string): Promise<string> {
-  const obra = await trx
+async function createProject(trx: Trx, name: string): Promise<string> {
+  const project = await trx
     .insertInto('obras')
-    .values({ nome, inicio: '2026-09-02', endereco: 'Rua Secreta, 42', valor_previsto_centavos: 77_777_777 })
+    .values({
+      nome: name,
+      inicio: '2026-09-02',
+      endereco: 'Rua Secreta, 42',
+      valor_previsto_centavos: 77_777_777,
+    })
     .returning('id')
     .executeTakeFirstOrThrow();
-  return obra.id;
+  return project.id;
 }
 
-function chaveNova(): string {
+function newKey(): string {
   return `f/${randomBytes(32).toString('base64url')}`;
 }
 
-/** `dataDoDiario`: o dia do diário da foto (#72); sem ele, o dia do envio em São Paulo. */
-async function criarFoto(
+/** `diaryDate`: the diary day of the photo (issue 72); without it, the upload day in São Paulo. */
+async function createPhoto(
   trx: Trx,
-  obraId: string,
-  criadoEm: Date,
-  dataDoDiario = todayInSaoPaulo(criadoEm),
+  projectId: string,
+  createdAtValue: Date,
+  diaryDateValue = todayInSaoPaulo(createdAtValue),
 ): Promise<string> {
-  const chave = chaveNova();
-  const foto = await trx
+  const key = newKey();
+  const photo = await trx
     .insertInto('arquivos')
     .values({
-      obra_id: obraId,
-      chave,
-      chave_miniatura: `${chave}-m`,
+      obra_id: projectId,
+      chave: key,
+      chave_miniatura: `${key}-m`,
       tipo: 'image/jpeg',
       tipo_miniatura: 'image/jpeg',
       tamanho: 1000,
       tamanho_miniatura: 100,
       largura: 800,
       altura: 600,
-      criado_em: criadoEm,
-      data_do_diario: dataDoDiario,
+      criado_em: createdAtValue,
+      data_do_diario: diaryDateValue,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
-  return foto.id;
+  return photo.id;
 }
 
-async function criarLink(trx: Trx, obraId: string, token: Buffer, valeAte = new Date(Date.now() + 90 * DIA)) {
+async function createLink(
+  trx: Trx,
+  projectId: string,
+  token: Buffer,
+  validUntil = new Date(Date.now() + 90 * DAY),
+) {
   await trx
     .insertInto('links_do_dono')
-    .values({ obra_id: obraId, token_hash: hashDe(token), vale_ate: valeAte })
+    .values({ obra_id: projectId, token_hash: hashOf(token), vale_ate: validUntil })
     .execute();
 }
 
-/** Data de hoje menos `n` dias, em São Paulo, no formato do banco. */
-function diaAtras(n: number): string {
-  const sp = new Date(Date.now() - 3 * 3_600_000 - n * DIA);
+/** Today's date minus `n` days, in São Paulo, in the database format. */
+function dayAgo(n: number): string {
+  const sp = new Date(Date.now() - 3 * 3_600_000 - n * DAY);
   return sp.toISOString().slice(0, 10);
 }
 
-/** 15h em São Paulo do dia `data`. */
-const tardeDe = (data: string) => new Date(`${data}T18:00:00Z`);
+/** 3 pm in São Paulo on the day `date`. */
+const lateOf = (data: string) => new Date(`${data}T18:00:00Z`);
 
-type RespostaDoLink = {
+type LinkResponse = {
   obra: string;
   empresa: string;
   inicio: string | null;
@@ -146,73 +156,77 @@ type RespostaDoLink = {
   maisDias: boolean;
 } | null;
 
-async function obraDoLink(token: Buffer | null, antes: string | null = null, banco: typeof db | Trx = db) {
-  const hash = token ? hashDe(token) : null;
+async function linkProject(
+  token: Buffer | null,
+  before: string | null = null,
+  database: typeof db | Trx = db,
+) {
+  const hash = token ? hashOf(token) : null;
   const { rows } = await sql<{
-    r: RespostaDoLink;
-  }>`select obra_do_link(${hash}, ${antes}::date) as r`.execute(banco);
+    r: LinkResponse;
+  }>`select obra_do_link(${hash}, ${before}::date) as r`.execute(database);
   return rows[0]?.r ?? null;
 }
 
-async function fotoDoLink(token: Buffer, fotoId: string) {
+async function linkPhoto(token: Buffer, photoId: string) {
   const { rows } = await sql<{ r: Record<string, string> | null }>`
-    select foto_do_link(${hashDe(token)}, ${fotoId}::uuid) as r`.execute(db);
+    select foto_do_link(${hashOf(token)}, ${photoId}::uuid) as r`.execute(db);
   return rows[0]?.r ?? null;
 }
 
 beforeAll(async () => {
-  await criarEmpresa(empresaA, usuarioA, 'Lima Construções');
-  await criarEmpresa(empresaB, usuarioB, 'Outra Empresa');
+  await createCompany(companyA, userA, 'Lima Construções');
+  await createCompany(companyB, userB, 'Outra Empresa');
 
   await withCompany(
     ctxA,
     async (trx) => {
-      obraA = await criarObra(trx, 'Casa da Rua 7');
-      outraObraA = await criarObra(trx, 'Galpão da A');
+      projectA = await createProject(trx, 'Casa da Rua 7');
+      otherProjectA = await createProject(trx, 'Galpão da A');
 
-      for (const valor of DESPESAS) {
+      for (const amount of EXPENSES) {
         await trx
           .insertInto('lancamentos')
           .values({
-            obra_id: obraA,
+            obra_id: projectA,
             tipo: 'despesa',
             categoria: 'material',
-            valor_centavos: valor,
+            valor_centavos: amount,
             data: '2026-12-01',
             descricao: 'descrição secreta',
           })
           .execute();
       }
-      const excluida = await trx
+      const deleted = await trx
         .insertInto('lancamentos')
         .values({
-          obra_id: obraA,
+          obra_id: projectA,
           tipo: 'despesa',
           categoria: 'material',
-          valor_centavos: DESPESA_EXCLUIDA,
+          valor_centavos: DELETED_EXPENSE,
           data: '2026-12-01',
         })
         .returning('id')
         .executeTakeFirstOrThrow();
       await trx
         .updateTable('lancamentos')
-        .set({ excluido_em: new Date(), excluido_por: usuarioA })
-        .where('id', '=', excluida.id)
+        .set({ excluido_em: new Date(), excluido_por: userA })
+        .where('id', '=', deleted.id)
         .execute();
       await trx
         .insertInto('lancamentos')
         .values({
-          obra_id: obraA,
+          obra_id: projectA,
           tipo: 'receita',
           categoria: 'parcela_caixa',
-          valor_centavos: RECEITA,
+          valor_centavos: INCOME,
           data: '2026-12-01',
         })
         .execute();
       await trx
         .insertInto('lancamentos')
         .values({
-          obra_id: outraObraA,
+          obra_id: otherProjectA,
           tipo: 'despesa',
           categoria: 'material',
           valor_centavos: 444_443,
@@ -223,18 +237,18 @@ beforeAll(async () => {
       await trx
         .insertInto('etapas')
         .values([
-          { obra_id: obraA, nome: 'Fundação', ordem: 0, peso: 60, percentual_concluido: 100 },
-          { obra_id: obraA, nome: 'Estrutura', ordem: 1, peso: 40, percentual_concluido: 55 },
+          { obra_id: projectA, nome: 'Fundação', ordem: 0, peso: 60, percentual_concluido: 100 },
+          { obra_id: projectA, nome: 'Estrutura', ordem: 1, peso: 40, percentual_concluido: 55 },
         ])
         .execute();
 
-      // 12 dias de diário, o mais novo hoje.
+      // 12 diary days, the newest today.
       for (let n = 0; n < 12; n++) {
         await trx
           .insertInto('diario_registros')
           .values({
-            obra_id: obraA,
-            data: diaAtras(n),
+            obra_id: projectA,
+            data: dayAgo(n),
             clima: 'sol',
             equipe: n + 1,
             servicos: `Serviço do dia ${n}`,
@@ -244,22 +258,22 @@ beforeAll(async () => {
       await trx
         .insertInto('diario_registros')
         .values({
-          obra_id: outraObraA,
-          data: diaAtras(0),
+          obra_id: otherProjectA,
+          data: dayAgo(0),
           clima: 'chuva',
           equipe: 9,
           servicos: 'Diário do galpão',
         })
         .execute();
 
-      // Quem veio ontem (#73): 2 pedreiros e 1 servente, com nomes fáceis de achar se vazarem.
-      const ontem = await trx
+      // Who came yesterday (issue 73): 2 masons and 1 laborer, with names easy to find if they leak.
+      const yesterday = await trx
         .selectFrom('diario_registros')
         .select('id')
-        .where('obra_id', '=', obraA)
-        .where(sql<boolean>`data = ${diaAtras(1)}::date`)
+        .where('obra_id', '=', projectA)
+        .where(sql<boolean>`data = ${dayAgo(1)}::date`)
         .executeTakeFirstOrThrow();
-      const equipe = await trx
+      const crew = await trx
         .insertInto('equipe_pessoas')
         .values([
           { nome: 'Nome Secreto Um', funcao: 'Servente' },
@@ -270,22 +284,22 @@ beforeAll(async () => {
         .execute();
       await trx
         .insertInto('diario_presencas')
-        .values(equipe.map((p) => ({ registro_id: ontem.id, pessoa_id: p.id, funcao: p.funcao })))
+        .values(crew.map((p) => ({ registro_id: yesterday.id, pessoa_id: p.id, funcao: p.funcao })))
         .execute();
 
-      fotoA = await criarFoto(trx, obraA, tardeDe(diaAtras(1)));
-      fotoExcluidaA = await criarFoto(trx, obraA, tardeDe(diaAtras(1)));
+      photoA = await createPhoto(trx, projectA, lateOf(dayAgo(1)));
+      deletedPhotoA = await createPhoto(trx, projectA, lateOf(dayAgo(1)));
       await trx
         .updateTable('arquivos')
-        .set({ excluido_em: new Date(), excluido_por: usuarioA })
-        .where('id', '=', fotoExcluidaA)
+        .set({ excluido_em: new Date(), excluido_por: userA })
+        .where('id', '=', deletedPhotoA)
         .execute();
-      fotoOutraObraA = await criarFoto(trx, outraObraA, tardeDe(diaAtras(1)));
-      // Tirada há 3 dias, enviada hoje (#72): o dono vê no dia de 3 dias atrás.
-      fotoAtrasadaA = await criarFoto(trx, obraA, new Date(), diaAtras(3));
+      otherProjectPhotoA = await createPhoto(trx, otherProjectA, lateOf(dayAgo(1)));
+      // Taken 3 days ago, uploaded today (issue 72): the owner sees it on the day 3 days ago.
+      latePhotoA = await createPhoto(trx, projectA, new Date(), dayAgo(3));
 
-      await criarLink(trx, obraA, tokenA);
-      await criarLink(trx, outraObraA, tokenOutraObraA);
+      await createLink(trx, projectA, tokenA);
+      await createLink(trx, otherProjectA, otherProjectTokenA);
     },
     db,
   );
@@ -293,9 +307,9 @@ beforeAll(async () => {
   await withCompany(
     ctxB,
     async (trx) => {
-      obraB = await criarObra(trx, 'Obra da B');
-      fotoB = await criarFoto(trx, obraB, tardeDe(diaAtras(1)));
-      await criarLink(trx, obraB, tokenB);
+      projectB = await createProject(trx, 'Obra da B');
+      photoB = await createPhoto(trx, projectB, lateOf(dayAgo(1)));
+      await createLink(trx, projectB, tokenB);
     },
     db,
   );
@@ -305,79 +319,79 @@ afterAll(async () => {
   await db.destroy();
 });
 
-describe('obra_do_link: quem não tem um link válido não vê nada', () => {
-  it('token errado, vazio ou com tamanho errado devolve null', async () => {
-    expect(await obraDoLink(novoToken())).toBeNull();
-    expect(await obraDoLink(null)).toBeNull();
+describe('obra_do_link: whoever has no valid link sees nothing', () => {
+  it('a wrong, empty or wrongly sized token returns null', async () => {
+    expect(await linkProject(newToken())).toBeNull();
+    expect(await linkProject(null)).toBeNull();
     const { rows } = await sql<{ r: unknown }>`select obra_do_link(${Buffer.alloc(31)}, null) as r`.execute(
       db,
     );
     expect(rows[0]?.r).toBeNull();
   });
 
-  it('link vencido devolve null', async () => {
-    const obraNova = await withCompany(ctxA, (trx) => criarObra(trx, 'Obra do link vencido'), db);
+  it('an expired link returns null', async () => {
+    const newProject = await withCompany(ctxA, (trx) => createProject(trx, 'Obra do link vencido'), db);
     await withCompany(
       ctxA,
       (trx) =>
         trx
           .insertInto('links_do_dono')
           .values({
-            obra_id: obraNova,
-            token_hash: hashDe(tokenVencido),
-            criado_em: new Date(Date.now() - 2 * DIA),
-            vale_ate: new Date(Date.now() - DIA),
+            obra_id: newProject,
+            token_hash: hashOf(expiredToken),
+            criado_em: new Date(Date.now() - 2 * DAY),
+            vale_ate: new Date(Date.now() - DAY),
           })
           .execute(),
       db,
     );
-    expect(await obraDoLink(tokenVencido)).toBeNull();
+    expect(await linkProject(expiredToken)).toBeNull();
   });
 
-  it('link revogado devolve null', async () => {
-    const obraNova = await withCompany(ctxA, (trx) => criarObra(trx, 'Obra do link revogado'), db);
+  it('a revoked link returns null', async () => {
+    const newProject = await withCompany(ctxA, (trx) => createProject(trx, 'Obra do link revogado'), db);
     await withCompany(
       ctxA,
       async (trx) => {
-        await criarLink(trx, obraNova, tokenRevogado);
+        await createLink(trx, newProject, revokedToken);
         await trx
           .updateTable('links_do_dono')
-          .set({ revogado_em: new Date(), revogado_por: usuarioA })
-          .where('obra_id', '=', obraNova)
+          .set({ revogado_em: new Date(), revogado_por: userA })
+          .where('obra_id', '=', newProject)
           .execute();
       },
       db,
     );
-    expect(await obraDoLink(tokenRevogado)).toBeNull();
+    expect(await linkProject(revokedToken)).toBeNull();
   });
 
-  it('obra arquivada devolve null, e a foto também some', async () => {
-    const token = novoToken();
-    const { obra, foto } = await withCompany(
+  it('an archived project returns null, and the photo also disappears', async () => {
+    const token = newToken();
+    const { project, photo } = await withCompany(
       ctxA,
       async (trx) => {
-        const obra = await criarObra(trx, 'Obra que vai ser arquivada');
-        const foto = await criarFoto(trx, obra, new Date());
-        await criarLink(trx, obra, token);
-        return { obra, foto };
+        const project = await createProject(trx, 'Obra que vai ser arquivada');
+        const photo = await createPhoto(trx, project, new Date());
+        await createLink(trx, project, token);
+        return { project, photo };
       },
       db,
     );
-    expect(await obraDoLink(token)).not.toBeNull();
-    expect(await fotoDoLink(token, foto)).not.toBeNull();
+    expect(await linkProject(token)).not.toBeNull();
+    expect(await linkPhoto(token, photo)).not.toBeNull();
     await withCompany(
       ctxA,
-      (trx) => trx.updateTable('obras').set({ arquivada_em: new Date() }).where('id', '=', obra).execute(),
+      (trx) => trx.updateTable('obras').set({ arquivada_em: new Date() }).where('id', '=', project).execute(),
       db,
     );
-    expect(await obraDoLink(token)).toBeNull();
-    expect(await fotoDoLink(token, foto)).toBeNull();
+    expect(await linkProject(token)).toBeNull();
+    expect(await linkPhoto(token, photo)).toBeNull();
   });
 });
 
-describe('obra_do_link: o que o dono vê', () => {
-  it('devolve só a lista fechada de campos', async () => {
-    const r = await obraDoLink(tokenA);
+describe('obra_do_link: what the owner sees', () => {
+  it('returns only the closed list of fields', async () => {
+    const r = await linkProject(tokenA);
     expect(r && Object.keys(r).sort()).toEqual(
       [
         'atualizadoEm',
@@ -402,33 +416,33 @@ describe('obra_do_link: o que o dono vê', () => {
     ]);
   });
 
-  it('total gasto é só a soma das despesas não excluídas, sem nenhum lançamento', async () => {
-    const r = await obraDoLink(tokenA);
-    expect(r?.totalGastoCentavos).toBe(DESPESAS.reduce((a, b) => a + b, 0));
+  it('total spent is only the sum of non-deleted expenses, with no entry listed', async () => {
+    const r = await linkProject(tokenA);
+    expect(r?.totalGastoCentavos).toBe(EXPENSES.reduce((a, b) => a + b, 0));
     const json = JSON.stringify(r);
-    for (const valor of [...DESPESAS, DESPESA_EXCLUIDA, RECEITA, 444_443])
-      expect(json).not.toContain(String(valor));
+    for (const amount of [...EXPENSES, DELETED_EXPENSE, INCOME, 444_443])
+      expect(json).not.toContain(String(amount));
   });
 
-  it('não mostra endereço, valor previsto, descrição, quem registrou nem a outra obra', async () => {
-    const json = JSON.stringify(await obraDoLink(tokenA));
-    for (const segredo of [
+  it('does not show address, expected amount, description, who recorded it or the other project', async () => {
+    const json = JSON.stringify(await linkProject(tokenA));
+    for (const secret of [
       'Rua Secreta',
       '77777777',
       'descrição secreta',
       'Pessoa',
-      usuarioA,
-      empresaA,
-      obraA,
+      userA,
+      companyA,
+      projectA,
       'Galpão',
       'Diário do galpão',
     ]) {
-      expect(json).not.toContain(segredo);
+      expect(json).not.toContain(secret);
     }
   });
 
-  it('o % da obra segue a mesma regra da tela do engenheiro', async () => {
-    const r = await obraDoLink(tokenA);
+  it("the project % follows the same rule as the engineer's screen", async () => {
+    const r = await linkProject(tokenA);
     expect(r?.percentual).toBe(
       projectPercent([
         { weight: 60, percentComplete: 100 },
@@ -436,52 +450,52 @@ describe('obra_do_link: o que o dono vê', () => {
       ]),
     );
     expect(r?.percentual).toBe(82);
-    // Sem etapas, o % não existe (não é 0).
-    expect((await obraDoLink(tokenOutraObraA))?.percentual).toBeNull();
+    // Without stages, the % does not exist (it is not 0).
+    expect((await linkProject(otherProjectTokenA))?.percentual).toBeNull();
   });
 
-  it('o % não chega a 100 enquanto falta etapa, nem conta etapa arquivada', async () => {
-    const token = novoToken();
+  it('the % does not reach 100 while a stage is missing, nor count an archived stage', async () => {
+    const token = newToken();
     await withCompany(
       ctxA,
       async (trx) => {
-        const obra = await criarObra(trx, 'Obra quase pronta');
+        const project = await createProject(trx, 'Obra quase pronta');
         await trx
           .insertInto('etapas')
           .values([
-            { obra_id: obra, nome: 'Tudo', ordem: 0, peso: 100, percentual_concluido: 100 },
-            { obra_id: obra, nome: 'Limpeza', ordem: 1, peso: 0, percentual_concluido: 10 },
-            { obra_id: obra, nome: 'Arquivada', ordem: 2, peso: 50, percentual_concluido: 0 },
+            { obra_id: project, nome: 'Tudo', ordem: 0, peso: 100, percentual_concluido: 100 },
+            { obra_id: project, nome: 'Limpeza', ordem: 1, peso: 0, percentual_concluido: 10 },
+            { obra_id: project, nome: 'Arquivada', ordem: 2, peso: 50, percentual_concluido: 0 },
           ])
           .execute();
         await trx
           .updateTable('etapas')
-          .set({ arquivada_em: new Date(), arquivada_por: usuarioA })
-          .where('obra_id', '=', obra)
+          .set({ arquivada_em: new Date(), arquivada_por: userA })
+          .where('obra_id', '=', project)
           .where('nome', '=', 'Arquivada')
           .execute();
-        await criarLink(trx, obra, token);
+        await createLink(trx, project, token);
       },
       db,
     );
-    expect((await obraDoLink(token))?.percentual).toBe(99);
+    expect((await linkProject(token))?.percentual).toBe(99);
   });
 
-  it('diário em páginas de 10 dias, mais novo em cima, com as fotos do dia', async () => {
-    const primeira = await obraDoLink(tokenA);
-    expect(primeira?.dias.map((d) => d.data)).toEqual(Array.from({ length: 10 }, (_, n) => diaAtras(n)));
-    expect(primeira?.maisDias).toBe(true);
-    expect(primeira?.dias[1]?.fotos).toEqual([fotoA]);
-    expect(primeira?.dias[0]?.fotos).toEqual([]);
-    expect(primeira?.dias[3]?.fotos).toEqual([fotoAtrasadaA]);
+  it("diary in pages of 10 days, newest on top, with the day's photos", async () => {
+    const first = await linkProject(tokenA);
+    expect(first?.dias.map((d) => d.data)).toEqual(Array.from({ length: 10 }, (_, n) => dayAgo(n)));
+    expect(first?.maisDias).toBe(true);
+    expect(first?.dias[1]?.fotos).toEqual([photoA]);
+    expect(first?.dias[0]?.fotos).toEqual([]);
+    expect(first?.dias[3]?.fotos).toEqual([latePhotoA]);
 
-    const segunda = await obraDoLink(tokenA, primeira!.dias[9]!.data);
-    expect(segunda?.dias.map((d) => d.data)).toEqual([diaAtras(10), diaAtras(11)]);
-    expect(segunda?.maisDias).toBe(false);
+    const monday = await linkProject(tokenA, first!.dias[9]!.data);
+    expect(monday?.dias.map((d) => d.data)).toEqual([dayAgo(10), dayAgo(11)]);
+    expect(monday?.maisDias).toBe(false);
   });
 
-  it('quem veio aparece só como função e quantidade, nunca o nome (#73)', async () => {
-    const r = await obraDoLink(tokenA);
+  it('who came shows only as role and quantity, never the name (issue 73)', async () => {
+    const r = await linkProject(tokenA);
     expect(r?.dias[1]?.funcoes).toEqual([
       { funcao: 'Pedreiro', quantidade: 2 },
       { funcao: 'Servente', quantidade: 1 },
@@ -490,44 +504,44 @@ describe('obra_do_link: o que o dono vê', () => {
     expect(JSON.stringify(r)).not.toContain('Secreto');
   });
 
-  it('a data da página fica limitada: depois de hoje vira hoje, muito antiga não traz nada', async () => {
-    expect((await obraDoLink(tokenA, '2999-01-01'))?.dias[0]?.data).toBe(diaAtras(0));
-    expect((await obraDoLink(tokenA, '1990-01-01'))?.dias).toEqual([]);
+  it('the page date is limited: after today becomes today, very old brings nothing', async () => {
+    expect((await linkProject(tokenA, '2999-01-01'))?.dias[0]?.data).toBe(dayAgo(0));
+    expect((await linkProject(tokenA, '1990-01-01'))?.dias).toEqual([]);
   });
 });
 
 describe('foto_do_link', () => {
-  it('devolve chave e tipo só da foto da obra do link', async () => {
-    const r = await fotoDoLink(tokenA, fotoA);
+  it("returns key and type only of the photo of the link's project", async () => {
+    const r = await linkPhoto(tokenA, photoA);
     expect(r && Object.keys(r).sort()).toEqual(['chave', 'chaveMiniatura', 'tipo', 'tipoMiniatura']);
     expect(r?.tipo).toBe('image/jpeg');
   });
 
-  it('foto excluída, de outra obra da mesma empresa ou de outra empresa devolve null', async () => {
-    expect(await fotoDoLink(tokenA, fotoExcluidaA)).toBeNull();
-    expect(await fotoDoLink(tokenA, fotoOutraObraA)).toBeNull();
-    expect(await fotoDoLink(tokenA, fotoB)).toBeNull();
-    expect(await fotoDoLink(tokenB, fotoA)).toBeNull();
-    expect(await fotoDoLink(novoToken(), fotoA)).toBeNull();
-    expect(await fotoDoLink(tokenRevogado, fotoA)).toBeNull();
+  it('a deleted photo, from another project of the same company or from another company returns null', async () => {
+    expect(await linkPhoto(tokenA, deletedPhotoA)).toBeNull();
+    expect(await linkPhoto(tokenA, otherProjectPhotoA)).toBeNull();
+    expect(await linkPhoto(tokenA, photoB)).toBeNull();
+    expect(await linkPhoto(tokenB, photoA)).toBeNull();
+    expect(await linkPhoto(newToken(), photoA)).toBeNull();
+    expect(await linkPhoto(revokedToken, photoA)).toBeNull();
   });
 });
 
-describe('as funções não abrem outra porta', () => {
-  it('quem chama continua com a própria empresa depois da função', async () => {
+describe('the functions do not open another door', () => {
+  it('the caller keeps their own company after the function', async () => {
     await withCompany(
       ctxB,
       async (trx) => {
-        expect((await obraDoLink(tokenA, null, trx))?.obra).toBe('Casa da Rua 7');
+        expect((await linkProject(tokenA, null, trx))?.obra).toBe('Casa da Rua 7');
         const { rows } = await sql<{
           e: string;
           u: string;
         }>`select current_setting('app.empresa_id', true) as e,
                   current_setting('app.usuario_id', true) as u`.execute(trx);
-        expect(rows[0]?.e).toBe(empresaB);
-        expect(rows[0]?.u).toBe(usuarioB);
-        const obras = await trx.selectFrom('obras').select('id').execute();
-        expect(obras.map((o) => o.id)).toEqual([obraB]);
+        expect(rows[0]?.e).toBe(companyB);
+        expect(rows[0]?.u).toBe(userB);
+        const projects = await trx.selectFrom('obras').select('id').execute();
+        expect(projects.map((o) => o.id)).toEqual([projectB]);
       },
       db,
     );
@@ -537,40 +551,40 @@ describe('as funções não abrem outra porta', () => {
     expect(rows[0]?.e).toBeNull();
   });
 
-  it('uma tabela temporária com o mesmo nome não engana a função', async () => {
+  it('a temporary table with the same name does not fool the function', async () => {
     await db.transaction().execute(async (trx) => {
       await sql`create temp table obras (id uuid, empresa_id uuid, nome text, inicio date, arquivada_em timestamptz) on commit drop`.execute(
         trx,
       );
-      await sql`insert into pg_temp.obras values (${obraA}, ${empresaA}, 'Obra falsa', null, null)`.execute(
+      await sql`insert into pg_temp.obras values (${projectA}, ${companyA}, 'Obra falsa', null, null)`.execute(
         trx,
       );
-      expect((await obraDoLink(tokenA, null, trx))?.obra).toBe('Casa da Rua 7');
+      expect((await linkProject(tokenA, null, trx))?.obra).toBe('Casa da Rua 7');
     });
   });
 
-  it('ninguém além da aplicação executa as funções', async () => {
+  it('nobody besides the application runs the functions', async () => {
     const { rows } = await sql<{ n: number }>`
       select count(*)::int as n
         from pg_proc p, aclexplode(p.proacl) a
        where p.proname in ('obra_do_link', 'foto_do_link') and a.grantee = 0`.execute(db);
     expect(rows[0]?.n).toBe(0);
-    const { rows: donos } = await sql<{ dono: string; definer: boolean }>`
+    const { rows: owners } = await sql<{ dono: string; definer: boolean }>`
       select pg_get_userbyid(proowner) as dono, prosecdef as definer
         from pg_proc where proname in ('obra_do_link', 'foto_do_link')`.execute(db);
-    expect(donos).toEqual([
+    expect(owners).toEqual([
       { dono: 'obramed_link', definer: true },
       { dono: 'obramed_link', definer: true },
     ]);
   });
 
-  it('o login da aplicação não tem o papel obramed_link', async () => {
+  it('the application login does not have the obramed_link role', async () => {
     const { rows } = await sql<{ membro: boolean }>`
       select pg_has_role(current_user, 'obramed_link', 'member') as membro`.execute(db);
     expect(rows[0]?.membro).toBe(false);
   });
 
-  it('obramed_link não tem BYPASSRLS e não lê colunas de fora da lista', async () => {
+  it('obramed_link has no BYPASSRLS and does not read columns outside the list', async () => {
     const { rows } = await sql<Record<string, boolean>>`
       select (select rolbypassrls or rolsuper from pg_roles where rolname = 'obramed_link') as ignora_rls,
              has_column_privilege('obramed_link', 'obras', 'endereco', 'select') as endereco,
@@ -588,72 +602,74 @@ describe('as funções não abrem outra porta', () => {
   });
 });
 
-describe('isolamento da tabela links_do_dono', () => {
-  it('sem empresa definida, não aparece nenhum link', async () => {
+describe('isolation of the links_do_dono table', () => {
+  it('with no company defined, no link shows up', async () => {
     expect(await db.selectFrom('links_do_dono').select('id').execute()).toEqual([]);
   });
 
-  it('a empresa B não vê os links da A', async () => {
-    const vistos = await withCompany(
+  it("company B does not see A's links", async () => {
+    const seen = await withCompany(
       ctxB,
       (trx) => trx.selectFrom('links_do_dono').select('obra_id').execute(),
       db,
     );
-    expect(vistos.map((l) => l.obra_id)).toEqual([obraB]);
+    expect(seen.map((l) => l.obra_id)).toEqual([projectB]);
   });
 
-  it('a empresa B não gera link na obra da A, nem em nome da A', async () => {
-    await expect(withCompany(ctxB, (trx) => criarLink(trx, obraA, novoToken()), db)).rejects.toThrow();
+  it("company B cannot generate a link in A's project, nor on behalf of A", async () => {
+    await expect(withCompany(ctxB, (trx) => createLink(trx, projectA, newToken()), db)).rejects.toThrow();
     await expect(
       withCompany(
         ctxB,
         (trx) =>
           sql`insert into links_do_dono (empresa_id, obra_id, token_hash, vale_ate)
-              values (${empresaA}, ${obraA}, ${hashDe(novoToken())}, now() + interval '1 day')`.execute(trx),
+              values (${companyA}, ${projectA}, ${hashOf(newToken())}, now() + interval '1 day')`.execute(
+            trx,
+          ),
         db,
       ),
     ).rejects.toThrow();
   });
 
-  it('a empresa B não revoga o link da A', async () => {
+  it("company B cannot revoke A's link", async () => {
     const r = await withCompany(
       ctxB,
       (trx) =>
         trx
           .updateTable('links_do_dono')
-          .set({ revogado_em: new Date(), revogado_por: usuarioB })
-          .where('obra_id', '=', obraA)
+          .set({ revogado_em: new Date(), revogado_por: userB })
+          .where('obra_id', '=', projectA)
           .executeTakeFirst(),
       db,
     );
     expect(r.numUpdatedRows).toBe(0n);
-    expect(await obraDoLink(tokenA)).not.toBeNull();
+    expect(await linkProject(tokenA)).not.toBeNull();
   });
 
-  it('a aplicação não apaga link nem troca token, obra ou validade', async () => {
-    for (const comando of [
-      sql`delete from links_do_dono where obra_id = ${obraA}`,
-      sql`update links_do_dono set token_hash = ${hashDe(novoToken())} where obra_id = ${obraA}`,
-      sql`update links_do_dono set vale_ate = now() + interval '300 days' where obra_id = ${obraA}`,
-      sql`update links_do_dono set obra_id = ${outraObraA} where obra_id = ${obraA}`,
+  it('the application does not delete a link nor change token, project or validity', async () => {
+    for (const command of [
+      sql`delete from links_do_dono where obra_id = ${projectA}`,
+      sql`update links_do_dono set token_hash = ${hashOf(newToken())} where obra_id = ${projectA}`,
+      sql`update links_do_dono set vale_ate = now() + interval '300 days' where obra_id = ${projectA}`,
+      sql`update links_do_dono set obra_id = ${otherProjectA} where obra_id = ${projectA}`,
     ]) {
-      await expect(withCompany(ctxA, (trx) => comando.execute(trx), db)).rejects.toThrow(/permission denied/);
+      await expect(withCompany(ctxA, (trx) => command.execute(trx), db)).rejects.toThrow(/permission denied/);
     }
   });
 
-  it('só um link ativo por obra', async () => {
-    await expect(withCompany(ctxA, (trx) => criarLink(trx, obraA, novoToken()), db)).rejects.toThrow(
+  it('only one active link per project', async () => {
+    await expect(withCompany(ctxA, (trx) => createLink(trx, projectA, newToken()), db)).rejects.toThrow(
       /links_do_dono_um_ativo/,
     );
   });
 
-  it('validade acima de 1 ano, no passado ou hash fora de 32 bytes é recusado', async () => {
-    const obra = await withCompany(ctxA, (trx) => criarObra(trx, 'Obra das regras do link'), db);
+  it('validity above 1 year, in the past or a hash outside 32 bytes is refused', async () => {
+    const project = await withCompany(ctxA, (trx) => createProject(trx, 'Obra das regras do link'), db);
     await expect(
-      withCompany(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() + 400 * DIA)), db),
+      withCompany(ctxA, (trx) => createLink(trx, project, newToken(), new Date(Date.now() + 400 * DAY)), db),
     ).rejects.toThrow(/links_do_dono_validade/);
     await expect(
-      withCompany(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() - DIA)), db),
+      withCompany(ctxA, (trx) => createLink(trx, project, newToken(), new Date(Date.now() - DAY)), db),
     ).rejects.toThrow(/links_do_dono_validade/);
     await expect(
       withCompany(
@@ -661,12 +677,16 @@ describe('isolamento da tabela links_do_dono', () => {
         (trx) =>
           trx
             .insertInto('links_do_dono')
-            .values({ obra_id: obra, token_hash: Buffer.alloc(16), vale_ate: new Date(Date.now() + DIA) })
+            .values({ obra_id: project, token_hash: Buffer.alloc(16), vale_ate: new Date(Date.now() + DAY) })
             .execute(),
         db,
       ),
     ).rejects.toThrow(/token_hash/);
     // Um ano certinho entra.
-    await withCompany(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() + 365 * DIA)), db);
+    await withCompany(
+      ctxA,
+      (trx) => createLink(trx, project, newToken(), new Date(Date.now() + 365 * DAY)),
+      db,
+    );
   });
 });

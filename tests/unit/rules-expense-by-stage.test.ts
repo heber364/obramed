@@ -11,19 +11,19 @@ import { updateEntryOfActiveProject, postToActiveProject } from '@/domain/rules/
 import { projectReport, expensesSummary } from '@/domain/rules/report';
 import { createMemoryData } from '@/infra/memory/memory-data';
 
-// Despesa ligada a uma etapa (issue 105): só no Pro, com a regra no servidor.
+// Expense tied to a stage (issue 105): Pro only, with the rule on the server.
 
-const AGORA = new Date();
-const UM_MES = 30 * 24 * 60 * 60 * 1000;
+const NOW = new Date();
+const ONE_MONTH = 30 * 24 * 60 * 60 * 1000;
 const PRO: Subscription = {
   plan: 'pro',
   status: 'ativa',
   trialEndsAt: null,
-  paidUntil: new Date(AGORA.getTime() + UM_MES),
+  paidUntil: new Date(NOW.getTime() + ONE_MONTH),
 };
-const GRATIS: Subscription = { plan: 'free', status: 'ativa', trialEndsAt: null, paidUntil: null };
+const FREE: Subscription = { plan: 'free', status: 'ativa', trialEndsAt: null, paidUntil: null };
 
-async function obraComEtapas(assinatura: Subscription = PRO) {
+async function projectWithStages(subscription: Subscription = PRO) {
   const d = createMemoryData();
   const userId = randomUUID();
   const companyId = randomUUID();
@@ -36,26 +36,34 @@ async function obraComEtapas(assinatura: Subscription = PRO) {
     companyName: 'Empresa de teste',
   });
   const ctx = { companyId, userId };
-  const obra = await d.forCompany(ctx, (r) =>
+  const project = await d.forCompany(ctx, (r) =>
     r.projects.create({ name: 'Casa Teste', startDate: '2026-12-01' }),
   );
-  const outraObra = await d.forCompany(ctx, (r) => r.projects.create({ name: 'Outra casa' }));
-  const [fundacao, alvenaria] = (await d.forCompany(ctx, (r) =>
-    r.stages.saveList(obra.id, [
+  const otherProject = await d.forCompany(ctx, (r) => r.projects.create({ name: 'Outra casa' }));
+  const [foundation, masonry] = (await d.forCompany(ctx, (r) =>
+    r.stages.saveList(project.id, [
       { name: 'Fundação', weight: 40 },
       { name: 'Alvenaria', weight: 60 },
     ]),
   ))!;
-  const [daOutraObra] = (await d.forCompany(ctx, (r) =>
-    r.stages.saveList(outraObra.id, [{ name: 'Cobertura', weight: 100 }]),
+  const [ofOtherProject] = (await d.forCompany(ctx, (r) =>
+    r.stages.saveList(otherProject.id, [{ name: 'Cobertura', weight: 100 }]),
   ))!;
-  d.changeSubscription(companyId, assinatura);
-  const mudarPlano = (a: Subscription) => d.changeSubscription(companyId, a);
-  return { d, ctx, obra, fundacao: fundacao!, alvenaria: alvenaria!, daOutraObra: daOutraObra!, mudarPlano };
+  d.changeSubscription(companyId, subscription);
+  const changePlan = (a: Subscription) => d.changeSubscription(companyId, a);
+  return {
+    d,
+    ctx,
+    project,
+    foundation: foundation!,
+    masonry: masonry!,
+    ofOtherProject: ofOtherProject!,
+    changePlan,
+  };
 }
 
-const despesa = (obraId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
-  projectId: obraId,
+const expense = (projectId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
+  projectId: projectId,
   type: 'despesa',
   category: 'material',
   amountCents: 1_480_00,
@@ -63,137 +71,137 @@ const despesa = (obraId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
   ...extra,
 });
 
-describe('lançar despesa com etapa', () => {
-  it('no Pro, liga a despesa a uma etapa ativa da mesma obra, ou deixa sem etapa', async () => {
-    const { d, ctx, obra, alvenaria } = await obraComEtapas();
-    const comEtapa = await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id }), AGORA),
+describe('record expense with a stage', () => {
+  it('on Pro, ties the expense to an active stage of the same project, or leaves it without a stage', async () => {
+    const { d, ctx, project, masonry } = await projectWithStages();
+    const withStage = await d.forCompany(ctx, (r) =>
+      postToActiveProject(r, expense(project.id, { stageId: masonry.id }), NOW),
     );
-    expect(comEtapa).toMatchObject({
+    expect(withStage).toMatchObject({
       ok: true,
-      entry: { stageId: alvenaria.id, stageName: 'Alvenaria' },
+      entry: { stageId: masonry.id, stageName: 'Alvenaria' },
     });
-    const semEtapa = await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: null }), AGORA),
+    const withoutStage = await d.forCompany(ctx, (r) =>
+      postToActiveProject(r, expense(project.id, { stageId: null }), NOW),
     );
-    expect(semEtapa).toMatchObject({ ok: true, entry: { stageId: null } });
+    expect(withoutStage).toMatchObject({ ok: true, entry: { stageId: null } });
   });
 
-  it('no Grátis, o servidor recusa a etapa mandada à mão, e lança sem etapa normalmente', async () => {
-    const { d, ctx, obra, alvenaria } = await obraComEtapas(GRATIS);
+  it('on Free, the server refuses a stage sent by hand, and records without a stage normally', async () => {
+    const { d, ctx, project, masonry } = await projectWithStages(FREE);
     expect(
       await d.forCompany(ctx, (r) =>
-        postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id }), AGORA),
+        postToActiveProject(r, expense(project.id, { stageId: masonry.id }), NOW),
       ),
     ).toEqual({ ok: false, reason: 'etapa_so_no_pro' });
-    expect(await d.forCompany(ctx, (r) => r.entries.list({ projectId: obra.id }))).toHaveLength(0);
-    expect(await d.forCompany(ctx, (r) => postToActiveProject(r, despesa(obra.id), AGORA))).toMatchObject({
+    expect(await d.forCompany(ctx, (r) => r.entries.list({ projectId: project.id }))).toHaveLength(0);
+    expect(await d.forCompany(ctx, (r) => postToActiveProject(r, expense(project.id), NOW))).toMatchObject({
       ok: true,
       entry: { stageId: null },
     });
   });
 
-  it('o Pro em teste também liga a etapa; o teste vencido não', async () => {
-    const { d, ctx, obra, alvenaria, mudarPlano } = await obraComEtapas();
-    mudarPlano({
+  it('a Pro in trial also ties the stage; an expired trial does not', async () => {
+    const { d, ctx, project, masonry, changePlan } = await projectWithStages();
+    changePlan({
       plan: 'pro',
       status: 'teste',
-      trialEndsAt: new Date(AGORA.getTime() + UM_MES),
+      trialEndsAt: new Date(NOW.getTime() + ONE_MONTH),
       paidUntil: null,
     });
     expect(
       (
         await d.forCompany(ctx, (r) =>
-          postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id }), AGORA),
+          postToActiveProject(r, expense(project.id, { stageId: masonry.id }), NOW),
         )
       ).ok,
     ).toBe(true);
-    mudarPlano({
+    changePlan({
       plan: 'pro',
       status: 'teste',
-      trialEndsAt: new Date(AGORA.getTime() - 1000),
+      trialEndsAt: new Date(NOW.getTime() - 1000),
       paidUntil: null,
     });
     expect(
       await d.forCompany(ctx, (r) =>
-        postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id }), AGORA),
+        postToActiveProject(r, expense(project.id, { stageId: masonry.id }), NOW),
       ),
     ).toEqual({ ok: false, reason: 'etapa_so_no_pro' });
   });
 
-  it('recusa receita com etapa, etapa de outra obra e etapa arquivada', async () => {
-    const { d, ctx, obra, fundacao, alvenaria, daOutraObra } = await obraComEtapas();
-    const recusas = [
-      despesa(obra.id, { type: 'receita', category: 'parcela_caixa', stageId: alvenaria.id }),
-      despesa(obra.id, { stageId: daOutraObra.id }),
-      despesa(obra.id, { stageId: randomUUID() }),
+  it('refuses income with a stage, a stage of another project and an archived stage', async () => {
+    const { d, ctx, project, foundation, masonry, ofOtherProject } = await projectWithStages();
+    const refusals = [
+      expense(project.id, { type: 'receita', category: 'parcela_caixa', stageId: masonry.id }),
+      expense(project.id, { stageId: ofOtherProject.id }),
+      expense(project.id, { stageId: randomUUID() }),
     ];
-    for (const novo of recusas) {
-      expect(await d.forCompany(ctx, (r) => postToActiveProject(r, novo, AGORA))).toEqual({
+    for (const fresh of refusals) {
+      expect(await d.forCompany(ctx, (r) => postToActiveProject(r, fresh, NOW))).toEqual({
         ok: false,
         reason: 'etapa_invalida',
       });
     }
-    // Etapa arquivada não aparece para despesa nova.
+    // An archived stage does not appear for a new expense.
     await d.forCompany(ctx, (r) =>
-      r.stages.saveList(obra.id, [{ id: alvenaria.id, name: 'Alvenaria', weight: 100 }]),
+      r.stages.saveList(project.id, [{ id: masonry.id, name: 'Alvenaria', weight: 100 }]),
     );
     expect(
       await d.forCompany(ctx, (r) =>
-        postToActiveProject(r, despesa(obra.id, { stageId: fundacao.id }), AGORA),
+        postToActiveProject(r, expense(project.id, { stageId: foundation.id }), NOW),
       ),
     ).toEqual({ ok: false, reason: 'etapa_invalida' });
   });
 });
 
-describe('alterar a etapa da despesa', () => {
-  it('no Pro, troca e tira a etapa; sem o campo, a etapa fica', async () => {
-    const { d, ctx, obra, fundacao, alvenaria } = await obraComEtapas();
+describe('change the expense stage', () => {
+  it('on Pro, swaps and removes the stage; without the field, the stage stays', async () => {
+    const { d, ctx, project, foundation, masonry } = await projectWithStages();
     const l = await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: fundacao.id }), AGORA),
+      postToActiveProject(r, expense(project.id, { stageId: foundation.id }), NOW),
     );
     const id = l.ok ? l.entry.id : '';
-    const alterar = (a: Parameters<typeof updateEntryOfActiveProject>[2]) =>
-      d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, id, a, AGORA));
+    const change = (a: Parameters<typeof updateEntryOfActiveProject>[2]) =>
+      d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, id, a, NOW));
 
-    expect(await alterar({ amountCents: 500 })).toMatchObject({
+    expect(await change({ amountCents: 500 })).toMatchObject({
       ok: true,
-      entry: { stageId: fundacao.id },
+      entry: { stageId: foundation.id },
     });
-    expect(await alterar({ stageId: alvenaria.id })).toMatchObject({
+    expect(await change({ stageId: masonry.id })).toMatchObject({
       ok: true,
-      entry: { stageId: alvenaria.id },
+      entry: { stageId: masonry.id },
     });
-    expect(await alterar({ stageId: null })).toMatchObject({ ok: true, entry: { stageId: null } });
+    expect(await change({ stageId: null })).toMatchObject({ ok: true, entry: { stageId: null } });
   });
 
-  it('a etapa arquivada fica na despesa ao editar outro campo, mas não entra como etapa nova', async () => {
-    const { d, ctx, obra, fundacao, alvenaria } = await obraComEtapas();
+  it('the archived stage stays on the expense when editing another field, but does not enter as a new stage', async () => {
+    const { d, ctx, project, foundation, masonry } = await projectWithStages();
     const a = await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: fundacao.id }), AGORA),
+      postToActiveProject(r, expense(project.id, { stageId: foundation.id }), NOW),
     );
-    const b = await d.forCompany(ctx, (r) => postToActiveProject(r, despesa(obra.id), AGORA));
+    const b = await d.forCompany(ctx, (r) => postToActiveProject(r, expense(project.id), NOW));
     await d.forCompany(ctx, (r) =>
-      r.stages.saveList(obra.id, [{ id: alvenaria.id, name: 'Alvenaria', weight: 100 }]),
+      r.stages.saveList(project.id, [{ id: masonry.id, name: 'Alvenaria', weight: 100 }]),
     );
     const idA = a.ok ? a.entry.id : '';
     const idB = b.ok ? b.entry.id : '';
 
-    // A tela manda a mesma etapa (arquivada) de volta: fica como está.
+    // The screen sends the same (archived) stage back: it stays as it is.
     expect(
       await d.forCompany(ctx, (r) =>
-        updateEntryOfActiveProject(r, idA, { description: 'Concreto', stageId: fundacao.id }, AGORA),
+        updateEntryOfActiveProject(r, idA, { description: 'Concreto', stageId: foundation.id }, NOW),
       ),
-    ).toMatchObject({ ok: true, entry: { description: 'Concreto', stageId: fundacao.id } });
+    ).toMatchObject({ ok: true, entry: { description: 'Concreto', stageId: foundation.id } });
     expect(
-      await d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, idB, { stageId: fundacao.id }, AGORA)),
+      await d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, idB, { stageId: foundation.id }, NOW)),
     ).toEqual({ ok: false, reason: 'etapa_invalida' });
   });
 
-  it('virar receita tira a etapa; receita com etapa é recusada', async () => {
-    const { d, ctx, obra, alvenaria } = await obraComEtapas();
+  it('turning into income removes the stage; income with a stage is refused', async () => {
+    const { d, ctx, project, masonry } = await projectWithStages();
     const l = await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id }), AGORA),
+      postToActiveProject(r, expense(project.id, { stageId: masonry.id }), NOW),
     );
     const id = l.ok ? l.entry.id : '';
     expect(
@@ -201,173 +209,166 @@ describe('alterar a etapa da despesa', () => {
         updateEntryOfActiveProject(
           r,
           id,
-          { type: 'receita', category: 'parcela_caixa', stageId: alvenaria.id },
-          AGORA,
+          { type: 'receita', category: 'parcela_caixa', stageId: masonry.id },
+          NOW,
         ),
       ),
     ).toEqual({ ok: false, reason: 'etapa_invalida' });
     expect(
       await d.forCompany(ctx, (r) =>
-        updateEntryOfActiveProject(r, id, { type: 'receita', category: 'parcela_caixa' }, AGORA),
+        updateEntryOfActiveProject(r, id, { type: 'receita', category: 'parcela_caixa' }, NOW),
       ),
     ).toMatchObject({ ok: true, entry: { type: 'receita', stageId: null } });
   });
 
-  it('lançamento que não existe ou de obra arquivada', async () => {
-    const { d, ctx, obra } = await obraComEtapas();
+  it('an entry that does not exist or of an archived project', async () => {
+    const { d, ctx, project } = await projectWithStages();
     expect(
-      await d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, randomUUID(), { amountCents: 1 }, AGORA)),
+      await d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, randomUUID(), { amountCents: 1 }, NOW)),
     ).toEqual({ ok: false, reason: 'sem_lancamento' });
-    const l = await d.forCompany(ctx, (r) => postToActiveProject(r, despesa(obra.id), AGORA));
-    await d.forCompany(ctx, (r) => r.projects.archive(obra.id));
+    const l = await d.forCompany(ctx, (r) => postToActiveProject(r, expense(project.id), NOW));
+    await d.forCompany(ctx, (r) => r.projects.archive(project.id));
     expect(
       await d.forCompany(ctx, (r) =>
-        updateEntryOfActiveProject(r, l.ok ? l.entry.id : '', { amountCents: 1 }, AGORA),
+        updateEntryOfActiveProject(r, l.ok ? l.entry.id : '', { amountCents: 1 }, NOW),
       ),
     ).toEqual({ ok: false, reason: 'sem_lancamento' });
   });
 });
 
-describe('volta do Pro para o Grátis', () => {
-  it('os vínculos ficam no banco, editar não apaga, e reassinar mostra tudo de novo', async () => {
-    const { d, ctx, obra, fundacao, alvenaria, mudarPlano } = await obraComEtapas();
+describe('going from Pro back to Free', () => {
+  it('the links stay in the database, editing does not erase, and subscribing again shows everything again', async () => {
+    const { d, ctx, project, foundation, masonry, changePlan } = await projectWithStages();
     const l = await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id }), AGORA),
+      postToActiveProject(r, expense(project.id, { stageId: masonry.id }), NOW),
     );
     const id = l.ok ? l.entry.id : '';
-    const filtro = { projectId: obra.id, from: '2026-12-01', to: '2026-12-31' };
-    const totalDaAlvenaria = async () =>
-      (await d.forCompany(ctx, (r) => expensesByStage(r, filtro, AGORA)))?.find(
-        (x) => x.stageId === alvenaria.id,
-      )?.totalCents;
-    expect(await totalDaAlvenaria()).toBe(1_480_00);
+    const filter = { projectId: project.id, from: '2026-12-01', to: '2026-12-31' };
+    const masonryTotal = async () =>
+      (await d.forCompany(ctx, (r) => expensesByStage(r, filter, NOW)))?.find((x) => x.stageId === masonry.id)
+        ?.totalCents;
+    expect(await masonryTotal()).toBe(1_480_00);
 
-    mudarPlano(GRATIS);
+    changePlan(FREE);
     // O vínculo continua gravado.
-    expect((await d.forCompany(ctx, (r) => r.entries.find(id)))?.stageId).toBe(alvenaria.id);
-    // Editar outro campo, com ou sem a etapa no formulário, mantém o vínculo.
-    for (const alteracao of [{ description: 'Tijolos' }, { description: 'Tijolos', stageId: alvenaria.id }]) {
-      expect(
-        await d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, id, alteracao, AGORA)),
-      ).toMatchObject({
+    expect((await d.forCompany(ctx, (r) => r.entries.find(id)))?.stageId).toBe(masonry.id);
+    // Editing another field, with or without the stage in the form, keeps the link.
+    for (const change of [{ description: 'Tijolos' }, { description: 'Tijolos', stageId: masonry.id }]) {
+      expect(await d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, id, change, NOW))).toMatchObject({
         ok: true,
-        entry: { stageId: alvenaria.id },
+        entry: { stageId: masonry.id },
       });
     }
-    // Trocar ou tirar a etapa é do Pro.
-    for (const etapaId of [fundacao.id, null]) {
+    // Changing or removing the stage is Pro.
+    for (const stageId of [foundation.id, null]) {
       expect(
-        await d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, id, { stageId: etapaId }, AGORA)),
+        await d.forCompany(ctx, (r) => updateEntryOfActiveProject(r, id, { stageId: stageId }, NOW)),
       ).toEqual({
         ok: false,
         reason: 'etapa_so_no_pro',
       });
     }
-    // O total por etapa não sai para o Grátis.
-    expect(await d.forCompany(ctx, (r) => expensesByStage(r, filtro, AGORA))).toBeNull();
+    // The total per stage does not go out to Free.
+    expect(await d.forCompany(ctx, (r) => expensesByStage(r, filter, NOW))).toBeNull();
 
-    mudarPlano(PRO);
-    expect(await totalDaAlvenaria()).toBe(1_480_00);
+    changePlan(PRO);
+    expect(await masonryTotal()).toBe(1_480_00);
   });
 });
 
-describe('linhas do total por etapa', () => {
-  const t = (parcial: Partial<TotalByStage>): TotalByStage => ({
+describe('lines of the total by stage', () => {
+  const t = (partial: Partial<TotalByStage>): TotalByStage => ({
     stageId: null,
     name: null,
     position: null,
     archived: false,
     count: 1,
     totalCents: 0,
-    ...parcial,
+    ...partial,
   });
 
-  it('todas as ativas na ordem (com zero), arquivadas com gasto depois, "Sem etapa" no fim', () => {
-    const totais = [
+  it('all active ones in order (with zero), archived with spending after, "Sem etapa" at the end', () => {
+    const totals = [
       t({ stageId: 'b', name: 'Alvenaria', position: 1, count: 2, totalCents: 600 }),
       t({ stageId: 'x', name: 'Reboco', position: 3, archived: true, totalCents: 300 }),
       t({ totalCents: 100 }),
     ];
-    const linhas = rowsByStage(totais, [
+    const lines = rowsByStage(totals, [
       { id: 'a', name: 'Fundação' },
       { id: 'b', name: 'Alvenaria' },
     ]);
-    expect(linhas.map((l) => [l.name, l.archived, l.count, l.totalCents, l.tenthsOfPercent])).toEqual([
+    expect(lines.map((l) => [l.name, l.archived, l.count, l.totalCents, l.tenthsOfPercent])).toEqual([
       ['Fundação', false, 0, 0, 0],
       ['Alvenaria', false, 2, 600, 600],
       ['Reboco', true, 1, 300, 300],
       ['Sem etapa', false, 1, 100, 100],
     ]);
-    // Nenhum dinheiro some: a soma das linhas é o total.
-    expect(linhas.reduce((s, l) => s + l.totalCents, 0)).toBe(1000);
+    // No money disappears: the sum of the lines is the total.
+    expect(lines.reduce((s, l) => s + l.totalCents, 0)).toBe(1000);
   });
 
-  it('sem despesa nenhuma, as ativas e "Sem etapa" aparecem com zero', () => {
+  it('with no expense at all, the active ones and "Sem etapa" show with zero', () => {
     expect(rowsByStage([], [{ id: 'a', name: 'Fundação' }]).map((l) => [l.name, l.totalCents])).toEqual([
       ['Fundação', 0],
       ['Sem etapa', 0],
     ]);
   });
 
-  it('a ordem dos totais do repositório', () => {
-    const lista = [
+  it('the order of the repository totals', () => {
+    const list = [
       t({}),
       t({ stageId: 'z', name: 'Pintura', position: 0, archived: true }),
       t({ stageId: 'b', name: 'Alvenaria', position: 1 }),
       t({ stageId: 'a', name: 'Fundação', position: 0 }),
     ].sort(orderOfTotalsByStage);
-    expect(lista.map((x) => x.stageId)).toEqual(['a', 'b', 'z', null]);
+    expect(list.map((x) => x.stageId)).toEqual(['a', 'b', 'z', null]);
   });
 });
 
-describe('campo Etapa do formulário', () => {
-  it('no Pro, começa na etapa da última despesa; na primeira, em "Sem etapa"', async () => {
-    const { d, ctx, obra, alvenaria } = await obraComEtapas();
-    expect(await d.forCompany(ctx, (r) => stageChoice(r, obra.id, AGORA))).toMatchObject({
+describe('Stage field of the form', () => {
+  it('on Pro, starts on the stage of the last expense; on the first, on "Sem etapa"', async () => {
+    const { d, ctx, project, masonry } = await projectWithStages();
+    expect(await d.forCompany(ctx, (r) => stageChoice(r, project.id, NOW))).toMatchObject({
       plan: 'pro',
       initial: null,
     });
-    await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id }), AGORA),
-    );
-    const escolha = await d.forCompany(ctx, (r) => stageChoice(r, obra.id, AGORA));
-    expect(escolha.initial).toBe(alvenaria.id);
-    expect(escolha.stages.map((e) => e.name)).toEqual(['Fundação', 'Alvenaria']);
+    await d.forCompany(ctx, (r) => postToActiveProject(r, expense(project.id, { stageId: masonry.id }), NOW));
+    const choice = await d.forCompany(ctx, (r) => stageChoice(r, project.id, NOW));
+    expect(choice.initial).toBe(masonry.id);
+    expect(choice.stages.map((e) => e.name)).toEqual(['Fundação', 'Alvenaria']);
   });
 
-  it('no Grátis, sempre "Sem etapa"', async () => {
-    const { d, ctx, obra, alvenaria, mudarPlano } = await obraComEtapas();
-    await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id }), AGORA),
-    );
-    mudarPlano(GRATIS);
-    expect(await d.forCompany(ctx, (r) => stageChoice(r, obra.id, AGORA))).toMatchObject({
+  it('on Free, always "Sem etapa"', async () => {
+    const { d, ctx, project, masonry, changePlan } = await projectWithStages();
+    await d.forCompany(ctx, (r) => postToActiveProject(r, expense(project.id, { stageId: masonry.id }), NOW));
+    changePlan(FREE);
+    expect(await d.forCompany(ctx, (r) => stageChoice(r, project.id, NOW))).toMatchObject({
       plan: 'free',
       initial: null,
     });
   });
 });
 
-describe('relatório financeiro por etapa', () => {
-  it('no Pro, traz o total por etapa e a coluna Etapa; no Grátis, nenhum dos dois', async () => {
-    const { d, ctx, obra, fundacao, mudarPlano } = await obraComEtapas();
+describe('financial report by stage', () => {
+  it('on Pro, brings the total by stage and the Stage column; on Free, neither', async () => {
+    const { d, ctx, project, foundation, changePlan } = await projectWithStages();
     await d.forCompany(ctx, async (r) => {
-      await postToActiveProject(r, despesa(obra.id, { stageId: fundacao.id, amountCents: 300 }), AGORA);
-      await postToActiveProject(r, despesa(obra.id, { amountCents: 100 }), AGORA);
-      await postToActiveProject(r, despesa(obra.id, { type: 'receita', category: 'parcela_caixa' }), AGORA);
+      await postToActiveProject(r, expense(project.id, { stageId: foundation.id, amountCents: 300 }), NOW);
+      await postToActiveProject(r, expense(project.id, { amountCents: 100 }), NOW);
+      await postToActiveProject(r, expense(project.id, { type: 'receita', category: 'parcela_caixa' }), NOW);
     });
-    const pedir = () =>
+    const ask = () =>
       d.forCompany(ctx, (r) =>
         projectReport(
           r,
-          obra.id,
+          project.id,
           { choice: 'datas', from: '2026-12-01', to: '2026-12-31' },
           '2026-12-18',
-          AGORA,
+          NOW,
         ),
       );
 
-    const pro = await pedir();
+    const pro = await ask();
     if (!pro || 'error' in pro) throw new Error('relatório não saiu');
     expect(pro.report.expensesByStage?.map((l) => [l.name, l.totalCents, l.tenthsOfPercent])).toEqual([
       ['Fundação', 300, 750],
@@ -376,58 +377,56 @@ describe('relatório financeiro por etapa', () => {
     ]);
     expect(pro.report.entries.map((l) => l.stage).sort()).toEqual(['Fundação', 'Sem etapa', '—']);
 
-    mudarPlano(GRATIS);
-    const gratis = await pedir();
-    if (!gratis || 'error' in gratis) throw new Error('relatório não saiu');
-    expect(gratis.report.expensesByStage).toBeNull();
-    expect(gratis.report.entries.every((l) => l.stage === null)).toBe(true);
+    changePlan(FREE);
+    const free = await ask();
+    if (!free || 'error' in free) throw new Error('relatório não saiu');
+    expect(free.report.expensesByStage).toBeNull();
+    expect(free.report.entries.every((l) => l.stage === null)).toBe(true);
   });
 });
 
-describe('resumo das despesas na tela do relatório', () => {
-  it('por categoria para todos; por etapa só no Pro', async () => {
-    const { d, ctx, obra, alvenaria, mudarPlano } = await obraComEtapas();
+describe('expense summary on the report screen', () => {
+  it('by category for everyone; by stage only on Pro', async () => {
+    const { d, ctx, project, masonry, changePlan } = await projectWithStages();
     await d.forCompany(ctx, (r) =>
-      postToActiveProject(r, despesa(obra.id, { stageId: alvenaria.id, amountCents: 300 }), AGORA),
+      postToActiveProject(r, expense(project.id, { stageId: masonry.id, amountCents: 300 }), NOW),
     );
-    const pedir = () =>
+    const ask = () =>
       d.forCompany(ctx, (r) =>
         expensesSummary(
           r,
-          obra.id,
+          project.id,
           { choice: 'datas', from: '2026-12-01', to: '2026-12-31' },
           '2026-12-18',
-          AGORA,
+          NOW,
         ),
       );
-    const pro = await pedir();
+    const pro = await ask();
     if (!pro || 'error' in pro) throw new Error('resumo não saiu');
     expect(pro).toMatchObject({ count: 1, totalCents: 300 });
     expect(pro.byCategory.find((l) => l.value === 'material')?.totalCents).toBe(300);
-    expect(pro.byStage?.find((l) => l.stageId === alvenaria.id)?.totalCents).toBe(300);
+    expect(pro.byStage?.find((l) => l.stageId === masonry.id)?.totalCents).toBe(300);
 
-    mudarPlano(GRATIS);
-    const gratis = await pedir();
-    if (!gratis || 'error' in gratis) throw new Error('resumo não saiu');
-    expect(gratis.byCategory.find((l) => l.value === 'material')?.totalCents).toBe(300);
-    expect(gratis.byStage).toBeNull();
+    changePlan(FREE);
+    const free = await ask();
+    if (!free || 'error' in free) throw new Error('resumo não saiu');
+    expect(free.byCategory.find((l) => l.value === 'material')?.totalCents).toBe(300);
+    expect(free.byStage).toBeNull();
   });
 
-  it('obra que não existe e período impossível', async () => {
-    const { d, ctx, obra } = await obraComEtapas();
+  it('a project that does not exist and an impossible period', async () => {
+    const { d, ctx, project } = await projectWithStages();
     expect(
-      await d.forCompany(ctx, (r) =>
-        expensesSummary(r, randomUUID(), { choice: 'mes' }, '2026-12-18', AGORA),
-      ),
+      await d.forCompany(ctx, (r) => expensesSummary(r, randomUUID(), { choice: 'mes' }, '2026-12-18', NOW)),
     ).toBeUndefined();
     expect(
       await d.forCompany(ctx, (r) =>
         expensesSummary(
           r,
-          obra.id,
+          project.id,
           { choice: 'datas', from: '2026-12-10', to: '2026-12-01' },
           '2026-12-18',
-          AGORA,
+          NOW,
         ),
       ),
     ).toEqual({ error: 'datas-invertidas' });

@@ -1,82 +1,82 @@
-// Ações do #73 com o adaptador em memória: salvar o dia com "Quem veio hoje"
-// e cadastrar pessoa na equipe. Sem banco e sem Next rodando.
+// Actions of issue 73 with the in-memory adapter: save the day with "Who came today"
+// and register a person in the crew. No database and no Next running.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Data } from '@/domain/repositories';
 import { createMemoryData } from '@/infra/memory/memory-data';
 import { todayInSaoPaulo } from '@/lib/dates';
 
-/** AAAA-MM-DD do dia anterior, em UTC (a data não tem hora). */
-const diaAnterior = (data: string) =>
+/** YYYY-MM-DD of the previous day, in UTC (the date has no time). */
+const previousDay = (data: string) =>
   new Date(Date.parse(`${data}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   dados: undefined as unknown as Data,
   sessao: undefined as unknown as { companyId: string; userId: string },
 }));
 
-class Redirecionou extends Error {
-  constructor(public destino: string) {
-    super(`redirect ${destino}`);
+class Redirected extends Error {
+  constructor(public destination: string) {
+    super(`redirect ${destination}`);
   }
 }
 vi.mock('next/navigation', () => ({
-  redirect: (destino: string) => {
-    throw new Redirecionou(destino);
+  redirect: (destination: string) => {
+    throw new Redirected(destination);
   },
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
-vi.mock('@/auth/require-session', () => ({ requireSession: async () => estado.sessao }));
-vi.mock('@/infra/data', () => ({ data: () => estado.dados }));
+vi.mock('@/auth/require-session', () => ({ requireSession: async () => state.sessao }));
+vi.mock('@/infra/data', () => ({ data: () => state.dados }));
 
-const { saveDay: salvarDia } = await import('@/app/(app)/obras/[id]/diario/actions');
-const { saveMember: salvarPessoa } = await import('@/app/(app)/obras/[id]/equipe/actions');
+const { saveDay: saveDay } = await import('@/app/(app)/obras/[id]/diario/actions');
+const { saveMember: savePerson } = await import('@/app/(app)/obras/[id]/equipe/actions');
 
-async function destinoDe(acao: Promise<unknown>): Promise<string> {
-  const erro = await acao.then(
+async function destinationFrom(action: Promise<unknown>): Promise<string> {
+  const error = await action.then(
     () => undefined,
     (e: unknown) => e,
   );
-  if (!(erro instanceof Redirecionou)) throw new Error(`a ação devia redirecionar: ${JSON.stringify(erro)}`);
-  return erro.destino;
+  if (!(error instanceof Redirected)) throw new Error(`a ação devia redirecionar: ${JSON.stringify(error)}`);
+  return error.destination;
 }
 
-function formulario(campos: Record<string, string | string[]>): FormData {
+function formElement(fields: Record<string, string | string[]>): FormData {
   const form = new FormData();
-  for (const [nome, valor] of Object.entries(campos))
-    for (const v of Array.isArray(valor) ? valor : [valor]) form.append(nome, v);
+  for (const [name, amount] of Object.entries(fields))
+    for (const v of Array.isArray(amount) ? amount : [amount]) form.append(name, v);
   return form;
 }
 
-let obraId: string;
+let projectId: string;
 
 beforeEach(async () => {
-  estado.dados = createMemoryData();
-  estado.sessao = { companyId: randomUUID(), userId: randomUUID() };
-  await estado.dados.createAccount({
-    ...estado.sessao,
+  state.dados = createMemoryData();
+  state.sessao = { companyId: randomUUID(), userId: randomUUID() };
+  await state.dados.createAccount({
+    ...state.sessao,
     email: 'pessoa@teste.invalid',
     name: 'Pessoa de teste',
     passwordHash: 'hash-de-teste',
     companyName: 'Empresa de teste',
   });
-  obraId = (await estado.dados.forCompany(estado.sessao, (r) => r.projects.create({ name: 'Casa Teste' })))
+  projectId = (await state.dados.forCompany(state.sessao, (r) => r.projects.create({ name: 'Casa Teste' })))
     .id;
 });
 
-describe('salvar o dia com "Quem veio hoje" (#73)', () => {
-  it('grava quem veio e a equipe vira marcados + avulsos', async () => {
-    const [ze, ana] = await estado.dados.forCompany(estado.sessao, async (r) => [
+describe('save the day with "Quem veio hoje" (issue 73)', () => {
+  it('saves who came and the crew becomes marked + loose ones', async () => {
+    const [ze, ana] = await state.dados.forCompany(state.sessao, async (r) => [
       await r.crew.create({ name: 'Zé', jobTitle: 'Pedreiro' }),
       await r.crew.create({ name: 'Ana', jobTitle: 'Servente' }),
     ]);
-    const hoje = todayInSaoPaulo();
-    const destino = await destinoDe(
-      salvarDia(
+    const todayValue = todayInSaoPaulo();
+    const destination = await destinationFrom(
+      saveDay(
         {},
-        formulario({
-          obraId,
-          data: hoje,
+        formElement({
+          obraId: projectId,
+          data: todayValue,
           clima: 'sol',
           equipe: '999',
           servicos: 'Alvenaria',
@@ -86,25 +86,25 @@ describe('salvar o dia com "Quem veio hoje" (#73)', () => {
         }),
       ),
     );
-    expect(destino).toBe(`/obras/${obraId}/diario?registrado=${hoje}`);
-    const { registro, presencas } = await estado.dados.forCompany(estado.sessao, async (r) => {
-      const registro = await r.diary.findByDate(obraId, hoje);
-      return { registro, presencas: await r.crew.attendanceForEntry(registro!.id) };
+    expect(destination).toBe(`/obras/${projectId}/diario?registrado=${todayValue}`);
+    const { diaryEntry, attendance } = await state.dados.forCompany(state.sessao, async (r) => {
+      const diaryEntry = await r.diary.findByDate(projectId, todayValue);
+      return { diaryEntry, attendance: await r.crew.attendanceForEntry(diaryEntry!.id) };
     });
-    expect(registro?.crewSize).toBe(3);
-    expect(presencas.map((p) => p.jobTitle)).toEqual(['Servente', 'Pedreiro']);
+    expect(diaryEntry?.crewSize).toBe(3);
+    expect(attendance.map((p) => p.jobTitle)).toEqual(['Servente', 'Pedreiro']);
   });
 
-  it('quem saiu da equipe enquanto a tela estava aberta não entra no dia', async () => {
-    const ze = await estado.dados.forCompany(estado.sessao, async (r) => {
+  it('whoever left the crew while the screen was open does not enter the day', async () => {
+    const ze = await state.dados.forCompany(state.sessao, async (r) => {
       const p = await r.crew.create({ name: 'Zé', jobTitle: 'Pedreiro' });
       await r.crew.archive(p.id);
       return p;
     });
-    const resposta = await salvarDia(
+    const response = await saveDay(
       {},
-      formulario({
-        obraId,
+      formElement({
+        obraId: projectId,
         data: todayInSaoPaulo(),
         clima: 'sol',
         equipe: '1',
@@ -114,54 +114,71 @@ describe('salvar o dia com "Quem veio hoje" (#73)', () => {
         avulsos: '0',
       }),
     );
-    expect(resposta.errors?.crew).toMatch(/equipe mudou/);
+    expect(response.errors?.crew).toMatch(/equipe mudou/);
   });
 
-  it('sem o "Quem veio hoje", o número digitado continua valendo', async () => {
-    const hoje = todayInSaoPaulo();
-    await destinoDe(
-      salvarDia({}, formulario({ obraId, data: hoje, clima: 'sol', equipe: '4', servicos: 'Alvenaria' })),
+  it('without "Quem veio hoje", the typed number still holds', async () => {
+    const todayValue = todayInSaoPaulo();
+    await destinationFrom(
+      saveDay(
+        {},
+        formElement({
+          obraId: projectId,
+          data: todayValue,
+          clima: 'sol',
+          equipe: '4',
+          servicos: 'Alvenaria',
+        }),
+      ),
     );
-    const registro = await estado.dados.forCompany(estado.sessao, (r) => r.diary.findByDate(obraId, hoje));
-    expect(registro?.crewSize).toBe(4);
+    const diaryEntry = await state.dados.forCompany(state.sessao, (r) =>
+      r.diary.findByDate(projectId, todayValue),
+    );
+    expect(diaryEntry?.crewSize).toBe(4);
   });
 });
 
-describe('cadastrar pessoa na equipe (#73)', () => {
-  it('salva e volta para a lista; o endereço não leva o nome', async () => {
-    const destino = await destinoDe(
-      salvarPessoa({}, formulario({ obraId, nome: 'Zé Carlos', funcao: 'Pedreiro', de: 'hoje' })),
+describe('register a person in the crew (issue 73)', () => {
+  it('saves and goes back to the list; the address does not carry the name', async () => {
+    const destination = await destinationFrom(
+      savePerson({}, formElement({ obraId: projectId, nome: 'Zé Carlos', funcao: 'Pedreiro', de: 'hoje' })),
     );
-    expect(destino).toBe(`/obras/${obraId}/equipe?de=hoje&salva=1`);
-    expect(destino).not.toMatch(/Z[ée]/);
-    const lista = await estado.dados.forCompany(estado.sessao, (r) => r.crew.list());
-    expect(lista).toMatchObject([{ name: 'Zé Carlos', jobTitle: 'Pedreiro' }]);
+    expect(destination).toBe(`/obras/${projectId}/equipe?de=hoje&salva=1`);
+    expect(destination).not.toMatch(/Z[ée]/);
+    const list = await state.dados.forCompany(state.sessao, (r) => r.crew.list());
+    expect(list).toMatchObject([{ name: 'Zé Carlos', jobTitle: 'Pedreiro' }]);
   });
 
-  it('"Salvar e adicionar outra" volta para a folha nova; "Outra" usa "Qual função?"', async () => {
-    const destino = await destinoDe(
-      salvarPessoa(
+  it('"Salvar e adicionar outra" goes back to the new sheet; "Outra" uses "Qual função?"', async () => {
+    const destination = await destinationFrom(
+      savePerson(
         {},
-        formulario({ obraId, nome: 'Tião', funcao: 'outra', funcao_outra: 'Gesseiro', depois: 'outra' }),
+        formElement({
+          obraId: projectId,
+          nome: 'Tião',
+          funcao: 'outra',
+          funcao_outra: 'Gesseiro',
+          depois: 'outra',
+        }),
       ),
     );
-    expect(destino).toBe(`/obras/${obraId}/equipe/nova?outra=1`);
-    const lista = await estado.dados.forCompany(estado.sessao, (r) => r.crew.list());
-    expect(lista).toMatchObject([{ name: 'Tião', jobTitle: 'Gesseiro' }]);
+    expect(destination).toBe(`/obras/${projectId}/equipe/nova?outra=1`);
+    const list = await state.dados.forCompany(state.sessao, (r) => r.crew.list());
+    expect(list).toMatchObject([{ name: 'Tião', jobTitle: 'Gesseiro' }]);
   });
 
-  it('sem nome, avisa "Falta o nome." e não salva', async () => {
-    expect(await salvarPessoa({}, formulario({ obraId, nome: '  ', funcao: 'Pedreiro' }))).toEqual({
+  it('without a name, warns "Falta o nome." and does not save', async () => {
+    expect(await savePerson({}, formElement({ obraId: projectId, nome: '  ', funcao: 'Pedreiro' }))).toEqual({
       error: 'Falta o nome.',
       errors: { nome: 'Escreva o nome.' },
     });
-    expect(await estado.dados.forCompany(estado.sessao, (r) => r.crew.list())).toEqual([]);
+    expect(await state.dados.forCompany(state.sessao, (r) => r.crew.list())).toEqual([]);
   });
 });
 
-describe('salvar o dia com as fotos do formulário (#72)', () => {
-  const arquivo = (diaryDate: string) => ({
-    projectId: obraId,
+describe('save the day with the form photos (issue 72)', () => {
+  const file = (diaryDate: string) => ({
+    projectId: projectId,
     key: `f/${randomUUID()}`,
     thumbnailKey: `f/${randomUUID()}-m`,
     type: 'image/jpeg' as const,
@@ -173,28 +190,42 @@ describe('salvar o dia com as fotos do formulário (#72)', () => {
     diaryDate,
   });
 
-  it('as fotos mostradas vão para o dia salvo, também com a data trocada', async () => {
-    const hoje = todayInSaoPaulo();
-    const ontem = diaAnterior(hoje);
-    const foto = await estado.dados.forCompany(estado.sessao, (r) => r.photos.create(arquivo(hoje)));
-    await destinoDe(
-      salvarDia(
+  it('the photos shown go to the saved day, also with the date changed', async () => {
+    const todayValue = todayInSaoPaulo();
+    const yesterday = previousDay(todayValue);
+    const photo = await state.dados.forCompany(state.sessao, (r) => r.photos.create(file(todayValue)));
+    await destinationFrom(
+      saveDay(
         {},
-        formulario({ obraId, data: ontem, clima: 'sol', equipe: '2', servicos: 'Reboco', foto: foto!.id }),
+        formElement({
+          obraId: projectId,
+          data: yesterday,
+          clima: 'sol',
+          equipe: '2',
+          servicos: 'Reboco',
+          foto: photo!.id,
+        }),
       ),
     );
-    const lida = await estado.dados.forCompany(estado.sessao, (r) => r.photos.find(foto!.id));
-    expect(lida?.diaryDate).toBe(ontem);
+    const readOne = await state.dados.forCompany(state.sessao, (r) => r.photos.find(photo!.id));
+    expect(readOne?.diaryDate).toBe(yesterday);
   });
 
-  it('id que não é de foto não impede salvar o dia', async () => {
-    const hoje = todayInSaoPaulo();
-    const destino = await destinoDe(
-      salvarDia(
+  it('an id that is not a photo does not prevent saving the day', async () => {
+    const todayValue = todayInSaoPaulo();
+    const destination = await destinationFrom(
+      saveDay(
         {},
-        formulario({ obraId, data: hoje, clima: 'sol', equipe: '2', servicos: 'Reboco', foto: randomUUID() }),
+        formElement({
+          obraId: projectId,
+          data: todayValue,
+          clima: 'sol',
+          equipe: '2',
+          servicos: 'Reboco',
+          foto: randomUUID(),
+        }),
       ),
     );
-    expect(destino).toBe(`/obras/${obraId}/diario?registrado=${hoje}`);
+    expect(destination).toBe(`/obras/${projectId}/diario?registrado=${todayValue}`);
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { IconeErro } from '@/app/icons';
+import { ErrorIcon } from '@/app/icons';
 import { progress as T } from '@/i18n/pt-BR/progress';
 
 export default function ProgressError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -11,7 +11,7 @@ export default function ProgressError({ reset }: { error: Error & { digest?: str
       </header>
       <div className="pilha">
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <div>
             <p className="aviso__titulo">{T.loadError.title}</p>
             <p>{T.loadError.hint}</p>

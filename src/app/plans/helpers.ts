@@ -6,84 +6,84 @@ import { TRIAL_DAYS, PHOTOS_PER_PROJECT_ON_FREE, ACTIVE_PROJECTS_ON_FREE } from 
 // issue 75). The words are in src/i18n/pt-BR/plans.ts; the numbers come from
 // the domain constants, so they change in one place only.
 
-export type MotivoDoConvite = 'obras' | 'fotos' | 'etapas' | 'pesos' | 'pdf' | 'despesa-por-etapa';
+export type InvitationReason = 'obras' | 'fotos' | 'etapas' | 'pesos' | 'pdf' | 'despesa-por-etapa';
 
-export interface TextoDoConvite {
-  titulo: string;
-  texto: string;
-  /** Mostrado a quem não pode assinar (admin e membro), no lugar dos botões. */
-  semPermissao: string;
+export interface InvitationText {
+  title: string;
+  text: string;
+  /** Shown to whoever cannot subscribe (admin and member), in place of the buttons. */
+  withoutPermission: string;
 }
 
-export const CONVITES: Record<MotivoDoConvite, TextoDoConvite> = {
+export const INVITATIONS: Record<InvitationReason, InvitationText> = {
   obras: {
-    titulo: T.invites.projects.title(ACTIVE_PROJECTS_ON_FREE),
-    texto: T.invites.projects.text(ACTIVE_PROJECTS_ON_FREE),
-    semPermissao: T.invites.projects.noPermission,
+    title: T.invites.projects.title(ACTIVE_PROJECTS_ON_FREE),
+    text: T.invites.projects.text(ACTIVE_PROJECTS_ON_FREE),
+    withoutPermission: T.invites.projects.noPermission,
   },
   fotos: {
-    titulo: T.invites.photos.title(PHOTOS_PER_PROJECT_ON_FREE),
-    texto: T.invites.photos.text(PHOTOS_PER_PROJECT_ON_FREE),
-    semPermissao: T.invites.photos.noPermission,
+    title: T.invites.photos.title(PHOTOS_PER_PROJECT_ON_FREE),
+    text: T.invites.photos.text(PHOTOS_PER_PROJECT_ON_FREE),
+    withoutPermission: T.invites.photos.noPermission,
   },
   etapas: {
-    titulo: T.invites.stages.title,
-    texto: T.invites.stages.text,
-    semPermissao: T.invites.stages.noPermission,
+    title: T.invites.stages.title,
+    text: T.invites.stages.text,
+    withoutPermission: T.invites.stages.noPermission,
   },
   pesos: {
-    titulo: T.invites.weights.title,
-    texto: T.invites.weights.text,
-    semPermissao: T.invites.weights.noPermission,
+    title: T.invites.weights.title,
+    text: T.invites.weights.text,
+    withoutPermission: T.invites.weights.noPermission,
   },
   // Issue 105: title from marketing, text from design, both approved by Héber on 18/12.
   'despesa-por-etapa': {
-    titulo: T.invites.expenseByStage.title,
-    texto: T.invites.expenseByStage.text,
-    semPermissao: T.invites.expenseByStage.noPermission,
+    title: T.invites.expenseByStage.title,
+    text: T.invites.expenseByStage.text,
+    withoutPermission: T.invites.expenseByStage.noPermission,
   },
   // Provisional text from the dev (issue 74): marketing still has to write this invite.
   pdf: {
-    titulo: T.invites.pdf.title,
-    texto: T.invites.pdf.text,
-    semPermissao: T.invites.pdf.noPermission,
+    title: T.invites.pdf.title,
+    text: T.invites.pdf.text,
+    withoutPermission: T.invites.pdf.noPermission,
   },
 };
 
-/** O botão principal: testar enquanto a empresa não usou o teste; depois, assinar. */
-export function botaoDoConvite(testeUsado: boolean): string {
-  return testeUsado ? T.subscribePro : T.startTrial(TRIAL_DAYS);
+/** The main button: try while the company has not used the trial; then, subscribe. */
+export function invitationButton(trialUsed: boolean): string {
+  return trialUsed ? T.subscribePro : T.startTrial(TRIAL_DAYS);
 }
 
 /** Faltam poucas fotos: o aviso aparece a partir daqui. */
-export const AVISO_DE_FOTOS_A_PARTIR_DE = 5;
+export const PHOTOS_NOTICE_FROM = 5;
 
-export function avisoDeFotosQueFaltam(faltam: number): string {
-  return T.photosLeft(faltam);
+export function missingPhotosNotice(missing: number): string {
+  return T.photosLeft(missing);
 }
 
-export const SO_CONSULTA = T.readOnly;
+export const READ_ONLY = T.readOnly;
 
-/** Foto recusada porque a obra chegou ao limite do Grátis (servidor e tela). */
-export const MENSAGEM_DE_FOTOS_DO_PLANO = T.photoLimit;
+/** Photo refused because the project reached the Free limit (server and screen). */
+export const PLAN_PHOTOS_MESSAGE = T.photoLimit;
 
-/** Rota de Meu plano (issue 76). */
-export const ROTA_DO_PLANO = '/plano';
+/** My plan route (issue 76). */
+export const PLAN_ROUTE = '/plano';
 
-/** Para onde leva o botão de Meu plano. As telas de cada ação são as da cobrança (#79). */
-export function caminhoDaAcao(acao: PlanAction): string {
-  return `${ROTA_DO_PLANO}/${acao}`;
+/** Where the My plan button leads. The screens of each action are the billing ones (issue 79). */
+export function actionPath(action: PlanAction): string {
+  return `${PLAN_ROUTE}/${action}`;
 }
 
-/** Quantas fotos ainda cabem na obra; `null` é sem limite. Conta as que estão subindo. */
-export function vagasDeFotos(limite: number | null, guardadas: number, subindo: number): number | null {
-  if (limite === null) return null;
-  return Math.max(0, limite - guardadas - subindo);
+/** How many photos still fit in the project; `null` means no limit. Counts the ones being uploaded. */
+export function photoSlots(limit: number | null, stored: number, uploading: number): number | null {
+  if (limit === null) return null;
+  return Math.max(0, limit - stored - uploading);
 }
 
-/** Quantas faltam para mostrar o aviso "Faltam N fotos"; `null` quando não é hora. */
-export function fotosQueFaltamParaAvisar(limite: number | null, guardadas: number): number | null {
-  if (limite === null) return null;
-  const faltam = limite - guardadas;
-  return faltam > 0 && faltam <= AVISO_DE_FOTOS_A_PARTIR_DE ? faltam : null;
+/** How many are left to show the "N photos left" notice; `null` when it is not time. */
+export function photosUntilNotice(limit: number | null, stored: number): number | null {
+  if (limit === null) return null;
+  const missing = limit - stored;
+  return missing > 0 && missing <= PHOTOS_NOTICE_FROM ? missing : null;
 }

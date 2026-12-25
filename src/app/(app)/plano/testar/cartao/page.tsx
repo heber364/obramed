@@ -1,63 +1,63 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { dateInText, trialEndStartingNow, priceInText, cardTrialText } from '@/domain/rules/plan-notices';
-import { IconeCadeado } from '@/app/icons';
+import { LockIcon } from '@/app/icons';
 import { plans } from '@/i18n/pt-BR/plans';
-import { irParaOPagamento } from '../../actions';
+import { goToPayment } from '../../actions';
 import {
-  AvisoDeErro,
-  BarraDaCobranca,
-  CabecalhoDaCobranca,
-  carregarParaODono,
-  lerCiclo,
-  lerErro,
-  ResumoDoTeste,
+  ErrorNotice,
+  BillingBar,
+  BillingHeader,
+  loadForOwner,
+  readCycle,
+  readError,
+  TestSummary,
 } from '../../billing-screens';
 
 const T = plans.trial;
 
-// Testar o Pro com cartão (#79, design Pl-teste-comecar): o cartão é
-// cadastrado na página do Asaas e a primeira cobrança é no 14º dia.
-export default async function PaginaTesteComCartao({
+// Try Pro with a card (issue 79, design Pl-teste-comecar): the card is
+// registered on the Asaas page and the first charge is on day 14.
+export default async function CardTestPage({
   searchParams,
 }: {
   searchParams: Promise<{ ciclo?: string; erro?: string }>;
 }) {
-  const { assinatura } = await carregarParaODono();
+  const { subscription: assinatura } = await loadForOwner();
   if (assinatura.trialEndsAt !== null || assinatura.plan === 'pro') redirect('/plano/assinar');
-  const busca = await searchParams;
-  const ciclo = lerCiclo(busca.ciclo);
-  const erro = lerErro(busca.erro);
-  const fim = trialEndStartingNow(new Date());
+  const search = await searchParams;
+  const cycle = readCycle(search.ciclo);
+  const error = readError(search.erro);
+  const endValue = trialEndStartingNow(new Date());
 
   return (
     <main>
-      <CabecalhoDaCobranca titulo={T.cardTitle} voltar="/plano/testar" />
-      <form className="pilha" action={irParaOPagamento}>
-        <input type="hidden" name="ciclo" value={ciclo} />
+      <BillingHeader title={T.cardTitle} goBack="/plano/testar" />
+      <form className="pilha" action={goToPayment}>
+        <input type="hidden" name="ciclo" value={cycle} />
         <input type="hidden" name="comTeste" value="1" />
-        <AvisoDeErro erro={erro} />
-        <p>{cardTrialText(ciclo, fim)}</p>
-        <ResumoDoTeste
-          ciclo={ciclo}
-          linhas={[
+        <ErrorNotice error={error} />
+        <p>{cardTrialText(cycle, endValue)}</p>
+        <TestSummary
+          cycle={cycle}
+          lines={[
             [T.today, T.todayAmount],
-            [T.trialUntil, dateInText(fim)],
-            [T.firstCharge, T.priceOn(priceInText(ciclo), dateInText(fim))],
+            [T.trialUntil, dateInText(endValue)],
+            [T.firstCharge, T.priceOn(priceInText(cycle), dateInText(endValue))],
           ]}
         />
-        <Link className="link-forte" href={`/plano/testar/pix?ciclo=${ciclo}`}>
+        <Link className="link-forte" href={`/plano/testar/pix?ciclo=${cycle}`}>
           {T.preferPix}
         </Link>
-        <BarraDaCobranca>
+        <BillingBar>
           <button className="botao" type="submit">
-            <IconeCadeado />
+            <LockIcon />
             {plans.billing.continueToPayment}
           </button>
           <Link className="botao botao--secundario" href="/plano">
             {plans.notNow}
           </Link>
-        </BarraDaCobranca>
+        </BillingBar>
       </form>
     </main>
   );

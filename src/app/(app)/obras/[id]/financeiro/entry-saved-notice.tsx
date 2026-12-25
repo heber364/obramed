@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { IconeOk } from '@/app/icons';
+import { CheckIcon } from '@/app/icons';
 import { money } from '@/i18n/pt-BR/money';
 import { undoEntry } from './actions';
 
@@ -34,7 +34,7 @@ export function PostedNotice({ id, text, urlNoNotice }: { id: string; text: stri
   if (!visible) return null;
   return (
     <div ref={noticeRef} className="aviso aviso--sucesso" role="status">
-      <IconeOk />
+      <CheckIcon />
       <p className="aviso__texto">{text}</p>
       <form action={undoEntry}>
         <input type="hidden" name="id" value={id} />

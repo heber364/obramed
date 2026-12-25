@@ -12,7 +12,7 @@ import {
 } from '@/domain/rules/entries';
 import { createMemoryData } from '@/infra/memory/memory-data';
 
-async function empresaComObra() {
+async function companyWithProject() {
   const d = createMemoryData();
   const userId = randomUUID();
   const companyId = randomUUID();
@@ -25,22 +25,22 @@ async function empresaComObra() {
     companyName: 'Empresa de teste',
   });
   const ctx = { companyId, userId };
-  const obra = await d.forCompany(ctx, (r) =>
+  const project = await d.forCompany(ctx, (r) =>
     r.projects.create({ name: 'Casa Teste', startDate: '2026-12-01' }),
   );
-  return { d, ctx, obra };
+  return { d, ctx, project };
 }
 
-const despesa = (obraId: string): NewEntry => ({
-  projectId: obraId,
+const expense = (projectId: string): NewEntry => ({
+  projectId: projectId,
   type: 'despesa',
   category: 'material',
   amountCents: 1_480_00,
   date: '2026-12-10',
 });
 
-describe('regras de lançamentos', () => {
-  it('categorias são as da issue #12, na ordem da tela', () => {
+describe('entry rules', () => {
+  it('categories are those of issue 12, in the screen order', () => {
     expect(CATEGORIES.despesa.map((c) => c.label)).toEqual([
       'Material',
       'Mão de obra',
@@ -59,13 +59,13 @@ describe('regras de lançamentos', () => {
     expect(categoryLabel('despesa', 'mao_de_obra')).toBe('Mão de obra');
   });
 
-  it('lançamento antigo com parcela_caixa aparece com o nome novo (issue 119)', () => {
-    // Só o rótulo mudou: o código parcela_caixa continua no banco, sem migração.
+  it('an old entry with parcela_caixa shows with the new name (issue 119)', () => {
+    // Only the label changed: the parcela_caixa code stays in the database, with no migration.
     expect(categoryLabel('receita', 'parcela_caixa')).toBe('Parcela do financiamento');
     expect(CATEGORIES.receita.map((c) => c.value)).toContain('parcela_caixa');
   });
 
-  it('resume entrou, saiu e saldo, que pode ficar negativo', () => {
+  it('summarizes came in, went out and balance, which can go negative', () => {
     expect(
       summarizeTotals([
         { type: 'despesa', category: 'material', count: 2, totalCents: 900_00 },
@@ -76,15 +76,15 @@ describe('regras de lançamentos', () => {
     expect(summarizeTotals([])).toEqual({ incomeCents: 0, expenseCents: 0, balanceCents: 0 });
   });
 
-  it('lista todas as categorias do tipo, com zero onde não houve lançamento', () => {
-    const linhas = totalsOfType(
+  it('lists all the categories of the type, with zero where there was no entry', () => {
+    const lines = totalsOfType(
       [
         { type: 'receita', category: 'outros', count: 1, totalCents: 1 },
         { type: 'despesa', category: 'outros', count: 3, totalCents: 300 },
       ],
       'despesa',
     );
-    expect(linhas.map((l) => [l.value, l.count, l.totalCents])).toEqual([
+    expect(lines.map((l) => [l.value, l.count, l.totalCents])).toEqual([
       ['material', 0, 0],
       ['mao_de_obra', 0, 0],
       ['projeto_e_taxas', 0, 0],
@@ -93,23 +93,23 @@ describe('regras de lançamentos', () => {
     ]);
   });
 
-  it('lança só em obra ativa', async () => {
-    const { d, ctx, obra } = await empresaComObra();
-    const lancado = await d.forCompany(ctx, (r) => postToActiveProject(r, despesa(obra.id)));
-    expect(lancado).toMatchObject({ ok: true, entry: { projectId: obra.id, amountCents: 1_480_00 } });
-    const id = lancado.ok ? lancado.entry.id : '';
+  it('records only in an active project', async () => {
+    const { d, ctx, project } = await companyWithProject();
+    const posted = await d.forCompany(ctx, (r) => postToActiveProject(r, expense(project.id)));
+    expect(posted).toMatchObject({ ok: true, entry: { projectId: project.id, amountCents: 1_480_00 } });
+    const id = posted.ok ? posted.entry.id : '';
 
-    await d.forCompany(ctx, (r) => r.projects.archive(obra.id));
-    expect(await d.forCompany(ctx, (r) => postToActiveProject(r, despesa(obra.id)))).toEqual({
+    await d.forCompany(ctx, (r) => r.projects.archive(project.id));
+    expect(await d.forCompany(ctx, (r) => postToActiveProject(r, expense(project.id)))).toEqual({
       ok: false,
       reason: 'sem_obra',
     });
-    // E o lançamento antigo deixa de ser alterável pela tela.
+    // And the old entry can no longer be changed from the screen.
     expect(await d.forCompany(ctx, (r) => entryOfActiveProject(r, id))).toBeUndefined();
   });
 
-  it('não lança em obra de outra empresa', async () => {
-    const { d, obra } = await empresaComObra();
+  it('does not record in a project of another company', async () => {
+    const { d, project } = await companyWithProject();
     const userId = randomUUID();
     const companyId = randomUUID();
     await d.createAccount({
@@ -120,9 +120,9 @@ describe('regras de lançamentos', () => {
       passwordHash: 'hash-de-teste',
       companyName: 'Outra empresa',
     });
-    const tentativa = await d.forCompany({ companyId: companyId, userId: userId }, (r) =>
-      postToActiveProject(r, despesa(obra.id)),
+    const attempt = await d.forCompany({ companyId: companyId, userId: userId }, (r) =>
+      postToActiveProject(r, expense(project.id)),
     );
-    expect(tentativa).toEqual({ ok: false, reason: 'sem_obra' });
+    expect(attempt).toEqual({ ok: false, reason: 'sem_obra' });
   });
 });

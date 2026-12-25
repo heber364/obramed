@@ -3,29 +3,29 @@ import type { CompanyRepositories } from '@/domain/repositories';
 import { companyPlan } from '@/domain/rules/projects';
 import { photoLimitPerProject, canChangePlan, type Plan } from '@/domain/rules/plans';
 
-/** O que as telas precisam do plano para uma obra (#75). */
-export interface PlanoDaTela {
-  plano: Plan;
-  /** A obra está além do limite do Grátis: só consulta. */
-  soConsulta: boolean;
-  /** Fotos por obra no plano; `null` é sem limite. */
-  limiteDeFotos: number | null;
-  testeUsado: boolean;
+/** What the screens need from the plan for a project (issue 75). */
+export interface ScreenPlan {
+  plan: Plan;
+  /** The project is beyond the Free limit: view only. */
+  readOnly: boolean;
+  /** Photos per project in the plan; `null` means no limit. */
+  photoLimit: number | null;
+  trialUsed: boolean;
   /** Só o dono assina, testa ou cancela (#76). Admin e membro veem o pedido ao dono. */
-  podeAssinar: boolean;
+  canSubscribe: boolean;
 }
 
-/** Roda dentro de `naEmpresa`, na mesma transação da tela. */
-export async function planoDaTela(
+/** Runs inside `forCompany`, in the same transaction as the screen. */
+export async function screenPlan(
   repos: Pick<CompanyRepositories, 'projects' | 'subscription' | 'members'>,
-  obraId?: string,
-): Promise<PlanoDaTela> {
+  projectId?: string,
+): Promise<ScreenPlan> {
   const p = await companyPlan(repos);
   return {
-    plano: p.plan,
-    soConsulta: obraId !== undefined && p.readOnly.has(obraId),
-    limiteDeFotos: photoLimitPerProject(p.plan),
-    testeUsado: p.trialUsed,
-    podeAssinar: canChangePlan(await repos.members.myRole()),
+    plan: p.plan,
+    readOnly: projectId !== undefined && p.readOnly.has(projectId),
+    photoLimit: photoLimitPerProject(p.plan),
+    trialUsed: p.trialUsed,
+    canSubscribe: canChangePlan(await repos.members.myRole()),
   };
 }

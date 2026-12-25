@@ -1,61 +1,61 @@
-// Issue 128: a barra da obra mora no layout e não é refeita ao trocar de aba.
-// Quando o plano muda, as ações avisam o Next para refazer as telas das obras,
-// e o Lançar mostra o estado novo sem a pessoa recarregar à mão.
+// Issue 128: the project bar lives in the layout and is not redone when switching tabs.
+// When the plan changes, the actions tell Next to redo the project screens,
+// and Launch shows the new state without the person reloading by hand.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Data } from '@/domain/repositories';
 import { createMemoryData } from '@/infra/memory/memory-data';
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   dados: undefined as unknown as Data,
   sessao: undefined as unknown as { companyId: string; userId: string },
   revalidados: [] as [string, string | undefined][],
 }));
 
-class Redirecionou extends Error {
-  constructor(public destino: string) {
-    super(`redirect ${destino}`);
+class Redirected extends Error {
+  constructor(public destination: string) {
+    super(`redirect ${destination}`);
   }
 }
 vi.mock('next/navigation', () => ({
-  redirect: (destino: string) => {
-    throw new Redirecionou(destino);
+  redirect: (destination: string) => {
+    throw new Redirected(destination);
   },
 }));
 vi.mock('next/cache', () => ({
-  revalidatePath: (caminho: string, tipo?: string) => estado.revalidados.push([caminho, tipo]),
+  revalidatePath: (path: string, type?: string) => state.revalidados.push([path, type]),
 }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
-vi.mock('@/auth/require-session', () => ({ requireSession: async () => estado.sessao }));
-vi.mock('@/infra/data', () => ({ data: () => estado.dados }));
+vi.mock('@/auth/require-session', () => ({ requireSession: async () => state.sessao }));
+vi.mock('@/infra/data', () => ({ data: () => state.dados }));
 vi.mock('@/infra/billing', () => ({ billingGateway: () => undefined }));
 
-const { cancelarOPro, comecarOTesteComPix } = await import('@/app/(app)/plano/actions');
-const { companyPlan: planoDaEmpresa } = await import('@/domain/rules/projects');
+const { cancelProAction, startPixTrial } = await import('@/app/(app)/plano/actions');
+const { companyPlan: companyPlan } = await import('@/domain/rules/projects');
 
-async function destinoDe(acao: Promise<unknown>): Promise<string> {
-  const erro = await acao.then(
+async function destinationFrom(action: Promise<unknown>): Promise<string> {
+  const error = await action.then(
     () => undefined,
     (e: unknown) => e,
   );
-  if (!(erro instanceof Redirecionou)) throw erro;
-  return erro.destino;
+  if (!(error instanceof Redirected)) throw error;
+  return error.destination;
 }
 
-function formulario(campos: Record<string, string>): FormData {
+function formElement(fields: Record<string, string>): FormData {
   const form = new FormData();
-  for (const [nome, valor] of Object.entries(campos)) form.append(nome, valor);
+  for (const [name, amount] of Object.entries(fields)) form.append(name, amount);
   return form;
 }
 
-const plano = () => estado.dados.forCompany(estado.sessao, (r) => planoDaEmpresa(r));
+const plan = () => state.dados.forCompany(state.sessao, (r) => companyPlan(r));
 
 beforeEach(async () => {
-  estado.dados = createMemoryData();
-  estado.sessao = { companyId: randomUUID(), userId: randomUUID() };
-  estado.revalidados = [];
-  await estado.dados.createAccount({
-    ...estado.sessao,
+  state.dados = createMemoryData();
+  state.sessao = { companyId: randomUUID(), userId: randomUUID() };
+  state.revalidados = [];
+  await state.dados.createAccount({
+    ...state.sessao,
     email: 'dono@teste.invalid',
     name: 'Dono de teste',
     passwordHash: 'hash-de-teste',
@@ -63,24 +63,24 @@ beforeEach(async () => {
   });
 });
 
-describe('mudar o plano refaz a barra das obras', () => {
-  it('começar o teste com Pix', async () => {
-    expect(await destinoDe(comecarOTesteComPix(formulario({ ciclo: 'mensal' })))).toBe(
+describe('changing the plan redoes the project bar', () => {
+  it('starting the Pix trial', async () => {
+    expect(await destinationFrom(startPixTrial(formElement({ ciclo: 'mensal' })))).toBe(
       '/obras?plano=teste-pix',
     );
-    expect((await plano()).plan).toBe('pro');
-    expect(estado.revalidados).toContainEqual(['/obras', 'layout']);
+    expect((await plan()).plan).toBe('pro');
+    expect(state.revalidados).toContainEqual(['/obras', 'layout']);
   });
 
-  it('cancelar o teste', async () => {
-    await destinoDe(comecarOTesteComPix(formulario({ ciclo: 'mensal' })));
-    estado.revalidados = [];
-    expect(await destinoDe(cancelarOPro())).toBe('/plano?cancelado=1');
-    expect(estado.revalidados).toContainEqual(['/obras', 'layout']);
+  it('cancelling the trial', async () => {
+    await destinationFrom(startPixTrial(formElement({ ciclo: 'mensal' })));
+    state.revalidados = [];
+    expect(await destinationFrom(cancelProAction())).toBe('/plano?cancelado=1');
+    expect(state.revalidados).toContainEqual(['/obras', 'layout']);
   });
 
-  it('sem mudança de plano, nada é refeito', async () => {
-    await destinoDe(cancelarOPro());
-    expect(estado.revalidados).toEqual([]);
+  it('with no plan change, nothing is redone', async () => {
+    await destinationFrom(cancelProAction());
+    expect(state.revalidados).toEqual([]);
   });
 });

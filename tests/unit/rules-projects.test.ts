@@ -4,9 +4,9 @@ import { createProjectWithinLimit, companyPlan, canCreateProject } from '@/domai
 import { ACTIVE_PROJECTS_ON_FREE } from '@/domain/rules/plans';
 import { createMemoryData } from '@/infra/memory/memory-data';
 
-const DIA = 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
 
-async function empresaDeTeste() {
+async function testCompany() {
   const d = createMemoryData();
   const userId = randomUUID();
   const companyId = randomUUID();
@@ -21,62 +21,62 @@ async function empresaDeTeste() {
   return { d, companyId, ctx: { companyId, userId } };
 }
 
-describe('regras de obras', () => {
-  it('o Grátis permite 3 obras ativas e o Pro não tem limite', () => {
+describe('project rules', () => {
+  it('Free allows 3 active projects and Pro has no limit', () => {
     expect(ACTIVE_PROJECTS_ON_FREE).toBe(3);
     expect(canCreateProject(2, 'free')).toBe(true);
     expect(canCreateProject(3, 'free')).toBe(false);
     expect(canCreateProject(50, 'pro')).toBe(true);
   });
 
-  it('no Grátis cria 3 obras e barra a 4ª', async () => {
-    const { d, ctx } = await empresaDeTeste();
-    for (const nome of ['Casa 1', 'Casa 2', 'Casa 3']) {
-      const r = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: nome }));
+  it('on Free creates 3 projects and blocks the 4th', async () => {
+    const { d, ctx } = await testCompany();
+    for (const name of ['Casa 1', 'Casa 2', 'Casa 3']) {
+      const r = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: name }));
       expect(r.ok).toBe(true);
     }
-    const quarta = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: 'Casa 4' }));
-    expect(quarta).toMatchObject({ ok: false, reason: 'limite_do_plano' });
+    const wednesday = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: 'Casa 4' }));
+    expect(wednesday).toMatchObject({ ok: false, reason: 'limite_do_plano' });
     expect(await d.forCompany(ctx, (r) => r.projects.countActive())).toBe(3);
   });
 
-  it('depois de arquivar uma obra, libera criar outra', async () => {
-    const { d, ctx } = await empresaDeTeste();
+  it('after archiving a project, creating another is freed', async () => {
+    const { d, ctx } = await testCompany();
     const ids: string[] = [];
-    for (const nome of ['Casa 1', 'Casa 2', 'Casa 3']) {
-      const r = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: nome }));
+    for (const name of ['Casa 1', 'Casa 2', 'Casa 3']) {
+      const r = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: name }));
       if (r.ok) ids.push(r.project.id);
     }
     await d.forCompany(ctx, (r) => r.projects.archive(ids[0]!));
-    const outra = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: 'Outra' }));
-    expect(outra.ok).toBe(true);
+    const other = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: 'Outra' }));
+    expect(other.ok).toBe(true);
   });
 
-  it('no Pro cria a 4ª obra', async () => {
-    const { d, ctx, companyId } = await empresaDeTeste();
+  it('on Pro creates the 4th project', async () => {
+    const { d, ctx, companyId } = await testCompany();
     d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'ativa',
       trialEndsAt: null,
-      paidUntil: new Date(Date.now() + 30 * DIA),
+      paidUntil: new Date(Date.now() + 30 * DAY),
     });
-    for (const nome of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4']) {
-      const r = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: nome }));
+    for (const name of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4']) {
+      const r = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: name }));
       expect(r.ok).toBe(true);
     }
   });
 
-  it('quando o Pro acaba, as obras além da 3ª ficam só para consulta', async () => {
-    const { d, ctx, companyId } = await empresaDeTeste();
+  it('when Pro ends, the projects beyond the 3rd become view only', async () => {
+    const { d, ctx, companyId } = await testCompany();
     d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'ativa',
       trialEndsAt: null,
-      paidUntil: new Date(Date.now() + DIA),
+      paidUntil: new Date(Date.now() + DAY),
     });
     const ids: string[] = [];
-    for (const nome of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4', 'Casa 5']) {
-      const r = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: nome }));
+    for (const name of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4', 'Casa 5']) {
+      const r = await d.forCompany(ctx, (repos) => createProjectWithinLimit(repos, { name: name }));
       if (r.ok) ids.push(r.project.id);
     }
     expect(await d.forCompany(ctx, (r) => companyPlan(r))).toEqual({
@@ -90,7 +90,7 @@ describe('regras de obras', () => {
       plan: 'pro',
       status: 'cancelada',
       trialEndsAt: null,
-      paidUntil: new Date(Date.now() - 10 * DIA),
+      paidUntil: new Date(Date.now() - 10 * DAY),
     });
     expect(await d.forCompany(ctx, (r) => companyPlan(r))).toEqual({
       plan: 'free',
@@ -100,17 +100,17 @@ describe('regras de obras', () => {
     });
   });
 
-  it('marca o teste como usado quando a empresa já teve o teste do Pro', async () => {
-    const { d, ctx, companyId } = await empresaDeTeste();
+  it('marks the trial as used when the company already had the Pro trial', async () => {
+    const { d, ctx, companyId } = await testCompany();
     expect((await d.forCompany(ctx, (r) => companyPlan(r))).trialUsed).toBe(false);
     d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'cancelada',
-      trialEndsAt: new Date(Date.now() - 20 * DIA),
+      trialEndsAt: new Date(Date.now() - 20 * DAY),
       paidUntil: null,
     });
-    const plano = await d.forCompany(ctx, (r) => companyPlan(r));
-    expect(plano.plan).toBe('free');
-    expect(plano.trialUsed).toBe(true);
+    const plan = await d.forCompany(ctx, (r) => companyPlan(r));
+    expect(plan.plan).toBe('free');
+    expect(plan.trialUsed).toBe(true);
   });
 });

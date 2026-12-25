@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/plans/read-only';
-import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icons';
+import { ReadOnlyBanner, projectIsReadOnly } from '@/app/plans/read-only';
+import { ForwardIcon, CheckIcon, ReportIcon, BackIcon } from '@/app/icons';
 import type { Entry } from '@/domain/entities';
 import { categoryLabel } from '@/domain/rules/entries';
 import {
@@ -54,7 +54,7 @@ export default async function Finance({
     search.mes && isValidMonth(search.mes) && search.mes <= currentMonth ? search.mes : currentMonth;
   const filter = readFilter(search.categoria);
   const screen = await loadMoney(id, month, filter, search.lancado);
-  const readOnly = await obraEstaSoConsulta(id);
+  const readOnly = await projectIsReadOnly(id);
   const { project, summary, entries } = screen;
 
   const base = `/obras/${project.id}/financeiro`;
@@ -74,10 +74,10 @@ export default async function Finance({
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
         <Link className="botao-icone" href={`/obras/${project.id}/relatorio`} aria-label={T.list.reportAria}>
-          <IconeRelatorio />
+          <ReportIcon />
         </Link>
       </header>
-      {readOnly && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
         {screen.posted && (
@@ -89,7 +89,7 @@ export default async function Finance({
         )}
         {(search.excluido === '1' || search.desfeito === '1') && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{search.desfeito === '1' ? T.list.undone : T.list.deleted}</p>
           </div>
         )}
@@ -100,7 +100,7 @@ export default async function Finance({
             href={url(shiftMonth(month, -1), filter)}
             aria-label={T.list.previousMonth}
           >
-            <IconeVoltar />
+            <BackIcon />
           </Link>
           <p className="seletor-mes__nome" aria-live="polite">
             {monthName(month)}
@@ -111,7 +111,7 @@ export default async function Finance({
               href={url(shiftMonth(month, 1), filter)}
               aria-label={T.list.nextMonth}
             >
-              <IconeAvancar />
+              <ForwardIcon />
             </Link>
           ) : (
             <span
@@ -120,7 +120,7 @@ export default async function Finance({
               aria-disabled="true"
               aria-label={T.list.nextMonth}
             >
-              <IconeAvancar />
+              <ForwardIcon />
             </span>
           )}
         </nav>
@@ -149,7 +149,7 @@ export default async function Finance({
 
         <div className="chips" role="group" aria-label={T.list.filterByCategory}>
           <Link className="chips__chip" href={url(month)} aria-current={!filter ? 'true' : undefined}>
-            {!filter && <IconeOk />}
+            {!filter && <CheckIcon />}
             {T.list.all}
           </Link>
           {CHIPS.map((c) => {
@@ -161,7 +161,7 @@ export default async function Finance({
                 href={url(month, c.filter)}
                 aria-current={active ? 'true' : undefined}
               >
-                {active && <IconeOk />}
+                {active && <CheckIcon />}
                 {c.label}
               </Link>
             );

@@ -1,5 +1,5 @@
-// Telas da cobrança do Pro (#79): a escolha do ciclo, o resumo, as faixas do
-// Início, a leitura da URL e a volta do Asaas.
+// Pro billing screens (issue 79): the cycle choice, the summary, the Home
+// strips, the URL reading and the return from Asaas.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NextRequest } from 'next/server';
@@ -8,64 +8,71 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/auth/require-session', () => ({ requireSession: vi.fn() }));
 vi.mock('@/infra/data', () => ({ data: vi.fn() }));
 
-const { EscolhaDoCiclo, ResumoDoTeste, lerCiclo, lerErro, AvisoDeErro } =
-  await import('@/app/(app)/plano/billing-screens');
-const { Faixa, lerVolta } = await import('@/app/plans/billing-banner');
+const {
+  CycleChoice: CycleChoice,
+  TestSummary: TestSummary,
+  readCycle: readCycle,
+  readError: readError,
+  ErrorNotice: ErrorNotice,
+} = await import('@/app/(app)/plano/billing-screens');
+const { Banner: Banner, readReturn: readReturn } = await import('@/app/plans/billing-banner');
 const { GET } = await import('@/app/(app)/plano/retorno/route');
 
-describe('telas da cobrança', () => {
-  it('a escolha marca o anual, ou o ciclo que já era da conta', () => {
-    expect(renderToStaticMarkup(createElement(EscolhaDoCiclo))).toMatch(/checked="" value="anual"/);
-    expect(renderToStaticMarkup(createElement(EscolhaDoCiclo, { marcado: 'mensal' }))).toMatch(
+describe('billing screens', () => {
+  it("the choice selects yearly, or the account's existing cycle", () => {
+    expect(renderToStaticMarkup(createElement(CycleChoice))).toMatch(/checked="" value="anual"/);
+    expect(renderToStaticMarkup(createElement(CycleChoice, { marked: 'mensal' }))).toMatch(
       /checked="" value="mensal"/,
     );
   });
 
-  it('o resumo mostra cada linha', () => {
+  it('the summary shows each line', () => {
     const html = renderToStaticMarkup(
-      createElement(ResumoDoTeste, { ciclo: 'mensal', linhas: [['Hoje', 'R$ 0,00']] }),
+      createElement(TestSummary, { cycle: 'mensal', lines: [['Hoje', 'R$ 0,00']] }),
     );
     expect(html).toContain('Resumo · mensal');
     expect(html).toContain('<dt>Hoje</dt><dd>R$ 0,00</dd>');
   });
 
-  it('a URL só escolhe entre os valores conhecidos', () => {
-    expect(lerCiclo('mensal')).toBe('mensal');
-    expect(lerCiclo('semanal')).toBe('anual');
-    expect(lerErro('asaas')).toBe('asaas');
-    expect(lerErro('<script>')).toBeUndefined();
-    expect(lerVolta('feito')).toBe('feito');
-    expect(lerVolta('outra')).toBeNull();
-    expect(lerVolta(undefined)).toBeNull();
-    expect(renderToStaticMarkup(createElement(AvisoDeErro, { erro: undefined }))).toBe('');
+  it('the URL only chooses between the known values', () => {
+    expect(readCycle('mensal')).toBe('mensal');
+    expect(readCycle('semanal')).toBe('anual');
+    expect(readError('asaas')).toBe('asaas');
+    expect(readError('<script>')).toBeUndefined();
+    expect(readReturn('feito')).toBe('feito');
+    expect(readReturn('outra')).toBeNull();
+    expect(readReturn(undefined)).toBeNull();
+    expect(renderToStaticMarkup(createElement(ErrorNotice, { error: undefined }))).toBe('');
   });
 
-  it('cobrança recusada é alerta, com Pagar agora', () => {
+  it('a declined charge is an alert, with Pay now', () => {
     const html = renderToStaticMarkup(
-      createElement(Faixa, { faixa: { type: 'atrasado', text: 'Não conseguimos receber', action: 'pagar' } }),
+      createElement(Banner, {
+        banner: { type: 'atrasado', text: 'Não conseguimos receber', action: 'pagar' },
+      }),
     );
     expect(html).toContain('role="alert"');
     expect(html).toContain('faixa-do-plano--erro');
     expect(html).toContain('href="/plano/pagar"');
   });
 
-  it('fim do teste leva a Meu plano', () => {
+  it('end of the trial leads to My plan', () => {
     const html = renderToStaticMarkup(
-      createElement(Faixa, { faixa: { type: 'fim-do-teste', text: 'Seu teste termina', action: 'ver' } }),
+      createElement(Banner, { banner: { type: 'fim-do-teste', text: 'Seu teste termina', action: 'ver' } }),
     );
     expect(html).toContain('role="status"');
     expect(html).toContain('href="/plano"');
     expect(html).not.toContain('Pagar agora');
   });
 
-  it('a volta do Asaas só escolhe o aviso do Início', () => {
-    const volta = (pagamento: string) =>
-      GET(new NextRequest(`https://app.exemplo.com/plano/retorno?pagamento=${pagamento}`)).headers.get(
+  it('the return from Asaas only chooses the Home notice', () => {
+    const back = (payment: string) =>
+      GET(new NextRequest(`https://app.exemplo.com/plano/retorno?pagamento=${payment}`)).headers.get(
         'location',
       );
-    expect(volta('feito')).toBe('https://app.exemplo.com/obras?plano=feito');
-    expect(volta('cancelado')).toBe('https://app.exemplo.com/obras?plano=sem-concluir');
-    expect(volta('expirado')).toBe('https://app.exemplo.com/obras?plano=sem-concluir');
-    expect(volta('https://outro.site')).toBe('https://app.exemplo.com/obras?plano=sem-concluir');
+    expect(back('feito')).toBe('https://app.exemplo.com/obras?plano=feito');
+    expect(back('cancelado')).toBe('https://app.exemplo.com/obras?plano=sem-concluir');
+    expect(back('expirado')).toBe('https://app.exemplo.com/obras?plano=sem-concluir');
+    expect(back('https://outro.site')).toBe('https://app.exemplo.com/obras?plano=sem-concluir');
   });
 });

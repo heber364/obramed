@@ -1,18 +1,18 @@
 import { signUp } from '@/auth/actions';
-import { FormularioCadastro } from '../sign-up-form';
-import { PlacaDeObra } from '../project-sign';
+import { SignUpFormView } from '../sign-up-form';
+import { ProjectSign } from '../project-sign';
 import { auth } from '@/i18n/pt-BR/auth';
 
 const T = auth.signUp;
 
-// Cadastro com a placa compacta (issue #67).
-export default function PaginaCadastro() {
+// Sign-up with the compact plate (issue 67).
+export default function SignUpPage() {
   return (
     <>
-      <PlacaDeObra compacta />
+      <ProjectSign compact />
       <main className="acesso">
         <h1>{T.title}</h1>
-        <FormularioCadastro acao={signUp} />
+        <SignUpFormView action={signUp} />
       </main>
     </>
   );

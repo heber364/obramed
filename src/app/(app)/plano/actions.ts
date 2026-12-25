@@ -11,108 +11,111 @@ import { SubscriptionInOtherStatus, OnlyOwnerChangesPlan, TrialAlreadyUsed } fro
 import { billingGateway } from '@/infra/billing';
 import { data } from '@/infra/data';
 
-// Ações da cobrança do Pro (#79). A empresa vem sempre da sessão; do
-// formulário só vêm o ciclo e se é com teste. Quem não é dono é recusado no
-// domínio e de novo no banco.
+// Pro billing actions (issue 79). The company always comes from the session; from
+// the form only the cycle and whether it is a trial come. Whoever is not the owner is
+// refused in the domain and again in the database.
 
-const pedidoDoCheckout = z.object({
+const checkoutRequest = z.object({
   ciclo: z.enum(['mensal', 'anual']),
   comTeste: z.enum(['0', '1']).transform((v) => v === '1'),
-  // De qual tela veio, para voltar a ela com o aviso de erro.
+  // Which screen it came from, to go back to it with the error notice.
   tela: z.enum(['assinar', 'pagar']).catch('assinar'),
 });
 
-const soOCiclo = z.object({ ciclo: z.enum(['mensal', 'anual']) });
+const onlyCycle = z.object({ ciclo: z.enum(['mensal', 'anual']) });
 
-/** O endereço da app, para o Asaas devolver a pessoa. */
-async function origemDaApp(): Promise<string> {
+/** The app address, for Asaas to send the person back. */
+async function appOrigin(): Promise<string> {
   const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
   const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
   return `${local ? 'http' : 'https'}://${host}`;
 }
 
-/** Vai para a página de pagamento do Asaas: teste com cartão, assinar ou pagar o fim do teste com Pix. */
-export async function irParaOPagamento(form: FormData): Promise<void> {
-  const sessao = await requireSession();
-  const lido = pedidoDoCheckout.safeParse({
+/** Goes to the Asaas payment page: trial with card, subscribe or pay at the end of the Pix trial. */
+export async function goToPayment(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const readOne = checkoutRequest.safeParse({
     ciclo: form.get('ciclo'),
     comTeste: form.get('comTeste'),
     tela: form.get('tela'),
   });
-  if (!lido.success) redirect('/plano');
-  const { ciclo, comTeste, tela } = lido.data;
-  const volta = comTeste ? `/plano/testar/cartao?ciclo=${ciclo}&` : `/plano/${tela}?`;
+  if (!readOne.success) redirect('/plano');
+  const { ciclo, comTeste, tela } = readOne.data;
+  const back = comTeste ? `/plano/testar/cartao?ciclo=${ciclo}&` : `/plano/${tela}?`;
   const gateway = billingGateway();
-  if (!gateway) redirect(`${volta}erro=desligado`);
+  if (!gateway) redirect(`${back}erro=desligado`);
 
   let link: string;
   try {
-    link = await openCheckout(data(), sessao, gateway, {
+    link = await openCheckout(data(), session, gateway, {
       cycle: ciclo,
       withTrial: comTeste,
-      origin: await origemDaApp(),
+      origin: await appOrigin(),
     });
-  } catch (erro) {
-    if (erro instanceof GatewayUnavailable) redirect(`${volta}erro=asaas`);
-    if (erro instanceof TrialAlreadyUsed) redirect('/plano/assinar');
-    if (erro instanceof OnlyOwnerChangesPlan || erro instanceof SubscriptionInOtherStatus) redirect('/plano');
-    throw erro;
+  } catch (error) {
+    if (error instanceof GatewayUnavailable) redirect(`${back}erro=asaas`);
+    if (error instanceof TrialAlreadyUsed) redirect('/plano/assinar');
+    if (error instanceof OnlyOwnerChangesPlan || error instanceof SubscriptionInOtherStatus)
+      redirect('/plano');
+    throw error;
   }
   redirect(link);
 }
 
-/** Começa os 14 dias com Pix, sem cartão e sem passar pelo Asaas. */
-export async function comecarOTesteComPix(form: FormData): Promise<void> {
-  const sessao = await requireSession();
-  const lido = soOCiclo.safeParse({ ciclo: form.get('ciclo') });
-  if (!lido.success) redirect('/plano');
+/** Starts the 14 days with Pix, no card and without going through Asaas. */
+export async function startPixTrial(form: FormData): Promise<void> {
+  const session = await requireSession();
+  const readOne = onlyCycle.safeParse({ ciclo: form.get('ciclo') });
+  if (!readOne.success) redirect('/plano');
   try {
-    await data().forCompany(sessao, (repos) => repos.subscription.startPixTrial(lido.data.ciclo));
-  } catch (erro) {
-    if (erro instanceof TrialAlreadyUsed) redirect('/plano/assinar');
-    if (erro instanceof OnlyOwnerChangesPlan || erro instanceof SubscriptionInOtherStatus) redirect('/plano');
-    throw erro;
+    await data().forCompany(session, (repos) => repos.subscription.startPixTrial(readOne.data.ciclo));
+  } catch (error) {
+    if (error instanceof TrialAlreadyUsed) redirect('/plano/assinar');
+    if (error instanceof OnlyOwnerChangesPlan || error instanceof SubscriptionInOtherStatus)
+      redirect('/plano');
+    throw error;
   }
-  mudouOPlano();
+  planChanged();
   redirect('/obras?plano=teste-pix');
 }
 
 /** Cancela o teste ou a assinatura. */
-export async function cancelarOPro(): Promise<void> {
-  const sessao = await requireSession();
+export async function cancelProAction(): Promise<void> {
+  const session = await requireSession();
   const gateway = billingGateway();
   try {
-    // Sem gateway ligado só o teste com Pix cancela: ele não passa pelo Asaas.
-    await cancelPro(data(), sessao, gateway ?? semGateway);
-  } catch (erro) {
-    if (erro instanceof GatewayUnavailable) redirect('/plano/cancelar?erro=asaas');
-    if (erro instanceof OnlyOwnerChangesPlan || erro instanceof SubscriptionInOtherStatus) redirect('/plano');
-    throw erro;
+    // With no gateway on, only the Pix trial cancels: it does not go through Asaas.
+    await cancelPro(data(), session, gateway ?? withoutGateway);
+  } catch (error) {
+    if (error instanceof GatewayUnavailable) redirect('/plano/cancelar?erro=asaas');
+    if (error instanceof OnlyOwnerChangesPlan || error instanceof SubscriptionInOtherStatus)
+      redirect('/plano');
+    throw error;
   }
-  mudouOPlano();
+  planChanged();
   redirect('/plano?cancelado=1');
 }
 
 /**
- * O plano mudou: as telas das obras guardadas no navegador ficam velhas. A
- * barra da obra mora no layout (issue 128) e não é refeita ao trocar de aba,
- * então sem isto o Lançar podia continuar ligado ou desligado à toa.
+ * The plan changed: the project screens kept in the browser go stale. The
+ * project bar lives in the layout (issue 128) and is not redone when switching tabs,
+ * so without this the Launch button could stay on or off for no reason.
  */
-function mudouOPlano(): void {
+function planChanged(): void {
   revalidatePath('/obras', 'layout');
 }
 
-/** Gateway que só falha: o teste com Pix cancela sem ele. */
-const semGateway = {
+/** Gateway that only fails: the Pix trial cancels without it. */
+const withoutGateway = {
   name: 'nenhum',
-  createCheckout: falha,
-  findSubscription: falha,
-  findCharge: falha,
-  chargePix: falha,
-  cancelSubscription: falha,
+  createCheckout: failure,
+  findSubscription: failure,
+  findCharge: failure,
+  chargePix: failure,
+  cancelSubscription: failure,
 };
 
-async function falha(): Promise<never> {
+async function failure(): Promise<never> {
   throw new GatewayUnavailable('cobrança não ligada');
 }

@@ -1,4 +1,4 @@
-import { IconeVoltar } from '@/app/icons';
+import { BackIcon } from '@/app/icons';
 import { photos as T } from '@/i18n/pt-BR/photos';
 import { StoppedIcon, ProjectSubtitle } from '../project-skeleton';
 
@@ -9,7 +9,7 @@ export default function LoadingPhotos() {
     <main aria-busy="true">
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <StoppedIcon>
-          <IconeVoltar />
+          <BackIcon />
         </StoppedIcon>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>

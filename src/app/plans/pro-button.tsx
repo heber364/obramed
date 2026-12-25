@@ -1,46 +1,46 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ConviteDoPro } from './pro-invite';
-import { SeloPro } from './pro-badge';
-import type { MotivoDoConvite } from './helpers';
+import { ProInvitation } from './pro-invite';
+import { ProBadge } from './pro-badge';
+import type { InvitationReason } from './helpers';
 
 /**
- * Recurso do Pro mostrado no Grátis: botão tracejado com o selo PRO. Tocar
- * abre o convite do Pro, em vez de esconder o recurso (design da #75).
+ * Pro feature shown on Free: dashed button with the PRO badge. Tapping it
+ * opens the Pro invite, instead of hiding the feature (design of issue 75).
  */
-export function BotaoDoPro({
-  motivo,
-  rotulo,
-  icone,
-  testeUsado,
-  podeAssinar,
+export function ProButton({
+  reason: motivo,
+  label: label,
+  icon: icon,
+  trialUsed: testeUsado,
+  canSubscribe: podeAssinar,
 }: {
-  motivo: MotivoDoConvite;
-  rotulo: string;
-  icone?: ReactNode;
-  testeUsado: boolean;
-  podeAssinar: boolean;
+  reason: InvitationReason;
+  label: string;
+  icon?: ReactNode;
+  trialUsed: boolean;
+  canSubscribe: boolean;
 }) {
-  const [aberto, setAberto] = useState(false);
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
         className="botao botao--secundario botao--do-pro"
         aria-haspopup="dialog"
-        onClick={() => setAberto(true)}
+        onClick={() => setOpen(true)}
       >
-        {icone}
-        {rotulo}
-        <SeloPro />
+        {icon}
+        {label}
+        <ProBadge />
       </button>
-      {aberto && (
-        <ConviteDoPro
-          motivo={motivo}
-          testeUsado={testeUsado}
-          podeAssinar={podeAssinar}
-          onFechar={() => setAberto(false)}
+      {open && (
+        <ProInvitation
+          reason={motivo}
+          trialUsed={testeUsado}
+          canSubscribe={podeAssinar}
+          onClose={() => setOpen(false)}
         />
       )}
     </>

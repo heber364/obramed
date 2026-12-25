@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeAlerta } from '@/app/icons';
+import { AlertIcon } from '@/app/icons';
 import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.notFound;
@@ -10,7 +10,7 @@ export default function ProjectNotFound() {
       <h1 className="so-leitor">{T.heading}</h1>
       <div className="pilha">
         <div className="aviso aviso--alerta" role="alert">
-          <IconeAlerta />
+          <AlertIcon />
           <div>
             <p className="aviso__titulo">{T.title}</p>
             <p>{T.body}</p>

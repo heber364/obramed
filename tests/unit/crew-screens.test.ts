@@ -1,4 +1,4 @@
-// Telas da equipe (#73): textos, caminhos e o formulário "Nova pessoa".
+// Crew screens (issue 73): texts, paths and the "New person" form.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,12 +17,12 @@ vi.mock('@/app/(app)/obras/[id]/equipe/actions', () => ({
   porDeVolta: async () => ({}),
 }));
 
-const { MemberForm: FormularioDaPessoa } = await import('@/app/(app)/obras/[id]/equipe/person-form');
+const { MemberForm: PersonFormView } = await import('@/app/(app)/obras/[id]/equipe/person-form');
 
-const OBRA = '11111111-1111-4111-8111-111111111111';
+const PROJECT = '11111111-1111-4111-8111-111111111111';
 
-describe('textos da equipe (#73)', () => {
-  it('iniciais: primeira e última palavra, só letras', () => {
+describe('crew texts (issue 73)', () => {
+  it('initials: first and last word, letters only', () => {
     expect(initials('Zé Carlos')).toBe('ZC');
     expect(initials('Antônio de Souza')).toBe('AS');
     expect(initials('Ana')).toBe('A');
@@ -30,38 +30,40 @@ describe('textos da equipe (#73)', () => {
     expect(initials('123')).toBe('');
   });
 
-  it('conta pessoas no singular e no plural', () => {
+  it('counts people in singular and plural', () => {
     expect(team.peopleCount(1)).toBe('1 pessoa');
     expect(team.peopleCount(7)).toBe('7 pessoas');
   });
 
-  it('volta para o formulário de onde veio, ou para o diário', () => {
-    expect(backFromCrew(OBRA, readOrigin('hoje'))).toBe(`/obras/${OBRA}/diario/hoje`);
-    expect(backFromCrew(OBRA, readOrigin('2026-12-15'))).toBe(`/obras/${OBRA}/diario/2026-12-15/editar`);
-    expect(backFromCrew(OBRA, readOrigin('https://outro.site'))).toBe(`/obras/${OBRA}/diario`);
-    expect(backFromCrew(OBRA, readOrigin(['hoje']))).toBe(`/obras/${OBRA}/diario`);
-    expect(backFromCrew(OBRA, readOrigin('2026-02-31'))).toBe(`/obras/${OBRA}/diario`);
+  it('goes back to the form it came from, or to the diary', () => {
+    expect(backFromCrew(PROJECT, readOrigin('hoje'))).toBe(`/obras/${PROJECT}/diario/hoje`);
+    expect(backFromCrew(PROJECT, readOrigin('2026-12-15'))).toBe(
+      `/obras/${PROJECT}/diario/2026-12-15/editar`,
+    );
+    expect(backFromCrew(PROJECT, readOrigin('https://outro.site'))).toBe(`/obras/${PROJECT}/diario`);
+    expect(backFromCrew(PROJECT, readOrigin(['hoje']))).toBe(`/obras/${PROJECT}/diario`);
+    expect(backFromCrew(PROJECT, readOrigin('2026-02-31'))).toBe(`/obras/${PROJECT}/diario`);
   });
 
-  it('o endereço guarda só a origem e o aviso, nunca o nome', () => {
-    expect(inCrew(OBRA, '', undefined)).toBe(`/obras/${OBRA}/equipe`);
-    expect(inCrew(OBRA, '/nova', 'hoje', 'outra')).toBe(`/obras/${OBRA}/equipe/nova?de=hoje&outra=1`);
+  it('the address keeps only the origin and the notice, never the name', () => {
+    expect(inCrew(PROJECT, '', undefined)).toBe(`/obras/${PROJECT}/equipe`);
+    expect(inCrew(PROJECT, '/nova', 'hoje', 'outra')).toBe(`/obras/${PROJECT}/equipe/nova?de=hoje&outra=1`);
     expect(crewNotice({ salva: '1' })).toBe(team.notices.salva);
     expect(crewNotice({ salva: 'Zé' })).toBeUndefined();
     expect(crewNotice({})).toBeUndefined();
   });
 });
 
-describe('formulário da pessoa (#73)', () => {
-  it('nova pessoa: nome, chips de função e os dois botões de salvar', () => {
+describe('person form (issue 73)', () => {
+  it('new person: name, role chips and the two save buttons', () => {
     const html = renderToStaticMarkup(
-      createElement(FormularioDaPessoa, { projectId: OBRA, projectName: 'Casa', from: 'hoje' }),
+      createElement(PersonFormView, { projectId: PROJECT, projectName: 'Casa', from: 'hoje' }),
     );
     expect(html).toContain('Nova pessoa');
     expect(html).toContain('Pode ser o apelido. Ex.: Zé Carlos.');
     expect(html).toContain('role="radiogroup"');
-    for (const funcao of ['Mestre de obras', 'Pedreiro', 'Servente', 'Pintor', 'Outra'])
-      expect(html).toContain(`>${funcao}</button>`);
+    for (const role of ['Mestre de obras', 'Pedreiro', 'Servente', 'Pintor', 'Outra'])
+      expect(html).toContain(`>${role}</button>`);
     expect(html).toContain('Salvar pessoa');
     expect(html).toContain('Salvar e adicionar outra');
     expect(html).not.toContain('Tirar da equipe');
@@ -69,10 +71,10 @@ describe('formulário da pessoa (#73)', () => {
     expect(html).toContain('name="de" value="hoje"');
   });
 
-  it('editar: função fora dos chips abre "Qual função?", e tem "Tirar da equipe"', () => {
+  it('edit: a role outside the chips opens "Qual função?", and has "Tirar da equipe"', () => {
     const html = renderToStaticMarkup(
-      createElement(FormularioDaPessoa, {
-        projectId: OBRA,
+      createElement(PersonFormView, {
+        projectId: PROJECT,
         projectName: 'Casa',
         from: undefined,
         member: { id: '22222222-2222-4222-8222-222222222222', name: 'Tião', jobTitle: 'Gesseiro' },

@@ -1,8 +1,8 @@
-// Bug #101: na tela "Editar pessoa", a barra com "Salvar pessoa" cobria o topo
-// de "Tirar da equipe". A .barra-acoes tem margem negativa embaixo para
-// encostar no fim da tela quando é a última coisa da página; com um botão
-// depois dela, a barra invadia esse botão. Estes testes conferem que a barra
-// da edição perde essa margem e que "Tirar da equipe" fica afastado dela.
+// Bug 101: on the "Edit person" screen, the bar with "Save person" covered the top
+// of "Remove from crew". The action bar has a negative bottom margin to
+// touch the end of the screen when it is the last thing on the page; with a button
+// after it, the bar invaded that button. These tests check that the edit bar
+// loses that margin and that "Remove from crew" stays away from it.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
@@ -15,58 +15,58 @@ vi.mock('@/app/(app)/obras/[id]/equipe/actions', () => ({
   bringBack: async () => ({}),
 }));
 
-const { MemberForm: FormularioDaPessoa } = await import('@/app/(app)/obras/[id]/equipe/person-form');
+const { MemberForm: PersonFormView } = await import('@/app/(app)/obras/[id]/equipe/person-form');
 
-const COMPONENTES = readFileSync(
+const COMPONENTS = readFileSync(
   path.resolve(import.meta.dirname, '..', '..', 'src', 'app', 'components.css'),
   'utf8',
 );
-const OBRA = '11111111-1111-4111-8111-111111111111';
-const PESSOA = { id: '22222222-2222-4222-8222-222222222222', name: 'Tião', jobTitle: 'Pedreiro' };
+const PROJECT = '11111111-1111-4111-8111-111111111111';
+const PERSON = { id: '22222222-2222-4222-8222-222222222222', name: 'Tião', jobTitle: 'Pedreiro' };
 
-function regra(seletor: string): string {
-  const inicio = COMPONENTES.indexOf(`\n${seletor} {\n`);
-  if (inicio < 0) throw new Error(`regra ${seletor} não existe`);
-  return COMPONENTES.slice(inicio, COMPONENTES.indexOf('}', inicio));
+function rule(selector: string): string {
+  const start = COMPONENTS.indexOf(`\n${selector} {\n`);
+  if (start < 0) throw new Error(`regra ${selector} não existe`);
+  return COMPONENTS.slice(start, COMPONENTS.indexOf('}', start));
 }
 
-function classesDaBarra(html: string): string {
+function barClasses(html: string): string {
   const classes = html.match(/class="(barra-acoes[^"]*)"/)?.[1];
   if (!classes) throw new Error('a tela não tem barra de ações');
   return classes;
 }
 
-describe('barra de ações com algo depois dela (bug #101)', () => {
-  it('a barra que não é a última coisa da tela não tem margem negativa embaixo', () => {
-    expect(regra('.barra-acoes--antes-do-fim')).toContain('margin-bottom: 0;');
-    expect(COMPONENTES.indexOf('\n.barra-acoes--antes-do-fim {')).toBeGreaterThan(
-      COMPONENTES.indexOf('\n.barra-acoes {'),
+describe('action bar with something after it (bug 101)', () => {
+  it('a bar that is not the last thing on the screen has no negative bottom margin', () => {
+    expect(rule('.barra-acoes--antes-do-fim')).toContain('margin-bottom: 0;');
+    expect(COMPONENTS.indexOf('\n.barra-acoes--antes-do-fim {')).toBeGreaterThan(
+      COMPONENTS.indexOf('\n.barra-acoes {'),
     );
   });
 
-  it('o que vem depois da barra fica afastado dela', () => {
-    expect(regra('.depois-da-barra')).toMatch(/margin-top: var\(--espaco-\d+\);/);
+  it('what comes after the bar stays away from it', () => {
+    expect(rule('.depois-da-barra')).toMatch(/margin-top: var\(--espaco-\d+\);/);
   });
 
-  it('Editar pessoa: a barra perde a margem e "Tirar da equipe" vem afastado', () => {
+  it('Edit person: the bar loses the margin and "Tirar da equipe" stays away', () => {
     const html = renderToStaticMarkup(
-      createElement(FormularioDaPessoa, {
-        projectId: OBRA,
+      createElement(PersonFormView, {
+        projectId: PROJECT,
         projectName: 'Casa',
         from: undefined,
-        member: PESSOA,
+        member: PERSON,
       }),
     );
-    expect(classesDaBarra(html)).toContain('barra-acoes--antes-do-fim');
-    const tirar = html.indexOf('Tirar da equipe');
-    const bloco = html.lastIndexOf('<div class="pilha depois-da-barra">', tirar);
-    expect(bloco).toBeGreaterThan(html.indexOf('Salvar pessoa'));
+    expect(barClasses(html)).toContain('barra-acoes--antes-do-fim');
+    const take = html.indexOf('Tirar da equipe');
+    const block = html.lastIndexOf('<div class="pilha depois-da-barra">', take);
+    expect(block).toBeGreaterThan(html.indexOf('Salvar pessoa'));
   });
 
-  it('Nova pessoa: a barra é a última coisa e continua encostando no fim da tela', () => {
+  it('New person: the bar is the last thing and still touches the end of the screen', () => {
     const html = renderToStaticMarkup(
-      createElement(FormularioDaPessoa, { projectId: OBRA, projectName: 'Casa', from: 'hoje' }),
+      createElement(PersonFormView, { projectId: PROJECT, projectName: 'Casa', from: 'hoje' }),
     );
-    expect(classesDaBarra(html)).not.toContain('barra-acoes--antes-do-fim');
+    expect(barClasses(html)).not.toContain('barra-acoes--antes-do-fim');
   });
 });

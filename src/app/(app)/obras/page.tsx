@@ -3,11 +3,11 @@ import { requireSession } from '@/auth/require-session';
 import { readFirstSteps } from '@/domain/rules/first-steps';
 import { data } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
-import { planoDaTela } from '@/app/plans/load';
-import { lerVolta } from '@/app/plans/billing-banner';
-import { ListaDePrimeirosPassos } from '../primeiros-passos/list';
-import { rotasDosPassos } from '../primeiros-passos/routes';
-import { SairDaConta } from '../sign-out-button';
+import { screenPlan } from '@/app/plans/load';
+import { readReturn } from '@/app/plans/billing-banner';
+import { FirstStepsList } from '../primeiros-passos/list';
+import { stepRoutes } from '../primeiros-passos/routes';
+import { SignOutOfAccount } from '../sign-out-button';
 import { ProjectForm } from './project-form';
 import { projects as T } from '@/i18n/pt-BR/projects';
 
@@ -31,11 +31,11 @@ export default async function ProjectsPage({
     return {
       tipo: 'nova' as const,
       boasVindas: welcome ? await readFirstSteps(repos) : undefined,
-      plano: await planoDaTela(repos),
+      plano: await screenPlan(repos),
     };
   });
   //   // The return from Asaas (#79) goes on to the project Home, which shows the notice.
-  const backFromAsaas = lerVolta(back);
+  const backFromAsaas = readReturn(back);
   if (found.tipo === 'ativa') {
     redirect(`/obras/${found.obraId}${backFromAsaas ? `?plano=${backFromAsaas}` : ''}`);
   }
@@ -47,10 +47,10 @@ export default async function ProjectsPage({
           <div className="cabecalho-tela__texto">
             <h1>{T.welcome.title}</h1>
           </div>
-          <SairDaConta formato="cabecalho" />
+          <SignOutOfAccount format="cabecalho" />
         </header>
         <div className="pilha">
-          <ListaDePrimeirosPassos passos={found.boasVindas} rotas={rotasDosPassos(null)} />
+          <FirstStepsList steps={found.boasVindas} routes={stepRoutes(null)} />
         </div>
       </main>
     );
@@ -60,7 +60,7 @@ export default async function ProjectsPage({
     <ProjectForm
       mode="criar"
       noticeArchived={archived === '1'}
-      plan={{ trialUsed: found.plano.testeUsado, canSubscribe: found.plano.podeAssinar }}
+      plan={{ trialUsed: found.plano.trialUsed, canSubscribe: found.plano.canSubscribe }}
       initialAmounts={{ nome: '', inicio: todayInSaoPaulo(), endereco: '', valorPrevisto: '' }}
     />
   );

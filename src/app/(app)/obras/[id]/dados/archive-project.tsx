@@ -2,7 +2,7 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useRef } from 'react';
-import { IconeErro } from '@/app/icons';
+import { ErrorIcon } from '@/app/icons';
 import { archiveProject, type ProjectState } from '../../actions';
 import { projects } from '@/i18n/pt-BR/projects';
 
@@ -49,7 +49,7 @@ export function ArchiveProject({ projectId, name }: { projectId: string; name: s
           </p>
           {state.failure && (
             <div className="aviso aviso--erro" role="alert">
-              <IconeErro />
+              <ErrorIcon />
               <p>{T.failure}</p>
             </div>
           )}

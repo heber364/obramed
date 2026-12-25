@@ -1,30 +1,30 @@
 import Link from 'next/link';
-import { IconeFechar, IconeOk } from '@/app/icons';
+import { CloseIcon, CheckIcon } from '@/app/icons';
 import { STEPS, type Step, type FirstSteps } from '@/domain/rules/first-steps';
-import { fecharPrimeirosPassos } from './actions';
+import { closeFirstSteps } from './actions';
 import { firstSteps as T } from '@/i18n/pt-BR/first-steps';
 
 /**
- * Cartão "Primeiros passos" (#77, boards P-boas-vindas, P-inicio, P-concluido).
- * Sem obraId (boas-vindas), não tem como fechar. Fechar é um formulário com
- * Server Action: funciona sem JavaScript.
+ * "First steps" card (issue 77, boards P-boas-vindas, P-inicio, P-concluido).
+ * With no projectId (welcome), it cannot be closed. Closing is a form with a
+ * Server Action: it works without JavaScript.
  */
-export function ListaDePrimeirosPassos({
-  passos,
-  rotas,
-  obraId,
+export function FirstStepsList({
+  steps: steps,
+  routes: routes,
+  projectId: obraId,
 }: {
-  passos: FirstSteps;
-  rotas: Record<Step, string>;
-  obraId?: string;
+  steps: FirstSteps;
+  routes: Record<Step, string>;
+  projectId?: string;
 }) {
-  const fechar = (rotulo: 'icone' | 'botao') =>
+  const close = (label: 'icone' | 'botao') =>
     obraId && (
-      <form action={fecharPrimeirosPassos}>
+      <form action={closeFirstSteps}>
         <input type="hidden" name="obraId" value={obraId} />
-        {rotulo === 'icone' ? (
+        {label === 'icone' ? (
           <button type="submit" className="botao-icone" aria-label={T.close}>
-            <IconeFechar />
+            <CloseIcon />
           </button>
         ) : (
           <button type="submit" className="botao botao--secundario">
@@ -34,19 +34,19 @@ export function ListaDePrimeirosPassos({
       </form>
     );
 
-  if (passos.next === null) {
+  if (steps.next === null) {
     return (
       <section className="card primeiros-passos primeiros-passos--pronto" aria-labelledby="passos-titulo">
         <div className="primeiros-passos__topo">
           <span className="primeiros-passos__marca primeiros-passos__marca--feito" aria-hidden="true">
-            <IconeOk />
+            <CheckIcon />
           </span>
           <h2 id="passos-titulo" className="primeiros-passos__titulo">
             {T.title}
           </h2>
         </div>
         <p>{T.allDone}</p>
-        {fechar('botao')}
+        {close('botao')}
       </section>
     );
   }
@@ -60,46 +60,46 @@ export function ListaDePrimeirosPassos({
           </h2>
           <p className="primeiros-passos__sub">{T.subtitle}</p>
         </div>
-        {fechar('icone')}
+        {close('icone')}
       </div>
       <span
         className="progresso"
         role="progressbar"
-        aria-valuenow={passos.count}
+        aria-valuenow={steps.count}
         aria-valuemin={0}
         aria-valuemax={STEPS.length}
-        aria-label={T.progress(passos.count, STEPS.length)}
+        aria-label={T.progress(steps.count, STEPS.length)}
       >
-        <span className="progresso__barra" style={{ width: `${(passos.count / STEPS.length) * 100}%` }} />
+        <span className="progresso__barra" style={{ width: `${(steps.count / STEPS.length) * 100}%` }} />
       </span>
       <ol className="primeiros-passos__lista">
-        {STEPS.map((passo, i) => {
-          const feito = passos.done[passo];
-          const proximo = passos.next === passo;
-          const { text: texto, button: botao } = T.steps[passo];
+        {STEPS.map((step, i) => {
+          const done = steps.done[step];
+          const next = steps.next === step;
+          const { text: text, button: button } = T.steps[step];
           return (
             <li
-              key={passo}
-              className={`primeiros-passos__passo${proximo ? ' primeiros-passos__passo--proximo' : ''}`}
+              key={step}
+              className={`primeiros-passos__passo${next ? ' primeiros-passos__passo--proximo' : ''}`}
             >
               <span
-                className={`primeiros-passos__marca${feito ? ' primeiros-passos__marca--feito' : ''}`}
+                className={`primeiros-passos__marca${done ? ' primeiros-passos__marca--feito' : ''}`}
                 aria-hidden="true"
               >
-                {feito ? <IconeOk /> : i + 1}
+                {done ? <CheckIcon /> : i + 1}
               </span>
-              {feito ? (
+              {done ? (
                 <span className="primeiros-passos__texto">
-                  <s>{texto}</s> <span className="so-leitor">{T.stepDone}</span>
+                  <s>{text}</s> <span className="so-leitor">{T.stepDone}</span>
                 </span>
               ) : (
                 <>
-                  <span className="primeiros-passos__texto">{texto}</span>
+                  <span className="primeiros-passos__texto">{text}</span>
                   <Link
-                    className={`botao primeiros-passos__botao${proximo ? '' : ' botao--secundario'}`}
-                    href={rotas[passo]}
+                    className={`botao primeiros-passos__botao${next ? '' : ' botao--secundario'}`}
+                    href={routes[step]}
                   >
-                    {botao}
+                    {button}
                   </Link>
                 </>
               )}

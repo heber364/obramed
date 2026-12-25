@@ -1,9 +1,9 @@
-import { lerFoto } from '../read-photo';
+import { readPhoto } from '../read-photo';
 
-// GET /fotos/[id]: a foto inteira, só para quem está logado na empresa dela.
+// GET /fotos/[id]: the full photo, only for whoever is signed in to its company.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return lerFoto((await params).id, 'foto');
+  return readPhoto((await params).id, 'foto');
 }

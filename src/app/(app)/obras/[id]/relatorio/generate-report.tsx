@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { IconeErro, IconeOk } from '@/app/icons';
+import { ErrorIcon, CheckIcon } from '@/app/icons';
 import type { PeriodChoice } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
 import { PeriodSummary, type SummaryPlan } from './period-summary';
@@ -116,7 +116,7 @@ export function GenerateReport({
     <div className="pilha">
       {state.type === 'erro' && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <p>{state.message}</p>
         </div>
       )}
@@ -184,7 +184,7 @@ export function GenerateReport({
       {state.type === 'pronto' ? (
         <>
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{T.pdfReady(state.inNotice, state.pages)}</p>
           </div>
           <button type="button" className="botao" onClick={() => share(state.file)}>

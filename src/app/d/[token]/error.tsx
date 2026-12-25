@@ -1,21 +1,16 @@
 'use client';
 
-import { IconeErro } from '@/app/icons';
+import { ErrorIcon } from '@/app/icons';
 import { ownerPage } from '@/i18n/pt-BR/owner-link';
 
 const T = ownerPage.loadError;
 
-export default function ErroDaPaginaDoDono({
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function OwnerPageError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main className="pagina-publica__conteudo pilha">
       <h1 className="so-leitor">{T.heading}</h1>
       <div className="aviso aviso--erro" role="alert">
-        <IconeErro />
+        <ErrorIcon />
         <div>
           <p className="aviso__titulo">{T.title}</p>
           <p>{T.hint}</p>

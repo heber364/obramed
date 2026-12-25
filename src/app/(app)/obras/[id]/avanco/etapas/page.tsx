@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { IconeEditar, IconeInfo, IconeMais, IconeVoltar } from '@/app/icons';
-import { BotaoDoPro } from '@/app/plans/pro-button';
+import { EditIcon, InfoIcon, PlusIcon, BackIcon } from '@/app/icons';
+import { ProButton } from '@/app/plans/pro-button';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { loadProgress } from '../load';
 import { StagesEditor } from './stage-editor';
@@ -17,7 +17,7 @@ export default async function EditStages({ params }: { params: Promise<{ id: str
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={`/obras/${project.id}/avanco`} aria-label={T.backToProgress}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.stages.title}</h1>
@@ -25,7 +25,7 @@ export default async function EditStages({ params }: { params: Promise<{ id: str
         </div>
       </header>
 
-      {plan.plano === 'pro' ? (
+      {plan.plan === 'pro' ? (
         <StagesEditor
           projectId={project.id}
           stages={stages.map((e) => ({
@@ -38,7 +38,7 @@ export default async function EditStages({ params }: { params: Promise<{ id: str
       ) : (
         <div className="pilha">
           <div className="aviso" role="status">
-            <IconeInfo />
+            <InfoIcon />
             <div>
               <p className="aviso__titulo">{T.stages.defaultTemplate}</p>
               <p>{T.stages.defaultTemplateHint}</p>
@@ -55,19 +55,19 @@ export default async function EditStages({ params }: { params: Promise<{ id: str
             ))}
           </ul>
           <div className="botoes-do-pro">
-            <BotaoDoPro
-              motivo="etapas"
-              rotulo={T.stages.newStage}
-              icone={<IconeMais />}
-              testeUsado={plan.testeUsado}
-              podeAssinar={plan.podeAssinar}
+            <ProButton
+              reason="etapas"
+              label={T.stages.newStage}
+              icon={<PlusIcon />}
+              trialUsed={plan.trialUsed}
+              canSubscribe={plan.canSubscribe}
             />
-            <BotaoDoPro
-              motivo="pesos"
-              rotulo={T.stages.weights}
-              icone={<IconeEditar />}
-              testeUsado={plan.testeUsado}
-              podeAssinar={plan.podeAssinar}
+            <ProButton
+              reason="pesos"
+              label={T.stages.weights}
+              icon={<EditIcon />}
+              trialUsed={plan.trialUsed}
+              canSubscribe={plan.canSubscribe}
             />
           </div>
         </div>

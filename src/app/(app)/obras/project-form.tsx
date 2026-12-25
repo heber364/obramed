@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { IconeAlerta, IconeErro, IconeOk, IconeVoltar } from '@/app/icons';
+import { AlertIcon, ErrorIcon, CheckIcon, BackIcon } from '@/app/icons';
 import { formatReais, reaisToCents } from '@/lib/money';
 import { changeProject, createProject, type ProjectState } from './actions';
 import type { ProjectField } from './validation';
-import { SairDaConta } from '../sign-out-button';
-import { ConviteDoPro } from '@/app/plans/pro-invite';
-import { CONVITES } from '@/app/plans/helpers';
+import { SignOutOfAccount } from '../sign-out-button';
+import { ProInvitation } from '@/app/plans/pro-invite';
+import { INVITATIONS } from '@/app/plans/helpers';
 import { projects as T } from '@/i18n/pt-BR/projects';
 
 type Amounts = Record<ProjectField, string>;
@@ -127,7 +127,7 @@ export function ProjectForm(props: FormProps) {
   const fieldError = (name: ProjectField) =>
     errors[name] ? (
       <span id={`obra-${name}-erro`} className="campo__erro">
-        <IconeErro />
+        <ErrorIcon />
         {errors[name]}
       </span>
     ) : null;
@@ -137,32 +137,32 @@ export function ProjectForm(props: FormProps) {
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         {props.mode === 'editar' && (
           <button type="button" className="botao-icone" aria-label={T.form.backToData} onClick={back}>
-            <IconeVoltar />
+            <BackIcon />
           </button>
         )}
         <div className="cabecalho-tela__texto">
           <h1>{texts.titulo}</h1>
           {texts.sub && <p className="cabecalho-tela__sub">{texts.sub}</p>}
         </div>
-        {props.mode === 'criar' && <SairDaConta formato="cabecalho" />}
+        {props.mode === 'criar' && <SignOutOfAccount format="cabecalho" />}
       </header>
 
       <div className="pilha">
         {props.mode === 'criar' && props.noticeArchived && !state.attempt && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{T.form.archivedNotice}</p>
           </div>
         )}
         {state.error && !limit && (
           <div className="aviso aviso--erro" role="alert">
-            <IconeErro />
+            <ErrorIcon />
             <p>{state.error}</p>
           </div>
         )}
         {state.failure && (
           <div className="aviso aviso--erro" role="alert">
-            <IconeErro />
+            <ErrorIcon />
             <div>
               <p className="aviso__titulo">{texts.falha}</p>
               <p>{T.form.failureBody}</p>
@@ -171,10 +171,10 @@ export function ProjectForm(props: FormProps) {
         )}
         {limit && (
           <div className="aviso aviso--alerta" role="alert">
-            <IconeAlerta />
+            <AlertIcon />
             <div>
-              <p className="aviso__titulo">{CONVITES.obras.titulo}</p>
-              <p>{CONVITES.obras.texto}</p>
+              <p className="aviso__titulo">{INVITATIONS.obras.title}</p>
+              <p>{INVITATIONS.obras.text}</p>
             </div>
           </div>
         )}
@@ -267,12 +267,12 @@ export function ProjectForm(props: FormProps) {
       </div>
 
       {inviteOpen && (
-        <ConviteDoPro
-          motivo="obras"
-          testeUsado={props.plan.trialUsed}
-          podeAssinar={props.plan.canSubscribe}
-          secundario={{ rotulo: T.form.archiveOne, href: '/obras' }}
-          onFechar={() => setInviteClosedAt(state.attempt)}
+        <ProInvitation
+          reason="obras"
+          trialUsed={props.plan.trialUsed}
+          canSubscribe={props.plan.canSubscribe}
+          secondary={{ label: T.form.archiveOne, href: '/obras' }}
+          onClose={() => setInviteClosedAt(state.attempt)}
         />
       )}
 

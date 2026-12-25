@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icons';
+import { BackIcon } from '@/app/icons';
 import { dayAndTime } from '@/lib/dates';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { loadHistory } from '../../load';
@@ -19,7 +19,7 @@ export default async function StageHistory({ params }: { params: Promise<{ id: s
           href={`/obras/${project.id}/avanco?etapa=${stage.id}`}
           aria-label={T.backTo(stage.name)}
         >
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1 className="cabecalho-tela__titulo-curto">{stage.name}</h1>

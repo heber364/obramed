@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icons';
-import { BotaoDoPro } from '@/app/plans/pro-button';
-import { FaixaSoConsulta } from '@/app/plans/read-only';
+import { ProgressIcon, EditIcon, CheckIcon } from '@/app/icons';
+import { ProButton } from '@/app/plans/pro-button';
+import { ReadOnlyBanner } from '@/app/plans/read-only';
 import { readyStagesText } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { loadProgress, urlId } from './load';
@@ -34,34 +34,34 @@ export default async function Progress({
           <h1>{T.title}</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
-        {stages.length > 0 && !plan.soConsulta && (
+        {stages.length > 0 && !plan.readOnly && (
           <Link
             className="botao-icone"
             href={`${base}/etapas`}
-            aria-label={plan.plano === 'pro' ? T.editStages : T.viewStages}
+            aria-label={plan.plan === 'pro' ? T.editStages : T.viewStages}
           >
-            <IconeEditar />
+            <EditIcon />
           </Link>
         )}
       </header>
-      {plan.soConsulta && <FaixaSoConsulta />}
+      {plan.readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
         {search.criadas && stages.length > 0 && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{T.stagesCreated(stages.length)}</p>
           </div>
         )}
         {search.salvas === '1' && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{T.stagesSaved}</p>
           </div>
         )}
         {updated && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{updatedNotice(updated.name, updated.percentComplete, percent)}</p>
           </div>
         )}
@@ -69,26 +69,26 @@ export default async function Progress({
         {stages.length === 0 ? (
           <div className="vazio vazio--avanco">
             <span className="vazio__icone">
-              <IconeAvanco />
+              <ProgressIcon />
             </span>
             <p className="vazio__titulo">{T.empty.title}</p>
             <p>{T.empty.intro}</p>
-            <p>{plan.plano === 'pro' ? T.empty.startPro : T.empty.startFree}</p>
-            {!plan.soConsulta && (
+            <p>{plan.plan === 'pro' ? T.empty.startPro : T.empty.startFree}</p>
+            {!plan.readOnly && (
               <Link className="botao" href={`${base}/modelo`}>
                 {T.empty.useTemplate}
               </Link>
             )}
-            {plan.soConsulta ? null : plan.plano === 'pro' ? (
+            {plan.readOnly ? null : plan.plan === 'pro' ? (
               <Link className="botao botao--secundario" href={`${base}/etapas`}>
                 {T.empty.fromScratch}
               </Link>
             ) : (
-              <BotaoDoPro
-                motivo="etapas"
-                rotulo={T.empty.fromScratch}
-                testeUsado={plan.testeUsado}
-                podeAssinar={plan.podeAssinar}
+              <ProButton
+                reason="etapas"
+                label={T.empty.fromScratch}
+                trialUsed={plan.trialUsed}
+                canSubscribe={plan.canSubscribe}
               />
             )}
           </div>
@@ -128,7 +128,7 @@ export default async function Progress({
                       </span>
                       {ready ? (
                         <span className="etiqueta etiqueta--sucesso">
-                          <IconeOk />
+                          <CheckIcon />
                           {T.card.stageReady}
                         </span>
                       ) : (
@@ -144,7 +144,7 @@ export default async function Progress({
                 );
                 return (
                   <li key={e.id}>
-                    {plan.soConsulta ? (
+                    {plan.readOnly ? (
                       <div id={`etapa-${e.id}`} className={classes}>
                         {content}
                       </div>
@@ -167,7 +167,7 @@ export default async function Progress({
         )}
       </div>
 
-      {open && !plan.soConsulta && (
+      {open && !plan.readOnly && (
         <StageSheet
           key={`${open.id}-${open.percentComplete}`}
           projectId={project.id}

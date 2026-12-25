@@ -1,22 +1,22 @@
 /**
- * Confere se o login da aplicação (DATABASE_URL) está seguro antes do deploy.
- * O isolamento entre empresas depende do RLS, e o RLS não vale para quem é
- * superusuário, tem BYPASSRLS ou é dono das tabelas. No Neon, papéis criados
- * pelo painel entram em neon_superuser, que tem BYPASSRLS: por isso o login da
- * app é criado por SQL, e este script prova que deu certo.
+ * Checks that the app login (DATABASE_URL) is safe before the deploy.
+ * Isolation between companies depends on RLS, and RLS does not apply to
+ * superusers, roles with BYPASSRLS or table owners. On Neon, roles created by
+ * the dashboard join neon_superuser, which has BYPASSRLS: that is why the app
+ * login is created with SQL, and this script proves it worked.
  *
- * Uso: DATABASE_URL=... npm run db:verificar
+ * Usage: DATABASE_URL=... npm run db:verificar
  */
 import path from 'node:path';
 import { Client } from 'pg';
-import { conferirBancoPermitido } from './forbidden-database';
+import { checkDatabaseAllowed } from './forbidden-database';
 
-export async function verificarLoginDaApp(url: string): Promise<string[]> {
-  const cliente = new Client({ connectionString: url });
-  await cliente.connect();
-  const problemas: string[] = [];
+export async function verifyAppLogin(url: string): Promise<string[]> {
+  const client = new Client({ connectionString: url });
+  await client.connect();
+  const problems: string[] = [];
   try {
-    const { rows } = await cliente.query<{
+    const { rows } = await client.query<{
       login: string;
       super: boolean;
       ignora_rls: boolean;
@@ -40,26 +40,26 @@ export async function verificarLoginDaApp(url: string): Promise<string[]> {
                      and pg_has_role(current_user, c.relowner, 'member')) as dono_de_tabela`);
     const r = rows[0];
     if (!r) throw new Error('consulta sem resultado');
-    if (r.super) problemas.push(`${r.login} é (ou herda) superusuário`);
-    if (r.ignora_rls) problemas.push(`${r.login} tem (ou herda) BYPASSRLS`);
-    if (r.dono_de_tabela) problemas.push(`${r.login} é (ou herda) dono das tabelas`);
-    if (!r.tem_papel_app) problemas.push(`${r.login} não tem o papel obramed_app`);
-    // obramed_link lê o link de qualquer empresa: só as funções do link do dono
-    // podem rodar com ele.
-    if (r.tem_papel_link) problemas.push(`${r.login} é (ou herda) o papel obramed_link`);
-    // obramed_cobranca muda a assinatura de qualquer empresa: só as funções do
-    // plano e da cobrança podem rodar com ele.
-    if (r.tem_papel_cobranca) problemas.push(`${r.login} é (ou herda) o papel obramed_cobranca`);
+    if (r.super) problems.push(`${r.login} é (ou herda) superusuário`);
+    if (r.ignora_rls) problems.push(`${r.login} tem (ou herda) BYPASSRLS`);
+    if (r.dono_de_tabela) problems.push(`${r.login} é (ou herda) dono das tabelas`);
+    if (!r.tem_papel_app) problems.push(`${r.login} não tem o papel obramed_app`);
+    // obramed_link reads any company's link: only the owner link functions
+    // may run with it.
+    if (r.tem_papel_link) problems.push(`${r.login} é (ou herda) o papel obramed_link`);
+    // obramed_cobranca changes any company's subscription: only the plan and
+    // billing functions may run with it.
+    if (r.tem_papel_cobranca) problems.push(`${r.login} é (ou herda) o papel obramed_cobranca`);
 
-    // Prova prática: sem empresa no contexto, o login não pode ver nenhuma obra.
-    if (problemas.length === 0) {
-      const { rows: obras } = await cliente.query<{ n: number }>('select count(*)::int as n from obras');
-      if ((obras[0]?.n ?? 0) > 0) problemas.push('obras visíveis sem empresa no contexto');
+    // Practical proof: with no company in the context, the login cannot see any project.
+    if (problems.length === 0) {
+      const { rows: projects } = await client.query<{ n: number }>('select count(*)::int as n from obras');
+      if ((projects[0]?.n ?? 0) > 0) problems.push('obras visíveis sem empresa no contexto');
     }
   } finally {
-    await cliente.end();
+    await client.end();
   }
-  return problemas;
+  return problems;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
@@ -68,18 +68,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
     console.error('Defina DATABASE_URL com o login da aplicação');
     process.exit(1);
   }
-  // Só o ambiente de teste define ENDPOINT_PROIBIDO (o endpoint de produção).
-  conferirBancoPermitido(url, process.env.ENDPOINT_PROIBIDO);
-  verificarLoginDaApp(url).then(
-    (problemas) => {
-      if (problemas.length > 0) {
-        console.error('Login da aplicação INSEGURO:\n- ' + problemas.join('\n- '));
+  // Only the test environment sets ENDPOINT_PROIBIDO (the production endpoint).
+  checkDatabaseAllowed(url, process.env.ENDPOINT_PROIBIDO);
+  verifyAppLogin(url).then(
+    (problems) => {
+      if (problems.length > 0) {
+        console.error('Login da aplicação INSEGURO:\n- ' + problems.join('\n- '));
         process.exit(1);
       }
       console.log('login da aplicação ok: sem BYPASSRLS, sem superusuário, não é dono das tabelas');
     },
-    (erro) => {
-      console.error(erro);
+    (error) => {
+      console.error(error);
       process.exit(1);
     },
   );

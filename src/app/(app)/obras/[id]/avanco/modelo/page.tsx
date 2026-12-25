@@ -1,7 +1,7 @@
-import { exigirObraEditavel } from '@/app/plans/read-only';
+import { requireEditableProject } from '@/app/plans/read-only';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { IconeVoltar } from '@/app/icons';
+import { BackIcon } from '@/app/icons';
 import { SINGLE_STOREY_HOUSE_TEMPLATE, weightSum } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { loadProgress } from '../load';
@@ -14,7 +14,7 @@ export default async function SingleStoryHouseTemplate({ params }: { params: Pro
   const { id } = await params;
   const { project, stages } = await loadProgress(id, undefined, undefined);
   // Read-only project on Free (#75): this screen only serves to change.
-  await exigirObraEditavel(project.id);
+  await requireEditableProject(project.id);
   const base = `/obras/${project.id}/avanco`;
   // A project that already has stages does not use the template again.
   if (stages.length > 0) redirect(base);
@@ -23,7 +23,7 @@ export default async function SingleStoryHouseTemplate({ params }: { params: Pro
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={base} aria-label={T.backToProgress}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.template.title}</h1>

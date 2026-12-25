@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { IconeErro, IconeOk, IconeRelatorio } from '@/app/icons';
+import { ErrorIcon, CheckIcon, ReportIcon } from '@/app/icons';
 import { dailyLog } from '@/i18n/pt-BR/daily-log';
 import { monthOf } from '@/lib/dates';
 import { photosDetail, fileSummary } from './pdf-helpers';
@@ -137,7 +137,7 @@ export function PdfForm({
     return (
       <div className="pilha">
         <div className="aviso aviso--sucesso" role="status">
-          <IconeOk />
+          <CheckIcon />
           <div>
             <p>
               <strong>{T.ready}</strong>
@@ -147,7 +147,7 @@ export function PdfForm({
         </div>
         <div className="arquivo-pronto">
           <span className="opcao-de-compartilhar__icone">
-            <IconeRelatorio />
+            <ReportIcon />
           </span>
           <span className="arquivo-pronto__texto">
             <span className="arquivo-pronto__nome">{pdf.name}</span>
@@ -269,7 +269,7 @@ export function PdfForm({
 
       {state.phase === 'erro' && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <p>{state.message}</p>
         </div>
       )}

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireSession } from '@/auth/require-session';
-import { IconeVoltar } from '@/app/icons';
+import { BackIcon } from '@/app/icons';
 import { linkExpired } from '@/domain/rules/owner-link';
 import { data } from '@/infra/data';
 import { notFound } from 'next/navigation';
@@ -24,7 +24,7 @@ export default async function OwnerLinkScreen({ params }: { params: Promise<{ id
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={`/obras/${project.id}`} aria-label={T.backHome}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>

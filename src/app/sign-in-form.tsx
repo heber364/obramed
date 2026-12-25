@@ -1,111 +1,111 @@
 'use client';
 
-// Formulário de login da placa de obra (issue #67). Os 4 estados:
-// 1. campo inválido: conferido aqui antes de enviar; o foco vai para o primeiro;
-// 2. erro do servidor: alerta vermelho, o e-mail fica, a senha é limpa e recebe o foco;
-// 3. carregando: "Entrando…", campos só de leitura, "Criar conta" desativado;
-// 4. bloqueado: alerta laranja e o botão desativado até trocar o e-mail.
+// Site-sign login form (issue 67). The 4 states:
+// 1. invalid field: checked here before sending; focus goes to the first one;
+// 2. server error: red alert, the email stays, the password is cleared and gets focus;
+// 3. loading: "Signing in…", read-only fields, "Create account" disabled;
+// 4. locked out: orange alert and the button disabled until the email changes.
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from 'react';
 import type { FormState } from '@/auth/actions';
-import { avisoDoServidor, conferirEntrar, primeiroComErro, type CampoDeEntrar, type Erros } from './access';
-import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from './access-fields';
+import { serverNotice, checkSignIn, firstWithError, type SignInField, type Errors } from './access';
+import { TopNotice, SubmitButton, PasswordField, TextField } from './access-fields';
 import { auth as T } from '@/i18n/pt-BR/auth';
 
-type Acao = (anterior: FormState, form: FormData) => Promise<FormState>;
+type Action = (previous: FormState, form: FormData) => Promise<FormState>;
 
-const ORDEM: readonly CampoDeEntrar[] = ['email', 'senha'];
+const ORDER: readonly SignInField[] = ['email', 'senha'];
 
-export function FormularioEntrar({ acao }: { acao: Acao }) {
+export function SignInFormView({ action: action }: { action: Action }) {
   const id = useId();
-  const idDo = (campo: CampoDeEntrar) => `${id}-${campo}`;
+  const idOf = (field: SignInField) => `${id}-${field}`;
   const [email, setEmail] = useState('');
-  const [senha, setSenha] = useState('');
-  const [erros, setErros] = useState<Erros<CampoDeEntrar>>({});
-  const [tentou, setTentou] = useState(false);
-  const [emailBloqueado, setEmailBloqueado] = useState<string>();
-  const focarSenha = useRef(false);
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<Errors<SignInField>>({});
+  const [tried, setTried] = useState(false);
+  const [blockedEmail, setBlockedEmail] = useState<string>();
+  const focusPassword = useRef(false);
 
-  // Depois de erro do servidor, a senha é limpa. No erro de senha ela recebe o
-  // foco; no bloqueio, o botão fica desativado enquanto o e-mail for o mesmo.
-  const [estado, enviar, enviando] = useActionState(async (anterior: FormState, form: FormData) => {
-    const resposta = await acao(anterior, form);
-    const aviso = avisoDoServidor(resposta.error);
-    if (aviso) {
-      setSenha('');
-      if (aviso.tipo === 'bloqueado') setEmailBloqueado(String(form.get('email') ?? ''));
-      else focarSenha.current = true;
+  // After a server error, the password is cleared. On a password error it gets
+  // focus; on a lockout, the button stays disabled while the email is the same.
+  const [state, submit, sending] = useActionState(async (previous: FormState, form: FormData) => {
+    const response = await action(previous, form);
+    const notice = serverNotice(response.error);
+    if (notice) {
+      setPassword('');
+      if (notice.type === 'bloqueado') setBlockedEmail(String(form.get('email') ?? ''));
+      else focusPassword.current = true;
     }
-    return resposta;
+    return response;
   }, {});
 
   useEffect(() => {
-    if (!focarSenha.current) return;
-    focarSenha.current = false;
+    if (!focusPassword.current) return;
+    focusPassword.current = false;
     document.getElementById(`${id}-senha`)?.focus();
-  }, [estado, id]);
+  }, [state, id]);
 
-  const aviso = avisoDoServidor(estado.error);
-  const bloqueado = aviso?.tipo === 'bloqueado' && emailBloqueado === email;
+  const notice = serverNotice(state.error);
+  const blocked = notice?.type === 'bloqueado' && blockedEmail === email;
 
-  function mudar(campo: CampoDeEntrar, valor: string) {
-    const campos = { email, senha, [campo]: valor };
-    if (campo === 'email') setEmail(valor);
-    else setSenha(valor);
-    if (tentou) setErros(conferirEntrar(campos));
+  function change(field: SignInField, amount: string) {
+    const fields = { email, senha: password, [field]: amount };
+    if (field === 'email') setEmail(amount);
+    else setPassword(amount);
+    if (tried) setErrors(checkSignIn(fields));
   }
 
-  function aoEnviar(evento: React.FormEvent<HTMLFormElement>) {
-    // Envio pelo JavaScript para o React não limpar o formulário depois da
-    // resposta (o e-mail precisa ficar).
-    evento.preventDefault();
-    if (enviando || bloqueado) return;
-    const encontrados = conferirEntrar({ email, senha });
-    setTentou(true);
-    setErros(encontrados);
-    const primeiro = primeiroComErro(ORDEM, encontrados);
-    if (primeiro) {
-      document.getElementById(idDo(primeiro))?.focus();
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    // Submit through JavaScript so React does not clear the form after the
+    // response (the email must stay).
+    event.preventDefault();
+    if (sending || blocked) return;
+    const foundItems = checkSignIn({ email, senha: password });
+    setTried(true);
+    setErrors(foundItems);
+    const first = firstWithError(ORDER, foundItems);
+    if (first) {
+      document.getElementById(idOf(first))?.focus();
       return;
     }
-    const form = new FormData(evento.currentTarget);
-    startTransition(() => enviar(form));
+    const form = new FormData(event.currentTarget);
+    startTransition(() => submit(form));
   }
 
   return (
     <>
-      <form action={enviar} onSubmit={aoEnviar} noValidate>
-        <AvisoDoTopo aviso={aviso} />
-        <CampoTexto
-          id={idDo('email')}
-          nome="email"
-          rotulo={T.fields.emailLabel}
+      <form action={submit} onSubmit={onSubmit} noValidate>
+        <TopNotice notice={notice} />
+        <TextField
+          id={idOf('email')}
+          name="email"
+          label={T.fields.emailLabel}
           type="email"
           autoComplete="email"
           inputMode="email"
           placeholder={T.fields.emailPlaceholder}
           maxLength={254}
-          valor={email}
-          aoMudar={(v) => mudar('email', v)}
-          erro={erros.email}
-          somenteLeitura={enviando}
+          value={email}
+          onChange={(v) => change('email', v)}
+          error={errors.email}
+          readOnly={sending}
         />
-        <CampoSenha
-          id={idDo('senha')}
-          nome="senha"
-          rotulo={T.fields.passwordLabel}
+        <PasswordField
+          id={idOf('senha')}
+          name="senha"
+          label={T.fields.passwordLabel}
           autoComplete="current-password"
           maxLength={128}
-          valor={senha}
-          aoMudar={(v) => mudar('senha', v)}
-          erro={erros.senha}
-          somenteLeitura={enviando}
+          value={password}
+          onChange={(v) => change('senha', v)}
+          error={errors.senha}
+          readOnly={sending}
         />
-        <BotaoEnviar
-          texto={T.signIn.submit}
-          textoEnviando={T.signIn.submitting}
-          enviando={enviando}
-          desativado={bloqueado}
+        <SubmitButton
+          text={T.signIn.submit}
+          sendingText={T.signIn.submitting}
+          sending={sending}
+          disabled={blocked}
         />
       </form>
       <div className="acesso__outra-conta">
@@ -113,10 +113,10 @@ export function FormularioEntrar({ acao }: { acao: Acao }) {
         <Link
           href="/cadastro"
           className="botao botao--secundario"
-          aria-disabled={enviando || undefined}
-          tabIndex={enviando ? -1 : undefined}
+          aria-disabled={sending || undefined}
+          tabIndex={sending ? -1 : undefined}
           onClick={(e) => {
-            if (enviando) e.preventDefault();
+            if (sending) e.preventDefault();
           }}
         >
           {T.signIn.createAccount}

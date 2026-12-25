@@ -2,114 +2,118 @@ import { describe, expect, it, vi } from 'vitest';
 import { RejectedPhoto, createUploadQueue } from '@/app/(app)/obras/[id]/fotos/upload-queue';
 import { REJECTION_REASONS } from '@/app/(app)/obras/[id]/fotos/photo-helpers';
 
-/** Promessa que o teste resolve quando quiser. */
-function adiada() {
-  let resolver!: () => void;
-  let rejeitar!: (e: unknown) => void;
-  const promessa = new Promise<void>((ok, falha) => {
-    resolver = ok;
-    rejeitar = falha;
+/** Promise that the test resolves whenever it wants. */
+function postponed() {
+  let resolveIt!: () => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<void>((ok, failure) => {
+    resolveIt = ok;
+    reject = failure;
   });
-  return { promessa, resolver, rejeitar };
+  return { promise, resolve: resolveIt, reject };
 }
 
-const esperar = () => new Promise((r) => setTimeout(r, 0));
-const arquivo = (nome: string) => ({ name: nome, file: new Blob([nome]), preview: `blob:${nome}` });
+const wait = () => new Promise((r) => setTimeout(r, 0));
+const file = (name: string) => ({ name: name, file: new Blob([name]), preview: `blob:${name}` });
 
-function montar() {
-  const envios: { nome: string; adiada: ReturnType<typeof adiada>; progress: (p: number) => void }[] = [];
+function build() {
+  const submissions: {
+    name: string;
+    postponed: ReturnType<typeof postponed>;
+    progress: (p: number) => void;
+  }[] = [];
   const prepare = vi.fn(async (b: Blob) => ({ name: await b.text() }));
   const onSent = vi.fn();
   const releasePreview = vi.fn();
-  const fila = createUploadQueue<{ name: string }>({
+  const queue = createUploadQueue<{ name: string }>({
     prepare,
     upload: (p, progress) => {
-      const a = adiada();
-      envios.push({ nome: p.name, adiada: a, progress });
-      return a.promessa;
+      const a = postponed();
+      submissions.push({ name: p.name, postponed: a, progress });
+      return a.promise;
     },
     onSent,
     releasePreview,
   });
-  return { fila, envios, prepare, onSent, releasePreview };
+  return { queue, submissions, prepare, onSent, releasePreview };
 }
 
-describe('fila de envio das fotos', () => {
-  it('envia até 3 ao mesmo tempo e o resto espera', async () => {
-    const { fila, envios } = montar();
-    fila.add(['a', 'b', 'c', 'd', 'e'].map(arquivo));
-    await esperar();
-    expect(envios.map((e) => e.nome)).toEqual(['a', 'b', 'c']);
-    expect(fila.retrato().items.map((i) => i.state)).toEqual([
+describe('photo upload queue', () => {
+  it('sends up to 3 at the same time and the rest wait', async () => {
+    const { queue, submissions } = build();
+    queue.add(['a', 'b', 'c', 'd', 'e'].map(file));
+    await wait();
+    expect(submissions.map((e) => e.name)).toEqual(['a', 'b', 'c']);
+    expect(queue.retrato().items.map((i) => i.state)).toEqual([
       'enviando',
       'enviando',
       'enviando',
       'fila',
       'fila',
     ]);
-    envios[0]?.adiada.resolver();
-    await esperar();
-    await esperar();
-    expect(envios.map((e) => e.nome)).toEqual(['a', 'b', 'c', 'd']);
-    expect(fila.retrato()).toMatchObject({ total: 5, done: 1 });
+    submissions[0]?.postponed.resolve();
+    await wait();
+    await wait();
+    expect(submissions.map((e) => e.name)).toEqual(['a', 'b', 'c', 'd']);
+    expect(queue.retrato()).toMatchObject({ total: 5, done: 1 });
   });
 
-  it('mostra o progress e tira a foto enviada, soltando a prévia', async () => {
-    const { fila, envios, onSent, releasePreview } = montar();
-    fila.add([arquivo('a')]);
-    await esperar();
-    envios[0]?.progress(64);
-    expect(fila.retrato().items[0]).toMatchObject({ state: 'enviando', progress: 64 });
-    envios[0]?.adiada.resolver();
-    await esperar();
-    expect(fila.retrato().items).toEqual([]);
-    expect(fila.retrato()).toMatchObject({ total: 0, done: 0 });
+  it('shows the progress and removes the sent photo, releasing the preview', async () => {
+    const { queue, submissions, onSent, releasePreview } = build();
+    queue.add([file('a')]);
+    await wait();
+    submissions[0]?.progress(64);
+    expect(queue.retrato().items[0]).toMatchObject({ state: 'enviando', progress: 64 });
+    submissions[0]?.postponed.resolve();
+    await wait();
+    expect(queue.retrato().items).toEqual([]);
+    expect(queue.retrato()).toMatchObject({ total: 0, done: 0 });
     expect(onSent).toHaveBeenCalledTimes(1);
     expect(releasePreview).toHaveBeenCalledWith('blob:a');
   });
 
-  it('uma falha não para as outras, e Tentar reenvia só a que falhou sem reduzir de novo', async () => {
-    const { fila, envios, prepare } = montar();
-    fila.add([arquivo('a'), arquivo('b')]);
-    await esperar();
-    envios[0]?.adiada.rejeitar(new Error('Sem internet.'));
-    envios[1]?.adiada.resolver();
-    await esperar();
-    expect(fila.retrato().items).toEqual([
+  it('one failure does not stop the others, and Retry resends only the one that failed without shrinking again', async () => {
+    const { queue, submissions, prepare } = build();
+    queue.add([file('a'), file('b')]);
+    await wait();
+    submissions[0]?.postponed.reject(new Error('Sem internet.'));
+    submissions[1]?.postponed.resolve();
+    await wait();
+    expect(queue.retrato().items).toEqual([
       expect.objectContaining({ name: 'a', state: 'falhou', error: 'Sem internet.' }),
     ]);
-    fila.tryAgain();
-    await esperar();
-    expect(envios.map((e) => e.nome)).toEqual(['a', 'b', 'a']);
+    queue.tryAgain();
+    await wait();
+    expect(submissions.map((e) => e.name)).toEqual(['a', 'b', 'a']);
     expect(prepare).toHaveBeenCalledTimes(2);
   });
 
-  it('foto recusada pelo servidor ou que o navegador não abre vai para as recusadas', async () => {
-    const { fila, envios, prepare } = montar();
+  it('a photo refused by the server or that the browser cannot open goes to the refused ones', async () => {
+    const { queue, submissions, prepare } = build();
     prepare.mockRejectedValueOnce(new Error('não abriu'));
-    fila.add([arquivo('x'), arquivo('y')], [{ name: 'z.pdf', reason: REJECTION_REASONS.tipo }]);
-    await esperar();
-    envios[0]?.adiada.rejeitar(new RejectedPhoto('Foto animada não entra. Use uma foto parada.'));
-    await esperar();
-    expect(fila.retrato().rejected).toEqual([
+    queue.add([file('x'), file('y')], [{ name: 'z.pdf', reason: REJECTION_REASONS.tipo }]);
+    await wait();
+    submissions[0]?.postponed.reject(new RejectedPhoto('Foto animada não entra. Use uma foto parada.'));
+    await wait();
+    expect(queue.retrato().rejected).toEqual([
       { name: 'z.pdf', reason: REJECTION_REASONS.tipo },
       { name: 'x', reason: REJECTION_REASONS.tipo },
       { name: 'y', reason: 'Foto animada não entra. Use uma foto parada.' },
     ]);
-    expect(fila.retrato().items).toEqual([]);
-    fila.forgetRejected();
-    expect(fila.retrato().rejected).toEqual([]);
+    expect(queue.retrato().items).toEqual([]);
+    queue.forgetRejected();
+    expect(queue.retrato().rejected).toEqual([]);
   });
 
-  it('avisa quem assina a cada mudança e deixa de avisar ao sair', async () => {
-    const { fila } = montar();
-    const ouvir = vi.fn();
-    const sair = fila.subscribe(ouvir);
-    fila.add([arquivo('a')]);
-    expect(ouvir).toHaveBeenCalled();
-    sair();
-    ouvir.mockClear();
-    fila.forgetRejected();
-    expect(ouvir).not.toHaveBeenCalled();
+  it('notifies the subscriber on every change and stops notifying on leaving', async () => {
+    const { queue } = build();
+    const listen = vi.fn();
+    const leave = queue.subscribe(listen);
+    queue.add([file('a')]);
+    expect(listen).toHaveBeenCalled();
+    leave();
+    listen.mockClear();
+    queue.forgetRejected();
+    expect(listen).not.toHaveBeenCalled();
   });
 });

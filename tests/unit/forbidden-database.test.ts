@@ -1,54 +1,54 @@
-// Trava do ambiente de teste: a migração e a conferência do login param se a
-// URL apontar para o endpoint de produção (scripts/forbidden-database.ts).
+// Test environment guard: the migration and the login check stop if the
+// URL points to the production endpoint (scripts/forbidden-database.ts).
 import { describe, expect, it } from 'vitest';
-import { conferirBancoPermitido, endpointDoNeon } from '../../scripts/forbidden-database';
+import { checkDatabaseAllowed, neonEndpoint } from '../../scripts/forbidden-database';
 
-const PRODUCAO = 'ep-producao-123';
+const PRODUCTION = 'ep-producao-123';
 const url = (host: string) => `postgres://usuario:senha-falsa@${host}/neondb?sslmode=verify-full`;
 
-describe('endpoint do Neon', () => {
-  it('ignora o "-pooler" e o resto do host', () => {
-    expect(endpointDoNeon(url('ep-producao-123-pooler.sa-east-1.aws.neon.tech'))).toBe(PRODUCAO);
-    expect(endpointDoNeon(url('ep-producao-123.sa-east-1.aws.neon.tech'))).toBe(PRODUCAO);
+describe('Neon endpoint', () => {
+  it('ignores the "-pooler" and the rest of the host', () => {
+    expect(neonEndpoint(url('ep-producao-123-pooler.sa-east-1.aws.neon.tech'))).toBe(PRODUCTION);
+    expect(neonEndpoint(url('ep-producao-123.sa-east-1.aws.neon.tech'))).toBe(PRODUCTION);
   });
 
-  it('aceita o endpoint, o host ou a URL e não liga para maiúsculas', () => {
-    expect(endpointDoNeon('EP-Producao-123')).toBe(PRODUCAO);
-    expect(endpointDoNeon('ep-producao-123.sa-east-1.aws.neon.tech')).toBe(PRODUCAO);
+  it('accepts the endpoint, the host or the URL and ignores uppercase', () => {
+    expect(neonEndpoint('EP-Producao-123')).toBe(PRODUCTION);
+    expect(neonEndpoint('ep-producao-123.sa-east-1.aws.neon.tech')).toBe(PRODUCTION);
   });
 });
 
-describe('trava do banco proibido', () => {
-  it('para com a URL de produção, pelo pooler ou pelo host direto', () => {
+describe('forbidden database guard', () => {
+  it('stops with the production URL, through the pooler or the direct host', () => {
     for (const host of [
       'ep-producao-123-pooler.sa-east-1.aws.neon.tech',
       'ep-producao-123.sa-east-1.aws.neon.tech',
     ]) {
-      expect(() => conferirBancoPermitido(url(host), PRODUCAO)).toThrow(/produção/);
+      expect(() => checkDatabaseAllowed(url(host), PRODUCTION)).toThrow(/produção/);
     }
   });
 
-  it('deixa passar o banco de teste', () => {
+  it('lets the test database through', () => {
     expect(() =>
-      conferirBancoPermitido(url('ep-preview-456-pooler.sa-east-1.aws.neon.tech'), PRODUCAO),
+      checkDatabaseAllowed(url('ep-preview-456-pooler.sa-east-1.aws.neon.tech'), PRODUCTION),
     ).not.toThrow();
   });
 
-  it('não faz nada sem endpoint proibido (produção, CI e máquina local)', () => {
-    expect(() => conferirBancoPermitido(url('localhost:5432'), undefined)).not.toThrow();
-    expect(() => conferirBancoPermitido(url('localhost:5432'), '  ')).not.toThrow();
+  it('does nothing without a forbidden endpoint (production, CI and local machine)', () => {
+    expect(() => checkDatabaseAllowed(url('localhost:5432'), undefined)).not.toThrow();
+    expect(() => checkDatabaseAllowed(url('localhost:5432'), '  ')).not.toThrow();
   });
 
-  it('para quando não consegue ler a URL, em vez de deixar passar', () => {
-    expect(() => conferirBancoPermitido('isso não é url://', PRODUCAO)).toThrow();
+  it('stops when it cannot read the URL, instead of letting it through', () => {
+    expect(() => checkDatabaseAllowed('isso não é url://', PRODUCTION)).toThrow();
   });
 
-  it('não mostra a URL (nem a senha) na mensagem de erro', () => {
+  it('does not show the URL (or the password) in the error message', () => {
     try {
-      conferirBancoPermitido(url('ep-producao-123.sa-east-1.aws.neon.tech'), PRODUCAO);
-    } catch (erro) {
-      expect(String(erro)).not.toContain('senha-falsa');
-      expect(String(erro)).not.toContain('neon.tech');
+      checkDatabaseAllowed(url('ep-producao-123.sa-east-1.aws.neon.tech'), PRODUCTION);
+    } catch (error) {
+      expect(String(error)).not.toContain('senha-falsa');
+      expect(String(error)).not.toContain('neon.tech');
     }
   });
 });

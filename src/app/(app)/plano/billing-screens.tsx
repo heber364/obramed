@@ -7,84 +7,84 @@ import type { Subscription, ProBillingCycle, BillingData, Session } from '@/doma
 import { canChangePlan } from '@/domain/rules/plans';
 import { CHOICE } from '@/domain/rules/plan-notices';
 import { data } from '@/infra/data';
-import { IconeErro, IconeVoltar } from '@/app/icons';
+import { ErrorIcon, BackIcon } from '@/app/icons';
 import { plans } from '@/i18n/pt-BR/plans';
 
 const T = plans.billing;
 
-// Peças das telas da cobrança do Pro (#79): o carregamento com a checagem do
-// dono, o cabeçalho, a escolha do ciclo e o aviso de erro do Asaas.
+// Pieces of the Pro billing screens (issue 79): loading with the owner check, the
+// header, the cycle choice and the Asaas error notice.
 
-export interface SituacaoDaCobranca {
-  sessao: Session;
-  assinatura: Subscription;
-  cobranca: BillingData;
+export interface BillingStatus {
+  session: Session;
+  subscription: Subscription;
+  billing: BillingData;
 }
 
-/** Só o dono chega às telas de pagar e cancelar; os outros voltam a Meu plano. */
-export async function carregarParaODono(): Promise<SituacaoDaCobranca> {
-  const sessao = await requireSession();
-  const { papel, assinatura, cobranca } = await data().forCompany(sessao, async (repos) => ({
-    papel: await repos.members.myRole(),
-    assinatura: await repos.subscription.forCompany(),
-    cobranca: await repos.subscription.billing(),
+/** Only the owner reaches the pay and cancel screens; the others go back to My plan. */
+export async function loadForOwner(): Promise<BillingStatus> {
+  const session = await requireSession();
+  const { dbRole, subscription, billing } = await data().forCompany(session, async (repos) => ({
+    dbRole: await repos.members.myRole(),
+    subscription: await repos.subscription.forCompany(),
+    billing: await repos.subscription.billing(),
   }));
-  if (!canChangePlan(papel)) redirect('/plano');
-  return { sessao, assinatura, cobranca };
+  if (!canChangePlan(dbRole)) redirect('/plano');
+  return { session: session, subscription, billing };
 }
 
-const cicloDaUrl = z.enum(['mensal', 'anual']).catch('anual');
-const erroDaUrl = z.enum(['asaas', 'desligado']).optional().catch(undefined);
+const urlCycle = z.enum(['mensal', 'anual']).catch('anual');
+const urlError = z.enum(['asaas', 'desligado']).optional().catch(undefined);
 
-export function lerCiclo(valor: unknown): ProBillingCycle {
-  return cicloDaUrl.parse(valor);
+export function readCycle(amount: unknown): ProBillingCycle {
+  return urlCycle.parse(amount);
 }
 
-export type ErroDaCobranca = z.infer<typeof erroDaUrl>;
+export type BillingError = z.infer<typeof urlError>;
 
-export function lerErro(valor: unknown): ErroDaCobranca {
-  return erroDaUrl.parse(valor);
+export function readError(amount: unknown): BillingError {
+  return urlError.parse(amount);
 }
 
-export const TEXTO_DO_ERRO: Record<NonNullable<ErroDaCobranca>, string> = {
+export const ERROR_TEXT: Record<NonNullable<BillingError>, string> = {
   asaas: T.errors.asaas,
   desligado: T.errors.off,
 };
 
-export function AvisoDeErro({ erro }: { erro: ErroDaCobranca }) {
-  if (!erro) return null;
+export function ErrorNotice({ error: error }: { error: BillingError }) {
+  if (!error) return null;
   return (
     <div className="aviso aviso--erro" role="alert">
-      <IconeErro />
-      <p>{TEXTO_DO_ERRO[erro]}</p>
+      <ErrorIcon />
+      <p>{ERROR_TEXT[error]}</p>
     </div>
   );
 }
 
-export function CabecalhoDaCobranca({ titulo, voltar }: { titulo: string; voltar: string }) {
+export function BillingHeader({ title: title, goBack: goBack }: { title: string; goBack: string }) {
   return (
     <header className="cabecalho-tela cabecalho-tela--com-acao">
-      <Link className="botao-icone" href={voltar} aria-label={T.back}>
-        <IconeVoltar />
+      <Link className="botao-icone" href={goBack} aria-label={T.back}>
+        <BackIcon />
       </Link>
       <div className="cabecalho-tela__texto">
-        <h1>{titulo}</h1>
+        <h1>{title}</h1>
       </div>
     </header>
   );
 }
 
-/** Anual ou mensal, com o anual marcado (design Pl-escolher-plano). */
-export function EscolhaDoCiclo({ marcado = 'anual' }: { marcado?: ProBillingCycle }) {
+/** Yearly or monthly, with yearly selected (design Pl-escolher-plano). */
+export function CycleChoice({ marked: marked = 'anual' }: { marked?: ProBillingCycle }) {
   return (
     <fieldset className="pilha grupo-escolhas escolha-do-ciclo">
       <legend className="visualmente-escondido">{CHOICE.title}</legend>
-      {(['anual', 'mensal'] as const).map((ciclo) => (
-        <label key={ciclo} className="escolha-radio escolha-radio--alta">
-          <input type="radio" name="ciclo" value={ciclo} defaultChecked={ciclo === marcado} />
+      {(['anual', 'mensal'] as const).map((cycle) => (
+        <label key={cycle} className="escolha-radio escolha-radio--alta">
+          <input type="radio" name="ciclo" value={cycle} defaultChecked={cycle === marked} />
           <span className="escolha-do-ciclo__texto">
-            <span className="escolha-do-ciclo__rotulo">{CHOICE[ciclo].label}</span>
-            <span className="escolha__detalhe">{CHOICE[ciclo].text}</span>
+            <span className="escolha-do-ciclo__rotulo">{CHOICE[cycle].label}</span>
+            <span className="escolha__detalhe">{CHOICE[cycle].text}</span>
           </span>
         </label>
       ))}
@@ -92,16 +92,22 @@ export function EscolhaDoCiclo({ marcado = 'anual' }: { marcado?: ProBillingCycl
   );
 }
 
-/** O cartão escuro com o resumo do teste. */
-export function ResumoDoTeste({ ciclo, linhas }: { ciclo: ProBillingCycle; linhas: [string, string][] }) {
+/** The dark card with the trial summary. */
+export function TestSummary({
+  cycle: cycle,
+  lines: lines,
+}: {
+  cycle: ProBillingCycle;
+  lines: [string, string][];
+}) {
   return (
     <section className="card card--destaque resumo-da-cobranca" aria-label={T.summary}>
-      <p className="card__rotulo">{T.summaryTitle(ciclo)}</p>
+      <p className="card__rotulo">{T.summaryTitle(cycle)}</p>
       <dl>
-        {linhas.map(([rotulo, valor]) => (
-          <div key={rotulo}>
-            <dt>{rotulo}</dt>
-            <dd>{valor}</dd>
+        {lines.map(([label, amount]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{amount}</dd>
           </div>
         ))}
       </dl>
@@ -109,6 +115,6 @@ export function ResumoDoTeste({ ciclo, linhas }: { ciclo: ProBillingCycle; linha
   );
 }
 
-export function BarraDaCobranca({ children }: { children: ReactNode }) {
+export function BillingBar({ children }: { children: ReactNode }) {
   return <div className="barra-acoes barra-acoes--empilhada">{children}</div>;
 }

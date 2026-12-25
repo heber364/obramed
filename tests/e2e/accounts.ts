@@ -1,32 +1,32 @@
-// As duas empresas de teste do teste de ponta a ponta (issue 130). Cada texto
-// tem o nome da empresa, para o teste procurar qualquer resto da outra.
+// The two test companies of the end-to-end test (issue 130). Every text
+// has the company name, so the test can look for any leftover of the other one.
 
-export const SENHA_DE_TESTE = 'senha-de-teste-e2e-1234';
+export const TEST_PASSWORD = 'senha-de-teste-e2e-1234';
 
-export interface ContaDeTeste {
-  chave: 'alfa' | 'beta';
-  empresa: string;
-  obra: string;
-  despesa: string;
-  diario: string;
+export interface TestAccount {
+  key: 'alpha' | 'beta';
+  company: string;
+  project: string;
+  expense: string;
+  diary: string;
 }
 
-export const CONTAS: readonly ContaDeTeste[] = [
+export const ACCOUNTS: readonly TestAccount[] = [
   {
-    chave: 'alfa',
-    empresa: 'Construtora Alfa Teste',
-    obra: 'Obra Alfa Teste',
-    despesa: 'Cimento Alfa',
-    diario: 'Laje Alfa concretada',
+    key: 'alpha',
+    company: 'Construtora Alfa Teste',
+    project: 'Obra Alfa Teste',
+    expense: 'Cimento Alfa',
+    diary: 'Laje Alfa concretada',
   },
   {
-    chave: 'beta',
-    empresa: 'Construtora Beta Teste',
-    obra: 'Obra Beta Teste',
-    despesa: 'Areia Beta',
-    diario: 'Muro Beta levantado',
+    key: 'beta',
+    company: 'Construtora Beta Teste',
+    project: 'Obra Beta Teste',
+    expense: 'Areia Beta',
+    diary: 'Muro Beta levantado',
   },
 ];
 
-/** Palavra que só aparece nos dados da conta. */
-export const MARCA: Record<ContaDeTeste['chave'], string> = { alfa: 'Alfa', beta: 'Beta' };
+/** Word that only appears in the account's data. */
+export const BRAND: Record<TestAccount['key'], string> = { alpha: 'Alfa', beta: 'Beta' };

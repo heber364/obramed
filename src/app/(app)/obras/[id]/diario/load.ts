@@ -7,7 +7,7 @@ import { crewToRepeat } from '@/domain/rules/crew';
 import { linkExpired } from '@/domain/rules/owner-link';
 import type { CompanyRepositories } from '@/domain/repositories';
 import { data } from '@/infra/data';
-import { planoDaTela } from '@/app/plans/load';
+import { screenPlan } from '@/app/plans/load';
 import { screenPhoto } from '../fotos/load';
 import type { ScreenPhoto } from '../fotos/photo-helpers';
 import { isValidDate, formatDate, todayInSaoPaulo } from '@/lib/dates';
@@ -160,12 +160,12 @@ export async function loadDayOpen(
     const names = new Map((await repos.crew.list({ withArchived: true })).map((p) => [p.id, p.name]));
     const who = attendance.map((p) => ({ name: names.get(p.memberId) ?? '', jobTitle: p.jobTitle }));
     const link = await repos.ownerLinks.current(project.id);
-    const plan = await planoDaTela(repos, project.id);
+    const plan = await screenPlan(repos, project.id);
     const share: ShareDay = {
       linkValidUntil: link && !linkExpired(link) ? formatDate(todayInSaoPaulo(link.validUntil)) : null,
-      pro: plan.plano === 'pro',
-      trialUsed: plan.testeUsado,
-      canSubscribe: plan.podeAssinar,
+      pro: plan.plan === 'pro',
+      trialUsed: plan.trialUsed,
+      canSubscribe: plan.canSubscribe,
     };
     return { project, diaryEntry, who, photos: await dayPhotos(repos, project.id, diaryEntry.date), share };
   });

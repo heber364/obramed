@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { IconeOk } from '@/app/icons';
+import { CheckIcon } from '@/app/icons';
 import type { EntryType } from '@/domain/entities';
 import { CATEGORIES } from '@/domain/rules/entries';
 import { money as T } from '@/i18n/pt-BR/money';
@@ -67,7 +67,7 @@ export function TypeSelector({ type, onSwitch }: { type: EntryType; onSwitch: (t
           aria-pressed={type === amount}
           onClick={() => onSwitch(amount)}
         >
-          {type === amount && <IconeOk />}
+          {type === amount && <CheckIcon />}
           {label}
         </button>
       ))}

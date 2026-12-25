@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { IconeErro } from '@/app/icons';
-import { ConviteDoPro } from '@/app/plans/pro-invite';
-import { SeloPro } from '@/app/plans/pro-badge';
+import { ErrorIcon } from '@/app/icons';
+import { ProInvitation } from '@/app/plans/pro-invite';
+import { ProBadge } from '@/app/plans/pro-badge';
 import type { ExpensesSummary } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
 import { formatReais } from '@/lib/money';
@@ -134,7 +134,7 @@ export function PeriodSummary({
           onClick={() => touchTab('etapa')}
         >
           {T.summary.byStage}
-          {!plan.pro && <SeloPro />}
+          {!plan.pro && <ProBadge />}
         </button>
       </div>
 
@@ -153,7 +153,7 @@ export function PeriodSummary({
         {state.type === 'erro' && (
           <div className="pilha pilha--estreita" role="alert">
             <div className="aviso aviso--erro">
-              <IconeErro />
+              <ErrorIcon />
               <p>
                 {T.summary.loadError}
                 <br />
@@ -199,11 +199,11 @@ export function PeriodSummary({
       </div>
 
       {invite && (
-        <ConviteDoPro
-          motivo="despesa-por-etapa"
-          testeUsado={plan.trialUsed}
-          podeAssinar={plan.canSubscribe}
-          onFechar={() => setInvite(false)}
+        <ProInvitation
+          reason="despesa-por-etapa"
+          trialUsed={plan.trialUsed}
+          canSubscribe={plan.canSubscribe}
+          onClose={() => setInvite(false)}
         />
       )}
     </section>

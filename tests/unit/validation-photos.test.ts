@@ -6,14 +6,14 @@ import {
   ownAppOrigin,
 } from '@/app/(app)/obras/[id]/fotos/validation';
 import { MAX_SIZE } from '@/domain/rules/photos';
-import { JPEG_COM_EXIF, WEBP_ANIMADO } from './images.fixtures';
+import { JPEG_WITH_EXIF, ANIMATED_WEBP } from './images.fixtures';
 
-const arquivo = (bytes: Uint8Array | string, tipo = 'image/jpeg') =>
-  new File([typeof bytes === 'string' ? bytes : Buffer.from(bytes)], 'foto.jpg', { type: tipo });
+const file = (bytes: Uint8Array | string, type = 'image/jpeg') =>
+  new File([typeof bytes === 'string' ? bytes : Buffer.from(bytes)], 'foto.jpg', { type: type });
 
-describe('origem do envio', () => {
-  const h = (valores: Record<string, string>) => new Headers(valores);
-  it('aceita só Origin igual ao host do pedido', () => {
+describe('upload origin', () => {
+  const h = (values: Record<string, string>) => new Headers(values);
+  it('accepts only an Origin equal to the request host', () => {
     expect(ownAppOrigin(h({ origin: 'https://obramed.vercel.app', host: 'obramed.vercel.app' }))).toBe(true);
     expect(
       ownAppOrigin(
@@ -33,34 +33,34 @@ describe('origem do envio', () => {
   });
 });
 
-describe('campos do envio', () => {
-  it('exige foto e miniatura como arquivo, com tamanho entre 1 byte e 4 MB', () => {
-    const ok = arquivo('x');
+describe('upload fields', () => {
+  it('requires photo and thumbnail as a file, with a size between 1 byte and 4 MB', () => {
+    const ok = file('x');
     expect(uploadSchema.safeParse({ foto: ok, miniatura: ok }).success).toBe(true);
     expect(uploadSchema.safeParse({ foto: 'texto', miniatura: ok }).success).toBe(false);
     expect(uploadSchema.safeParse({ foto: ok, miniatura: null }).success).toBe(false);
-    const vazio = uploadSchema.safeParse({ foto: arquivo(''), miniatura: ok });
-    expect(vazio.success).toBe(false);
-    const grande = uploadSchema.safeParse({
-      foto: arquivo(new Uint8Array(MAX_SIZE + 1)),
+    const empty = uploadSchema.safeParse({ foto: file(''), miniatura: ok });
+    expect(empty.success).toBe(false);
+    const large = uploadSchema.safeParse({
+      foto: file(new Uint8Array(MAX_SIZE + 1)),
       miniatura: ok,
     });
-    expect(grande.error?.issues[0]?.message).toBe(PHOTOS_MESSAGES.grande);
+    expect(large.error?.issues[0]?.message).toBe(PHOTOS_MESSAGES.grande);
   });
 });
 
-describe('conferir arquivo', () => {
-  it('limpa a foto e ignora o tipo que o navegador mandou', async () => {
-    const r = await checkFile(arquivo(Buffer.from(JPEG_COM_EXIF, 'base64'), 'text/html'));
+describe('check file', () => {
+  it('cleans the photo and ignores the type the browser sent', async () => {
+    const r = await checkFile(file(Buffer.from(JPEG_WITH_EXIF, 'base64'), 'text/html'));
     expect(r.ok && r.image).toMatchObject({ type: 'image/jpeg', width: 24, height: 16 });
   });
 
-  it('dá mensagem clara para o que não entra', async () => {
-    expect(await checkFile(arquivo('<svg></svg>', 'image/jpeg'))).toEqual({
+  it('gives a clear message for what does not get in', async () => {
+    expect(await checkFile(file('<svg></svg>', 'image/jpeg'))).toEqual({
       ok: false,
       error: PHOTOS_MESSAGES.formato,
     });
-    expect(await checkFile(arquivo(Buffer.from(WEBP_ANIMADO, 'base64'), 'image/webp'))).toEqual({
+    expect(await checkFile(file(Buffer.from(ANIMATED_WEBP, 'base64'), 'image/webp'))).toEqual({
       ok: false,
       error: PHOTOS_MESSAGES.animacao,
     });

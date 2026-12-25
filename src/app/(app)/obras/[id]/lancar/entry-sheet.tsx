@@ -12,7 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { IconeFechar } from '@/app/icons';
+import { CloseIcon } from '@/app/icons';
 import { money } from '@/i18n/pt-BR/money';
 import { onAskClose, onBack, shouldSave, inputsToLeave } from './sheet-history';
 import { CONTINUE_POSTING, DISCARD, DISCARD_TITLE } from './sheet-format';
@@ -230,7 +230,7 @@ export function PostSheet({
             <p className="folha__sub">{sub}</p>
           </div>
           <button type="button" className="botao-icone" aria-label={money.close} onClick={askClose}>
-            <IconeFechar />
+            <CloseIcon />
           </button>
         </div>
         {children}

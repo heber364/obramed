@@ -1,18 +1,18 @@
 import { signIn } from '@/auth/actions';
-import { FormularioEntrar } from '../sign-in-form';
-import { PlacaDeObra } from '../project-sign';
+import { SignInFormView } from '../sign-in-form';
+import { ProjectSign } from '../project-sign';
 import { auth } from '@/i18n/pt-BR/auth';
 
 const T = auth.signIn;
 
-// Login com a marca OBRAMED (issue #67, direção "Placa de obra").
-export default function PaginaEntrar() {
+// Login with the OBRAMED brand (issue 67, "Site sign" direction).
+export default function SignInPage() {
   return (
     <>
-      <PlacaDeObra />
+      <ProjectSign />
       <main className="acesso">
         <h1>{T.title}</h1>
-        <FormularioEntrar acao={signIn} />
+        <SignInFormView action={signIn} />
       </main>
     </>
   );

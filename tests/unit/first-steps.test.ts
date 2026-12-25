@@ -1,24 +1,24 @@
-// Primeiros passos (#77): cada passo marca sozinho a partir dos dados da
-// empresa, e a lista só mostra o que é da empresa da sessão.
+// First steps (issue 77): each step checks itself from the company data,
+// and the list only shows what belongs to the session company.
 import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { readFirstSteps, summarizeSteps } from '@/domain/rules/first-steps';
 import { createMemoryData } from '@/infra/memory/memory-data';
-import { rotasDosPassos } from '@/app/(app)/primeiros-passos/routes';
+import { stepRoutes } from '@/app/(app)/primeiros-passos/routes';
 import { firstSteps } from '@/i18n/pt-BR/first-steps';
 
 vi.mock('@/app/(app)/primeiros-passos/actions', () => ({
-  fecharPrimeirosPassos: async () => {},
-  reabrirPrimeirosPassos: async () => {},
+  closeFirstSteps: async () => {},
+  reopenFirstSteps: async () => {},
 }));
 
-const { ListaDePrimeirosPassos } = await import('@/app/(app)/primeiros-passos/list');
+const { FirstStepsList: FirstStepsList } = await import('@/app/(app)/primeiros-passos/list');
 
-const OBRA = '11111111-1111-4111-8111-111111111111';
+const PROJECT = '11111111-1111-4111-8111-111111111111';
 
-async function criarEmpresa(d: ReturnType<typeof createMemoryData>) {
+async function createCompany(d: ReturnType<typeof createMemoryData>) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -32,10 +32,10 @@ async function criarEmpresa(d: ReturnType<typeof createMemoryData>) {
   return { userId, companyId };
 }
 
-describe('ler os primeiros passos', () => {
-  it('conta sem obra: nada feito, o próximo é criar a obra', async () => {
+describe('reading the first steps', () => {
+  it('account with no project: nothing done, the next one is creating the project', async () => {
     const d = createMemoryData();
-    const a = await criarEmpresa(d);
+    const a = await createCompany(d);
     const p = await d.forCompany(a, (r) => readFirstSteps(r));
     expect(p).toEqual({
       done: { obra: false, dia: false, foto: false, link: false },
@@ -44,16 +44,16 @@ describe('ler os primeiros passos', () => {
     });
   });
 
-  it('cada ação marca o seu passo, e a empresa B não vê os da A', async () => {
+  it("each action marks its step, and company B does not see A's", async () => {
     const d = createMemoryData();
-    const a = await criarEmpresa(d);
-    const b = await criarEmpresa(d);
-    const obra = await d.forCompany(a, (r) => r.projects.create({ name: 'Casa Teste' }));
+    const a = await createCompany(d);
+    const b = await createCompany(d);
+    const project = await d.forCompany(a, (r) => r.projects.create({ name: 'Casa Teste' }));
     expect((await d.forCompany(a, (r) => readFirstSteps(r))).next).toBe('dia');
 
     await d.forCompany(a, (r) =>
       r.diary.create({
-        projectId: obra.id,
+        projectId: project.id,
         date: '2026-12-16',
         weather: 'sol',
         crewSize: 2,
@@ -62,7 +62,7 @@ describe('ler os primeiros passos', () => {
     );
     await d.forCompany(a, (r) =>
       r.photos.create({
-        projectId: obra.id,
+        projectId: project.id,
         key: `f/${randomUUID()}`,
         thumbnailKey: `m/${randomUUID()}`,
         type: 'image/jpeg',
@@ -79,16 +79,16 @@ describe('ler os primeiros passos', () => {
     expect(p.next).toBe('link');
 
     await d.forCompany(a, (r) =>
-      r.ownerLinks.generate(obra.id, new Uint8Array(32).fill(7), new Date(Date.now() + 86_400_000)),
+      r.ownerLinks.generate(project.id, new Uint8Array(32).fill(7), new Date(Date.now() + 86_400_000)),
     );
     p = await d.forCompany(a, (r) => readFirstSteps(r));
     expect(p).toMatchObject({ count: 4, next: null });
 
-    const deB = await d.forCompany(b, (r) => readFirstSteps(r));
-    expect(deB.count).toBe(0);
+    const fromB = await d.forCompany(b, (r) => readFirstSteps(r));
+    expect(fromB.count).toBe(0);
   });
 
-  it('resumo: conta os feitos e acha o primeiro que falta', () => {
+  it('summary: counts the done ones and finds the first one missing', () => {
     expect(summarizeSteps({ obra: true, dia: false, foto: true, link: false })).toEqual({
       done: { obra: true, dia: false, foto: true, link: false },
       count: 2,
@@ -97,29 +97,29 @@ describe('ler os primeiros passos', () => {
   });
 });
 
-describe('textos e rotas', () => {
-  it('sem obra, todo botão começa por criar a obra', () => {
-    expect(new Set(Object.values(rotasDosPassos(null)))).toEqual(new Set(['/obras?nova=1']));
+describe('texts and routes', () => {
+  it('with no project, every button starts by creating the project', () => {
+    expect(new Set(Object.values(stepRoutes(null)))).toEqual(new Set(['/obras?nova=1']));
   });
 
-  it('com obra, cada botão leva à tela certa', () => {
-    expect(rotasDosPassos(OBRA)).toEqual({
+  it('with a project, each button leads to the right screen', () => {
+    expect(stepRoutes(PROJECT)).toEqual({
       obra: '/obras?nova=1',
-      dia: `/obras/${OBRA}/diario/hoje`,
-      foto: `/obras/${OBRA}/fotos`,
-      link: `/obras/${OBRA}/link-do-dono`,
+      dia: `/obras/${PROJECT}/diario/hoje`,
+      foto: `/obras/${PROJECT}/fotos`,
+      link: `/obras/${PROJECT}/link-do-dono`,
     });
     expect(firstSteps.progress(1, 4)).toBe('Primeiros passos, 1 de 4');
   });
 });
 
-describe('cartão dos primeiros passos', () => {
-  it('no Início: passo 1 riscado, o próximo em destaque e o ✕ de fechar', () => {
+describe('first steps card', () => {
+  it('on Home: step 1 struck out, the next one highlighted and the ✕ to close', () => {
     const html = renderToStaticMarkup(
-      createElement(ListaDePrimeirosPassos, {
-        passos: summarizeSteps({ obra: true, dia: false, foto: false, link: false }),
-        rotas: rotasDosPassos(OBRA),
-        obraId: OBRA,
+      createElement(FirstStepsList, {
+        steps: summarizeSteps({ obra: true, dia: false, foto: false, link: false }),
+        routes: stepRoutes(PROJECT),
+        projectId: PROJECT,
       }),
     );
     expect(html).toContain('Primeiros passos');
@@ -130,14 +130,14 @@ describe('cartão dos primeiros passos', () => {
     expect(html).toContain('aria-valuenow="1"');
     expect(html).toContain('width:25%');
     expect(html).toContain('aria-label="Fechar lista"');
-    expect(html).toContain(`value="${OBRA}"`);
+    expect(html).toContain(`value="${PROJECT}"`);
   });
 
-  it('nas boas-vindas: sem ✕, o próximo é criar a obra', () => {
+  it('on welcome: no ✕, the next one is creating the project', () => {
     const html = renderToStaticMarkup(
-      createElement(ListaDePrimeirosPassos, {
-        passos: summarizeSteps({ obra: false, dia: false, foto: false, link: false }),
-        rotas: rotasDosPassos(null),
+      createElement(FirstStepsList, {
+        steps: summarizeSteps({ obra: false, dia: false, foto: false, link: false }),
+        routes: stepRoutes(null),
       }),
     );
     expect(html).not.toContain('Fechar lista');
@@ -145,12 +145,12 @@ describe('cartão dos primeiros passos', () => {
     expect(html).toMatch(/primeiros-passos__passo--proximo[^]*Criar obra/);
   });
 
-  it('tudo feito: mensagem de pronto e o botão Fechar lista', () => {
+  it('all done: done message and the Close list button', () => {
     const html = renderToStaticMarkup(
-      createElement(ListaDePrimeirosPassos, {
-        passos: summarizeSteps({ obra: true, dia: true, foto: true, link: true }),
-        rotas: rotasDosPassos(OBRA),
-        obraId: OBRA,
+      createElement(FirstStepsList, {
+        steps: summarizeSteps({ obra: true, dia: true, foto: true, link: true }),
+        routes: stepRoutes(PROJECT),
+        projectId: PROJECT,
       }),
     );
     expect(html).toContain('primeiros-passos--pronto');

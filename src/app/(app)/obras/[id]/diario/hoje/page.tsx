@@ -1,4 +1,4 @@
-import { exigirObraEditavel } from '@/app/plans/read-only';
+import { requireEditableProject } from '@/app/plans/read-only';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { loadDayForm } from '../load';
 import { DayForm } from '../day-form';
@@ -10,7 +10,7 @@ export default async function TodayDay({ params }: { params: Promise<{ id: strin
   const today = todayInSaoPaulo();
   const { project, diaryEntry, crew, photos } = await loadDayForm(id, today);
   // Read-only project on Free (#75): this screen only serves to change.
-  await exigirObraEditavel(project.id);
+  await requireEditableProject(project.id);
   return (
     <DayForm
       projectId={project.id}

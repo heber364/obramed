@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { readEntryForm } from '@/app/(app)/obras/[id]/lancar/validation';
 import { todayInSaoPaulo } from '@/lib/dates';
 
-function formulario(campos: Record<string, string>): FormData {
+function formElement(fields: Record<string, string>): FormData {
   const form = new FormData();
-  for (const [nome, valor] of Object.entries(campos)) form.set(nome, valor);
+  for (const [name, amount] of Object.entries(fields)) form.set(name, amount);
   return form;
 }
 
-const despesa = { tipo: 'despesa', categoria: 'material', valorCentavos: '148000' };
+const expense = { tipo: 'despesa', categoria: 'material', valorCentavos: '148000' };
 
-describe('formulário de lançamento', () => {
-  it('aceita tipo, categoria e valor; data vira hoje e descrição fica vazia', () => {
-    expect(readEntryForm(formulario(despesa))).toEqual({
+describe('entry form', () => {
+  it('accepts type, category and amount; date becomes today and description stays empty', () => {
+    expect(readEntryForm(formElement(expense))).toEqual({
       ok: true,
       entry: {
         type: 'despesa',
@@ -24,38 +24,40 @@ describe('formulário de lançamento', () => {
     });
   });
 
-  it('guarda data e descrição quando vêm preenchidas', () => {
-    const r = readEntryForm(formulario({ ...despesa, data: '2026-12-10', descricao: '  Cimento e areia  ' }));
+  it('stores date and description when they come filled in', () => {
+    const r = readEntryForm(
+      formElement({ ...expense, data: '2026-12-10', descricao: '  Cimento e areia  ' }),
+    );
     expect(r).toMatchObject({ ok: true, entry: { date: '2026-12-10', description: 'Cimento e areia' } });
   });
 
-  it('recusa categoria que não é do tipo', () => {
-    const r = readEntryForm(formulario({ ...despesa, categoria: 'parcela_caixa' }));
+  it('refuses a category that is not of the type', () => {
+    const r = readEntryForm(formElement({ ...expense, categoria: 'parcela_caixa' }));
     expect(r).toEqual({ ok: false, errors: { categoria: 'Escolha uma categoria.' } });
-    const receita = readEntryForm(
-      formulario({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: '100' }),
+    const income = readEntryForm(
+      formElement({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: '100' }),
     );
-    expect(receita.ok).toBe(true);
+    expect(income.ok).toBe(true);
   });
 
-  it('recusa tipo que não existe', () => {
-    const r = readEntryForm(formulario({ ...despesa, tipo: 'transferencia' }));
+  it('refuses a type that does not exist', () => {
+    const r = readEntryForm(formElement({ ...expense, tipo: 'transferencia' }));
     expect(r).toMatchObject({ ok: false, errors: { tipo: 'Escolha despesa ou receita.' } });
   });
 
-  it('recusa valor zero, vazio, com vírgula, negativo ou acima do teto', () => {
-    for (const valorCentavos of ['0', '', '14,80', '-100', '1e5']) {
-      const r = readEntryForm(formulario({ ...despesa, valorCentavos }));
+  it('refuses an amount that is zero, empty, with a comma, negative or above the ceiling', () => {
+    for (const amountCents of ['0', '', '14,80', '-100', '1e5']) {
+      const r = readEntryForm(formElement({ ...expense, valorCentavos: amountCents }));
       expect(r).toEqual({ ok: false, errors: { valorCentavos: 'Digite o valor.' } });
     }
-    const acima = readEntryForm(formulario({ ...despesa, valorCentavos: '1000000000' }));
-    expect(acima).toEqual({ ok: false, errors: { valorCentavos: 'O valor vai até R$ 9.999.999,99.' } });
-    const noTeto = readEntryForm(formulario({ ...despesa, valorCentavos: '999999999' }));
-    expect(noTeto.ok).toBe(true);
+    const above = readEntryForm(formElement({ ...expense, valorCentavos: '1000000000' }));
+    expect(above).toEqual({ ok: false, errors: { valorCentavos: 'O valor vai até R$ 9.999.999,99.' } });
+    const atCeiling = readEntryForm(formElement({ ...expense, valorCentavos: '999999999' }));
+    expect(atCeiling.ok).toBe(true);
   });
 
-  it('recusa data que não existe e descrição longa', () => {
-    const r = readEntryForm(formulario({ ...despesa, data: '2026-02-30', descricao: 'x'.repeat(121) }));
+  it('refuses a date that does not exist and a long description', () => {
+    const r = readEntryForm(formElement({ ...expense, data: '2026-02-30', descricao: 'x'.repeat(121) }));
     expect(r).toEqual({
       ok: false,
       errors: { data: 'Escolha uma data válida.', descricao: 'Use até 120 letras na descrição.' },
@@ -63,36 +65,36 @@ describe('formulário de lançamento', () => {
   });
 });
 
-describe('campo Etapa do lançamento (issue 105)', () => {
-  const etapa = '0b8e5f9a-2f43-4c8e-9a3d-6d1f0c2b7e11';
+describe('entry Stage field (issue 105)', () => {
+  const stage = '0b8e5f9a-2f43-4c8e-9a3d-6d1f0c2b7e11';
 
-  it('sem o campo, a etapa fica como está; vazio é "Sem etapa"; senão, o id', () => {
-    const semCampo = readEntryForm(formulario(despesa));
-    expect(semCampo.ok && 'stageId' in semCampo.entry).toBe(false);
-    expect(readEntryForm(formulario({ ...despesa, etapaId: '' }))).toMatchObject({
+  it('without the field, the stage stays as it is; empty is "Sem etapa"; otherwise, the id', () => {
+    const withoutField = readEntryForm(formElement(expense));
+    expect(withoutField.ok && 'stageId' in withoutField.entry).toBe(false);
+    expect(readEntryForm(formElement({ ...expense, etapaId: '' }))).toMatchObject({
       ok: true,
       entry: { stageId: null },
     });
-    expect(readEntryForm(formulario({ ...despesa, etapaId: etapa }))).toMatchObject({
+    expect(readEntryForm(formElement({ ...expense, etapaId: stage }))).toMatchObject({
       ok: true,
-      entry: { stageId: etapa },
+      entry: { stageId: stage },
     });
   });
 
-  it('recusa etapa que não é um id e receita com etapa', () => {
-    expect(readEntryForm(formulario({ ...despesa, etapaId: "x' or 1=1" }))).toEqual({
+  it('refuses a stage that is not an id and income with a stage', () => {
+    expect(readEntryForm(formElement({ ...expense, etapaId: "x' or 1=1" }))).toEqual({
       ok: false,
       errors: { etapaId: 'Escolha uma etapa da lista.' },
     });
     expect(
       readEntryForm(
-        formulario({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: '100', etapaId: etapa }),
+        formElement({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: '100', etapaId: stage }),
       ),
     ).toEqual({ ok: false, errors: { etapaId: 'Receita não tem etapa.' } });
-    // Receita com o campo vazio passa: é "Sem etapa".
+    // Income with an empty field passes: it is "No stage".
     expect(
       readEntryForm(
-        formulario({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: '100', etapaId: '' }),
+        formElement({ tipo: 'receita', categoria: 'parcela_caixa', valorCentavos: '100', etapaId: '' }),
       ).ok,
     ).toBe(true);
   });

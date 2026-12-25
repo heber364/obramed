@@ -9,25 +9,25 @@ describe('reaisToCents', () => {
     ['R$ 80,00', 8_000],
     ['0,99', 99],
     [' 12 ', 1_200],
-  ])('lê "%s" como %i centavos', (texto, centavos) => {
-    expect(reaisToCents(texto)).toBe(centavos);
+  ])('lê "%s" como %i centavos', (text, cents) => {
+    expect(reaisToCents(text)).toBe(cents);
   });
 
   it.each(['', 'abc', '12,345', '1.23', '12.3456,00', '-10', '1,2,3', '99999999999999999999'])(
     'recusa "%s"',
-    (texto) => {
-      expect(reaisToCents(texto)).toBeUndefined();
+    (text) => {
+      expect(reaisToCents(text)).toBeUndefined();
     },
   );
 });
 
 describe('formatReais', () => {
-  it('formata no jeito brasileiro, sem o R$', () => {
+  it('formats the Brazilian way, without the R$', () => {
     expect(formatReais(25_000_000)).toBe('250.000,00');
     expect(formatReais(5)).toBe('0,05');
   });
 
-  it('mostra o valor sem sinal: a tela põe o sinal à parte', () => {
+  it('shows the amount without a sign: the screen puts the sign separately', () => {
     expect(formatReais(-1_500)).toBe('15,00');
   });
 });

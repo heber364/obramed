@@ -1,13 +1,13 @@
-// Placa preta com a marca OBRAMED no topo do login e do cadastro (issue #67).
-// A marca é texto num <p>, não imagem e não título: o h1 da tela continua
-// sendo "Entrar" ou "Criar conta".
+// Black sign with the OBRAMED brand at the top of login and sign-up (issue 67).
+// The brand is text in a <p>, not an image or a heading: the screen's h1 is still
+// "Entrar" or "Criar conta".
 import { auth } from '@/i18n/pt-BR/auth';
 
 const T = auth.brand;
 
-export function PlacaDeObra({ compacta = false }: { compacta?: boolean }) {
+export function ProjectSign({ compact: compact = false }: { compact?: boolean }) {
   return (
-    <header className={compacta ? 'placa placa--compacta' : 'placa'}>
+    <header className={compact ? 'placa placa--compacta' : 'placa'}>
       <span className="faixa-zebrada" aria-hidden="true" />
       <div className="placa__conteudo">
         <p className="placa__marca">
@@ -16,7 +16,7 @@ export function PlacaDeObra({ compacta = false }: { compacta?: boolean }) {
         </p>
         <div className="placa__frases">
           <p className="placa__chamada">{T.tagline}</p>
-          {!compacta && <p className="placa__texto">{T.description}</p>}
+          {!compact && <p className="placa__texto">{T.description}</p>}
         </div>
       </div>
     </header>

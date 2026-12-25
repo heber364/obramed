@@ -1,74 +1,74 @@
 /**
- * Aplica as migrações de db/migrations em ordem, uma vez cada.
+ * Applies the migrations in db/migrations in order, once each.
  *
- * Regras:
- * - Roda com MIGRATION_DATABASE_URL (dono das tabelas), nunca com o login da app.
- * - Cada arquivo roda numa transação: se falhar, nada dele fica pela metade.
- * - Migração aplicada nunca é editada. Para mudar algo, crie um arquivo novo.
- * - Um advisory lock impede duas execuções ao mesmo tempo (dois deploys juntos).
+ * Rules:
+ * - Runs with MIGRATION_DATABASE_URL (table owner), never with the app login.
+ * - Each file runs in a transaction: if it fails, nothing of it is left half done.
+ * - An applied migration is never edited. To change something, create a new file.
+ * - An advisory lock prevents two runs at the same time (two deploys together).
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Client, escapeIdentifier } from 'pg';
-import { conferirBancoPermitido } from './forbidden-database';
+import { checkDatabaseAllowed } from './forbidden-database';
 
-const PASTA = path.resolve(import.meta.dirname, '..', 'db', 'migrations');
-const TRAVA = 4_242_001;
+const FOLDER = path.resolve(import.meta.dirname, '..', 'db', 'migrations');
+const LOCK = 4_242_001;
 
-export async function aplicarMigracoes(url: string, loginDaApp?: string): Promise<void> {
-  const cliente = new Client({ connectionString: url });
-  await cliente.connect();
+export async function applyMigrations(url: string, appLogin?: string): Promise<void> {
+  const client = new Client({ connectionString: url });
+  await client.connect();
   try {
-    await cliente.query('select pg_advisory_lock($1)', [TRAVA]);
-    await cliente.query(`create table if not exists _migracoes (
+    await client.query('select pg_advisory_lock($1)', [LOCK]);
+    await client.query(`create table if not exists _migracoes (
       nome text primary key,
       aplicada_em timestamptz not null default now()
     )`);
-    await cliente.query('revoke all on _migracoes from public');
+    await client.query('revoke all on _migracoes from public');
 
-    const aplicadas = new Set(
-      (await cliente.query<{ nome: string }>('select nome from _migracoes')).rows.map((r) => r.nome),
+    const applied = new Set(
+      (await client.query<{ nome: string }>('select nome from _migracoes')).rows.map((r) => r.nome),
     );
-    const arquivos = (await readdir(PASTA)).filter((a) => a.endsWith('.sql')).sort();
+    const files = (await readdir(FOLDER)).filter((a) => a.endsWith('.sql')).sort();
 
-    for (const arquivo of arquivos) {
-      if (aplicadas.has(arquivo)) continue;
-      const sql = await readFile(path.join(PASTA, arquivo), 'utf8');
-      console.log(`aplicando ${arquivo}`);
-      await cliente.query('begin');
+    for (const file of files) {
+      if (applied.has(file)) continue;
+      const sql = await readFile(path.join(FOLDER, file), 'utf8');
+      console.log(`aplicando ${file}`);
+      await client.query('begin');
       try {
-        await cliente.query(sql);
-        await cliente.query('insert into _migracoes (nome) values ($1)', [arquivo]);
-        await cliente.query('commit');
-      } catch (erro) {
-        await cliente.query('rollback');
-        throw erro;
+        await client.query(sql);
+        await client.query('insert into _migracoes (nome) values ($1)', [file]);
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
       }
     }
 
-    // Dá ao login da aplicação o papel obramed_app (idempotente).
-    if (loginDaApp) {
-      await cliente.query(`grant obramed_app to ${escapeIdentifier(loginDaApp)}`);
-      console.log(`papel obramed_app concedido a ${loginDaApp}`);
+    // Gives the app login the obramed_app role (idempotent).
+    if (appLogin) {
+      await client.query(`grant obramed_app to ${escapeIdentifier(appLogin)}`);
+      console.log(`papel obramed_app concedido a ${appLogin}`);
     }
     console.log('migrações em dia');
   } finally {
-    await cliente.query('select pg_advisory_unlock($1)', [TRAVA]).catch(() => {});
-    await cliente.end();
+    await client.query('select pg_advisory_unlock($1)', [LOCK]).catch(() => {});
+    await client.end();
   }
 }
 
-// Executado como script (npm run db:migrar), e não importado pelos testes.
+// Run as a script (npm run db:migrar), not imported by the tests.
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url) {
     console.error('Defina MIGRATION_DATABASE_URL');
     process.exit(1);
   }
-  // Só o ambiente de teste define ENDPOINT_PROIBIDO (o endpoint de produção).
-  conferirBancoPermitido(url, process.env.ENDPOINT_PROIBIDO);
-  aplicarMigracoes(url, process.env.DB_APP_LOGIN).catch((erro) => {
-    console.error(erro);
+  // Only the test environment sets ENDPOINT_PROIBIDO (the production endpoint).
+  checkDatabaseAllowed(url, process.env.ENDPOINT_PROIBIDO);
+  applyMigrations(url, process.env.DB_APP_LOGIN).catch((error) => {
+    console.error(error);
     process.exit(1);
   });
 }

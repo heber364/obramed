@@ -1,4 +1,4 @@
-// Card "Despesas de [mês]" da tela do relatório (issue 105).
+// "Expenses of [month]" card on the report screen (issue 105).
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -10,8 +10,8 @@ import {
   pdfText,
 } from '@/app/(app)/obras/[id]/relatorio/summary-format';
 
-describe('textos do resumo do relatório', () => {
-  it('percentual, lançamentos e etapa arquivada', () => {
+describe('report summary texts', () => {
+  it('percentage, entries and archived stage', () => {
     expect(summaryPercent(284)).toBe('28,4%');
     expect(summaryPercent(0)).toBe('0,0%');
     expect(summaryEntries(1)).toBe('1 lançamento');
@@ -20,7 +20,7 @@ describe('textos do resumo do relatório', () => {
     expect(stageRowName({ name: 'Sem etapa', archived: false })).toBe('Sem etapa');
   });
 
-  it('o texto do PDF muda com o plano', () => {
+  it('the PDF text changes with the plan', () => {
     expect(pdfText(true)).toBe(
       'O PDF traz os totais por categoria e por etapa e a lista de lançamentos do período. Não traz as fotos dos comprovantes.',
     );
@@ -30,16 +30,16 @@ describe('textos do resumo do relatório', () => {
   });
 });
 
-describe('card do resumo', () => {
-  const plano = { pro: false, trialUsed: false, canSubscribe: true };
+describe('summary card', () => {
+  const plan = { pro: false, trialUsed: false, canSubscribe: true };
 
-  it('começa carregando, com as abas; no Grátis a aba Por etapa tem o selo PRO', () => {
+  it('starts loading, with the tabs; on Free the By stage tab has the PRO badge', () => {
     const html = renderToStaticMarkup(
       createElement(PeriodSummary, {
         projectId: 'o1',
         search: 'periodo=mes',
         title: 'Despesas de dezembro',
-        plan: plano,
+        plan: plan,
       }),
     );
     expect(html).toContain('Despesas de dezembro');
@@ -49,22 +49,22 @@ describe('card do resumo', () => {
     expect(html).toContain('aria-busy="true"');
   });
 
-  it('no Pro, a aba Por etapa não tem selo', () => {
+  it('on Pro, the By stage tab has no badge', () => {
     const html = renderToStaticMarkup(
       createElement(PeriodSummary, {
         projectId: 'o1',
         search: 'periodo=mes',
         title: 'Despesas de dezembro',
-        plan: { ...plano, pro: true },
+        plan: { ...plan, pro: true },
       }),
     );
     expect(html).not.toContain('selo-pro');
   });
 
-  it('sem as duas datas, não mostra nada', () => {
+  it('without both dates, shows nothing', () => {
     expect(
       renderToStaticMarkup(
-        createElement(PeriodSummary, { projectId: 'o1', search: null, title: 'x', plan: plano }),
+        createElement(PeriodSummary, { projectId: 'o1', search: null, title: 'x', plan: plan }),
       ),
     ).toBe('');
   });

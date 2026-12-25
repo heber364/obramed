@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { IconeFechar } from '@/app/icons';
-import { exigirObraEditavel } from '@/app/plans/read-only';
+import { CloseIcon } from '@/app/icons';
+import { requireEditableProject } from '@/app/plans/read-only';
 import { money as T } from '@/i18n/pt-BR/money';
 import { loadChoice } from './load-screens';
 import { CategoryChoice } from './category-picker';
@@ -27,7 +27,7 @@ export default async function Post({
     initialType: initialType,
   } = await loadChoice(id, await searchParams);
   //   // Read-only project on Free (#75): this screen only serves to change.
-  await exigirObraEditavel(project.id);
+  await requireEditableProject(project.id);
 
   return (
     <main>
@@ -41,7 +41,7 @@ export default async function Post({
           href={close}
           aria-label={entry ? T.flow.backWithoutChanging : T.flow.closeWithoutSaving}
         >
-          <IconeFechar />
+          <CloseIcon />
         </Link>
       </header>
       <CategoryChoice destination={destination} initialType={initialType} />

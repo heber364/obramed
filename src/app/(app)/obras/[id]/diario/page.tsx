@@ -1,5 +1,5 @@
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
-import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icons';
+import { ReadOnlyBanner, EditLink, projectIsReadOnly } from '@/app/plans/read-only';
+import { DiaryIcon, EditIcon, PlusIcon, CheckIcon } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { loadDiary } from './load';
@@ -20,7 +20,7 @@ export default async function Diary({
   const empty = diaryPage.entries.length === 0;
   const todayRecorded = diaryPage.entries[0]?.date === today;
   const todayHref = `/obras/${project.id}/diario/hoje`;
-  const readOnly = await obraEstaSoConsulta(project.id);
+  const readOnly = await projectIsReadOnly(project.id);
 
   return (
     <main>
@@ -28,12 +28,12 @@ export default async function Diary({
         <h1>{T.title}</h1>
         <p className="cabecalho-tela__sub">{project.name}</p>
       </header>
-      {readOnly && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
         {notice && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{notice}</p>
           </div>
         )}
@@ -41,20 +41,20 @@ export default async function Diary({
         {empty ? (
           <div className="vazio">
             <span className="vazio__icone">
-              <IconeDiario />
+              <DiaryIcon />
             </span>
             <p className="vazio__titulo">{T.empty.title}</p>
             <p>{T.empty.hint}</p>
-            <LinkDeEditar soConsulta={readOnly} className="botao" href={todayHref}>
-              <IconeMais />
+            <EditLink readOnly={readOnly} className="botao" href={todayHref}>
+              <PlusIcon />
               {T.registerToday}
-            </LinkDeEditar>
+            </EditLink>
           </div>
         ) : (
           <>
             {!todayRecorded && (
               <div className="aviso aviso--hoje">
-                <IconeDiario />
+                <DiaryIcon />
                 <p>{T.noEntryToday}</p>
               </div>
             )}
@@ -66,15 +66,15 @@ export default async function Diary({
             />
             <div className="barra-acoes barra-acoes--sobre-barra-inferior">
               {todayRecorded ? (
-                <LinkDeEditar soConsulta={readOnly} className="botao botao--secundario" href={todayHref}>
-                  <IconeEditar />
+                <EditLink readOnly={readOnly} className="botao botao--secundario" href={todayHref}>
+                  <EditIcon />
                   {T.editToday}
-                </LinkDeEditar>
+                </EditLink>
               ) : (
-                <LinkDeEditar soConsulta={readOnly} className="botao botao--secundario" href={todayHref}>
-                  <IconeMais />
+                <EditLink readOnly={readOnly} className="botao botao--secundario" href={todayHref}>
+                  <PlusIcon />
                   {T.registerToday}
-                </LinkDeEditar>
+                </EditLink>
               )}
             </div>
           </>

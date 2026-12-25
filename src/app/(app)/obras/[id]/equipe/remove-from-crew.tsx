@@ -2,7 +2,7 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useRef } from 'react';
-import { IconeErro } from '@/app/icons';
+import { ErrorIcon } from '@/app/icons';
 import { team as T } from '@/i18n/pt-BR/team';
 import { removeMember, type MemberState } from './actions';
 import { type Origin } from './crew-helpers';
@@ -60,7 +60,7 @@ export function RemoveFromCrew({
           <p className="campo__ajuda">{T.remove.hint}</p>
           {state.error && (
             <div className="aviso aviso--erro" role="alert">
-              <IconeErro />
+              <ErrorIcon />
               <p>{state.error}</p>
             </div>
           )}

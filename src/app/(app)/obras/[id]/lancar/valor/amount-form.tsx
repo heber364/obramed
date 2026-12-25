@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { IconeApagar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
+import { DeleteIcon, ErrorIcon, CloseIcon, BackIcon } from '@/app/icons';
 import type { Category, EntryType } from '@/domain/entities';
 import { money as T } from '@/i18n/pt-BR/money';
 import { formatReais } from '@/lib/money';
@@ -177,7 +177,7 @@ export function AmountForm({
     <>
       {error && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <p>{error}</p>
         </div>
       )}
@@ -246,7 +246,7 @@ export function AmountForm({
               aria-label={label}
               onClick={() => setCents((c) => applyKey(c, key))}
             >
-              {key === 'apagar' ? <IconeApagar /> : key}
+              {key === 'apagar' ? <DeleteIcon /> : key}
             </button>
           ))}
         </div>
@@ -298,7 +298,7 @@ export function AmountForm({
           href={backTo}
           aria-label={edit ? T.flow.backWithoutSaving : T.flow.backToCategory}
         >
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>
@@ -310,7 +310,7 @@ export function AmountForm({
           </h1>
         </div>
         <Link className="botao-icone" href={closeTo} aria-label={T.flow.closeWithoutSaving}>
-          <IconeFechar />
+          <CloseIcon />
         </Link>
       </header>
       {formElement}

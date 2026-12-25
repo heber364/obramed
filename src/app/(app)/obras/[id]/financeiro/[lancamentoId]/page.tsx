@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
-import { IconeOk, IconeVoltar } from '@/app/icons';
+import { ReadOnlyBanner, EditLink, projectIsReadOnly } from '@/app/plans/read-only';
+import { CheckIcon, BackIcon } from '@/app/icons';
 import { categoryLabel } from '@/domain/rules/entries';
 import { formatDate, monthOf } from '@/lib/dates';
 import { formatReais } from '@/lib/money';
@@ -22,7 +22,7 @@ export default async function EntryDetail({
   const { id, lancamentoId: entryId } = await params;
   const { project, entry: l } = await loadEntry(id, entryId);
   const { salvo: saved } = await searchParams;
-  const readOnly = await obraEstaSoConsulta(project.id);
+  const readOnly = await projectIsReadOnly(project.id);
   const category = categoryLabel(l.type, l.category);
   const type = typeName(l);
 
@@ -34,19 +34,19 @@ export default async function EntryDetail({
           href={`/obras/${project.id}/financeiro?mes=${monthOf(l.date)}`}
           aria-label={T.detail.backAria}
         >
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{type}</h1>
           <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
       </header>
-      {readOnly && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
         {saved === '1' && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <p>{T.detail.changeSaved}</p>
           </div>
         )}
@@ -83,13 +83,13 @@ export default async function EntryDetail({
           </div>
         </dl>
 
-        <LinkDeEditar
-          soConsulta={readOnly}
+        <EditLink
+          readOnly={readOnly}
           className="botao botao--secundario"
           href={`/obras/${project.id}/financeiro/${l.id}/editar`}
         >
           {T.detail.edit}
-        </LinkDeEditar>
+        </EditLink>
 
         {!readOnly && (
           <section className="zona-perigo" aria-labelledby="excluir-titulo">

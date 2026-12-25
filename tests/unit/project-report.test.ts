@@ -5,93 +5,97 @@ import type { NewEntry } from '@/domain/entities';
 import { projectReport } from '@/domain/rules/report';
 import { createMemoryData } from '@/infra/memory/memory-data';
 
-const HOJE = '2026-12-16';
-const AGORA = new Date('2026-12-16T15:00:00Z');
+const TODAY = '2026-12-16';
+const NOW = new Date('2026-12-16T15:00:00Z');
 
-async function criarEmpresa(d: ReturnType<typeof createMemoryData>, nome: string) {
+async function createCompany(d: ReturnType<typeof createMemoryData>, name: string) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
     userId,
     companyId,
     email: `${userId}@teste.invalid`,
-    name: `Pessoa da ${nome}`,
+    name: `Pessoa da ${name}`,
     passwordHash: 'hash-de-teste',
-    companyName: nome,
+    companyName: name,
   });
   return { companyId, userId };
 }
 
-async function cenario() {
+async function scenario() {
   const d = createMemoryData();
-  const a = await criarEmpresa(d, 'Empresa A');
-  const obra = await d.forCompany(a, (r) =>
+  const a = await createCompany(d, 'Empresa A');
+  const project = await d.forCompany(a, (r) =>
     r.projects.create({ name: 'Casa Teste', startDate: '2026-11-02' }),
   );
-  const outraObra = await d.forCompany(a, (r) => r.projects.create({ name: 'Outra obra' }));
-  const lancar = (dados: Partial<NewEntry>) =>
+  const otherProject = await d.forCompany(a, (r) => r.projects.create({ name: 'Outra obra' }));
+  const post = (payload: Partial<NewEntry>) =>
     d.forCompany(a, (r) =>
       r.entries.create({
-        projectId: obra.id,
+        projectId: project.id,
         type: 'despesa',
         category: 'material',
         amountCents: 100_00,
         date: '2026-12-10',
-        ...dados,
+        ...payload,
       }),
     );
-  await lancar({ amountCents: 1_480_00 });
-  await lancar({ date: '2026-11-20', amountCents: 300_00 });
-  await lancar({ type: 'receita', category: 'parcela_caixa', amountCents: 5_000_00, date: '2026-12-12' });
-  await lancar({ projectId: outraObra.id, amountCents: 999_00 });
-  return { d, a, obra };
+  await post({ amountCents: 1_480_00 });
+  await post({ date: '2026-11-20', amountCents: 300_00 });
+  await post({ type: 'receita', category: 'parcela_caixa', amountCents: 5_000_00, date: '2026-12-12' });
+  await post({ projectId: otherProject.id, amountCents: 999_00 });
+  return { d, a, project };
 }
 
-describe('relatório da obra', () => {
-  it('só traz o período pedido, e só desta obra', async () => {
-    const { d, a, obra } = await cenario();
-    const achado = await d.forCompany(a, (r) => projectReport(r, obra.id, { choice: 'mes' }, HOJE, AGORA));
-    if (!achado || 'error' in achado) throw new Error('relatório não gerado');
-    expect(achado.period.label).toBe('Dezembro 2026');
-    expect(achado.report.summary).toEqual({
+describe('project report', () => {
+  it('only brings the requested period, and only of this project', async () => {
+    const { d, a, project } = await scenario();
+    const located = await d.forCompany(a, (r) => projectReport(r, project.id, { choice: 'mes' }, TODAY, NOW));
+    if (!located || 'error' in located) throw new Error('relatório não gerado');
+    expect(located.period.label).toBe('Dezembro 2026');
+    expect(located.report.summary).toEqual({
       incomeCents: 5_000_00,
       expenseCents: 1_480_00,
       balanceCents: 3_520_00,
     });
-    expect(achado.report.entries.map((l) => l.signedAmountCents)).toEqual([-1_480_00, 5_000_00]);
+    expect(located.report.entries.map((l) => l.signedAmountCents)).toEqual([-1_480_00, 5_000_00]);
 
-    const tudo = await d.forCompany(a, (r) => projectReport(r, obra.id, { choice: 'inicio' }, HOJE, AGORA));
-    if (!tudo || 'error' in tudo) throw new Error('relatório não gerado');
-    expect(tudo.period.label).toBe('Desde 02/11/2026');
-    expect(tudo.report.totalExpenses).toEqual({ count: 2, totalCents: 1_780_00 });
-  });
-
-  it('período impossível volta como erro', async () => {
-    const { d, a, obra } = await cenario();
-    const achado = await d.forCompany(a, (r) =>
-      projectReport(r, obra.id, { choice: 'datas', from: '2026-12-10', to: '2026-12-01' }, HOJE, AGORA),
+    const everything = await d.forCompany(a, (r) =>
+      projectReport(r, project.id, { choice: 'inicio' }, TODAY, NOW),
     );
-    expect(achado).toEqual({ error: 'datas-invertidas' });
+    if (!everything || 'error' in everything) throw new Error('relatório não gerado');
+    expect(everything.period.label).toBe('Desde 02/11/2026');
+    expect(everything.report.totalExpenses).toEqual({ count: 2, totalCents: 1_780_00 });
   });
 
-  it('outra empresa não gera o relatório da obra da A', async () => {
-    const { d, obra } = await cenario();
-    const b = await criarEmpresa(d, 'Empresa B');
-    const achado = await d.forCompany(b, (r) => projectReport(r, obra.id, { choice: 'inicio' }, HOJE, AGORA));
-    expect(achado).toBeUndefined();
+  it('an impossible period comes back as an error', async () => {
+    const { d, a, project } = await scenario();
+    const located = await d.forCompany(a, (r) =>
+      projectReport(r, project.id, { choice: 'datas', from: '2026-12-10', to: '2026-12-01' }, TODAY, NOW),
+    );
+    expect(located).toEqual({ error: 'datas-invertidas' });
   });
 
-  it('obra arquivada não gera relatório', async () => {
-    const { d, a, obra } = await cenario();
-    await d.forCompany(a, (r) => r.projects.archive(obra.id));
+  it("another company does not generate the report of A's project", async () => {
+    const { d, project } = await scenario();
+    const b = await createCompany(d, 'Empresa B');
+    const located = await d.forCompany(b, (r) =>
+      projectReport(r, project.id, { choice: 'inicio' }, TODAY, NOW),
+    );
+    expect(located).toBeUndefined();
+  });
+
+  it('an archived project does not generate a report', async () => {
+    const { d, a, project } = await scenario();
+    await d.forCompany(a, (r) => r.projects.archive(project.id));
     expect(
-      await d.forCompany(a, (r) => projectReport(r, obra.id, { choice: 'mes' }, HOJE, AGORA)),
+      await d.forCompany(a, (r) => projectReport(r, project.id, { choice: 'mes' }, TODAY, NOW)),
     ).toBeUndefined();
   });
 });
 
-describe('pedido do relatório (URL)', () => {
-  it('aceita os quatro períodos e recusa o resto', () => {
+describe('report request (URL)', () => {
+  it('accepts the four periods and refuses the rest', () => {
     expect(reportRequest.safeParse({ periodo: 'mes' }).success).toBe(true);
     expect(reportRequest.safeParse({ periodo: 'datas', de: '2026-12-01', ate: '2026-12-16' }).success).toBe(
       true,

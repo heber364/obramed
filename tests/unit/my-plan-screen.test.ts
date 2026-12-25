@@ -1,38 +1,36 @@
-// Tela Meu plano (#76): o corpo mostra a situação, o uso e o botão certo, e
-// quem não é dono vê o aviso no lugar do botão.
+// My plan screen (issue 76): the body shows the status, the usage and the right button, and
+// whoever is not the owner sees the notice in place of the button.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CorpoDoMeuPlano } from '@/app/(app)/plano/my-plan';
-import { caminhoDaAcao } from '@/app/plans/helpers';
+import { MyPlanBody } from '@/app/(app)/plano/my-plan';
+import { actionPath } from '@/app/plans/helpers';
 import type { Subscription } from '@/domain/entities';
 import { NOT_OWNER_NOTICE, myPlan } from '@/domain/rules/my-plan';
 
-const AGORA = new Date('2026-12-18T18:00:00Z');
+const NOW = new Date('2026-12-18T18:00:00Z');
 const MB = 1024 * 1024;
-const uso = { activeProjects: 2, usedSpace: 120 * MB };
-const gratis: Subscription = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
-const emTeste: Subscription = {
+const usage = { activeProjects: 2, usedSpace: 120 * MB };
+const free: Subscription = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
+const inTrial: Subscription = {
   plan: 'pro',
   status: 'teste',
   trialEndsAt: new Date('2026-12-25T12:00:00Z'),
   paidUntil: null,
 };
 
-function tela(assinatura: Subscription, papel: 'dono' | 'admin' | 'membro') {
-  return renderToStaticMarkup(
-    createElement(CorpoDoMeuPlano, { plano: myPlan(assinatura, uso, papel, AGORA) }),
-  );
+function screen(subscription: Subscription, dbRole: 'dono' | 'admin' | 'membro') {
+  return renderToStaticMarkup(createElement(MyPlanBody, { plan: myPlan(subscription, usage, dbRole, NOW) }));
 }
 
-describe('tela Meu plano', () => {
-  it('cada botão leva à tela da sua ação', () => {
-    expect(caminhoDaAcao('testar')).toBe('/plano/testar');
-    expect(caminhoDaAcao('cancelar-teste')).toBe('/plano/cancelar-teste');
+describe('My plan screen', () => {
+  it('each button leads to the screen of its action', () => {
+    expect(actionPath('testar')).toBe('/plano/testar');
+    expect(actionPath('cancelar-teste')).toBe('/plano/cancelar-teste');
   });
 
-  it('no grátis, sem selo, com o uso e o botão de testar para o dono', () => {
-    const html = tela(gratis, 'dono');
+  it('on free, no badge, with the usage and the try button for the owner', () => {
+    const html = screen(free, 'dono');
     expect(html).not.toContain('selo-pro');
     expect(html).toContain('Você está no plano grátis.');
     expect(html).toContain('2 de 3');
@@ -40,8 +38,8 @@ describe('tela Meu plano', () => {
     expect(html).not.toContain('meu-plano__acao--perigo');
   });
 
-  it('em teste, mostra o selo e a etiqueta, e cancelar fica na área de perigo', () => {
-    const html = tela(emTeste, 'dono');
+  it('on trial, shows the badge and the label, and cancelling stays in the danger area', () => {
+    const html = screen(inTrial, 'dono');
     expect(html).toContain('class="selo-pro"');
     expect(html).toContain('etiqueta--alerta');
     expect(html).toContain('Em teste');
@@ -49,16 +47,16 @@ describe('tela Meu plano', () => {
     expect(html).toContain('href="/plano/cancelar-teste"');
   });
 
-  it('quem não é dono vê o aviso e nenhum botão de mudar o plano', () => {
-    for (const papel of ['admin', 'membro'] as const) {
-      const html = tela(emTeste, papel);
+  it('whoever is not the owner sees the notice and no button to change the plan', () => {
+    for (const dbRole of ['admin', 'membro'] as const) {
+      const html = screen(inTrial, dbRole);
       expect(html).toContain(NOT_OWNER_NOTICE);
       expect(html).not.toContain('href="/plano/');
     }
   });
 
-  it('a barra de espaço vai de 0 a 100%', () => {
-    const html = tela(gratis, 'dono');
+  it('the space bar goes from 0 to 100%', () => {
+    const html = screen(free, 'dono');
     expect(html).toMatch(/progresso__barra" style="width:\d+(\.\d+)?%"/);
   });
 });

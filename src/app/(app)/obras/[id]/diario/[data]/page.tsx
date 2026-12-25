@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
-import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icons';
+import { ReadOnlyBanner, EditLink, projectIsReadOnly } from '@/app/plans/read-only';
+import { EditIcon, CrewIcon, BackIcon } from '@/app/icons';
 import { weatherLabel, crewText } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { dayAndMonth, shortDayLabel } from '@/lib/dates';
@@ -14,13 +14,13 @@ export default async function DiaryDay({ params }: { params: Promise<{ id: strin
   const { id, data } = await params;
   const { project, diaryEntry, who, photos, share } = await loadDayOpen(id, data);
   const oneOff = Math.max(0, diaryEntry.crewSize - who.length);
-  const readOnly = await obraEstaSoConsulta(project.id);
+  const readOnly = await projectIsReadOnly(project.id);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link className="botao-icone" href={`/obras/${project.id}/diario`} aria-label={T.day.backToDiary}>
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{shortDayLabel(diaryEntry.date)}</h1>
@@ -33,7 +33,7 @@ export default async function DiaryDay({ params }: { params: Promise<{ id: strin
           {...share}
         />
       </header>
-      {readOnly && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
         <div className="dia-resumo">
@@ -47,7 +47,7 @@ export default async function DiaryDay({ params }: { params: Promise<{ id: strin
           <section className="card" aria-label={T.crew}>
             <p className="card__rotulo">{T.crew}</p>
             <p className="dia-resumo__valor">
-              <IconeEquipe />
+              <CrewIcon />
               {crewText(diaryEntry.crewSize)}
             </p>
           </section>
@@ -87,14 +87,14 @@ export default async function DiaryDay({ params }: { params: Promise<{ id: strin
         <p className="campo__ajuda">{dayFooter(diaryEntry)}</p>
 
         <div className="barra-acoes">
-          <LinkDeEditar
-            soConsulta={readOnly}
+          <EditLink
+            readOnly={readOnly}
             className="botao botao--secundario"
             href={`/obras/${project.id}/diario/${diaryEntry.date}/editar`}
           >
-            <IconeEditar />
+            <EditIcon />
             {T.day.edit}
-          </LinkDeEditar>
+          </EditLink>
         </div>
       </div>
     </main>

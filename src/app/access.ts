@@ -1,66 +1,66 @@
-// Regras da tela de login e de cadastro (issue #67) que não dependem do
-// navegador: os textos, a conferência dos campos antes de enviar e a leitura da
-// mensagem que o servidor devolve. Ficam aqui para os testes poderem conferir
-// os textos exatos sem abrir um navegador.
+// Rules of the login and sign-up screen (issue 67) that do not depend on the
+// browser: the texts, the field checks before sending and the reading of the
+// message the server returns. They live here so tests can check the exact texts
+// without opening a browser.
 //
-// A conferência daqui só ajuda quem digita: o servidor confere tudo de novo com
-// o zod (src/auth/validation.ts) e é ele quem decide.
+// The check here only helps whoever types: the server checks everything again with
+// zod (src/auth/validation.ts) and it is the one that decides.
 
 import { auth } from '@/i18n/pt-BR/auth';
 
-// Mensagens que src/auth/actions.ts devolve no login. A tela só as lê.
-export const ERRO_DE_LOGIN: string = auth.server.wrongLogin;
-export const ERRO_DE_BLOQUEIO: string = auth.server.blocked;
+// Messages that src/auth/actions.ts returns on login. The screen only reads them.
+export const LOGIN_ERROR: string = auth.server.wrongLogin;
+export const BLOCK_ERROR: string = auth.server.blocked;
 
-export const MINIMO_DA_SENHA = 10;
+export const PASSWORD_MIN = 10;
 
-export type CampoDeEntrar = 'email' | 'senha';
-export type CampoDeCadastro = 'nome' | 'empresa' | 'email' | 'senha';
-export type Erros<C extends string> = Partial<Record<C, string>>;
+export type SignInField = 'email' | 'senha';
+export type SignUpField = 'nome' | 'empresa' | 'email' | 'senha';
+export type Errors<C extends string> = Partial<Record<C, string>>;
 
-// Precisa de algo antes do @, algo depois e um ponto com pelo menos duas letras
-// no final (nome@email.com). Sem espaço em lugar nenhum.
-const FORMATO_DO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/;
+// Needs something before the @, something after it and a dot with at least two letters
+// at the end (name@email.com). No space anywhere.
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/;
 
-export function emailValido(email: string): boolean {
-  return FORMATO_DO_EMAIL.test(email.trim());
+export function validEmail(email: string): boolean {
+  return EMAIL_FORMAT.test(email.trim());
 }
 
-export function conferirEntrar(campos: { email: string; senha: string }): Erros<CampoDeEntrar> {
-  const erros: Erros<CampoDeEntrar> = {};
-  if (!emailValido(campos.email)) erros.email = auth.errors.invalidEmail;
-  if (campos.senha.length === 0) erros.senha = auth.errors.passwordEmpty;
-  return erros;
+export function checkSignIn(fields: { email: string; senha: string }): Errors<SignInField> {
+  const errors: Errors<SignInField> = {};
+  if (!validEmail(fields.email)) errors.email = auth.errors.invalidEmail;
+  if (fields.senha.length === 0) errors.senha = auth.errors.passwordEmpty;
+  return errors;
 }
 
-export function conferirCadastro(campos: Record<CampoDeCadastro, string>): Erros<CampoDeCadastro> {
-  const erros: Erros<CampoDeCadastro> = {};
-  if (campos.nome.trim().length === 0) erros.nome = auth.errors.nameEmpty;
-  if (campos.empresa.trim().length === 0) erros.empresa = auth.errors.companyEmpty;
-  if (!emailValido(campos.email)) erros.email = auth.errors.invalidEmail;
-  if (campos.senha.length < MINIMO_DA_SENHA) erros.senha = auth.errors.passwordShort;
-  return erros;
+export function checkSignUp(fields: Record<SignUpField, string>): Errors<SignUpField> {
+  const errors: Errors<SignUpField> = {};
+  if (fields.nome.trim().length === 0) errors.nome = auth.errors.nameEmpty;
+  if (fields.empresa.trim().length === 0) errors.empresa = auth.errors.companyEmpty;
+  if (!validEmail(fields.email)) errors.email = auth.errors.invalidEmail;
+  if (fields.senha.length < PASSWORD_MIN) errors.senha = auth.errors.passwordShort;
+  return errors;
 }
 
-/** O primeiro campo com erro, na ordem em que aparecem na tela. */
-export function primeiroComErro<C extends string>(ordem: readonly C[], erros: Erros<C>): C | undefined {
-  return ordem.find((campo) => erros[campo]);
+/** The first field with an error, in the order they appear on the screen. */
+export function firstWithError<C extends string>(order: readonly C[], errors: Errors<C>): C | undefined {
+  return order.find((field) => errors[field]);
 }
 
-export interface AvisoDoServidor {
-  tipo: 'erro' | 'bloqueado';
-  titulo: string;
-  detalhe?: string;
+export interface ServerNotice {
+  type: 'erro' | 'bloqueado';
+  title: string;
+  detail?: string;
 }
 
-/** Transforma a mensagem do servidor no alerta do topo do formulário. */
-export function avisoDoServidor(erro: string | undefined): AvisoDoServidor | undefined {
-  if (!erro) return undefined;
-  if (erro === ERRO_DE_LOGIN) {
-    return { tipo: 'erro', titulo: erro, detalhe: auth.server.wrongLoginDetail };
+/** Turns the server message into the alert at the top of the form. */
+export function serverNotice(error: string | undefined): ServerNotice | undefined {
+  if (!error) return undefined;
+  if (error === LOGIN_ERROR) {
+    return { type: 'erro', title: error, detail: auth.server.wrongLoginDetail };
   }
-  if (erro === ERRO_DE_BLOQUEIO) {
-    return { tipo: 'bloqueado', titulo: auth.server.blockedTitle, detalhe: auth.server.blockedDetail };
+  if (error === BLOCK_ERROR) {
+    return { type: 'bloqueado', title: auth.server.blockedTitle, detail: auth.server.blockedDetail };
   }
-  return { tipo: 'erro', titulo: erro };
+  return { type: 'erro', title: error };
 }

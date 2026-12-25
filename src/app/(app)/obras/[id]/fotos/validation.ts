@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MAX_SIZE } from '@/domain/rules/photos';
 import { isValidDate } from '@/lib/dates';
-import { MENSAGEM_DE_FOTOS_DO_PLANO } from '@/app/plans/helpers';
+import { PLAN_PHOTOS_MESSAGE } from '@/app/plans/helpers';
 import { photos as T } from '@/i18n/pt-BR/photos';
 import { cleanImage, type CleanImage, type RejectionReason } from '@/lib/images';
 
@@ -21,7 +21,7 @@ export const PHOTOS_MESSAGES = {
   limite: T.serverErrors.rateLimit,
   desligado: T.serverErrors.disabled,
   dia: T.serverErrors.day,
-  planoDasFotos: MENSAGEM_DE_FOTOS_DO_PLANO,
+  planoDasFotos: PLAN_PHOTOS_MESSAGE,
 } as const;
 
 const file = z

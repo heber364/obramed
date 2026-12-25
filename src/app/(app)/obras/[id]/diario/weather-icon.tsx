@@ -1,15 +1,15 @@
-import { IconeChuva, IconeChuvaForte, IconeNublado, IconeSol } from '@/app/icons';
+import { RainIcon, HeavyRainIcon, CloudyIcon, SunIcon } from '@/app/icons';
 import type { Weather } from '@/domain/entities';
 
 export function WeatherIcon({ weather }: { weather: Weather }) {
   switch (weather) {
     case 'sol':
-      return <IconeSol />;
+      return <SunIcon />;
     case 'nublado':
-      return <IconeNublado />;
+      return <CloudyIcon />;
     case 'chuva':
-      return <IconeChuva />;
+      return <RainIcon />;
     case 'chuva_forte':
-      return <IconeChuvaForte />;
+      return <HeavyRainIcon />;
   }
 }

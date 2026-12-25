@@ -1,6 +1,6 @@
 'use client';
 
-import { IconeCalendario } from '@/app/icons';
+import { CalendarIcon } from '@/app/icons';
 import { money as T } from '@/i18n/pt-BR/money';
 import { formatDate } from '@/lib/dates';
 import { openCalendarOnDesktop } from '../../diario/date-field';
@@ -28,7 +28,7 @@ export function EntryDate({
   return (
     <div className="campo-da-data">
       <span className="botao botao--secundario" aria-hidden="true">
-        <IconeCalendario />
+        <CalendarIcon />
         <span>{label}</span>
       </span>
       <input

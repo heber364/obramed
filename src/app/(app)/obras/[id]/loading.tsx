@@ -1,4 +1,4 @@
-import { IconeAjustes, IconeCompartilhar } from '@/app/icons';
+import { SettingsIcon, ShareIcon } from '@/app/icons';
 import { projects } from '@/i18n/pt-BR/projects';
 import { StoppedIcon, ProjectSubtitle, Text } from './project-skeleton';
 
@@ -19,10 +19,10 @@ export default function LoadingProject() {
           <ProjectSubtitle />
         </div>
         <StoppedIcon>
-          <IconeCompartilhar />
+          <ShareIcon />
         </StoppedIcon>
         <StoppedIcon>
-          <IconeAjustes />
+          <SettingsIcon />
         </StoppedIcon>
       </header>
       <div className="pilha">

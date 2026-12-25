@@ -1,5 +1,5 @@
-// Textos e faixas da cobrança do Pro (#79): qual faixa aparece no Início da
-// obra, o aviso da volta do Asaas e os textos com data e preço.
+// Pro billing texts and strips (issue 79): which strip appears on the project
+// Home, the Asaas return notice and the texts with date and price.
 import { describe, expect, it } from 'vitest';
 import type { Subscription } from '@/domain/entities';
 import {
@@ -14,126 +14,126 @@ import {
   pixTrialText,
 } from '@/domain/rules/plan-notices';
 
-const AGORA = new Date('2026-12-18T18:00:00Z');
-const DIA = 24 * 60 * 60 * 1000;
-const em = (dias: number) => new Date(AGORA.getTime() + dias * DIA);
+const NOW = new Date('2026-12-18T18:00:00Z');
+const DAY = 24 * 60 * 60 * 1000;
+const em = (days: number) => new Date(NOW.getTime() + days * DAY);
 
-const gratis: Subscription = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
-const teste = (dias: number): Subscription => ({
+const free: Subscription = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
+const trial = (days: number): Subscription => ({
   plan: 'pro',
   status: 'teste',
-  trialEndsAt: em(dias),
-  paidUntil: em(dias),
+  trialEndsAt: em(days),
+  paidUntil: em(days),
 });
-const ativa: Subscription = { plan: 'pro', status: 'ativa', trialEndsAt: null, paidUntil: em(20) };
-const cartao = { cycle: 'mensal' as const, paymentMethod: 'cartao' as const, pendingChargeId: null };
+const active: Subscription = { plan: 'pro', status: 'ativa', trialEndsAt: null, paidUntil: em(20) };
+const card = { cycle: 'mensal' as const, paymentMethod: 'cartao' as const, pendingChargeId: null };
 const pix = { cycle: 'anual' as const, paymentMethod: 'pix' as const, pendingChargeId: null };
 
-describe('textos da cobrança', () => {
-  it('preço do ciclo como o marketing escreve', () => {
+describe('billing texts', () => {
+  it('cycle price as marketing writes it', () => {
     expect(priceInText('mensal')).toBe('R$ 79,90');
     expect(priceInText('anual')).toBe('R$ 799');
     expect(priceInText(null)).toBe('R$ 79,90');
   });
 
-  it('o teste que começa hoje acaba em 14 dias, e o Pix tem 3 dias de carência', () => {
-    const fim = trialEndStartingNow(AGORA);
-    expect(cardTrialText('mensal', fim)).toContain('R$ 79,90 só acontece em 01/01/2027');
-    expect(pixTrialText('anual', fim)).toContain('Em 01/01/2027');
-    expect(pixTrialText('anual', fim)).toContain('R$ 799');
-    expect(payBy(fim).toISOString()).toBe('2027-01-05T02:59:59.999Z');
+  it('the trial that starts today ends in 14 days, and Pix has 3 days of grace', () => {
+    const endValue = trialEndStartingNow(NOW);
+    expect(cardTrialText('mensal', endValue)).toContain('R$ 79,90 só acontece em 01/01/2027');
+    expect(pixTrialText('anual', endValue)).toContain('Em 01/01/2027');
+    expect(pixTrialText('anual', endValue)).toContain('R$ 799');
+    expect(payBy(endValue).toISOString()).toBe('2027-01-05T02:59:59.999Z');
   });
 
-  it('cancelar no teste diz que não cobra; na assinatura, até quando vale', () => {
+  it('cancelling during the trial says it does not charge; on a subscription, until when it holds', () => {
     expect(cancelText(true, em(5)).text).toContain('Você não será cobrado');
     expect(cancelText(false, em(5)).title).toBe('Cancelar a assinatura do Pro?');
   });
 
-  it('a tela de cancelar vê se ainda é o teste', () => {
-    expect(cancelScreen(teste(5), AGORA)).toMatchObject({
+  it('the cancel screen checks whether it is still the trial', () => {
+    expect(cancelScreen(trial(5), NOW)).toMatchObject({
       onTrial: true,
       title: 'Cancelar o teste do Pro?',
     });
-    expect(cancelScreen(teste(-1), AGORA).onTrial).toBe(false);
-    expect(cancelScreen(ativa, AGORA).text).toContain(`até ${'07/01/2027'}`);
+    expect(cancelScreen(trial(-1), NOW).onTrial).toBe(false);
+    expect(cancelScreen(active, NOW).text).toContain(`até ${'07/01/2027'}`);
   });
 });
 
-describe('faixa do Início da obra', () => {
-  it('no grátis de sempre e no Pro em dia, nenhuma', () => {
-    expect(planBand(gratis, cartao, true, AGORA)).toBeNull();
-    expect(planBand(ativa, cartao, true, AGORA)).toBeNull();
-    expect(planBand(teste(10), cartao, true, AGORA)).toBeNull();
+describe('project Home strip', () => {
+  it('on plain free and on up-to-date Pro, none', () => {
+    expect(planBand(free, card, true, NOW)).toBeNull();
+    expect(planBand(active, card, true, NOW)).toBeNull();
+    expect(planBand(trial(10), card, true, NOW)).toBeNull();
   });
 
-  it('nos 3 últimos dias do teste, avisa conforme a forma de pagamento', () => {
-    expect(planBand(teste(2), cartao, true, AGORA)).toMatchObject({
+  it('in the last 3 days of the trial, warns according to the payment method', () => {
+    expect(planBand(trial(2), card, true, NOW)).toMatchObject({
       type: 'fim-do-teste',
       action: 'ver',
       text: expect.stringContaining('cobramos R$ 79,90 no cartão'),
     });
-    expect(planBand(teste(2), pix, true, AGORA)?.text).toContain('aparece aqui o Pix de R$ 799');
+    expect(planBand(trial(2), pix, true, NOW)?.text).toContain('aparece aqui o Pix de R$ 799');
   });
 
-  it('teste com Pix que acabou: o Pix está pronto para pagar', () => {
-    expect(planBand(teste(-1), pix, true, AGORA)).toMatchObject({ type: 'pix-pronto', action: 'pagar' });
+  it('a Pix trial that ended: the Pix is ready to pay', () => {
+    expect(planBand(trial(-1), pix, true, NOW)).toMatchObject({ type: 'pix-pronto', action: 'pagar' });
   });
 
-  it('Pix do mês aberto pelo Asaas: pronto para pagar', () => {
-    const comPendente = { ...pix, pendingChargeId: 'pay_1' };
-    expect(planBand(ativa, comPendente, true, AGORA)?.type).toBe('pix-pronto');
+  it('monthly Pix opened by Asaas: ready to pay', () => {
+    const withPending = { ...pix, pendingChargeId: 'pay_1' };
+    expect(planBand(active, withPending, true, NOW)?.type).toBe('pix-pronto');
   });
 
-  it('cartão recusado: faixa de atraso com Pagar agora', () => {
-    const atrasada: Subscription = { ...ativa, status: 'atrasada', paidUntil: em(-1) };
-    expect(planBand(atrasada, cartao, true, AGORA)).toMatchObject({ type: 'atrasado', action: 'pagar' });
+  it('declined card: overdue strip with Pay now', () => {
+    const late: Subscription = { ...active, status: 'atrasada', paidUntil: em(-1) };
+    expect(planBand(late, card, true, NOW)).toMatchObject({ type: 'atrasado', action: 'pagar' });
   });
 
-  it('quem não é dono não vê as faixas de pagar', () => {
-    expect(planBand(teste(2), cartao, false, AGORA)).toBeNull();
-    expect(planBand(teste(-1), pix, false, AGORA)).toBeNull();
+  it('whoever is not the owner does not see the pay strips', () => {
+    expect(planBand(trial(2), card, false, NOW)).toBeNull();
+    expect(planBand(trial(-1), pix, false, NOW)).toBeNull();
   });
 
-  it('depois da carência, todos veem que a conta voltou para o grátis', () => {
-    const passou: Subscription = { ...ativa, status: 'atrasada', paidUntil: em(-5) };
-    expect(planBand(passou, cartao, false, AGORA)).toMatchObject({
+  it('after the grace, everyone sees that the account went back to free', () => {
+    const passed: Subscription = { ...active, status: 'atrasada', paidUntil: em(-5) };
+    expect(planBand(passed, card, false, NOW)).toMatchObject({
       type: 'voltou-ao-gratis',
       action: null,
     });
   });
 
-  it('com o Pro cancelado ainda valendo, nenhuma', () => {
-    const cancelada: Subscription = { ...ativa, status: 'cancelada' };
-    expect(planBand(cancelada, cartao, true, AGORA)).toBeNull();
+  it('with a cancelled Pro still valid, none', () => {
+    const cancelled: Subscription = { ...active, status: 'cancelada' };
+    expect(planBand(cancelled, card, true, NOW)).toBeNull();
   });
 });
 
-describe('aviso da volta do Asaas', () => {
-  it('saiu sem cadastrar o cartão: continua no grátis, com Tentar de novo', () => {
-    expect(returnNotice('sem-concluir', gratis, cartao, AGORA)).toMatchObject({
+describe('Asaas return notice', () => {
+  it('left without registering the card: stays on free, with Try again', () => {
+    expect(returnNotice('sem-concluir', free, card, NOW)).toMatchObject({
       tone: 'alerta',
       tryAgain: true,
     });
   });
 
-  it('saiu sem pagar estando no Pro: nada mudou', () => {
-    expect(returnNotice('sem-concluir', teste(-1), pix, AGORA)).toMatchObject({
+  it('left without paying while on Pro: nothing changed', () => {
+    expect(returnNotice('sem-concluir', trial(-1), pix, NOW)).toMatchObject({
       tone: 'alerta',
       tryAgain: false,
     });
   });
 
-  it('teste começou', () => {
-    expect(returnNotice('feito', teste(14), cartao, AGORA).text).toContain('o teste do Pro começou');
-    expect(returnNotice('teste-pix', teste(14), pix, AGORA).tone).toBe('sucesso');
+  it('trial started', () => {
+    expect(returnNotice('feito', trial(14), card, NOW).text).toContain('o teste do Pro começou');
+    expect(returnNotice('teste-pix', trial(14), pix, NOW).tone).toBe('sucesso');
   });
 
-  it('Pro ativo, no Pix e no cartão', () => {
-    expect(returnNotice('feito', ativa, pix, AGORA).text).toContain('Pagamento recebido');
-    expect(returnNotice('feito', ativa, cartao, AGORA).text).toContain('próxima cobrança de R$ 79,90');
+  it('Pro active, on Pix and card', () => {
+    expect(returnNotice('feito', active, pix, NOW).text).toContain('Pagamento recebido');
+    expect(returnNotice('feito', active, card, NOW).text).toContain('próxima cobrança de R$ 79,90');
   });
 
-  it('o aviso do Asaas ainda não chegou', () => {
-    expect(returnNotice('feito', gratis, cartao, AGORA).text).toContain('Assim que ele confirmar');
+  it('the Asaas notice has not arrived yet', () => {
+    expect(returnNotice('feito', free, card, NOW).text).toContain('Assim que ele confirmar');
   });
 });

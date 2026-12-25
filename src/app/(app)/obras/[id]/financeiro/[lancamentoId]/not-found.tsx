@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { IconeAlerta } from '@/app/icons';
+import { AlertIcon } from '@/app/icons';
 import { money } from '@/i18n/pt-BR/money';
 
 const T = money.detail.notFound;
@@ -14,7 +14,7 @@ export default function EntryNotFound() {
       <h1 className="so-leitor">{T.heading}</h1>
       <div className="pilha">
         <div className="aviso aviso--alerta" role="alert">
-          <IconeAlerta />
+          <AlertIcon />
           <div>
             <p className="aviso__titulo">{T.title}</p>
             <p>{T.hint}</p>

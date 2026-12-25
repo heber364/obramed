@@ -1,7 +1,7 @@
 /**
- * Testes de contrato das portas de dados (src/domain/repositories.ts).
- * TODO adaptador precisa passar aqui: hoje o Postgres e o em memória.
- * Um adaptador novo (outro banco, outra biblioteca) só entra se passar.
+ * Contract tests of the data ports (src/domain/repositories.ts).
+ * EVERY adapter must pass here: today Postgres and the in-memory one.
+ * A new adapter (another database, another library) only gets in if it passes.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
@@ -26,7 +26,7 @@ import {
   TrialAlreadyUsed,
 } from '@/domain/rules/plans';
 
-function novaConta(): NewAccount {
+function newAccount(): NewAccount {
   const userId = randomUUID();
   return {
     userId: userId,
@@ -38,60 +38,60 @@ function novaConta(): NewAccount {
   };
 }
 
-/** Faz o papel da cobrança nos testes: a app não muda assinatura. */
-export type MudarAssinatura = (d: Data, companyId: string, a: Subscription) => Promise<void>;
+/** Plays the billing role in the tests: the app does not change subscriptions. */
+export type ChangeSubscription = (d: Data, companyId: string, a: Subscription) => Promise<void>;
 
-export function testarContratoDeDados(
+export function testDataContract(
   name: string,
-  criar: () => Data,
-  mudarAssinatura: MudarAssinatura,
+  create: () => Data,
+  changeSubscription: ChangeSubscription,
 ): void {
-  describe(`contrato de dados: ${name}`, () => {
-    it('cria conta e acha o usuário pelo e-mail', async () => {
-      const d = criar();
-      const conta = novaConta();
-      expect(await d.createAccount(conta)).toBe('criada');
-      const usuario = await d.users.findByEmail(conta.email);
-      expect(usuario).toMatchObject({
-        id: conta.userId,
-        email: conta.email,
-        passwordHash: conta.passwordHash,
+  describe(`data contract: ${name}`, () => {
+    it('creates an account and finds the user by email', async () => {
+      const d = create();
+      const account = newAccount();
+      expect(await d.createAccount(account)).toBe('criada');
+      const user = await d.users.findByEmail(account.email);
+      expect(user).toMatchObject({
+        id: account.userId,
+        email: account.email,
+        passwordHash: account.passwordHash,
       });
-      expect(await d.companiesOfUser(conta.userId)).toEqual([conta.companyId]);
+      expect(await d.companiesOfUser(account.userId)).toEqual([account.companyId]);
     });
 
-    it('recusa e-mail repetido sem criar nada pela metade', async () => {
-      const d = criar();
-      const conta = novaConta();
-      await d.createAccount(conta);
-      const repetida = { ...novaConta(), email: conta.email };
-      expect(await d.createAccount(repetida)).toBe('email_em_uso');
-      expect(await d.companiesOfUser(repetida.userId)).toEqual([]);
+    it('refuses a repeated email without creating anything half done', async () => {
+      const d = create();
+      const account = newAccount();
+      await d.createAccount(account);
+      const repeated = { ...newAccount(), email: account.email };
+      expect(await d.createAccount(repeated)).toBe('email_em_uso');
+      expect(await d.companiesOfUser(repeated.userId)).toEqual([]);
     });
 
-    it('obras de uma empresa não aparecem para outra', async () => {
-      const d = criar();
-      const a = novaConta();
-      const b = novaConta();
+    it("one company's projects do not show for another", async () => {
+      const d = create();
+      const a = newAccount();
+      const b = newAccount();
       await d.createAccount(a);
       await d.createAccount(b);
       const ctxA = { companyId: a.companyId, userId: a.userId };
       const ctxB = { companyId: b.companyId, userId: b.userId };
 
-      const obraA = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Casa da A' }));
+      const projectA = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Casa da A' }));
       await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Casa da B' }));
-      expect(obraA.companyId).toBe(a.companyId);
+      expect(projectA.companyId).toBe(a.companyId);
 
-      const vistasPorA = await d.forCompany(ctxA, (r) => r.projects.list());
-      expect(vistasPorA.map((o) => o.name)).toEqual(['Casa da A']);
-      const vistasPorB = await d.forCompany(ctxB, (r) => r.projects.list());
-      expect(vistasPorB.map((o) => o.name)).toEqual(['Casa da B']);
+      const viewsByA = await d.forCompany(ctxA, (r) => r.projects.list());
+      expect(viewsByA.map((o) => o.name)).toEqual(['Casa da A']);
+      const viewsByB = await d.forCompany(ctxB, (r) => r.projects.list());
+      expect(viewsByB.map((o) => o.name)).toEqual(['Casa da B']);
     });
 
-    describe('obras', () => {
-      async function duasEmpresas(d: Data) {
-        const a = novaConta();
-        const b = novaConta();
+    describe('projects', () => {
+      async function twoCompanies(d: Data) {
+        const a = newAccount();
+        const b = newAccount();
         await d.createAccount(a);
         await d.createAccount(b);
         return {
@@ -101,10 +101,10 @@ export function testarContratoDeDados(
         };
       }
 
-      it('cria obra com todos os dados e acha pelo id', async () => {
-        const d = criar();
-        const { a, ctxA } = await duasEmpresas(d);
-        const criada = await d.forCompany(ctxA, (r) =>
+      it('creates a project with all the data and finds it by id', async () => {
+        const d = create();
+        const { a, ctxA } = await twoCompanies(d);
+        const created = await d.forCompany(ctxA, (r) =>
           r.projects.create({
             name: 'Casa de teste',
             address: 'Rua Inventada, 1',
@@ -112,7 +112,7 @@ export function testarContratoDeDados(
             plannedValueCents: 25_000_000_00,
           }),
         );
-        expect(criada).toMatchObject({
+        expect(created).toMatchObject({
           companyId: a.companyId,
           name: 'Casa de teste',
           address: 'Rua Inventada, 1',
@@ -122,21 +122,21 @@ export function testarContratoDeDados(
           createdByName: 'Pessoa de teste',
           archivedAt: null,
         });
-        const achada = await d.forCompany(ctxA, (r) => r.projects.find(criada.id));
-        expect(achada).toEqual(criada);
+        const located = await d.forCompany(ctxA, (r) => r.projects.find(created.id));
+        expect(located).toEqual(created);
       });
 
-      it('campos opcionais ficam vazios', async () => {
-        const d = criar();
-        const { ctxA } = await duasEmpresas(d);
-        const nova = { name: 'Só o nome', startDate: '2026-12-01' };
-        const obra = await d.forCompany(ctxA, (r) => r.projects.create(nova));
-        expect(obra).toMatchObject({ address: null, plannedValueCents: null, startDate: '2026-12-01' });
+      it('optional fields stay empty', async () => {
+        const d = create();
+        const { ctxA } = await twoCompanies(d);
+        const newOne = { name: 'Só o nome', startDate: '2026-12-01' };
+        const project = await d.forCompany(ctxA, (r) => r.projects.create(newOne));
+        expect(project).toMatchObject({ address: null, plannedValueCents: null, startDate: '2026-12-01' });
       });
 
-      it('busca com id que não é uuid devolve undefined sem erro', async () => {
-        const d = criar();
-        const { ctxA } = await duasEmpresas(d);
+      it('a lookup with an id that is not a uuid returns undefined without an error', async () => {
+        const d = create();
+        const { ctxA } = await twoCompanies(d);
         expect(await d.forCompany(ctxA, (r) => r.projects.find('nao-e-uuid'))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.projects.archive('nao-e-uuid'))).toBe(false);
         expect(
@@ -144,16 +144,16 @@ export function testarContratoDeDados(
         ).toBeUndefined();
       });
 
-      it('altera só os campos enviados', async () => {
-        const d = criar();
-        const { ctxA } = await duasEmpresas(d);
-        const obra = await d.forCompany(ctxA, (r) =>
+      it('changes only the fields sent', async () => {
+        const d = create();
+        const { ctxA } = await twoCompanies(d);
+        const project = await d.forCompany(ctxA, (r) =>
           r.projects.create({ name: 'Antes', address: 'Rua A', startDate: '2026-01-10' }),
         );
-        const alterada = await d.forCompany(ctxA, (r) =>
-          r.projects.update(obra.id, { name: 'Depois', plannedValueCents: 1000 }),
+        const changed = await d.forCompany(ctxA, (r) =>
+          r.projects.update(project.id, { name: 'Depois', plannedValueCents: 1000 }),
         );
-        expect(alterada).toMatchObject({
+        expect(changed).toMatchObject({
           name: 'Depois',
           address: 'Rua A',
           startDate: '2026-01-10',
@@ -161,69 +161,69 @@ export function testarContratoDeDados(
         });
       });
 
-      it('arquivar tira a obra das ativas, mas não apaga', async () => {
-        const d = criar();
-        const { ctxA } = await duasEmpresas(d);
-        const nova = { name: 'Vai arquivar', startDate: '2026-01-10' };
-        const obra = await d.forCompany(ctxA, (r) => r.projects.create(nova));
+      it('archiving takes the project out of the active ones, but does not delete it', async () => {
+        const d = create();
+        const { ctxA } = await twoCompanies(d);
+        const newOne = { name: 'Vai arquivar', startDate: '2026-01-10' };
+        const project = await d.forCompany(ctxA, (r) => r.projects.create(newOne));
         expect(await d.forCompany(ctxA, (r) => r.projects.countActive())).toBe(1);
 
-        expect(await d.forCompany(ctxA, (r) => r.projects.archive(obra.id))).toBe(true);
-        expect(await d.forCompany(ctxA, (r) => r.projects.archive(obra.id))).toBe(false);
+        expect(await d.forCompany(ctxA, (r) => r.projects.archive(project.id))).toBe(true);
+        expect(await d.forCompany(ctxA, (r) => r.projects.archive(project.id))).toBe(false);
 
         expect(await d.forCompany(ctxA, (r) => r.projects.countActive())).toBe(0);
         expect(await d.forCompany(ctxA, (r) => r.projects.listActive())).toEqual([]);
-        const todas = await d.forCompany(ctxA, (r) => r.projects.list());
-        expect(todas.map((o) => o.id)).toEqual([obra.id]);
-        expect(todas[0]?.archivedAt).toBeInstanceOf(Date);
+        const all = await d.forCompany(ctxA, (r) => r.projects.list());
+        expect(all.map((o) => o.id)).toEqual([project.id]);
+        expect(all[0]?.archivedAt).toBeInstanceOf(Date);
       });
 
-      it('lista ativas da mais nova para a mais antiga', async () => {
-        const d = criar();
-        const { ctxA } = await duasEmpresas(d);
+      it('lists active ones from the newest to the oldest', async () => {
+        const d = create();
+        const { ctxA } = await twoCompanies(d);
         await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Primeira', startDate: '2026-01-10' }));
         await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Segunda', startDate: '2026-01-11' }));
-        const ativas = await d.forCompany(ctxA, (r) => r.projects.listActive());
-        expect(ativas.map((o) => o.name)).toEqual(['Segunda', 'Primeira']);
+        const activeOnes = await d.forCompany(ctxA, (r) => r.projects.listActive());
+        expect(activeOnes.map((o) => o.name)).toEqual(['Segunda', 'Primeira']);
       });
 
-      it('outra empresa não lê, não altera e não arquiva a obra', async () => {
-        const d = criar();
-        const { ctxA, ctxB } = await duasEmpresas(d);
-        const obra = await d.forCompany(ctxA, (r) =>
+      it('another company cannot read, change or archive the project', async () => {
+        const d = create();
+        const { ctxA, ctxB } = await twoCompanies(d);
+        const project = await d.forCompany(ctxA, (r) =>
           r.projects.create({ name: 'Da A', startDate: '2026-01-10' }),
         );
 
-        expect(await d.forCompany(ctxB, (r) => r.projects.find(obra.id))).toBeUndefined();
-        const invasao = { name: 'invasão' };
-        expect(await d.forCompany(ctxB, (r) => r.projects.update(obra.id, invasao))).toBeUndefined();
-        expect(await d.forCompany(ctxB, (r) => r.projects.archive(obra.id))).toBe(false);
+        expect(await d.forCompany(ctxB, (r) => r.projects.find(project.id))).toBeUndefined();
+        const intrusion = { name: 'invasão' };
+        expect(await d.forCompany(ctxB, (r) => r.projects.update(project.id, intrusion))).toBeUndefined();
+        expect(await d.forCompany(ctxB, (r) => r.projects.archive(project.id))).toBe(false);
         expect(await d.forCompany(ctxB, (r) => r.projects.countActive())).toBe(0);
 
-        const daA = await d.forCompany(ctxA, (r) => r.projects.find(obra.id));
-        expect(daA).toMatchObject({ name: 'Da A', archivedAt: null });
+        const ofA = await d.forCompany(ctxA, (r) => r.projects.find(project.id));
+        expect(ofA).toMatchObject({ name: 'Da A', archivedAt: null });
       });
     });
 
-    describe('lançamentos', () => {
-      async function obraComDuasEmpresas(d: Data) {
-        const a = novaConta();
-        const b = novaConta();
+    describe('entries', () => {
+      async function projectWithTwoCompanies(d: Data) {
+        const a = newAccount();
+        const b = newAccount();
         await d.createAccount(a);
         await d.createAccount(b);
         const ctxA = { companyId: a.companyId, userId: a.userId };
         const ctxB = { companyId: b.companyId, userId: b.userId };
-        const obra = await d.forCompany(ctxA, (r) =>
+        const project = await d.forCompany(ctxA, (r) =>
           r.projects.create({ name: 'Obra da A', startDate: '2026-12-01' }),
         );
-        const obraDaB = await d.forCompany(ctxB, (r) =>
+        const projectOfB = await d.forCompany(ctxB, (r) =>
           r.projects.create({ name: 'Obra da B', startDate: '2026-12-01' }),
         );
-        return { a, ctxA, ctxB, obra, obraDaB };
+        return { a, ctxA, ctxB, project, projectOfB };
       }
 
-      const despesa = (obraId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
-        projectId: obraId,
+      const expense = (projectId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
+        projectId: projectId,
         type: 'despesa',
         category: 'material',
         amountCents: 1_480_00,
@@ -232,13 +232,13 @@ export function testarContratoDeDados(
         ...extra,
       });
 
-      it('lança despesa e acha pelo id, com quem lançou', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
-        const criado = await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id)));
-        expect(criado).toMatchObject({
+      it('records an expense and finds it by id, with who recorded it', async () => {
+        const d = create();
+        const { a, ctxA, project } = await projectWithTwoCompanies(d);
+        const created = await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id)));
+        expect(created).toMatchObject({
           companyId: a.companyId,
-          projectId: obra.id,
+          projectId: project.id,
           type: 'despesa',
           category: 'material',
           amountCents: 1_480_00,
@@ -249,101 +249,101 @@ export function testarContratoDeDados(
           updatedBy: null,
           updatedAt: null,
         });
-        expect(criado?.createdAt).toBeInstanceOf(Date);
-        const achado = await d.forCompany(ctxA, (r) => r.entries.find(criado!.id));
-        expect(achado).toEqual(criado);
+        expect(created?.createdAt).toBeInstanceOf(Date);
+        const located = await d.forCompany(ctxA, (r) => r.entries.find(created!.id));
+        expect(located).toEqual(created);
       });
 
-      it('descrição é opcional', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        const semDescricao = { ...despesa(obra.id), description: undefined };
-        const criado = await d.forCompany(ctxA, (r) => r.entries.create(semDescricao));
-        expect(criado?.description).toBeNull();
+      it('description is optional', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        const withoutDescription = { ...expense(project.id), description: undefined };
+        const created = await d.forCompany(ctxA, (r) => r.entries.create(withoutDescription));
+        expect(created?.description).toBeNull();
       });
 
-      it('não lança em obra que não existe ou é de outra empresa', async () => {
-        const d = criar();
-        const { ctxA, obraDaB } = await obraComDuasEmpresas(d);
-        expect(await d.forCompany(ctxA, (r) => r.entries.create(despesa(obraDaB.id)))).toBeUndefined();
-        expect(await d.forCompany(ctxA, (r) => r.entries.create(despesa(randomUUID())))).toBeUndefined();
-        expect(await d.forCompany(ctxA, (r) => r.entries.create(despesa('nao-e-uuid')))).toBeUndefined();
-        // A transação continua usável depois da recusa.
-        const resultado = await d.forCompany(ctxA, async (r) => {
-          await r.entries.create(despesa(obraDaB.id));
+      it('does not record in a project that does not exist or belongs to another company', async () => {
+        const d = create();
+        const { ctxA, projectOfB } = await projectWithTwoCompanies(d);
+        expect(await d.forCompany(ctxA, (r) => r.entries.create(expense(projectOfB.id)))).toBeUndefined();
+        expect(await d.forCompany(ctxA, (r) => r.entries.create(expense(randomUUID())))).toBeUndefined();
+        expect(await d.forCompany(ctxA, (r) => r.entries.create(expense('nao-e-uuid')))).toBeUndefined();
+        // The transaction is still usable after the refusal.
+        const result = await d.forCompany(ctxA, async (r) => {
+          await r.entries.create(expense(projectOfB.id));
           return r.projects.countActive();
         });
-        expect(resultado).toBe(1);
+        expect(result).toBe(1);
       });
 
-      it('lista do mais novo para o mais antigo e filtra por período, tipo e categoria', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        // Um lançamento por transação, como na tela.
-        const novos: NewEntry[] = [
-          despesa(obra.id, { date: '2026-11-30', description: 'Novembro' }),
-          despesa(obra.id, { date: '2026-12-02', description: 'Dia 2, primeiro' }),
-          despesa(obra.id, { date: '2026-12-02', description: 'Dia 2, segundo' }),
-          despesa(obra.id, { date: '2026-12-05', category: 'outros', description: 'Outra despesa' }),
+      it('lists from the newest to the oldest and filters by period, type and category', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        // One entry per transaction, as on the screen.
+        const newOnes: NewEntry[] = [
+          expense(project.id, { date: '2026-11-30', description: 'Novembro' }),
+          expense(project.id, { date: '2026-12-02', description: 'Dia 2, primeiro' }),
+          expense(project.id, { date: '2026-12-02', description: 'Dia 2, segundo' }),
+          expense(project.id, { date: '2026-12-05', category: 'outros', description: 'Outra despesa' }),
           {
-            ...despesa(obra.id, { date: '2026-12-20', description: 'Outra receita' }),
+            ...expense(project.id, { date: '2026-12-20', description: 'Outra receita' }),
             type: 'receita',
             category: 'outros',
           },
         ];
-        for (const novo of novos) await d.forCompany(ctxA, (r) => r.entries.create(novo));
+        for (const fresh of newOnes) await d.forCompany(ctxA, (r) => r.entries.create(fresh));
 
-        const dezembro = { projectId: obra.id, from: '2026-12-01', to: '2026-12-31' };
-        const doMes = await d.forCompany(ctxA, (r) => r.entries.list(dezembro));
-        expect(doMes.map((l) => l.description)).toEqual([
+        const december = { projectId: project.id, from: '2026-12-01', to: '2026-12-31' };
+        const ofMonth = await d.forCompany(ctxA, (r) => r.entries.list(december));
+        expect(ofMonth.map((l) => l.description)).toEqual([
           'Outra receita',
           'Outra despesa',
           'Dia 2, segundo',
           'Dia 2, primeiro',
         ]);
 
-        const outrasDespesas = await d.forCompany(ctxA, (r) =>
-          r.entries.list({ ...dezembro, type: 'despesa', category: 'outros' }),
+        const otherExpenses = await d.forCompany(ctxA, (r) =>
+          r.entries.list({ ...december, type: 'despesa', category: 'outros' }),
         );
-        expect(outrasDespesas.map((l) => l.description)).toEqual(['Outra despesa']);
+        expect(otherExpenses.map((l) => l.description)).toEqual(['Outra despesa']);
 
-        const tudo = await d.forCompany(ctxA, (r) => r.entries.list({ projectId: obra.id }));
-        expect(tudo).toHaveLength(5);
+        const everything = await d.forCompany(ctxA, (r) => r.entries.list({ projectId: project.id }));
+        expect(everything).toHaveLength(5);
       });
 
-      it('soma por tipo e categoria, sem os excluídos', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        const totais = await d.forCompany(ctxA, async (r) => {
-          await r.entries.create(despesa(obra.id, { amountCents: 100_00 }));
-          await r.entries.create(despesa(obra.id, { amountCents: 250_50 }));
-          const excluido = await r.entries.create(despesa(obra.id, { amountCents: 9_999_00 }));
-          await r.entries.delete(excluido!.id);
-          await r.entries.create(despesa(obra.id, { category: 'mao_de_obra', amountCents: 800_00 }));
-          await r.entries.create({ ...despesa(obra.id), type: 'receita', category: 'parcela_caixa' });
-          return r.entries.totalsByCategory({ projectId: obra.id });
+      it('sums by type and category, without the deleted ones', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        const totals = await d.forCompany(ctxA, async (r) => {
+          await r.entries.create(expense(project.id, { amountCents: 100_00 }));
+          await r.entries.create(expense(project.id, { amountCents: 250_50 }));
+          const deleted = await r.entries.create(expense(project.id, { amountCents: 9_999_00 }));
+          await r.entries.delete(deleted!.id);
+          await r.entries.create(expense(project.id, { category: 'mao_de_obra', amountCents: 800_00 }));
+          await r.entries.create({ ...expense(project.id), type: 'receita', category: 'parcela_caixa' });
+          return r.entries.totalsByCategory({ projectId: project.id });
         });
-        const ordenar = (t: TotalByCategory[]) =>
+        const sort = (t: TotalByCategory[]) =>
           [...t].sort((x, y) => `${x.type}${x.category}`.localeCompare(`${y.type}${y.category}`));
-        expect(ordenar(totais)).toEqual([
+        expect(sort(totals)).toEqual([
           { type: 'despesa', category: 'mao_de_obra', count: 1, totalCents: 800_00 },
           { type: 'despesa', category: 'material', count: 2, totalCents: 350_50 },
           { type: 'receita', category: 'parcela_caixa', count: 1, totalCents: 1_480_00 },
         ]);
-        const vazio = await d.forCompany(ctxA, (r) =>
-          r.entries.totalsByCategory({ projectId: obra.id, from: '2027-01-01' }),
+        const empty = await d.forCompany(ctxA, (r) =>
+          r.entries.totalsByCategory({ projectId: project.id, from: '2027-01-01' }),
         );
-        expect(vazio).toEqual([]);
+        expect(empty).toEqual([]);
       });
 
-      it('altera só os campos enviados e guarda quem alterou', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
-        const criado = await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id)));
-        const alterado = await d.forCompany(ctxA, (r) =>
-          r.entries.update(criado!.id, { amountCents: 1_500_00, description: null }),
+      it('changes only the fields sent and records who changed it', async () => {
+        const d = create();
+        const { a, ctxA, project } = await projectWithTwoCompanies(d);
+        const created = await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id)));
+        const modified = await d.forCompany(ctxA, (r) =>
+          r.entries.update(created!.id, { amountCents: 1_500_00, description: null }),
         );
-        expect(alterado).toMatchObject({
+        expect(modified).toMatchObject({
           category: 'material',
           date: '2026-12-10',
           amountCents: 1_500_00,
@@ -351,116 +351,120 @@ export function testarContratoDeDados(
           updatedBy: a.userId,
           updatedByName: 'Pessoa de teste',
         });
-        expect(alterado?.updatedAt).toBeInstanceOf(Date);
+        expect(modified?.updatedAt).toBeInstanceOf(Date);
       });
 
-      it('excluir tira das leituras e não deixa alterar nem excluir de novo', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        const criado = await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id)));
-        const id = criado!.id;
+      it('deleting takes it out of the reads and does not allow changing or deleting again', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        const created = await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id)));
+        const id = created!.id;
         expect(await d.forCompany(ctxA, (r) => r.entries.delete(id))).toBe(true);
         expect(await d.forCompany(ctxA, (r) => r.entries.delete(id))).toBe(false);
         expect(await d.forCompany(ctxA, (r) => r.entries.find(id))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.entries.update(id, { amountCents: 1 }))).toBeUndefined();
-        expect(await d.forCompany(ctxA, (r) => r.entries.list({ projectId: obra.id }))).toEqual([]);
+        expect(await d.forCompany(ctxA, (r) => r.entries.list({ projectId: project.id }))).toEqual([]);
       });
 
-      it('id que não é uuid devolve vazio sem erro', async () => {
-        const d = criar();
-        const { ctxA } = await obraComDuasEmpresas(d);
+      it('an id that is not a uuid returns empty without an error', async () => {
+        const d = create();
+        const { ctxA } = await projectWithTwoCompanies(d);
         expect(await d.forCompany(ctxA, (r) => r.entries.find('nao-e-uuid'))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.entries.delete('nao-e-uuid'))).toBe(false);
         expect(await d.forCompany(ctxA, (r) => r.entries.update('nao-e-uuid', {}))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.entries.list({ projectId: 'nao-e-uuid' }))).toEqual([]);
-        const totais = await d.forCompany(ctxA, (r) => r.entries.totalsByCategory({ projectId: 'x' }));
-        expect(totais).toEqual([]);
+        const totals = await d.forCompany(ctxA, (r) => r.entries.totalsByCategory({ projectId: 'x' }));
+        expect(totals).toEqual([]);
       });
 
-      it('outra empresa não lê, não altera, não exclui e não soma o lançamento', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra } = await obraComDuasEmpresas(d);
-        const criado = await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id)));
-        const id = criado!.id;
+      it('another company cannot read, change, delete or sum the entry', async () => {
+        const d = create();
+        const { ctxA, ctxB, project } = await projectWithTwoCompanies(d);
+        const created = await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id)));
+        const id = created!.id;
 
         expect(await d.forCompany(ctxB, (r) => r.entries.find(id))).toBeUndefined();
         expect(await d.forCompany(ctxB, (r) => r.entries.update(id, { amountCents: 1 }))).toBeUndefined();
         expect(await d.forCompany(ctxB, (r) => r.entries.delete(id))).toBe(false);
-        expect(await d.forCompany(ctxB, (r) => r.entries.list({ projectId: obra.id }))).toEqual([]);
-        const totaisB = await d.forCompany(ctxB, (r) => r.entries.totalsByCategory({ projectId: obra.id }));
-        expect(totaisB).toEqual([]);
+        expect(await d.forCompany(ctxB, (r) => r.entries.list({ projectId: project.id }))).toEqual([]);
+        const totalsB = await d.forCompany(ctxB, (r) =>
+          r.entries.totalsByCategory({ projectId: project.id }),
+        );
+        expect(totalsB).toEqual([]);
 
-        const daA = await d.forCompany(ctxA, (r) => r.entries.find(id));
-        expect(daA).toMatchObject({ amountCents: 1_480_00, updatedBy: null });
+        const ofA = await d.forCompany(ctxA, (r) => r.entries.find(id));
+        expect(ofA).toMatchObject({ amountCents: 1_480_00, updatedBy: null });
       });
     });
 
-    it('guarda, acha e remove sessões', async () => {
-      const d = criar();
-      const conta = novaConta();
-      await d.createAccount(conta);
-      const sessao = {
+    it('stores, finds and removes sessions', async () => {
+      const d = create();
+      const account = newAccount();
+      await d.createAccount(account);
+      const session = {
         idHash: randomUUID().replaceAll('-', ''),
-        userId: conta.userId,
-        companyId: conta.companyId,
+        userId: account.userId,
+        companyId: account.companyId,
         expiresAt: new Date(Date.now() + 60_000),
       };
-      await d.sessions.create(sessao);
-      const achada = await d.sessions.find(sessao.idHash);
-      expect(achada?.userId).toBe(conta.userId);
-      expect(achada?.expiresAt.getTime()).toBe(sessao.expiresAt.getTime());
-      await d.sessions.remove(sessao.idHash);
-      expect(await d.sessions.find(sessao.idHash)).toBeUndefined();
+      await d.sessions.create(session);
+      const located = await d.sessions.find(session.idHash);
+      expect(located?.userId).toBe(account.userId);
+      expect(located?.expiresAt.getTime()).toBe(session.expiresAt.getTime());
+      await d.sessions.remove(session.idHash);
+      expect(await d.sessions.find(session.idHash)).toBeUndefined();
     });
 
-    it('conta, registra e limpa tentativas de login por chave', async () => {
-      const d = criar();
-      const chave = `email:${randomUUID()}`;
-      const outra = `ip:${randomUUID()}`;
-      const desde = new Date(Date.now() - 60_000);
-      await d.loginAttempts.record([chave, chave, outra]);
-      expect(await d.loginAttempts.countSince([chave, outra], desde)).toEqual({ [chave]: 2, [outra]: 1 });
-      await d.loginAttempts.clear(chave);
-      expect(await d.loginAttempts.countSince([chave], desde)).toEqual({ [chave]: 0 });
+    it('counts, records and clears login attempts by key', async () => {
+      const d = create();
+      const key = `email:${randomUUID()}`;
+      const other = `ip:${randomUUID()}`;
+      const since = new Date(Date.now() - 60_000);
+      await d.loginAttempts.record([key, key, other]);
+      expect(await d.loginAttempts.countSince([key, other], since)).toEqual({ [key]: 2, [other]: 1 });
+      await d.loginAttempts.clear(key);
+      expect(await d.loginAttempts.countSince([key], since)).toEqual({ [key]: 0 });
     });
 
-    describe('despesa ligada a uma etapa (issue 105)', () => {
-      async function obraComEtapas(d: Data) {
-        const a = novaConta();
-        const b = novaConta();
+    describe('expense tied to a stage (issue 105)', () => {
+      async function projectWithStages(d: Data) {
+        const a = newAccount();
+        const b = newAccount();
         await d.createAccount(a);
         await d.createAccount(b);
         const ctxA = { companyId: a.companyId, userId: a.userId };
         const ctxB = { companyId: b.companyId, userId: b.userId };
-        const obra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
-        const outraObra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Outra obra da A' }));
-        const obraDaB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
-        const [fundacao, alvenaria] = (await d.forCompany(ctxA, (r) =>
-          r.stages.saveList(obra.id, [
+        const project = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
+        const otherProject = await d.forCompany(ctxA, (r) =>
+          r.projects.create({ name: 'Outra project da A' }),
+        );
+        const projectOfB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
+        const [foundation, masonry] = (await d.forCompany(ctxA, (r) =>
+          r.stages.saveList(project.id, [
             { name: 'Fundação', weight: 40 },
             { name: 'Alvenaria', weight: 60 },
           ]),
         ))!;
-        const [daOutraObra] = (await d.forCompany(ctxA, (r) =>
-          r.stages.saveList(outraObra.id, [{ name: 'Cobertura', weight: 100 }]),
+        const [ofOtherProject] = (await d.forCompany(ctxA, (r) =>
+          r.stages.saveList(otherProject.id, [{ name: 'Cobertura', weight: 100 }]),
         ))!;
-        const [daB] = (await d.forCompany(ctxB, (r) =>
-          r.stages.saveList(obraDaB.id, [{ name: 'Fundação', weight: 100 }]),
+        const [ofB] = (await d.forCompany(ctxB, (r) =>
+          r.stages.saveList(projectOfB.id, [{ name: 'Fundação', weight: 100 }]),
         ))!;
         return {
           ctxA,
           ctxB,
-          obra,
-          obraDaB,
-          fundacao: fundacao!,
-          alvenaria: alvenaria!,
-          daOutraObra: daOutraObra!,
-          daB: daB!,
+          project,
+          projectOfB,
+          foundation: foundation!,
+          masonry: masonry!,
+          ofOtherProject: ofOtherProject!,
+          ofB: ofB!,
         };
       }
 
-      const despesa = (obraId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
-        projectId: obraId,
+      const expense = (projectId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
+        projectId: projectId,
         type: 'despesa',
         category: 'material',
         amountCents: 1_000_00,
@@ -468,108 +472,108 @@ export function testarContratoDeDados(
         ...extra,
       });
 
-      it('lança despesa com etapa e sem etapa, com o nome da etapa', async () => {
-        const d = criar();
-        const { ctxA, obra, alvenaria } = await obraComEtapas(d);
-        const comEtapa = await d.forCompany(ctxA, (r) =>
-          r.entries.create(despesa(obra.id, { stageId: alvenaria.id })),
+      it('records an expense with and without a stage, with the stage name', async () => {
+        const d = create();
+        const { ctxA, project, masonry } = await projectWithStages(d);
+        const withStage = await d.forCompany(ctxA, (r) =>
+          r.entries.create(expense(project.id, { stageId: masonry.id })),
         );
-        expect(comEtapa).toMatchObject({ stageId: alvenaria.id, stageName: 'Alvenaria' });
-        expect(await d.forCompany(ctxA, (r) => r.entries.find(comEtapa!.id))).toEqual(comEtapa);
-        const semEtapa = await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id)));
-        expect(semEtapa).toMatchObject({ stageId: null, stageName: null });
+        expect(withStage).toMatchObject({ stageId: masonry.id, stageName: 'Alvenaria' });
+        expect(await d.forCompany(ctxA, (r) => r.entries.find(withStage!.id))).toEqual(withStage);
+        const withoutStage = await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id)));
+        expect(withoutStage).toMatchObject({ stageId: null, stageName: null });
       });
 
-      it('não aceita etapa de outra obra nem de outra empresa, ao lançar e ao alterar', async () => {
-        const d = criar();
-        const { ctxA, obra, daOutraObra, daB } = await obraComEtapas(d);
-        for (const etapaId of [daOutraObra.id, daB.id, 'nao-e-uuid']) {
+      it('does not accept a stage of another project or another company, when recording and when changing', async () => {
+        const d = create();
+        const { ctxA, project, ofOtherProject, ofB } = await projectWithStages(d);
+        for (const stageId of [ofOtherProject.id, ofB.id, 'nao-e-uuid']) {
           expect(
-            await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id, { stageId: etapaId }))),
+            await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id, { stageId: stageId }))),
           ).toBeUndefined();
         }
-        const lancado = await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id)));
-        for (const etapaId of [daOutraObra.id, daB.id]) {
+        const posted = await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id)));
+        for (const stageId of [ofOtherProject.id, ofB.id]) {
           expect(
-            await d.forCompany(ctxA, (r) => r.entries.update(lancado!.id, { stageId: etapaId })),
+            await d.forCompany(ctxA, (r) => r.entries.update(posted!.id, { stageId: stageId })),
           ).toBeUndefined();
         }
-        expect((await d.forCompany(ctxA, (r) => r.entries.find(lancado!.id)))?.stageId).toBeNull();
+        expect((await d.forCompany(ctxA, (r) => r.entries.find(posted!.id)))?.stageId).toBeNull();
       });
 
-      it('receita com etapa é recusada', async () => {
-        const d = criar();
-        const { ctxA, obra, fundacao } = await obraComEtapas(d);
+      it('income with a stage is refused', async () => {
+        const d = create();
+        const { ctxA, project, foundation } = await projectWithStages(d);
         await expect(
           d.forCompany(ctxA, (r) =>
             r.entries.create(
-              despesa(obra.id, { type: 'receita', category: 'parcela_caixa', stageId: fundacao.id }),
+              expense(project.id, { type: 'receita', category: 'parcela_caixa', stageId: foundation.id }),
             ),
           ),
         ).rejects.toThrow(/lancamentos_etapa_so_em_despesa/);
       });
 
-      it('alterar troca e tira a etapa; sem etapaId, a etapa fica como está', async () => {
-        const d = criar();
-        const { ctxA, obra, fundacao, alvenaria } = await obraComEtapas(d);
+      it('changing swaps and removes the stage; without stageId, the stage stays as it is', async () => {
+        const d = create();
+        const { ctxA, project, foundation, masonry } = await projectWithStages(d);
         const l = await d.forCompany(ctxA, (r) =>
-          r.entries.create(despesa(obra.id, { stageId: fundacao.id })),
+          r.entries.create(expense(project.id, { stageId: foundation.id })),
         );
-        const outroCampo = await d.forCompany(ctxA, (r) => r.entries.update(l!.id, { description: 'Areia' }));
-        expect(outroCampo).toMatchObject({ description: 'Areia', stageId: fundacao.id });
-        const trocada = await d.forCompany(ctxA, (r) => r.entries.update(l!.id, { stageId: alvenaria.id }));
-        expect(trocada).toMatchObject({ stageId: alvenaria.id, stageName: 'Alvenaria' });
-        const tirada = await d.forCompany(ctxA, (r) => r.entries.update(l!.id, { stageId: null }));
-        expect(tirada).toMatchObject({ stageId: null, stageName: null });
+        const otherField = await d.forCompany(ctxA, (r) => r.entries.update(l!.id, { description: 'Areia' }));
+        expect(otherField).toMatchObject({ description: 'Areia', stageId: foundation.id });
+        const swapped = await d.forCompany(ctxA, (r) => r.entries.update(l!.id, { stageId: masonry.id }));
+        expect(swapped).toMatchObject({ stageId: masonry.id, stageName: 'Alvenaria' });
+        const taken = await d.forCompany(ctxA, (r) => r.entries.update(l!.id, { stageId: null }));
+        expect(taken).toMatchObject({ stageId: null, stageName: null });
       });
 
-      it('renomear a etapa muda o nome nas despesas antigas, e arquivar mantém a etapa nelas', async () => {
-        const d = criar();
-        const { ctxA, obra, fundacao, alvenaria } = await obraComEtapas(d);
+      it('renaming the stage changes the name on old expenses, and archiving keeps the stage on them', async () => {
+        const d = create();
+        const { ctxA, project, foundation, masonry } = await projectWithStages(d);
         const l = await d.forCompany(ctxA, (r) =>
-          r.entries.create(despesa(obra.id, { stageId: alvenaria.id })),
+          r.entries.create(expense(project.id, { stageId: masonry.id })),
         );
         await d.forCompany(ctxA, (r) =>
-          r.stages.saveList(obra.id, [
-            { id: fundacao.id, name: 'Fundação', weight: 40 },
-            { id: alvenaria.id, name: 'Alvenaria e reboco', weight: 60 },
+          r.stages.saveList(project.id, [
+            { id: foundation.id, name: 'Fundação', weight: 40 },
+            { id: masonry.id, name: 'Alvenaria e reboco', weight: 60 },
           ]),
         );
         expect((await d.forCompany(ctxA, (r) => r.entries.find(l!.id)))?.stageName).toBe(
           'Alvenaria e reboco',
         );
-        // Tira a Alvenaria da lista: ela é arquivada, não apagada.
+        // Removes Masonry from the list: it is archived, not deleted.
         await d.forCompany(ctxA, (r) =>
-          r.stages.saveList(obra.id, [{ id: fundacao.id, name: 'Fundação', weight: 100 }]),
+          r.stages.saveList(project.id, [{ id: foundation.id, name: 'Fundação', weight: 100 }]),
         );
         expect(await d.forCompany(ctxA, (r) => r.entries.find(l!.id))).toMatchObject({
-          stageId: alvenaria.id,
+          stageId: masonry.id,
           stageName: 'Alvenaria e reboco',
         });
       });
 
-      it('soma as despesas por etapa: ativas na ordem, arquivadas depois, "Sem etapa" no fim', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra, obraDaB, fundacao, alvenaria, daB } = await obraComEtapas(d);
+      it('sums the expenses by stage: active ones in order, archived after, "Sem etapa" at the end', async () => {
+        const d = create();
+        const { ctxA, ctxB, project, projectOfB, foundation, masonry, ofB } = await projectWithStages(d);
         await d.forCompany(ctxA, async (r) => {
-          await r.entries.create(despesa(obra.id, { stageId: alvenaria.id, amountCents: 300 }));
-          await r.entries.create(despesa(obra.id, { stageId: alvenaria.id, amountCents: 200 }));
-          await r.entries.create(despesa(obra.id, { stageId: fundacao.id, amountCents: 100 }));
-          await r.entries.create(despesa(obra.id, { amountCents: 50 }));
-          // Fora da soma: receita, excluída e fora do período.
-          await r.entries.create(despesa(obra.id, { type: 'receita', category: 'parcela_caixa' }));
-          const excluida = await r.entries.create(despesa(obra.id, { stageId: fundacao.id }));
-          await r.entries.delete(excluida!.id);
-          await r.entries.create(despesa(obra.id, { stageId: fundacao.id, date: '2026-11-30' }));
-          // Arquiva a Fundação: continua na soma, depois das ativas.
-          await r.stages.saveList(obra.id, [{ id: alvenaria.id, name: 'Alvenaria', weight: 100 }]);
+          await r.entries.create(expense(project.id, { stageId: masonry.id, amountCents: 300 }));
+          await r.entries.create(expense(project.id, { stageId: masonry.id, amountCents: 200 }));
+          await r.entries.create(expense(project.id, { stageId: foundation.id, amountCents: 100 }));
+          await r.entries.create(expense(project.id, { amountCents: 50 }));
+          // Out of the sum: income, deleted and out of the period.
+          await r.entries.create(expense(project.id, { type: 'receita', category: 'parcela_caixa' }));
+          const deleted = await r.entries.create(expense(project.id, { stageId: foundation.id }));
+          await r.entries.delete(deleted!.id);
+          await r.entries.create(expense(project.id, { stageId: foundation.id, date: '2026-11-30' }));
+          // Archives the Foundation: it stays in the sum, after the active ones.
+          await r.stages.saveList(project.id, [{ id: masonry.id, name: 'Alvenaria', weight: 100 }]);
         });
-        await d.forCompany(ctxB, (r) => r.entries.create(despesa(obraDaB.id, { stageId: daB.id })));
+        await d.forCompany(ctxB, (r) => r.entries.create(expense(projectOfB.id, { stageId: ofB.id })));
 
-        const filtro = { projectId: obra.id, from: '2026-12-01', to: '2026-12-31' };
-        expect(await d.forCompany(ctxA, (r) => r.entries.totalsByStage(filtro))).toEqual([
+        const filter = { projectId: project.id, from: '2026-12-01', to: '2026-12-31' };
+        expect(await d.forCompany(ctxA, (r) => r.entries.totalsByStage(filter))).toEqual([
           {
-            stageId: alvenaria.id,
+            stageId: masonry.id,
             name: 'Alvenaria',
             position: 0,
             archived: false,
@@ -577,7 +581,7 @@ export function testarContratoDeDados(
             totalCents: 500,
           },
           {
-            stageId: fundacao.id,
+            stageId: foundation.id,
             name: 'Fundação',
             position: 0,
             archived: true,
@@ -586,139 +590,141 @@ export function testarContratoDeDados(
           },
           { stageId: null, name: null, position: null, archived: false, count: 1, totalCents: 50 },
         ]);
-        // A outra empresa não vê nada da obra da A.
-        expect(await d.forCompany(ctxB, (r) => r.entries.totalsByStage(filtro))).toEqual([]);
+        // The other company sees nothing of A's project.
+        expect(await d.forCompany(ctxB, (r) => r.entries.totalsByStage(filter))).toEqual([]);
       });
 
-      it('a etapa da última despesa, se ainda ativa', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra, fundacao, alvenaria } = await obraComEtapas(d);
-        expect(await d.forCompany(ctxA, (r) => r.entries.lastExpenseStage(obra.id))).toBeNull();
-        await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id, { stageId: fundacao.id })));
-        await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id, { stageId: alvenaria.id })));
-        // A receita não conta.
+      it('the stage of the last expense, if still active', async () => {
+        const d = create();
+        const { ctxA, ctxB, project, foundation, masonry } = await projectWithStages(d);
+        expect(await d.forCompany(ctxA, (r) => r.entries.lastExpenseStage(project.id))).toBeNull();
+        await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id, { stageId: foundation.id })));
+        await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id, { stageId: masonry.id })));
+        // Income does not count.
         await d.forCompany(ctxA, (r) =>
-          r.entries.create(despesa(obra.id, { type: 'receita', category: 'parcela_caixa' })),
+          r.entries.create(expense(project.id, { type: 'receita', category: 'parcela_caixa' })),
         );
-        expect(await d.forCompany(ctxA, (r) => r.entries.lastExpenseStage(obra.id))).toBe(alvenaria.id);
-        expect(await d.forCompany(ctxB, (r) => r.entries.lastExpenseStage(obra.id))).toBeNull();
-        // Arquivada a etapa da última, o campo volta a "Sem etapa".
+        expect(await d.forCompany(ctxA, (r) => r.entries.lastExpenseStage(project.id))).toBe(masonry.id);
+        expect(await d.forCompany(ctxB, (r) => r.entries.lastExpenseStage(project.id))).toBeNull();
+        // With the last stage archived, the field goes back to "No stage".
         await d.forCompany(ctxA, (r) =>
-          r.stages.saveList(obra.id, [{ id: fundacao.id, name: 'Fundação', weight: 100 }]),
+          r.stages.saveList(project.id, [{ id: foundation.id, name: 'Fundação', weight: 100 }]),
         );
-        expect(await d.forCompany(ctxA, (r) => r.entries.lastExpenseStage(obra.id))).toBeNull();
-        await d.forCompany(ctxA, (r) => r.entries.create(despesa(obra.id)));
-        expect(await d.forCompany(ctxA, (r) => r.entries.lastExpenseStage(obra.id))).toBeNull();
+        expect(await d.forCompany(ctxA, (r) => r.entries.lastExpenseStage(project.id))).toBeNull();
+        await d.forCompany(ctxA, (r) => r.entries.create(expense(project.id)));
+        expect(await d.forCompany(ctxA, (r) => r.entries.lastExpenseStage(project.id))).toBeNull();
       });
     });
 
-    describe('etapas', () => {
-      async function obraComDuasEmpresas(d: Data) {
-        const a = novaConta();
-        const b = novaConta();
+    describe('stages', () => {
+      async function projectWithTwoCompanies(d: Data) {
+        const a = newAccount();
+        const b = newAccount();
         await d.createAccount(a);
         await d.createAccount(b);
         const ctxA = { companyId: a.companyId, userId: a.userId };
         const ctxB = { companyId: b.companyId, userId: b.userId };
-        const obra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
-        const obraDaB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
-        return { a, ctxA, ctxB, obra, obraDaB };
+        const project = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
+        const projectOfB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
+        return { a, ctxA, ctxB, project, projectOfB };
       }
 
-      const tres = [
+      const three = [
         { name: 'Fundação', weight: 30 },
         { name: 'Alvenaria', weight: 50 },
         { name: 'Pintura', weight: 20 },
       ];
 
-      it('cria a lista em ordem, com 0% em cada etapa', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
-        const lista = await d.forCompany(ctxA, (r) => r.stages.saveList(obra.id, tres));
-        expect(lista?.map((e) => [e.name, e.position, e.weight, e.percentComplete])).toEqual([
+      it('creates the list in order, with 0% in each stage', async () => {
+        const d = create();
+        const { a, ctxA, project } = await projectWithTwoCompanies(d);
+        const list = await d.forCompany(ctxA, (r) => r.stages.saveList(project.id, three));
+        expect(list?.map((e) => [e.name, e.position, e.weight, e.percentComplete])).toEqual([
           ['Fundação', 0, 30, 0],
           ['Alvenaria', 1, 50, 0],
           ['Pintura', 2, 20, 0],
         ]);
-        expect(lista?.every((e) => e.companyId === a.companyId && e.projectId === obra.id)).toBe(true);
-        expect(await d.forCompany(ctxA, (r) => r.stages.list(obra.id))).toEqual(lista);
+        expect(list?.every((e) => e.companyId === a.companyId && e.projectId === project.id)).toBe(true);
+        expect(await d.forCompany(ctxA, (r) => r.stages.list(project.id))).toEqual(list);
       });
 
-      it('reordena, renomeia, cria e tira etapas, mantendo o andamento', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
-        const [fundacao, alvenaria, pintura] =
-          (await d.forCompany(ctxA, (r) => r.stages.saveList(obra.id, tres))) ?? [];
-        await d.forCompany(ctxA, (r) => r.stages.updateProgress(alvenaria!.id, 40));
+      it('reorders, renames, creates and removes stages, keeping the progress', async () => {
+        const d = create();
+        const { a, ctxA, project } = await projectWithTwoCompanies(d);
+        const [foundation, masonry, painting] =
+          (await d.forCompany(ctxA, (r) => r.stages.saveList(project.id, three))) ?? [];
+        await d.forCompany(ctxA, (r) => r.stages.updateProgress(masonry!.id, 40));
 
-        const nova = await d.forCompany(ctxA, (r) =>
-          r.stages.saveList(obra.id, [
-            { id: alvenaria!.id, name: 'Alvenaria e reboco', weight: 50 },
-            { id: fundacao!.id, name: 'Fundação', weight: 30 },
+        const newOne = await d.forCompany(ctxA, (r) =>
+          r.stages.saveList(project.id, [
+            { id: masonry!.id, name: 'Alvenaria e reboco', weight: 50 },
+            { id: foundation!.id, name: 'Fundação', weight: 30 },
             { name: 'Cobertura', weight: 20 },
           ]),
         );
-        expect(nova?.map((e) => [e.name, e.position, e.weight, e.percentComplete])).toEqual([
+        expect(newOne?.map((e) => [e.name, e.position, e.weight, e.percentComplete])).toEqual([
           ['Alvenaria e reboco', 0, 50, 40],
           ['Fundação', 1, 30, 0],
           ['Cobertura', 2, 20, 0],
         ]);
-        expect(nova?.[0]?.updatedBy).toBe(a.userId);
-        // A etapa tirada some das leituras, mas o histórico dela fica.
-        expect(await d.forCompany(ctxA, (r) => r.stages.find(pintura!.id))).toBeUndefined();
-        expect(await d.forCompany(ctxA, (r) => r.stages.history(alvenaria!.id))).toHaveLength(1);
+        expect(newOne?.[0]?.updatedBy).toBe(a.userId);
+        // The removed stage disappears from reads, but its history stays.
+        expect(await d.forCompany(ctxA, (r) => r.stages.find(painting!.id))).toBeUndefined();
+        expect(await d.forCompany(ctxA, (r) => r.stages.history(masonry!.id))).toHaveLength(1);
       });
 
-      it('recusa a lista inteira se um id não é etapa ativa da obra', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra, obraDaB } = await obraComDuasEmpresas(d);
-        const daA = (await d.forCompany(ctxA, (r) => r.stages.saveList(obra.id, tres))) ?? [];
-        const daB = (await d.forCompany(ctxB, (r) => r.stages.saveList(obraDaB.id, tres))) ?? [];
-        const outraObra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Outra obra da A' }));
+      it('refuses the whole list if an id is not an active stage of the project', async () => {
+        const d = create();
+        const { ctxA, ctxB, project, projectOfB } = await projectWithTwoCompanies(d);
+        const ofA = (await d.forCompany(ctxA, (r) => r.stages.saveList(project.id, three))) ?? [];
+        const ofB = (await d.forCompany(ctxB, (r) => r.stages.saveList(projectOfB.id, three))) ?? [];
+        const otherProject = await d.forCompany(ctxA, (r) =>
+          r.projects.create({ name: 'Outra project da A' }),
+        );
 
-        for (const id of [daB[0]!.id, randomUUID(), 'nao-e-uuid']) {
+        for (const id of [ofB[0]!.id, randomUUID(), 'nao-e-uuid']) {
           expect(
-            await d.forCompany(ctxA, (r) => r.stages.saveList(obra.id, [{ id, name: 'X', weight: 100 }])),
+            await d.forCompany(ctxA, (r) => r.stages.saveList(project.id, [{ id, name: 'X', weight: 100 }])),
           ).toBeUndefined();
         }
-        // Etapa da mesma empresa, mas de outra obra.
+        // Stage of the same company, but of another project.
         expect(
           await d.forCompany(ctxA, (r) =>
-            r.stages.saveList(outraObra.id, [{ id: daA[0]!.id, name: 'X', weight: 100 }]),
+            r.stages.saveList(otherProject.id, [{ id: ofA[0]!.id, name: 'X', weight: 100 }]),
           ),
         ).toBeUndefined();
         // Id repetido.
         expect(
           await d.forCompany(ctxA, (r) =>
-            r.stages.saveList(obra.id, [
-              { id: daA[0]!.id, name: 'X', weight: 50 },
-              { id: daA[0]!.id, name: 'Y', weight: 50 },
+            r.stages.saveList(project.id, [
+              { id: ofA[0]!.id, name: 'X', weight: 50 },
+              { id: ofA[0]!.id, name: 'Y', weight: 50 },
             ]),
           ),
         ).toBeUndefined();
-        // Nada mudou, e a transação continua usável.
-        expect(await d.forCompany(ctxA, (r) => r.stages.list(obra.id))).toEqual(daA);
+        // Nothing changed, and the transaction is still usable.
+        expect(await d.forCompany(ctxA, (r) => r.stages.list(project.id))).toEqual(ofA);
       });
 
-      it('não salva lista em obra de outra empresa, inexistente ou com id inválido', async () => {
-        const d = criar();
-        const { ctxA, obraDaB } = await obraComDuasEmpresas(d);
-        for (const obraId of [obraDaB.id, randomUUID(), 'nao-e-uuid']) {
-          expect(await d.forCompany(ctxA, (r) => r.stages.saveList(obraId, tres))).toBeUndefined();
-          expect(await d.forCompany(ctxA, (r) => r.stages.list(obraId))).toEqual([]);
+      it('does not save a list in a project of another company, nonexistent or with an invalid id', async () => {
+        const d = create();
+        const { ctxA, projectOfB } = await projectWithTwoCompanies(d);
+        for (const projectId of [projectOfB.id, randomUUID(), 'nao-e-uuid']) {
+          expect(await d.forCompany(ctxA, (r) => r.stages.saveList(projectId, three))).toBeUndefined();
+          expect(await d.forCompany(ctxA, (r) => r.stages.list(projectId))).toEqual([]);
         }
       });
 
-      it('atualiza o andamento e guarda o histórico, do mais novo para o mais antigo', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
-        const [etapa] = (await d.forCompany(ctxA, (r) => r.stages.saveList(obra.id, tres))) ?? [];
-        const id = etapa!.id;
+      it('updates the progress and keeps the history, from the newest to the oldest', async () => {
+        const d = create();
+        const { a, ctxA, project } = await projectWithTwoCompanies(d);
+        const [stage] = (await d.forCompany(ctxA, (r) => r.stages.saveList(project.id, three))) ?? [];
+        const id = stage!.id;
 
-        const primeira = await d.forCompany(ctxA, (r) => r.stages.updateProgress(id, 50));
-        expect(primeira?.status).toBe('salvo');
-        expect(primeira?.stage).toMatchObject({ percentComplete: 50, updatedBy: a.userId });
-        await d.forCompany(ctxA, (r) => r.stages.updateProgress(id, 40)); // correção para baixo
+        const first = await d.forCompany(ctxA, (r) => r.stages.updateProgress(id, 50));
+        expect(first?.status).toBe('salvo');
+        expect(first?.stage).toMatchObject({ percentComplete: 50, updatedBy: a.userId });
+        await d.forCompany(ctxA, (r) => r.stages.updateProgress(id, 40)); // correction downwards
 
         const h = await d.forCompany(ctxA, (r) => r.stages.history(id));
         expect(h.map((m) => [m.from, m.to])).toEqual([
@@ -728,84 +734,84 @@ export function testarContratoDeDados(
         expect(h[0]).toMatchObject({ stageId: id, createdBy: a.userId, createdByName: 'Pessoa de teste' });
       });
 
-      it('sem mudança não entra no histórico', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        const [etapa] = (await d.forCompany(ctxA, (r) => r.stages.saveList(obra.id, tres))) ?? [];
-        const r1 = await d.forCompany(ctxA, (r) => r.stages.updateProgress(etapa!.id, 0));
+      it('no change does not enter the history', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        const [stage] = (await d.forCompany(ctxA, (r) => r.stages.saveList(project.id, three))) ?? [];
+        const r1 = await d.forCompany(ctxA, (r) => r.stages.updateProgress(stage!.id, 0));
         expect(r1?.status).toBe('sem_mudanca');
-        expect(await d.forCompany(ctxA, (r) => r.stages.history(etapa!.id))).toEqual([]);
+        expect(await d.forCompany(ctxA, (r) => r.stages.history(stage!.id))).toEqual([]);
       });
 
-      it('com valor esperado diferente do atual, avisa e não grava', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        const [etapa] = (await d.forCompany(ctxA, (r) => r.stages.saveList(obra.id, tres))) ?? [];
-        await d.forCompany(ctxA, (r) => r.stages.updateProgress(etapa!.id, 60));
-        // A tela foi aberta quando a etapa estava em 0%.
-        const r = await d.forCompany(ctxA, (rr) => rr.stages.updateProgress(etapa!.id, 30, 0));
+      it('with an expected value different from the current one, warns and does not save', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        const [stage] = (await d.forCompany(ctxA, (r) => r.stages.saveList(project.id, three))) ?? [];
+        await d.forCompany(ctxA, (r) => r.stages.updateProgress(stage!.id, 60));
+        // The screen was opened when the stage was at 0%.
+        const r = await d.forCompany(ctxA, (rr) => rr.stages.updateProgress(stage!.id, 30, 0));
         expect(r?.status).toBe('mudou_antes');
         expect(r?.stage.percentComplete).toBe(60);
-        expect(await d.forCompany(ctxA, (rr) => rr.stages.history(etapa!.id))).toHaveLength(1);
+        expect(await d.forCompany(ctxA, (rr) => rr.stages.history(stage!.id))).toHaveLength(1);
         // Com o valor certo, grava.
-        const ok = await d.forCompany(ctxA, (rr) => rr.stages.updateProgress(etapa!.id, 30, 60));
+        const ok = await d.forCompany(ctxA, (rr) => rr.stages.updateProgress(stage!.id, 30, 60));
         expect(ok?.status).toBe('salvo');
       });
 
-      it('outra empresa não lê, não muda, não vê histórico e não tira etapa', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra, obraDaB } = await obraComDuasEmpresas(d);
-        const [etapa] = (await d.forCompany(ctxA, (r) => r.stages.saveList(obra.id, tres))) ?? [];
-        await d.forCompany(ctxA, (r) => r.stages.updateProgress(etapa!.id, 50));
+      it('another company cannot read, change, see the history or remove a stage', async () => {
+        const d = create();
+        const { ctxA, ctxB, project, projectOfB } = await projectWithTwoCompanies(d);
+        const [stage] = (await d.forCompany(ctxA, (r) => r.stages.saveList(project.id, three))) ?? [];
+        await d.forCompany(ctxA, (r) => r.stages.updateProgress(stage!.id, 50));
 
-        expect(await d.forCompany(ctxB, (r) => r.stages.list(obra.id))).toEqual([]);
-        expect(await d.forCompany(ctxB, (r) => r.stages.find(etapa!.id))).toBeUndefined();
-        expect(await d.forCompany(ctxB, (r) => r.stages.updateProgress(etapa!.id, 100))).toBeUndefined();
-        expect(await d.forCompany(ctxB, (r) => r.stages.history(etapa!.id))).toEqual([]);
-        // B salvando a própria lista não tira a etapa da A.
-        await d.forCompany(ctxB, (r) => r.stages.saveList(obraDaB.id, []));
-        expect(await d.forCompany(ctxA, (r) => r.stages.find(etapa!.id))).toMatchObject({
+        expect(await d.forCompany(ctxB, (r) => r.stages.list(project.id))).toEqual([]);
+        expect(await d.forCompany(ctxB, (r) => r.stages.find(stage!.id))).toBeUndefined();
+        expect(await d.forCompany(ctxB, (r) => r.stages.updateProgress(stage!.id, 100))).toBeUndefined();
+        expect(await d.forCompany(ctxB, (r) => r.stages.history(stage!.id))).toEqual([]);
+        // B saving their own list does not remove A's stage.
+        await d.forCompany(ctxB, (r) => r.stages.saveList(projectOfB.id, []));
+        expect(await d.forCompany(ctxA, (r) => r.stages.find(stage!.id))).toMatchObject({
           percentComplete: 50,
         });
       });
 
-      it('ids que não são uuid voltam vazios', async () => {
-        const d = criar();
-        const { ctxA } = await obraComDuasEmpresas(d);
+      it('ids that are not uuid come back empty', async () => {
+        const d = create();
+        const { ctxA } = await projectWithTwoCompanies(d);
         expect(await d.forCompany(ctxA, (r) => r.stages.find('1 or 1=1'))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.stages.updateProgress('x', 10))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.stages.history('x'))).toEqual([]);
       });
     });
-    describe('diário', () => {
-      async function obraComDuasEmpresas(d: Data) {
-        const a = novaConta();
-        const b = novaConta();
+    describe('diary', () => {
+      async function projectWithTwoCompanies(d: Data) {
+        const a = newAccount();
+        const b = newAccount();
         await d.createAccount(a);
         await d.createAccount(b);
         const ctxA = { companyId: a.companyId, userId: a.userId };
         const ctxB = { companyId: b.companyId, userId: b.userId };
-        const obra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
-        const obraDaB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
-        return { a, ctxA, ctxB, obra, obraDaB };
+        const project = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
+        const projectOfB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
+        return { a, ctxA, ctxB, project, projectOfB };
       }
 
-      const dia = (obraId: string, data = '2026-12-15'): NewDiaryEntry => ({
-        projectId: obraId,
+      const day = (projectId: string, data = '2026-12-15'): NewDiaryEntry => ({
+        projectId: projectId,
         date: data,
         weather: 'sol',
         crewSize: 6,
         services: 'Concretagem da laje do 2º andar',
       });
 
-      it('registra o dia e acha pela data, com quem registrou', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
-        const r = await d.forCompany(ctxA, (repos) => repos.diary.create(dia(obra.id)));
+      it('records the day and finds it by date, with who recorded it', async () => {
+        const d = create();
+        const { a, ctxA, project } = await projectWithTwoCompanies(d);
+        const r = await d.forCompany(ctxA, (repos) => repos.diary.create(day(project.id)));
         expect(r).toMatchObject({
           status: 'salvo',
           entry: {
-            projectId: obra.id,
+            projectId: project.id,
             companyId: a.companyId,
             date: '2026-12-15',
             weather: 'sol',
@@ -816,142 +822,146 @@ export function testarContratoDeDados(
             updatedAt: null,
           },
         });
-        const achado = await d.forCompany(ctxA, (repos) => repos.diary.findByDate(obra.id, '2026-12-15'));
-        expect(achado).toEqual(r?.status === 'salvo' ? r.entry : undefined);
+        const located = await d.forCompany(ctxA, (repos) => repos.diary.findByDate(project.id, '2026-12-15'));
+        expect(located).toEqual(r?.status === 'salvo' ? r.entry : undefined);
         expect(
-          await d.forCompany(ctxA, (repos) => repos.diary.findByDate(obra.id, '2026-12-14')),
+          await d.forCompany(ctxA, (repos) => repos.diary.findByDate(project.id, '2026-12-14')),
         ).toBeUndefined();
       });
 
-      it('segundo registro no mesmo dia volta dia já registrado e não grava', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        await d.forCompany(ctxA, (repos) => repos.diary.create(dia(obra.id)));
-        const segundo = await d.forCompany(ctxA, (repos) =>
-          repos.diary.create({ ...dia(obra.id), weather: 'chuva', services: 'Outro texto' }),
+      it('a second diary entry on the same day returns day already recorded and does not save', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        await d.forCompany(ctxA, (repos) => repos.diary.create(day(project.id)));
+        const second = await d.forCompany(ctxA, (repos) =>
+          repos.diary.create({ ...day(project.id), weather: 'chuva', services: 'Outro texto' }),
         );
-        expect(segundo).toEqual({ status: 'dia_ja_registrado' });
-        const lista = await d.forCompany(ctxA, (repos) => repos.diary.list(obra.id));
-        expect(lista).toHaveLength(1);
-        expect(lista[0]).toMatchObject({ weather: 'sol' });
+        expect(second).toEqual({ status: 'dia_ja_registrado' });
+        const list = await d.forCompany(ctxA, (repos) => repos.diary.list(project.id));
+        expect(list).toHaveLength(1);
+        expect(list[0]).toMatchObject({ weather: 'sol' });
       });
 
-      it('a mesma data pode ter registro em obras diferentes', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        const outra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Outra obra' }));
-        await d.forCompany(ctxA, (repos) => repos.diary.create(dia(obra.id)));
-        expect(await d.forCompany(ctxA, (repos) => repos.diary.create(dia(outra.id)))).toMatchObject({
+      it('the same date can have a diary entry in different projects', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        const other = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Outra obra' }));
+        await d.forCompany(ctxA, (repos) => repos.diary.create(day(project.id)));
+        expect(await d.forCompany(ctxA, (repos) => repos.diary.create(day(other.id)))).toMatchObject({
           status: 'salvo',
         });
       });
 
-      it('lista do dia mais novo para o mais antigo, de 20 em 20, e carrega mais antes de uma data', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
+      it('lists from the newest day to the oldest, 20 at a time, and loads more before a date', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
         await d.forCompany(ctxA, async (repos) => {
           for (let i = 1; i <= 25; i++)
-            await repos.diary.create(dia(obra.id, `2026-11-${String(i).padStart(2, '0')}`));
+            await repos.diary.create(day(project.id, `2026-11-${String(i).padStart(2, '0')}`));
         });
-        const primeira = await d.forCompany(ctxA, (repos) => repos.diary.list(obra.id));
-        expect(primeira).toHaveLength(20);
-        expect(primeira[0]?.date).toBe('2026-11-25');
-        expect(primeira[19]?.date).toBe('2026-11-06');
-        const resto = await d.forCompany(ctxA, (repos) =>
-          repos.diary.list(obra.id, { before: primeira[19]!.date }),
+        const first = await d.forCompany(ctxA, (repos) => repos.diary.list(project.id));
+        expect(first).toHaveLength(20);
+        expect(first[0]?.date).toBe('2026-11-25');
+        expect(first[19]?.date).toBe('2026-11-06');
+        const remainder = await d.forCompany(ctxA, (repos) =>
+          repos.diary.list(project.id, { before: first[19]!.date }),
         );
-        expect(resto.map((r) => r.date)).toEqual([
+        expect(remainder.map((r) => r.date)).toEqual([
           '2026-11-05',
           '2026-11-04',
           '2026-11-03',
           '2026-11-02',
           '2026-11-01',
         ]);
-        expect(await d.forCompany(ctxA, (repos) => repos.diary.list(obra.id, { limit: 3 }))).toHaveLength(3);
+        expect(await d.forCompany(ctxA, (repos) => repos.diary.list(project.id, { limit: 3 }))).toHaveLength(
+          3,
+        );
       });
 
-      it('altera só os campos enviados e guarda quem alterou', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
-        const r = await d.forCompany(ctxA, (repos) => repos.diary.create(dia(obra.id)));
+      it('changes only the fields sent and records who changed it', async () => {
+        const d = create();
+        const { a, ctxA, project } = await projectWithTwoCompanies(d);
+        const r = await d.forCompany(ctxA, (repos) => repos.diary.create(day(project.id)));
         const id = r?.status === 'salvo' ? r.entry.id : '';
-        const alterado = await d.forCompany(ctxA, (repos) => repos.diary.update(id, { crewSize: 8 }));
-        expect(alterado).toMatchObject({
+        const modified = await d.forCompany(ctxA, (repos) => repos.diary.update(id, { crewSize: 8 }));
+        expect(modified).toMatchObject({
           status: 'salvo',
           entry: { crewSize: 8, weather: 'sol', updatedBy: a.userId, updatedByName: 'Pessoa de teste' },
         });
-        expect(alterado?.status === 'salvo' && alterado.entry.updatedAt).toBeInstanceOf(Date);
+        expect(modified?.status === 'salvo' && modified.entry.updatedAt).toBeInstanceOf(Date);
       });
 
-      it('trocar para uma data que já tem registro volta dia já registrado e não muda nada', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        await d.forCompany(ctxA, (repos) => repos.diary.create(dia(obra.id, '2026-12-14')));
-        const r = await d.forCompany(ctxA, (repos) => repos.diary.create(dia(obra.id, '2026-12-15')));
+      it('changing to a date that already has a diary entry returns day already recorded and changes nothing', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        await d.forCompany(ctxA, (repos) => repos.diary.create(day(project.id, '2026-12-14')));
+        const r = await d.forCompany(ctxA, (repos) => repos.diary.create(day(project.id, '2026-12-15')));
         const id = r?.status === 'salvo' ? r.entry.id : '';
-        // Na mesma unidade de trabalho, para provar que a recusa não derruba o resto.
-        const { recusa, depois } = await d.forCompany(ctxA, async (repos) => ({
-          recusa: await repos.diary.update(id, { date: '2026-12-14', crewSize: 1 }),
-          depois: await repos.diary.update(id, { crewSize: 9 }),
+        // In the same unit of work, to prove that the refusal does not bring down the rest.
+        const { refusal, after } = await d.forCompany(ctxA, async (repos) => ({
+          refusal: await repos.diary.update(id, { date: '2026-12-14', crewSize: 1 }),
+          after: await repos.diary.update(id, { crewSize: 9 }),
         }));
-        expect(recusa).toEqual({ status: 'dia_ja_registrado' });
-        expect(depois).toMatchObject({ status: 'salvo', entry: { date: '2026-12-15', crewSize: 9 } });
+        expect(refusal).toEqual({ status: 'dia_ja_registrado' });
+        expect(after).toMatchObject({ status: 'salvo', entry: { date: '2026-12-15', crewSize: 9 } });
         expect(
-          await d.forCompany(ctxA, (repos) => repos.diary.findByDate(obra.id, '2026-12-14')),
+          await d.forCompany(ctxA, (repos) => repos.diary.findByDate(project.id, '2026-12-14')),
         ).toMatchObject({ crewSize: 6 });
       });
 
-      it('não registra em obra que não existe ou é de outra empresa', async () => {
-        const d = criar();
-        const { ctxA, obraDaB } = await obraComDuasEmpresas(d);
-        expect(await d.forCompany(ctxA, (repos) => repos.diary.create(dia(obraDaB.id)))).toBeUndefined();
-        expect(await d.forCompany(ctxA, (repos) => repos.diary.create(dia(randomUUID())))).toBeUndefined();
+      it('does not record in a project that does not exist or belongs to another company', async () => {
+        const d = create();
+        const { ctxA, projectOfB } = await projectWithTwoCompanies(d);
+        expect(await d.forCompany(ctxA, (repos) => repos.diary.create(day(projectOfB.id)))).toBeUndefined();
+        expect(await d.forCompany(ctxA, (repos) => repos.diary.create(day(randomUUID())))).toBeUndefined();
       });
 
-      it('outra empresa não lê, não lista e não altera o registro', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra } = await obraComDuasEmpresas(d);
-        const r = await d.forCompany(ctxA, (repos) => repos.diary.create(dia(obra.id)));
+      it('another company cannot read, list or change the entry', async () => {
+        const d = create();
+        const { ctxA, ctxB, project } = await projectWithTwoCompanies(d);
+        const r = await d.forCompany(ctxA, (repos) => repos.diary.create(day(project.id)));
         const id = r?.status === 'salvo' ? r.entry.id : '';
-        expect(await d.forCompany(ctxB, (repos) => repos.diary.list(obra.id))).toEqual([]);
+        expect(await d.forCompany(ctxB, (repos) => repos.diary.list(project.id))).toEqual([]);
         expect(
-          await d.forCompany(ctxB, (repos) => repos.diary.findByDate(obra.id, '2026-12-15')),
+          await d.forCompany(ctxB, (repos) => repos.diary.findByDate(project.id, '2026-12-15')),
         ).toBeUndefined();
         expect(await d.forCompany(ctxB, (repos) => repos.diary.update(id, { crewSize: 0 }))).toBeUndefined();
         expect(
-          await d.forCompany(ctxA, (repos) => repos.diary.findByDate(obra.id, '2026-12-15')),
+          await d.forCompany(ctxA, (repos) => repos.diary.findByDate(project.id, '2026-12-15')),
         ).toMatchObject({ crewSize: 6 });
       });
 
-      it('ids e datas inválidos voltam vazios sem erro', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
+      it('invalid ids and dates come back empty without an error', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
         expect(await d.forCompany(ctxA, (repos) => repos.diary.list('1 or 1=1'))).toEqual([]);
         expect(
-          await d.forCompany(ctxA, (repos) => repos.diary.list(obra.id, { before: "x' or '1'='1" })),
+          await d.forCompany(ctxA, (repos) => repos.diary.list(project.id, { before: "x' or '1'='1" })),
         ).toEqual([]);
         expect(
           await d.forCompany(ctxA, (repos) => repos.diary.findByDate('x', '2026-12-15')),
         ).toBeUndefined();
-        expect(await d.forCompany(ctxA, (repos) => repos.diary.findByDate(obra.id, 'ontem'))).toBeUndefined();
-        expect(await d.forCompany(ctxA, (repos) => repos.diary.create(dia('x')))).toBeUndefined();
+        expect(
+          await d.forCompany(ctxA, (repos) => repos.diary.findByDate(project.id, 'ontem')),
+        ).toBeUndefined();
+        expect(await d.forCompany(ctxA, (repos) => repos.diary.create(day('x')))).toBeUndefined();
         expect(await d.forCompany(ctxA, (repos) => repos.diary.update('x', { crewSize: 1 }))).toBeUndefined();
       });
     });
 
-    describe('equipe e quem veio no dia (#73)', () => {
-      async function cenario(d: Data) {
-        const a = novaConta();
-        const b = novaConta();
+    describe('crew and who came on the day (issue 73)', () => {
+      async function scenario(d: Data) {
+        const a = newAccount();
+        const b = newAccount();
         await d.createAccount(a);
         await d.createAccount(b);
         const ctxA = { companyId: a.companyId, userId: a.userId };
         const ctxB = { companyId: b.companyId, userId: b.userId };
-        const obra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
-        const registro = async (data: string) => {
+        const project = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
+        const diaryEntry = async (data: string) => {
           const r = await d.forCompany(ctxA, (repos) =>
             repos.diary.create({
-              projectId: obra.id,
+              projectId: project.id,
               date: data,
               weather: 'sol',
               crewSize: 3,
@@ -961,12 +971,12 @@ export function testarContratoDeDados(
           if (r?.status !== 'salvo') throw new Error('registro não salvo');
           return r.entry.id;
         };
-        return { ctxA, ctxB, obra, registro };
+        return { ctxA, ctxB, project, diaryEntry };
       }
 
-      it('cadastra, lista por nome, edita e tira da equipe sem apagar', async () => {
-        const d = criar();
-        const { ctxA } = await cenario(d);
+      it('registers, lists by name, edits and removes from the crew without deleting', async () => {
+        const d = create();
+        const { ctxA } = await scenario(d);
         const ze = await d.forCompany(ctxA, (r) => r.crew.create({ name: 'Ze', jobTitle: 'Pedreiro' }));
         const ana = await d.forCompany(ctxA, (r) => r.crew.create({ name: 'Ana', jobTitle: 'Servente' }));
         expect(ze).toMatchObject({ name: 'Ze', jobTitle: 'Pedreiro', archivedAt: null });
@@ -981,9 +991,9 @@ export function testarContratoDeDados(
         expect(await d.forCompany(ctxA, (r) => r.crew.archive(ana.id))).toBe(true);
         expect(await d.forCompany(ctxA, (r) => r.crew.archive(ana.id))).toBe(false);
         expect((await d.forCompany(ctxA, (r) => r.crew.list())).map((p) => p.name)).toEqual(['Ze']);
-        const todas = await d.forCompany(ctxA, (r) => r.crew.list({ withArchived: true }));
-        expect(todas.map((p) => p.name)).toEqual(['Ana', 'Ze']);
-        expect(todas[0]?.archivedAt).toBeInstanceOf(Date);
+        const all = await d.forCompany(ctxA, (r) => r.crew.list({ withArchived: true }));
+        expect(all.map((p) => p.name)).toEqual(['Ana', 'Ze']);
+        expect(all[0]?.archivedAt).toBeInstanceOf(Date);
         expect(await d.forCompany(ctxA, (r) => r.crew.update(ana.id, { name: 'Outra' }))).toBeUndefined();
         expect((await d.forCompany(ctxA, (r) => r.crew.find(ana.id)))?.name).toBe('Ana');
         expect(await d.forCompany(ctxA, (r) => r.crew.restore(ze.id))).toBe(false);
@@ -993,10 +1003,10 @@ export function testarContratoDeDados(
         expect((await d.forCompany(ctxA, (r) => r.crew.list())).map((p) => p.name)).toEqual(['Ana', 'Ze']);
       });
 
-      it('troca quem veio; quem fica guarda a função do dia, quem entra leva a de hoje', async () => {
-        const d = criar();
-        const { ctxA, obra, registro } = await cenario(d);
-        const id = await registro('2026-12-15');
+      it("swaps who came; whoever stays keeps the role of the day, whoever enters gets today's", async () => {
+        const d = create();
+        const { ctxA, project, diaryEntry } = await scenario(d);
+        const id = await diaryEntry('2026-12-15');
         const ze = await d.forCompany(ctxA, (r) => r.crew.create({ name: 'Ze', jobTitle: 'Pedreiro' }));
         const ana = await d.forCompany(ctxA, (r) => r.crew.create({ name: 'Ana', jobTitle: 'Servente' }));
         expect(await d.forCompany(ctxA, (r) => r.crew.attendanceForEntry(id))).toEqual([]);
@@ -1011,21 +1021,21 @@ export function testarContratoDeDados(
         expect(await d.forCompany(ctxA, (r) => r.crew.attendanceForEntry(id))).toEqual([
           { memberId: ana.id, jobTitle: 'Servente' },
         ]);
-        // O número da equipe é da regra; o repositório não mexe.
-        expect(await d.forCompany(ctxA, (r) => r.diary.findByDate(obra.id, '2026-12-15'))).toMatchObject({
+        // The crew number belongs to the rule; the repository does not touch it.
+        expect(await d.forCompany(ctxA, (r) => r.diary.findByDate(project.id, '2026-12-15'))).toMatchObject({
           crewSize: 3,
         });
         await d.forCompany(ctxA, (r) => r.crew.saveAttendance(id, []));
         expect(await d.forCompany(ctxA, (r) => r.crew.attendanceForEntry(id))).toEqual([]);
       });
 
-      it('quem veio antes vem do último dia anterior com alguém marcado', async () => {
-        const d = criar();
-        const { ctxA, obra, registro } = await cenario(d);
+      it('who came before comes from the last previous day with someone marked', async () => {
+        const d = create();
+        const { ctxA, project, diaryEntry } = await scenario(d);
         const ids = [
-          await registro('2026-12-10'),
-          await registro('2026-12-12'),
-          await registro('2026-12-13'),
+          await diaryEntry('2026-12-10'),
+          await diaryEntry('2026-12-12'),
+          await diaryEntry('2026-12-13'),
         ];
         const ze = await d.forCompany(ctxA, (r) => r.crew.create({ name: 'Ze', jobTitle: 'Pedreiro' }));
         const ana = await d.forCompany(ctxA, (r) => r.crew.create({ name: 'Ana', jobTitle: 'Servente' }));
@@ -1033,22 +1043,24 @@ export function testarContratoDeDados(
           await r.crew.saveAttendance(ids[0]!, [ze.id]);
           await r.crew.saveAttendance(ids[1]!, [ze.id, ana.id]);
         });
-        expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance(obra.id, '2026-12-14'))).toEqual([
+        expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance(project.id, '2026-12-14'))).toEqual([
           ana.id,
           ze.id,
         ]);
-        expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance(obra.id, '2026-12-12'))).toEqual([
+        expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance(project.id, '2026-12-12'))).toEqual([
           ze.id,
         ]);
-        expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance(obra.id, '2026-12-10'))).toEqual([]);
+        expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance(project.id, '2026-12-10'))).toEqual(
+          [],
+        );
         expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance('x', '2026-12-14'))).toEqual([]);
-        expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance(obra.id, 'ontem'))).toEqual([]);
+        expect(await d.forCompany(ctxA, (r) => r.crew.previousAttendance(project.id, 'ontem'))).toEqual([]);
       });
 
-      it('outra empresa não vê, não muda, não tira e não marca a equipe', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra, registro } = await cenario(d);
-        const id = await registro('2026-12-15');
+      it('another company cannot see, change, remove or mark the crew', async () => {
+        const d = create();
+        const { ctxA, ctxB, project, diaryEntry } = await scenario(d);
+        const id = await diaryEntry('2026-12-15');
         const ze = await d.forCompany(ctxA, (r) => r.crew.create({ name: 'Ze', jobTitle: 'Pedreiro' }));
         await d.forCompany(ctxA, (r) => r.crew.saveAttendance(id, [ze.id]));
         expect(await d.forCompany(ctxB, (r) => r.crew.list({ withArchived: true }))).toEqual([]);
@@ -1060,20 +1072,22 @@ export function testarContratoDeDados(
         await d.forCompany(ctxA, (r) => r.crew.restore(ze.id));
         expect(await d.forCompany(ctxB, (r) => r.crew.attendanceForEntry(id))).toEqual([]);
         expect(await d.forCompany(ctxB, (r) => r.crew.saveAttendance(id, []))).toBe(false);
-        expect(await d.forCompany(ctxB, (r) => r.crew.previousAttendance(obra.id, '2026-12-16'))).toEqual([]);
-        // A B cadastra a própria pessoa, mas não consegue marcá-la no dia da A.
-        const daB = await d.forCompany(ctxB, (r) => r.crew.create({ name: 'Bia', jobTitle: 'Pintor' }));
-        expect(await d.forCompany(ctxA, (r) => r.crew.saveAttendance(id, [ze.id, daB.id]))).toBe(false);
+        expect(await d.forCompany(ctxB, (r) => r.crew.previousAttendance(project.id, '2026-12-16'))).toEqual(
+          [],
+        );
+        // B registers their own person, but cannot mark them on A's day.
+        const ofB = await d.forCompany(ctxB, (r) => r.crew.create({ name: 'Bia', jobTitle: 'Pintor' }));
+        expect(await d.forCompany(ctxA, (r) => r.crew.saveAttendance(id, [ze.id, ofB.id]))).toBe(false);
         expect(await d.forCompany(ctxA, (r) => r.crew.attendanceForEntry(id))).toEqual([
           { memberId: ze.id, jobTitle: 'Pedreiro' },
         ]);
         expect(await d.forCompany(ctxA, (r) => r.crew.find(ze.id))).toMatchObject({ name: 'Ze' });
       });
 
-      it('ids inválidos voltam vazios sem erro', async () => {
-        const d = criar();
-        const { ctxA, registro } = await cenario(d);
-        const id = await registro('2026-12-15');
+      it('invalid ids come back empty without an error', async () => {
+        const d = create();
+        const { ctxA, diaryEntry } = await scenario(d);
+        const id = await diaryEntry('2026-12-15');
         expect(await d.forCompany(ctxA, (r) => r.crew.find('1 or 1=1'))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.crew.update('x', { name: 'A' }))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.crew.archive('x'))).toBe(false);
@@ -1083,158 +1097,162 @@ export function testarContratoDeDados(
       });
     });
 
-    describe('fotos', () => {
-      async function obraComDuasEmpresas(d: Data) {
-        const a = novaConta();
-        const b = novaConta();
+    describe('photos', () => {
+      async function projectWithTwoCompanies(d: Data) {
+        const a = newAccount();
+        const b = newAccount();
         await d.createAccount(a);
         await d.createAccount(b);
         const ctxA = { companyId: a.companyId, userId: a.userId };
         const ctxB = { companyId: b.companyId, userId: b.userId };
-        const obra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
-        const outra = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Outra obra da A' }));
-        const obraDaB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
-        return { a, ctxA, ctxB, obra, outra, obraDaB };
+        const project = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Obra da A' }));
+        const other = await d.forCompany(ctxA, (r) => r.projects.create({ name: 'Outra project da A' }));
+        const projectOfB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
+        return { a, ctxA, ctxB, project, other, projectOfB };
       }
 
-      const foto = (obraId: string, tamanho = 1000, dataDoDiario = todayInSaoPaulo()): NewPhoto => {
-        const chave = `f/${randomBytes(32).toString('base64url')}`;
+      const photo = (projectId: string, size = 1000, diaryDateValue = todayInSaoPaulo()): NewPhoto => {
+        const key = `f/${randomBytes(32).toString('base64url')}`;
         return {
-          projectId: obraId,
-          key: chave,
-          thumbnailKey: `${chave}-m`,
+          projectId: projectId,
+          key: key,
+          thumbnailKey: `${key}-m`,
           type: 'image/jpeg',
           thumbnailType: 'image/webp',
-          size: tamanho,
+          size: size,
           thumbnailSize: 100,
           width: 1600,
           height: 1200,
-          diaryDate: dataDoDiario,
+          diaryDate: diaryDateValue,
         };
       };
 
-      it('guarda a foto com quem enviou e acha pelo id', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await obraComDuasEmpresas(d);
-        const nova = foto(obra.id);
-        const criada = await d.forCompany(ctxA, (r) => r.photos.create(nova));
-        expect(criada).toMatchObject({
-          ...nova,
+      it('stores the photo with who uploaded it and finds it by id', async () => {
+        const d = create();
+        const { a, ctxA, project } = await projectWithTwoCompanies(d);
+        const newOne = photo(project.id);
+        const created = await d.forCompany(ctxA, (r) => r.photos.create(newOne));
+        expect(created).toMatchObject({
+          ...newOne,
           companyId: a.companyId,
           createdBy: a.userId,
           createdByName: 'Pessoa de teste',
         });
-        expect(await d.forCompany(ctxA, (r) => r.photos.find(criada!.id))).toEqual(criada);
+        expect(await d.forCompany(ctxA, (r) => r.photos.find(created!.id))).toEqual(created);
       });
 
-      it('lista as fotos da obra, da mais nova para a mais antiga, sem as de outra obra', async () => {
-        const d = criar();
-        const { ctxA, obra, outra } = await obraComDuasEmpresas(d);
-        const primeira = await d.forCompany(ctxA, (r) => r.photos.create(foto(obra.id)));
-        const segunda = await d.forCompany(ctxA, (r) => r.photos.create(foto(obra.id)));
-        await d.forCompany(ctxA, (r) => r.photos.create(foto(outra.id)));
-        const lista = await d.forCompany(ctxA, (r) => r.photos.list(obra.id));
-        expect(lista.map((f) => f.id)).toEqual([segunda!.id, primeira!.id]);
+      it('lists the project photos, from the newest to the oldest, without those of another project', async () => {
+        const d = create();
+        const { ctxA, project, other } = await projectWithTwoCompanies(d);
+        const first = await d.forCompany(ctxA, (r) => r.photos.create(photo(project.id)));
+        const monday = await d.forCompany(ctxA, (r) => r.photos.create(photo(project.id)));
+        await d.forCompany(ctxA, (r) => r.photos.create(photo(other.id)));
+        const list = await d.forCompany(ctxA, (r) => r.photos.list(project.id));
+        expect(list.map((f) => f.id)).toEqual([monday!.id, first!.id]);
       });
 
-      it('guarda o dia do diário da foto e lista as fotos de um dia (#72)', async () => {
-        const d = criar();
-        const { ctxA, obra, outra } = await obraComDuasEmpresas(d);
-        const deOntem = await d.forCompany(ctxA, (r) => r.photos.create(foto(obra.id, 1000, '2026-12-10')));
-        const deHoje = await d.forCompany(ctxA, (r) => r.photos.create(foto(obra.id, 1000, '2026-12-11')));
-        const outraDeOntem = await d.forCompany(ctxA, (r) =>
-          r.photos.create(foto(obra.id, 1000, '2026-12-10')),
+      it('stores the diary day of the photo and lists the photos of a day (issue 72)', async () => {
+        const d = create();
+        const { ctxA, project, other } = await projectWithTwoCompanies(d);
+        const ofYesterday = await d.forCompany(ctxA, (r) =>
+          r.photos.create(photo(project.id, 1000, '2026-12-10')),
         );
-        await d.forCompany(ctxA, (r) => r.photos.create(foto(outra.id, 1000, '2026-12-10')));
-        expect(deOntem?.diaryDate).toBe('2026-12-10');
-        const doDia = await d.forCompany(ctxA, (r) => r.photos.listForDay(obra.id, '2026-12-10'));
-        expect(doDia.map((f) => f.id)).toEqual([outraDeOntem!.id, deOntem!.id]);
-        // A lista da obra vai do dia do diário mais novo para o mais antigo,
-        // mesmo que a foto de ontem tenha sido enviada depois.
-        const lista = await d.forCompany(ctxA, (r) => r.photos.list(obra.id));
-        expect(lista.map((f) => f.id)).toEqual([deHoje!.id, outraDeOntem!.id, deOntem!.id]);
+        const ofToday = await d.forCompany(ctxA, (r) =>
+          r.photos.create(photo(project.id, 1000, '2026-12-11')),
+        );
+        const otherFromYesterday = await d.forCompany(ctxA, (r) =>
+          r.photos.create(photo(project.id, 1000, '2026-12-10')),
+        );
+        await d.forCompany(ctxA, (r) => r.photos.create(photo(other.id, 1000, '2026-12-10')));
+        expect(ofYesterday?.diaryDate).toBe('2026-12-10');
+        const ofDay = await d.forCompany(ctxA, (r) => r.photos.listForDay(project.id, '2026-12-10'));
+        expect(ofDay.map((f) => f.id)).toEqual([otherFromYesterday!.id, ofYesterday!.id]);
+        // The project list goes from the newest diary day to the oldest,
+        // even if yesterday's photo was uploaded later.
+        const list = await d.forCompany(ctxA, (r) => r.photos.list(project.id));
+        expect(list.map((f) => f.id)).toEqual([ofToday!.id, otherFromYesterday!.id, ofYesterday!.id]);
       });
 
-      it('move a foto para outro dia, e outra empresa não move (#72)', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra } = await obraComDuasEmpresas(d);
-        const f = await d.forCompany(ctxA, (r) => r.photos.create(foto(obra.id, 1000, '2026-12-11')));
+      it('moves the photo to another day, and another company cannot move it (issue 72)', async () => {
+        const d = create();
+        const { ctxA, ctxB, project } = await projectWithTwoCompanies(d);
+        const f = await d.forCompany(ctxA, (r) => r.photos.create(photo(project.id, 1000, '2026-12-11')));
         expect(await d.forCompany(ctxB, (r) => r.photos.moveToDay(f!.id, '2026-12-01'))).toBe(false);
         expect(await d.forCompany(ctxA, (r) => r.photos.moveToDay(f!.id, '2026-12-10'))).toBe(true);
         expect((await d.forCompany(ctxA, (r) => r.photos.find(f!.id)))?.diaryDate).toBe('2026-12-10');
-        expect(await d.forCompany(ctxA, (r) => r.photos.listForDay(obra.id, '2026-12-11'))).toEqual([]);
-        expect(await d.forCompany(ctxB, (r) => r.photos.listForDay(obra.id, '2026-12-10'))).toEqual([]);
+        expect(await d.forCompany(ctxA, (r) => r.photos.listForDay(project.id, '2026-12-11'))).toEqual([]);
+        expect(await d.forCompany(ctxB, (r) => r.photos.listForDay(project.id, '2026-12-10'))).toEqual([]);
         await d.forCompany(ctxA, (r) => r.photos.delete(f!.id));
         expect(await d.forCompany(ctxA, (r) => r.photos.moveToDay(f!.id, '2026-12-09'))).toBe(false);
         expect(await d.forCompany(ctxA, (r) => r.photos.moveToDay('x', '2026-12-09'))).toBe(false);
-        expect(await d.forCompany(ctxA, (r) => r.photos.listForDay(obra.id, "x' or '1'='1"))).toEqual([]);
+        expect(await d.forCompany(ctxA, (r) => r.photos.listForDay(project.id, "x' or '1'='1"))).toEqual([]);
       });
 
-      it('foto excluída some da lista e da busca, e não exclui duas vezes', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        const f = await d.forCompany(ctxA, (r) => r.photos.create(foto(obra.id)));
+      it('a deleted photo disappears from the list and the lookup, and cannot be deleted twice', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        const f = await d.forCompany(ctxA, (r) => r.photos.create(photo(project.id)));
         expect(await d.forCompany(ctxA, (r) => r.photos.delete(f!.id))).toBe(true);
         expect(await d.forCompany(ctxA, (r) => r.photos.delete(f!.id))).toBe(false);
         expect(await d.forCompany(ctxA, (r) => r.photos.find(f!.id))).toBeUndefined();
-        expect(await d.forCompany(ctxA, (r) => r.photos.list(obra.id))).toEqual([]);
+        expect(await d.forCompany(ctxA, (r) => r.photos.list(project.id))).toEqual([]);
       });
 
-      it('o espaço usado soma foto e miniatura da empresa, sem as excluídas', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra, outra, obraDaB } = await obraComDuasEmpresas(d);
+      it('the space used sums photo and thumbnail of the company, without the deleted ones', async () => {
+        const d = create();
+        const { ctxA, ctxB, project, other, projectOfB } = await projectWithTwoCompanies(d);
         expect(await d.forCompany(ctxA, (r) => r.photos.usedSpace())).toBe(0);
-        await d.forCompany(ctxA, (r) => r.photos.create(foto(obra.id, 2000)));
-        const excluir = await d.forCompany(ctxA, (r) => r.photos.create(foto(outra.id, 5000)));
-        await d.forCompany(ctxA, (r) => r.photos.create(foto(outra.id, 3000)));
-        await d.forCompany(ctxB, (r) => r.photos.create(foto(obraDaB.id, 9000)));
-        await d.forCompany(ctxA, (r) => r.photos.delete(excluir!.id));
+        await d.forCompany(ctxA, (r) => r.photos.create(photo(project.id, 2000)));
+        const remove = await d.forCompany(ctxA, (r) => r.photos.create(photo(other.id, 5000)));
+        await d.forCompany(ctxA, (r) => r.photos.create(photo(other.id, 3000)));
+        await d.forCompany(ctxB, (r) => r.photos.create(photo(projectOfB.id, 9000)));
+        await d.forCompany(ctxA, (r) => r.photos.delete(remove!.id));
         expect(await d.forCompany(ctxA, (r) => r.photos.usedSpace())).toBe(2000 + 100 + 3000 + 100);
         expect(await d.forCompany(ctxB, (r) => r.photos.usedSpace())).toBe(9000 + 100);
       });
 
-      it('não grava foto em obra de outra empresa nem em obra que não existe', async () => {
-        const d = criar();
-        const { ctxA, obraDaB } = await obraComDuasEmpresas(d);
-        expect(await d.forCompany(ctxA, (r) => r.photos.create(foto(obraDaB.id)))).toBeUndefined();
-        expect(await d.forCompany(ctxA, (r) => r.photos.create(foto(randomUUID())))).toBeUndefined();
+      it('does not store a photo in a project of another company or one that does not exist', async () => {
+        const d = create();
+        const { ctxA, projectOfB } = await projectWithTwoCompanies(d);
+        expect(await d.forCompany(ctxA, (r) => r.photos.create(photo(projectOfB.id)))).toBeUndefined();
+        expect(await d.forCompany(ctxA, (r) => r.photos.create(photo(randomUUID())))).toBeUndefined();
       });
 
-      it('outra empresa não vê, não acha e não exclui a foto', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra } = await obraComDuasEmpresas(d);
-        const f = await d.forCompany(ctxA, (r) => r.photos.create(foto(obra.id)));
-        expect(await d.forCompany(ctxB, (r) => r.photos.list(obra.id))).toEqual([]);
+      it('another company cannot see, find or delete the photo', async () => {
+        const d = create();
+        const { ctxA, ctxB, project } = await projectWithTwoCompanies(d);
+        const f = await d.forCompany(ctxA, (r) => r.photos.create(photo(project.id)));
+        expect(await d.forCompany(ctxB, (r) => r.photos.list(project.id))).toEqual([]);
         expect(await d.forCompany(ctxB, (r) => r.photos.find(f!.id))).toBeUndefined();
         expect(await d.forCompany(ctxB, (r) => r.photos.delete(f!.id))).toBe(false);
         expect(await d.forCompany(ctxA, (r) => r.photos.find(f!.id))).toBeDefined();
       });
 
-      it('chave repetida é recusada', async () => {
-        const d = criar();
-        const { ctxA, obra } = await obraComDuasEmpresas(d);
-        const f = foto(obra.id);
+      it('a repeated key is refused', async () => {
+        const d = create();
+        const { ctxA, project } = await projectWithTwoCompanies(d);
+        const f = photo(project.id);
         await d.forCompany(ctxA, (r) => r.photos.create(f));
         await expect(d.forCompany(ctxA, (r) => r.photos.create(f))).rejects.toThrow();
-        expect(await d.forCompany(ctxA, (r) => r.photos.list(obra.id))).toHaveLength(1);
+        expect(await d.forCompany(ctxA, (r) => r.photos.list(project.id))).toHaveLength(1);
       });
 
-      it('ids inválidos voltam vazios sem erro', async () => {
-        const d = criar();
-        const { ctxA } = await obraComDuasEmpresas(d);
+      it('invalid ids come back empty without an error', async () => {
+        const d = create();
+        const { ctxA } = await projectWithTwoCompanies(d);
         expect(await d.forCompany(ctxA, (r) => r.photos.list('1 or 1=1'))).toEqual([]);
         expect(await d.forCompany(ctxA, (r) => r.photos.find("x' or '1'='1"))).toBeUndefined();
         expect(await d.forCompany(ctxA, (r) => r.photos.delete('x'))).toBe(false);
-        expect(await d.forCompany(ctxA, (r) => r.photos.create(foto('x')))).toBeUndefined();
+        expect(await d.forCompany(ctxA, (r) => r.photos.create(photo('x')))).toBeUndefined();
       });
     });
-    describe('link do dono da obra', () => {
+    describe('project owner link', () => {
       const hash = () => createHash('sha256').update(randomBytes(32)).digest();
-      const emDias = (n: number) => new Date(Date.now() + n * 86_400_000);
-      const diaAtras = (n: number) =>
+      const inDays = (n: number) => new Date(Date.now() + n * 86_400_000);
+      const dayAgo = (n: number) =>
         new Date(Date.parse(`${todayInSaoPaulo()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-      const despesa = (obraId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
-        projectId: obraId,
+      const expense = (projectId: string, extra: Partial<NewEntry> = {}): NewEntry => ({
+        projectId: projectId,
         type: 'despesa',
         category: 'material',
         amountCents: 1_480_00,
@@ -1242,113 +1260,115 @@ export function testarContratoDeDados(
         description: 'Cimento e areia',
         ...extra,
       });
-      const dia = (obraId: string, date: string): NewDiaryEntry => ({
-        projectId: obraId,
+      const day = (projectId: string, date: string): NewDiaryEntry => ({
+        projectId: projectId,
         date,
         weather: 'sol',
         crewSize: 6,
         services: 'Concretagem da laje do 2º andar',
       });
-      const foto = (obraId: string, dataDoDiario = todayInSaoPaulo()): NewPhoto => {
-        const chave = `f/${randomBytes(32).toString('base64url')}`;
+      const photo = (projectId: string, diaryDateValue = todayInSaoPaulo()): NewPhoto => {
+        const key = `f/${randomBytes(32).toString('base64url')}`;
         return {
-          projectId: obraId,
-          key: chave,
-          thumbnailKey: `${chave}-m`,
+          projectId: projectId,
+          key: key,
+          thumbnailKey: `${key}-m`,
           type: 'image/jpeg',
           thumbnailType: 'image/webp',
           size: 1000,
           thumbnailSize: 100,
           width: 1600,
           height: 1200,
-          diaryDate: dataDoDiario,
+          diaryDate: diaryDateValue,
         };
       };
 
-      async function cenario(d: Data) {
-        const a = novaConta();
-        const b = novaConta();
+      async function scenario(d: Data) {
+        const a = newAccount();
+        const b = newAccount();
         await d.createAccount(a);
         await d.createAccount(b);
         const ctxA = { companyId: a.companyId, userId: a.userId };
         const ctxB = { companyId: b.companyId, userId: b.userId };
-        const obra = await d.forCompany(ctxA, (r) =>
+        const project = await d.forCompany(ctxA, (r) =>
           r.projects.create({ name: 'Casa da Rua 7', startDate: '2026-09-02', address: 'Rua Secreta, 42' }),
         );
-        const obraDaB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
-        return { a, ctxA, ctxB, obra, obraDaB };
+        const projectOfB = await d.forCompany(ctxB, (r) => r.projects.create({ name: 'Obra da B' }));
+        return { a, ctxA, ctxB, project, projectOfB };
       }
 
-      it('gera, mostra o atual e revoga o anterior ao gerar outro', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await cenario(d);
-        const primeiro = hash();
-        const gerado = await d.forCompany(ctxA, (r) => r.ownerLinks.generate(obra.id, primeiro, emDias(90)));
-        expect(gerado).toMatchObject({ projectId: obra.id, createdByName: a.name });
-        expect(await d.forCompany(ctxA, (r) => r.ownerLinks.current(obra.id))).toEqual(gerado);
+      it('generates, shows the current one and revokes the previous one when generating another', async () => {
+        const d = create();
+        const { a, ctxA, project } = await scenario(d);
+        const first = hash();
+        const generated = await d.forCompany(ctxA, (r) =>
+          r.ownerLinks.generate(project.id, first, inDays(90)),
+        );
+        expect(generated).toMatchObject({ projectId: project.id, createdByName: a.name });
+        expect(await d.forCompany(ctxA, (r) => r.ownerLinks.current(project.id))).toEqual(generated);
 
-        const segundo = hash();
-        const novo = await d.forCompany(ctxA, (r) => r.ownerLinks.generate(obra.id, segundo, emDias(30)));
-        expect(novo?.id).not.toBe(gerado?.id);
-        expect(await d.publicReader.projectForLink(primeiro)).toBeUndefined();
-        expect((await d.publicReader.projectForLink(segundo))?.project).toBe('Casa da Rua 7');
+        const second = hash();
+        const fresh = await d.forCompany(ctxA, (r) => r.ownerLinks.generate(project.id, second, inDays(30)));
+        expect(fresh?.id).not.toBe(generated?.id);
+        expect(await d.publicReader.projectForLink(first)).toBeUndefined();
+        expect((await d.publicReader.projectForLink(second))?.project).toBe('Casa da Rua 7');
 
-        expect(await d.forCompany(ctxA, (r) => r.ownerLinks.revoke(obra.id))).toBe(true);
-        expect(await d.forCompany(ctxA, (r) => r.ownerLinks.revoke(obra.id))).toBe(false);
-        expect(await d.forCompany(ctxA, (r) => r.ownerLinks.current(obra.id))).toBeUndefined();
-        expect(await d.publicReader.projectForLink(segundo)).toBeUndefined();
+        expect(await d.forCompany(ctxA, (r) => r.ownerLinks.revoke(project.id))).toBe(true);
+        expect(await d.forCompany(ctxA, (r) => r.ownerLinks.revoke(project.id))).toBe(false);
+        expect(await d.forCompany(ctxA, (r) => r.ownerLinks.current(project.id))).toBeUndefined();
+        expect(await d.publicReader.projectForLink(second)).toBeUndefined();
       });
 
-      it('outra empresa não vê, não gera e não revoga o link', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra } = await cenario(d);
+      it('another company cannot see, generate or revoke the link', async () => {
+        const d = create();
+        const { ctxA, ctxB, project } = await scenario(d);
         const token = hash();
-        await d.forCompany(ctxA, (r) => r.ownerLinks.generate(obra.id, token, emDias(90)));
-        expect(await d.forCompany(ctxB, (r) => r.ownerLinks.current(obra.id))).toBeUndefined();
+        await d.forCompany(ctxA, (r) => r.ownerLinks.generate(project.id, token, inDays(90)));
+        expect(await d.forCompany(ctxB, (r) => r.ownerLinks.current(project.id))).toBeUndefined();
         expect(
-          await d.forCompany(ctxB, (r) => r.ownerLinks.generate(obra.id, hash(), emDias(90))),
+          await d.forCompany(ctxB, (r) => r.ownerLinks.generate(project.id, hash(), inDays(90))),
         ).toBeUndefined();
-        expect(await d.forCompany(ctxB, (r) => r.ownerLinks.revoke(obra.id))).toBe(false);
+        expect(await d.forCompany(ctxB, (r) => r.ownerLinks.revoke(project.id))).toBe(false);
         expect(await d.publicReader.projectForLink(token)).toBeDefined();
       });
 
-      it('não gera link para obra arquivada, e arquivar tira o link do ar', async () => {
-        const d = criar();
-        const { ctxA, obra } = await cenario(d);
+      it('does not generate a link for an archived project, and archiving takes the link down', async () => {
+        const d = create();
+        const { ctxA, project } = await scenario(d);
         const token = hash();
-        await d.forCompany(ctxA, (r) => r.ownerLinks.generate(obra.id, token, emDias(90)));
-        await d.forCompany(ctxA, (r) => r.projects.archive(obra.id));
+        await d.forCompany(ctxA, (r) => r.ownerLinks.generate(project.id, token, inDays(90)));
+        await d.forCompany(ctxA, (r) => r.projects.archive(project.id));
         expect(await d.publicReader.projectForLink(token)).toBeUndefined();
         expect(
-          await d.forCompany(ctxA, (r) => r.ownerLinks.generate(obra.id, hash(), emDias(90))),
+          await d.forCompany(ctxA, (r) => r.ownerLinks.generate(project.id, hash(), inDays(90))),
         ).toBeUndefined();
       });
 
-      it('a página pública mostra só a lista fechada, com total, % e diário', async () => {
-        const d = criar();
-        const { a, ctxA, obra } = await cenario(d);
+      it('the public page shows only the closed list, with total, % and diary', async () => {
+        const d = create();
+        const { a, ctxA, project } = await scenario(d);
         const token = hash();
-        let fotoDeOntem: Photo | undefined;
-        const fotoDeHoje = await d.forCompany(ctxA, async (r) => {
-          await r.entries.create(despesa(obra.id, { amountCents: 100_00 }));
-          const excluir = await r.entries.create(despesa(obra.id, { amountCents: 50_00 }));
-          await r.entries.delete(excluir!.id);
+        let yesterdayPhoto: Photo | undefined;
+        const todayPhoto = await d.forCompany(ctxA, async (r) => {
+          await r.entries.create(expense(project.id, { amountCents: 100_00 }));
+          const remove = await r.entries.create(expense(project.id, { amountCents: 50_00 }));
+          await r.entries.delete(remove!.id);
           await r.entries.create({
-            ...despesa(obra.id),
+            ...expense(project.id),
             type: 'receita',
             category: 'parcela_caixa',
             amountCents: 9_000_00,
           });
-          const [fundacao] =
-            (await r.stages.saveList(obra.id, [
+          const [foundation] =
+            (await r.stages.saveList(project.id, [
               { name: 'Fundação', weight: 60 },
               { name: 'Estrutura', weight: 40 },
             ])) ?? [];
-          await r.stages.updateProgress(fundacao!.id, 100);
-          for (let n = 0; n < 11; n++) await r.diary.create(dia(obra.id, diaAtras(n)));
-          // Quem veio (#73): o link mostra só a função e quantos, nunca o nome.
-          const hoje = await r.diary.findByDate(obra.id, diaAtras(0));
-          const equipe = await Promise.all(
+          await r.stages.updateProgress(foundation!.id, 100);
+          for (let n = 0; n < 11; n++) await r.diary.create(day(project.id, dayAgo(n)));
+          // Who came (issue 73): the link shows only the role and how many, never the name.
+          const todayValue = await r.diary.findByDate(project.id, dayAgo(0));
+          const crew = await Promise.all(
             [
               { name: 'Joaquim Secreto', jobTitle: 'Pedreiro' },
               { name: 'Rita Secreta', jobTitle: 'Servente' },
@@ -1356,17 +1376,17 @@ export function testarContratoDeDados(
             ].map((p) => r.crew.create(p)),
           );
           await r.crew.saveAttendance(
-            hoje!.id,
-            equipe.map((p) => p.id),
+            todayValue!.id,
+            crew.map((p) => p.id),
           );
-          // Foto de ontem enviada hoje (#72): aparece no dia de ontem, não no de hoje.
-          fotoDeOntem = await r.photos.create(foto(obra.id, diaAtras(1)));
-          return r.photos.create(foto(obra.id));
+          // Yesterday's photo uploaded today (issue 72): it appears on yesterday's day, not today's.
+          yesterdayPhoto = await r.photos.create(photo(project.id, dayAgo(1)));
+          return r.photos.create(photo(project.id));
         });
-        await d.forCompany(ctxA, (r) => r.ownerLinks.generate(obra.id, token, emDias(90)));
+        await d.forCompany(ctxA, (r) => r.ownerLinks.generate(project.id, token, inDays(90)));
 
-        const pagina = await d.publicReader.projectForLink(token);
-        expect(pagina).toMatchObject({
+        const page = await d.publicReader.projectForLink(token);
+        expect(page).toMatchObject({
           project: 'Casa da Rua 7',
           company: 'Empresa de teste',
           startDate: '2026-09-02',
@@ -1374,10 +1394,10 @@ export function testarContratoDeDados(
           totalSpentCents: 100_00,
           hasMoreDays: true,
         });
-        expect(pagina?.updatedAt).toBeInstanceOf(Date);
-        expect(pagina?.days).toHaveLength(10);
-        expect(pagina?.days[0]).toEqual({
-          date: diaAtras(0),
+        expect(page?.updatedAt).toBeInstanceOf(Date);
+        expect(page?.days).toHaveLength(10);
+        expect(page?.days[0]).toEqual({
+          date: dayAgo(0),
           weather: 'sol',
           crewSize: 6,
           services: 'Concretagem da laje do 2º andar',
@@ -1385,74 +1405,74 @@ export function testarContratoDeDados(
             { jobTitle: 'Pedreiro', count: 2 },
             { jobTitle: 'Servente', count: 1 },
           ],
-          photos: [fotoDeHoje!.id],
+          photos: [todayPhoto!.id],
         });
-        expect(pagina?.days[1]?.photos).toEqual([fotoDeOntem!.id]);
-        expect(pagina?.days[1]?.jobTitles).toEqual([]);
-        const json = JSON.stringify(pagina);
-        for (const segredo of ['Rua Secreta', 'Cimento', 'Secret', a.name, a.userId, obra.id])
-          expect(json).not.toContain(segredo);
+        expect(page?.days[1]?.photos).toEqual([yesterdayPhoto!.id]);
+        expect(page?.days[1]?.jobTitles).toEqual([]);
+        const json = JSON.stringify(page);
+        for (const secret of ['Rua Secreta', 'Cimento', 'Secret', a.name, a.userId, project.id])
+          expect(json).not.toContain(secret);
 
-        const seguinte = await d.publicReader.projectForLink(token, pagina!.days[9]!.date);
-        expect(seguinte?.days.map((x) => x.date)).toEqual([diaAtras(10)]);
-        expect(seguinte?.hasMoreDays).toBe(false);
+        const following = await d.publicReader.projectForLink(token, page!.days[9]!.date);
+        expect(following?.days.map((x) => x.date)).toEqual([dayAgo(10)]);
+        expect(following?.hasMoreDays).toBe(false);
       });
 
-      it('obra sem etapas não tem %, e token errado ou fora do formato não mostra nada', async () => {
-        const d = criar();
-        const { ctxA, obra } = await cenario(d);
+      it('a project without stages has no %, and a wrong or badly formatted token shows nothing', async () => {
+        const d = create();
+        const { ctxA, project } = await scenario(d);
         const token = hash();
-        await d.forCompany(ctxA, (r) => r.ownerLinks.generate(obra.id, token, emDias(90)));
+        await d.forCompany(ctxA, (r) => r.ownerLinks.generate(project.id, token, inDays(90)));
         expect((await d.publicReader.projectForLink(token))?.percent).toBeNull();
         expect(await d.publicReader.projectForLink(hash())).toBeUndefined();
         expect(await d.publicReader.projectForLink(new Uint8Array(16))).toBeUndefined();
         expect(await d.publicReader.projectForLink(token, 'ontem')).toBeUndefined();
       });
 
-      it('foto do link: só foto não excluída da obra do link', async () => {
-        const d = criar();
-        const { ctxA, ctxB, obra, obraDaB } = await cenario(d);
+      it("link photo: only a non-deleted photo of the link's project", async () => {
+        const d = create();
+        const { ctxA, ctxB, project, projectOfB } = await scenario(d);
         const token = hash();
-        const { minha, apagada } = await d.forCompany(ctxA, async (r) => {
-          const minha = await r.photos.create(foto(obra.id));
-          const apagada = await r.photos.create(foto(obra.id));
-          await r.photos.delete(apagada!.id);
-          await r.ownerLinks.generate(obra.id, token, emDias(90));
-          return { minha: minha!, apagada: apagada! };
+        const { mine, erased } = await d.forCompany(ctxA, async (r) => {
+          const mine = await r.photos.create(photo(project.id));
+          const erased = await r.photos.create(photo(project.id));
+          await r.photos.delete(erased!.id);
+          await r.ownerLinks.generate(project.id, token, inDays(90));
+          return { mine: mine!, erased: erased! };
         });
-        const daB = await d.forCompany(ctxB, (r) => r.photos.create(foto(obraDaB.id)));
-        expect(await d.publicReader.photoForLink(token, minha.id)).toEqual({
-          key: minha.key,
-          type: minha.type,
-          thumbnailKey: minha.thumbnailKey,
-          thumbnailType: minha.thumbnailType,
+        const ofB = await d.forCompany(ctxB, (r) => r.photos.create(photo(projectOfB.id)));
+        expect(await d.publicReader.photoForLink(token, mine.id)).toEqual({
+          key: mine.key,
+          type: mine.type,
+          thumbnailKey: mine.thumbnailKey,
+          thumbnailType: mine.thumbnailType,
         });
-        expect(await d.publicReader.photoForLink(token, apagada.id)).toBeUndefined();
-        expect(await d.publicReader.photoForLink(token, daB!.id)).toBeUndefined();
-        expect(await d.publicReader.photoForLink(hash(), minha.id)).toBeUndefined();
+        expect(await d.publicReader.photoForLink(token, erased.id)).toBeUndefined();
+        expect(await d.publicReader.photoForLink(token, ofB!.id)).toBeUndefined();
+        expect(await d.publicReader.photoForLink(hash(), mine.id)).toBeUndefined();
         expect(await d.publicReader.photoForLink(token, 'nao-e-uuid')).toBeUndefined();
       });
 
-      it('conta visitas por chave e apaga as antigas', async () => {
-        const d = criar();
-        const chave = `link:${randomUUID()}`;
-        const desde = new Date(Date.now() - 60_000);
-        expect(await d.loginAttempts.recordAndCount(chave, desde)).toBe(1);
-        expect(await d.loginAttempts.recordAndCount(chave, desde)).toBe(2);
-        // Janela que começa agora: as anteriores saem da conta e da tabela.
-        expect(await d.loginAttempts.recordAndCount(chave, new Date(Date.now() + 1000))).toBe(0);
-        expect((await d.loginAttempts.countSince([chave], new Date(0)))[chave]).toBe(1);
+      it('counts visits by key and deletes the old ones', async () => {
+        const d = create();
+        const key = `link:${randomUUID()}`;
+        const since = new Date(Date.now() - 60_000);
+        expect(await d.loginAttempts.recordAndCount(key, since)).toBe(1);
+        expect(await d.loginAttempts.recordAndCount(key, since)).toBe(2);
+        // Window that starts now: the earlier ones leave the count and the table.
+        expect(await d.loginAttempts.recordAndCount(key, new Date(Date.now() + 1000))).toBe(0);
+        expect((await d.loginAttempts.countSince([key], new Date(0)))[key]).toBe(1);
       });
     });
 
-    describe('cobrança do Pro (#79)', () => {
-      const DIA = 24 * 60 * 60 * 1000;
-      async function empresa(d: Data) {
-        const c = novaConta();
+    describe('Pro billing (issue 79)', () => {
+      const DAY = 24 * 60 * 60 * 1000;
+      async function company(d: Data) {
+        const c = newAccount();
         await d.createAccount(c);
-        return { conta: c, ctx: { companyId: c.companyId, userId: c.userId } };
+        return { account: c, ctx: { companyId: c.companyId, userId: c.userId } };
       }
-      const evento = (e: Partial<BillingEvent>): BillingEvent => ({
+      const event = (e: Partial<BillingEvent>): BillingEvent => ({
         gateway: 'asaas',
         eventId: `evt_${randomUUID()}`,
         type: 'SUBSCRIPTION_CREATED',
@@ -1463,9 +1483,9 @@ export function testarContratoDeDados(
         ...e,
       });
 
-      it('empresa nova não tem dados de cobrança', async () => {
-        const d = criar();
-        const { ctx } = await empresa(d);
+      it('a new company has no billing data', async () => {
+        const d = create();
+        const { ctx } = await company(d);
         expect(await d.forCompany(ctx, (r) => r.subscription.billing())).toEqual({
           cycle: null,
           paymentMethod: null,
@@ -1477,65 +1497,65 @@ export function testarContratoDeDados(
         });
       });
 
-      it('o webhook acha a empresa pelo checkout, liga a assinatura e o mesmo evento não muda nada de novo', async () => {
-        const d = criar();
-        const a = await empresa(d);
-        const b = await empresa(d);
+      it('the webhook finds the company by the checkout, turns on the subscription and the same event changes nothing again', async () => {
+        const d = create();
+        const a = await company(d);
+        const b = await company(d);
         const checkout = `chk_${randomUUID()}`;
-        const assinatura = `sub_${randomUUID()}`;
+        const subscription = `sub_${randomUUID()}`;
         await d.forCompany(a.ctx, (r) => r.subscription.startCheckout('asaas', checkout, true));
-        const fim = new Date(Date.now() + 14 * DIA);
-        const criada = evento({
+        const endValue = new Date(Date.now() + 14 * DAY);
+        const created = event({
           checkoutId: checkout,
-          subscriptionId: assinatura,
+          subscriptionId: subscription,
           customerId: 'cus_teste',
           change: {
             plan: 'pro',
             status: 'teste',
-            trialEndsAt: fim,
-            paidUntil: fim,
-            nextChargeAt: fim,
+            trialEndsAt: endValue,
+            paidUntil: endValue,
+            nextChargeAt: endValue,
             cycle: 'mensal',
             paymentMethod: 'cartao',
             cardLast4: '4242',
           },
         });
-        expect(await d.billing.applyEvent(criada)).toBe('aplicado');
+        expect(await d.billing.applyEvent(created)).toBe('aplicado');
         expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toEqual({
           plan: 'pro',
           status: 'teste',
-          trialEndsAt: fim,
-          paidUntil: fim,
+          trialEndsAt: endValue,
+          paidUntil: endValue,
         });
         expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
           cycle: 'mensal',
           paymentMethod: 'cartao',
           cardLast4: '4242',
           gateway: 'asaas',
-          gatewaySubscriptionId: assinatura,
+          gatewaySubscriptionId: subscription,
         });
-        // A outra empresa não muda.
+        // The other company does not change.
         expect(await d.forCompany(b.ctx, (r) => r.subscription.forCompany())).toMatchObject({ plan: 'free' });
 
-        // O mesmo evento outra vez (o Asaas entrega "pelo menos uma vez").
-        expect(await d.billing.applyEvent({ ...criada, change: { status: 'cancelada' } })).toBe('repetido');
+        // The same event again (Asaas delivers "at least once").
+        expect(await d.billing.applyEvent({ ...created, change: { status: 'cancelada' } })).toBe('repetido');
         expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({
           status: 'teste',
         });
 
-        // Evento seguinte acha a empresa pela assinatura, sem checkout.
-        const pendente = evento({
+        // The next event finds the company by the subscription, without checkout.
+        const pending = event({
           type: 'PAYMENT_OVERDUE',
-          subscriptionId: assinatura,
+          subscriptionId: subscription,
           change: { status: 'atrasada', pendingChargeId: 'pay_1' },
         });
-        expect(await d.billing.applyEvent(pendente)).toBe('aplicado');
+        expect(await d.billing.applyEvent(pending)).toBe('aplicado');
         expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
           pendingChargeId: 'pay_1',
         });
         expect(
           await d.billing.applyEvent(
-            evento({ subscriptionId: assinatura, change: { pendingChargeId: null } }),
+            event({ subscriptionId: subscription, change: { pendingChargeId: null } }),
           ),
         ).toBe('aplicado');
         expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
@@ -1543,10 +1563,10 @@ export function testarContratoDeDados(
         });
       });
 
-      it('evento de assinatura ou checkout desconhecido não muda ninguém', async () => {
-        const d = criar();
-        const a = await empresa(d);
-        const e = evento({
+      it('an unknown subscription or checkout event changes nobody', async () => {
+        const d = create();
+        const a = await company(d);
+        const e = event({
           subscriptionId: 'sub_que_nao_existe',
           change: { plan: 'pro', status: 'ativa' },
         });
@@ -1555,21 +1575,21 @@ export function testarContratoDeDados(
         expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({ plan: 'free' });
       });
 
-      it('teste com Pix: 14 dias de Pro, uma vez só; cancelar vale até o fim do teste', async () => {
-        const d = criar();
-        const { ctx } = await empresa(d);
-        const fim = await d.forCompany(ctx, (r) => r.subscription.startPixTrial('anual'));
-        expect(Math.round((fim.getTime() - Date.now()) / DIA)).toBe(14);
+      it('Pix trial: 14 days of Pro, only once; cancelling holds until the end of the trial', async () => {
+        const d = create();
+        const { ctx } = await company(d);
+        const endValue = await d.forCompany(ctx, (r) => r.subscription.startPixTrial('anual'));
+        expect(Math.round((endValue.getTime() - Date.now()) / DAY)).toBe(14);
         expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toEqual({
           plan: 'pro',
           status: 'teste',
-          trialEndsAt: fim,
-          paidUntil: fim,
+          trialEndsAt: endValue,
+          paidUntil: endValue,
         });
         expect(await d.forCompany(ctx, (r) => r.subscription.billing())).toMatchObject({
           cycle: 'anual',
           paymentMethod: 'pix',
-          nextChargeAt: fim,
+          nextChargeAt: endValue,
         });
         await expect(d.forCompany(ctx, (r) => r.subscription.startPixTrial('mensal'))).rejects.toBeInstanceOf(
           TrialAlreadyUsed,
@@ -1578,10 +1598,10 @@ export function testarContratoDeDados(
           d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`, true)),
         ).rejects.toBeInstanceOf(TrialAlreadyUsed);
 
-        expect(await d.forCompany(ctx, (r) => r.subscription.cancel())).toEqual(fim);
+        expect(await d.forCompany(ctx, (r) => r.subscription.cancel())).toEqual(endValue);
         expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toMatchObject({
           status: 'cancelada',
-          paidUntil: fim,
+          paidUntil: endValue,
         });
         expect(await d.forCompany(ctx, (r) => r.subscription.billing())).toMatchObject({
           nextChargeAt: null,
@@ -1589,56 +1609,56 @@ export function testarContratoDeDados(
         await expect(d.forCompany(ctx, (r) => r.subscription.cancel())).rejects.toBeInstanceOf(
           SubscriptionInOtherStatus,
         );
-        // Assinar de novo, sem teste, continua possível.
+        // Subscribing again, without a trial, is still possible.
         await d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`, false));
       });
 
-      it('quem não é o dono da empresa não testa, não vai ao checkout e não cancela', async () => {
-        const d = criar();
-        const a = await empresa(d);
-        const b = await empresa(d);
-        const deFora = { companyId: a.conta.companyId, userId: b.conta.userId };
+      it('whoever is not the company owner cannot try, go to checkout or cancel', async () => {
+        const d = create();
+        const a = await company(d);
+        const b = await company(d);
+        const outside = { companyId: a.account.companyId, userId: b.account.userId };
         await expect(
-          d.forCompany(deFora, (r) => r.subscription.startPixTrial('mensal')),
+          d.forCompany(outside, (r) => r.subscription.startPixTrial('mensal')),
         ).rejects.toBeInstanceOf(OnlyOwnerChangesPlan);
         await expect(
-          d.forCompany(deFora, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`, true)),
+          d.forCompany(outside, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`, true)),
         ).rejects.toBeInstanceOf(OnlyOwnerChangesPlan);
-        await expect(d.forCompany(deFora, (r) => r.subscription.cancel())).rejects.toBeInstanceOf(
+        await expect(d.forCompany(outside, (r) => r.subscription.cancel())).rejects.toBeInstanceOf(
           OnlyOwnerChangesPlan,
         );
         expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({ plan: 'free' });
       });
 
-      it('no Grátis não há o que cancelar', async () => {
-        const d = criar();
-        const { ctx } = await empresa(d);
+      it('on Free there is nothing to cancel', async () => {
+        const d = create();
+        const { ctx } = await company(d);
         await expect(d.forCompany(ctx, (r) => r.subscription.cancel())).rejects.toBeInstanceOf(
           SubscriptionInOtherStatus,
         );
       });
     });
 
-    describe('plano', () => {
-      const DIA = 24 * 60 * 60 * 1000;
-      const proAte = (dias: number): Subscription => ({
+    describe('plan', () => {
+      const DAY = 24 * 60 * 60 * 1000;
+      const proUntil = (days: number): Subscription => ({
         plan: 'pro',
-        status: dias > 0 ? 'ativa' : 'cancelada',
+        status: days > 0 ? 'ativa' : 'cancelada',
         trialEndsAt: null,
-        paidUntil: new Date(Date.now() + dias * DIA),
+        paidUntil: new Date(Date.now() + days * DAY),
       });
 
-      async function empresa(d: Data) {
-        const c = novaConta();
+      async function company(d: Data) {
+        const c = newAccount();
         await d.createAccount(c);
-        return { conta: c, ctx: { companyId: c.companyId, userId: c.userId } };
+        return { account: c, ctx: { companyId: c.companyId, userId: c.userId } };
       }
 
-      it('a empresa nova começa no Grátis e não vê a assinatura de outra', async () => {
-        const d = criar();
-        const a = await empresa(d);
-        const b = await empresa(d);
-        await mudarAssinatura(d, b.conta.companyId, proAte(30));
+      it("a new company starts on Free and does not see another's subscription", async () => {
+        const d = create();
+        const a = await company(d);
+        const b = await company(d);
+        await changeSubscription(d, b.account.companyId, proUntil(30));
         expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toEqual({
           plan: 'free',
           status: null,
@@ -1651,37 +1671,37 @@ export function testarContratoDeDados(
         });
       });
 
-      it('quem criou a conta é o dono, e não tem papel em outra empresa', async () => {
-        const d = criar();
-        const a = await empresa(d);
-        const b = await empresa(d);
+      it('whoever created the account is the owner, and has no role in another company', async () => {
+        const d = create();
+        const a = await company(d);
+        const b = await company(d);
         expect(await d.forCompany(a.ctx, (r) => r.members.myRole())).toBe('dono');
-        const naOutra = { companyId: b.conta.companyId, userId: a.conta.userId };
-        expect(await d.forCompany(naOutra, (r) => r.members.myRole())).toBeUndefined();
+        const inOther = { companyId: b.account.companyId, userId: a.account.userId };
+        expect(await d.forCompany(inOther, (r) => r.members.myRole())).toBeUndefined();
       });
 
-      it('no Grátis, a 4ª obra ativa é recusada com LimiteDoPlano', async () => {
-        const d = criar();
-        const { ctx } = await empresa(d);
-        for (const nome of ['Casa 1', 'Casa 2', 'Casa 3'])
-          await d.forCompany(ctx, (r) => r.projects.create({ name: nome }));
+      it('on Free, the 4th active project is refused with PlanLimit', async () => {
+        const d = create();
+        const { ctx } = await company(d);
+        for (const name of ['Casa 1', 'Casa 2', 'Casa 3'])
+          await d.forCompany(ctx, (r) => r.projects.create({ name: name }));
         await expect(d.forCompany(ctx, (r) => r.projects.create({ name: 'Casa 4' }))).rejects.toBeInstanceOf(
           PlanLimit,
         );
         expect(await d.forCompany(ctx, (r) => r.projects.countActive())).toBe(3);
       });
 
-      it('quando o Pro acaba, obra além da 3ª fica só consulta, e arquivar continua livre', async () => {
-        const d = criar();
-        const { conta, ctx } = await empresa(d);
-        await mudarAssinatura(d, conta.companyId, proAte(30));
-        const obras: Project[] = [];
-        for (const nome of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4'])
-          obras.push(await d.forCompany(ctx, (r) => r.projects.create({ name: nome })));
-        const quarta = obras[3]!;
-        const lancamento = await d.forCompany(ctx, (r) =>
+      it('when Pro ends, a project beyond the 3rd becomes view only, and archiving stays free', async () => {
+        const d = create();
+        const { account, ctx } = await company(d);
+        await changeSubscription(d, account.companyId, proUntil(30));
+        const projects: Project[] = [];
+        for (const name of ['Casa 1', 'Casa 2', 'Casa 3', 'Casa 4'])
+          projects.push(await d.forCompany(ctx, (r) => r.projects.create({ name: name })));
+        const wednesday = projects[3]!;
+        const entry = await d.forCompany(ctx, (r) =>
           r.entries.create({
-            projectId: quarta.id,
+            projectId: wednesday.id,
             type: 'despesa',
             category: 'material',
             amountCents: 1000,
@@ -1689,17 +1709,17 @@ export function testarContratoDeDados(
           }),
         );
 
-        await mudarAssinatura(d, conta.companyId, proAte(-10));
+        await changeSubscription(d, account.companyId, proUntil(-10));
         await expect(
-          d.forCompany(ctx, (r) => r.projects.update(quarta.id, { name: 'Outro nome' })),
+          d.forCompany(ctx, (r) => r.projects.update(wednesday.id, { name: 'Outro nome' })),
         ).rejects.toBeInstanceOf(ReadOnlyProject);
         await expect(
-          d.forCompany(ctx, (r) => r.entries.update(lancamento!.id, { amountCents: 2000 })),
+          d.forCompany(ctx, (r) => r.entries.update(entry!.id, { amountCents: 2000 })),
         ).rejects.toBeInstanceOf(ReadOnlyProject);
         await expect(
           d.forCompany(ctx, (r) =>
             r.entries.create({
-              projectId: quarta.id,
+              projectId: wednesday.id,
               type: 'receita',
               category: 'outros',
               amountCents: 500,
@@ -1707,20 +1727,20 @@ export function testarContratoDeDados(
             }),
           ),
         ).rejects.toBeInstanceOf(ReadOnlyProject);
-        // As três mais antigas continuam editáveis, e nada foi apagado.
+        // The three oldest are still editable, and nothing was deleted.
         expect(
-          await d.forCompany(ctx, (r) => r.projects.update(obras[0]!.id, { name: 'Casa 1b' })),
+          await d.forCompany(ctx, (r) => r.projects.update(projects[0]!.id, { name: 'Casa 1b' })),
         ).toMatchObject({
           name: 'Casa 1b',
         });
-        expect(await d.forCompany(ctx, (r) => r.entries.find(lancamento!.id))).toMatchObject({
+        expect(await d.forCompany(ctx, (r) => r.entries.find(entry!.id))).toMatchObject({
           amountCents: 1000,
         });
 
         // Arquivar a 1ª libera a 4ª.
-        expect(await d.forCompany(ctx, (r) => r.projects.archive(obras[0]!.id))).toBe(true);
+        expect(await d.forCompany(ctx, (r) => r.projects.archive(projects[0]!.id))).toBe(true);
         expect(
-          await d.forCompany(ctx, (r) => r.projects.update(quarta.id, { name: 'Casa 4b' })),
+          await d.forCompany(ctx, (r) => r.projects.update(wednesday.id, { name: 'Casa 4b' })),
         ).toMatchObject({
           name: 'Casa 4b',
         });

@@ -1,108 +1,102 @@
 'use client';
 
-// Formulário de cadastro da placa de obra (issue #67). Mesmos estados do login:
-// campo inválido conferido antes de enviar, alerta do servidor (os campos
-// continuam preenchidos e o foco vai para o e-mail) e "Criando conta…".
+// Site-sign sign-up form (issue 67). Same states as login: invalid field checked
+// before sending, server alert (the fields stay filled and focus goes to the
+// email) and "Creating account…".
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useId, useState } from 'react';
 import type { FormState } from '@/auth/actions';
-import {
-  avisoDoServidor,
-  conferirCadastro,
-  primeiroComErro,
-  type CampoDeCadastro,
-  type Erros,
-} from './access';
-import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from './access-fields';
+import { serverNotice, checkSignUp, firstWithError, type SignUpField, type Errors } from './access';
+import { TopNotice, SubmitButton, PasswordField, TextField } from './access-fields';
 import { auth as T } from '@/i18n/pt-BR/auth';
 
-type Acao = (anterior: FormState, form: FormData) => Promise<FormState>;
+type Action = (previous: FormState, form: FormData) => Promise<FormState>;
 
-const ORDEM: readonly CampoDeCadastro[] = ['nome', 'empresa', 'email', 'senha'];
-const VAZIO: Record<CampoDeCadastro, string> = { nome: '', empresa: '', email: '', senha: '' };
+const ORDER: readonly SignUpField[] = ['nome', 'empresa', 'email', 'senha'];
+const EMPTY: Record<SignUpField, string> = { nome: '', empresa: '', email: '', senha: '' };
 
-export function FormularioCadastro({ acao }: { acao: Acao }) {
-  const [estado, enviar, enviando] = useActionState(acao, {});
+export function SignUpFormView({ action: action }: { action: Action }) {
+  const [state, submit, sending] = useActionState(action, {});
   const id = useId();
-  const idDo = (campo: CampoDeCadastro) => `${id}-${campo}`;
-  const [campos, setCampos] = useState(VAZIO);
-  const [erros, setErros] = useState<Erros<CampoDeCadastro>>({});
-  const [tentou, setTentou] = useState(false);
+  const idOf = (field: SignUpField) => `${id}-${field}`;
+  const [fields, setFields] = useState(EMPTY);
+  const [errors, setErrors] = useState<Errors<SignUpField>>({});
+  const [tried, setTried] = useState(false);
 
-  // Erro do servidor (quase sempre o e-mail): o foco vai para o e-mail.
+  // Server error (almost always the email): focus goes to the email.
   useEffect(() => {
-    if (estado.error) document.getElementById(`${id}-email`)?.focus();
-  }, [estado, id]);
+    if (state.error) document.getElementById(`${id}-email`)?.focus();
+  }, [state, id]);
 
-  function mudar(campo: CampoDeCadastro, valor: string) {
-    const novos = { ...campos, [campo]: valor };
-    setCampos(novos);
-    if (tentou) setErros(conferirCadastro(novos));
+  function change(field: SignUpField, amount: string) {
+    const newOnes = { ...fields, [field]: amount };
+    setFields(newOnes);
+    if (tried) setErrors(checkSignUp(newOnes));
   }
 
-  function aoEnviar(evento: React.FormEvent<HTMLFormElement>) {
-    // Envio pelo JavaScript para o React não limpar os campos depois da resposta.
-    evento.preventDefault();
-    if (enviando) return;
-    const encontrados = conferirCadastro(campos);
-    setTentou(true);
-    setErros(encontrados);
-    const primeiro = primeiroComErro(ORDEM, encontrados);
-    if (primeiro) {
-      document.getElementById(idDo(primeiro))?.focus();
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    // Submit through JavaScript so React does not clear the fields after the response.
+    event.preventDefault();
+    if (sending) return;
+    const foundItems = checkSignUp(fields);
+    setTried(true);
+    setErrors(foundItems);
+    const first = firstWithError(ORDER, foundItems);
+    if (first) {
+      document.getElementById(idOf(first))?.focus();
       return;
     }
-    const form = new FormData(evento.currentTarget);
-    startTransition(() => enviar(form));
+    const form = new FormData(event.currentTarget);
+    startTransition(() => submit(form));
   }
 
-  const comum = (campo: CampoDeCadastro) => ({
-    id: idDo(campo),
-    nome: campo,
-    valor: campos[campo],
-    aoMudar: (v: string) => mudar(campo, v),
-    erro: erros[campo],
-    somenteLeitura: enviando,
+  const common = (field: SignUpField) => ({
+    id: idOf(field),
+    name: field,
+    value: fields[field],
+    onChange: (v: string) => change(field, v),
+    error: errors[field],
+    readOnly: sending,
   });
 
   return (
     <>
-      <form action={enviar} onSubmit={aoEnviar} noValidate>
-        <AvisoDoTopo aviso={avisoDoServidor(estado.error)} />
-        <CampoTexto {...comum('nome')} rotulo={T.signUp.nameLabel} autoComplete="name" maxLength={120} />
-        <CampoTexto
-          {...comum('empresa')}
-          rotulo={T.signUp.companyLabel}
+      <form action={submit} onSubmit={onSubmit} noValidate>
+        <TopNotice notice={serverNotice(state.error)} />
+        <TextField {...common('nome')} label={T.signUp.nameLabel} autoComplete="name" maxLength={120} />
+        <TextField
+          {...common('empresa')}
+          label={T.signUp.companyLabel}
           autoComplete="organization"
           placeholder={T.signUp.companyPlaceholder}
           maxLength={120}
         />
-        <CampoTexto
-          {...comum('email')}
-          rotulo={T.fields.emailLabel}
+        <TextField
+          {...common('email')}
+          label={T.fields.emailLabel}
           type="email"
           autoComplete="email"
           inputMode="email"
           placeholder={T.fields.emailPlaceholder}
           maxLength={254}
         />
-        <CampoSenha
-          {...comum('senha')}
-          rotulo={T.fields.passwordLabel}
+        <PasswordField
+          {...common('senha')}
+          label={T.fields.passwordLabel}
           autoComplete="new-password"
           maxLength={128}
-          ajuda={T.signUp.passwordHelp}
+          help={T.signUp.passwordHelp}
         />
-        <BotaoEnviar texto={T.signUp.submit} textoEnviando={T.signUp.submitting} enviando={enviando} />
+        <SubmitButton text={T.signUp.submit} sendingText={T.signUp.submitting} sending={sending} />
       </form>
       <p className="acesso__trocar">
         {T.signUp.haveAccount}{' '}
         <Link
           href="/entrar"
-          aria-disabled={enviando || undefined}
-          tabIndex={enviando ? -1 : undefined}
+          aria-disabled={sending || undefined}
+          tabIndex={sending ? -1 : undefined}
           onClick={(e) => {
-            if (enviando) e.preventDefault();
+            if (sending) e.preventDefault();
           }}
         >
           {T.signUp.signIn}

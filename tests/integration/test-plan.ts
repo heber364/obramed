@@ -1,23 +1,23 @@
 /**
- * Liga o Pro numa empresa de teste (#75). A app não muda o plano (só lê
- * assinaturas); quem muda em produção é o webhook. Nos testes, o dono do banco
- * (MIGRATION_DATABASE_URL) faz o papel do webhook. Só para banco de TESTE.
+ * Turns Pro on in a test company (issue 75). The app does not change the plan (it only reads
+ * subscriptions); in production the webhook changes it. In the tests, the database owner
+ * (MIGRATION_DATABASE_URL) plays the webhook. Only for TEST databases.
  */
 import { Client } from 'pg';
 
-async function comDono<T>(fazer: (cliente: Client) => Promise<T>): Promise<T> {
-  const cliente = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL! });
-  await cliente.connect();
+async function withOwner<T>(perform: (client: Client) => Promise<T>): Promise<T> {
+  const client = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL! });
+  await client.connect();
   try {
-    return await fazer(cliente);
+    return await perform(client);
   } finally {
-    await cliente.end();
+    await client.end();
   }
 }
 
 /** Pro pago até daqui a 30 dias. */
-export function ligarPro(companyId: string): Promise<void> {
-  return comDono(async (c) => {
+export function enablePro(companyId: string): Promise<void> {
+  return withOwner(async (c) => {
     await c.query(
       `update assinaturas set plano = 'pro', situacao = 'ativa', pago_ate = now() + interval '30 days',
               atualizado_em = now()
@@ -27,22 +27,22 @@ export function ligarPro(companyId: string): Promise<void> {
   });
 }
 
-/** Muda a assinatura à mão, como o webhook faria. */
-export function mudarAssinatura(
+/** Changes the subscription by hand, as the webhook would. */
+export function changeSubscription(
   companyId: string,
-  campos: {
+  fields: {
     plano: 'free' | 'pro';
     situacao: string | null;
     teste_ate?: string | null;
     pago_ate?: string | null;
   },
 ): Promise<void> {
-  return comDono(async (c) => {
+  return withOwner(async (c) => {
     await c.query(
       `update assinaturas set plano = $2::plano, situacao = $3::situacao_assinatura,
               teste_ate = $4::timestamptz, pago_ate = $5::timestamptz, atualizado_em = now()
         where empresa_id = $1`,
-      [companyId, campos.plano, campos.situacao, campos.teste_ate ?? null, campos.pago_ate ?? null],
+      [companyId, fields.plano, fields.situacao, fields.teste_ate ?? null, fields.pago_ate ?? null],
     );
   });
 }

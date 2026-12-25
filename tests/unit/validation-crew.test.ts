@@ -1,69 +1,69 @@
 import { describe, expect, it } from 'vitest';
 import { readWhoCame } from '@/app/(app)/obras/[id]/diario/validation';
-import { funcaoNaTela, lerFormularioDaPessoa, MENSAGENS_DA_PESSOA } from '@/app/(app)/equipe/validation';
+import { roleOnScreen, readPersonForm, PERSON_MESSAGES } from '@/app/(app)/equipe/validation';
 
-// Formulários da equipe (#73): "Nova pessoa" e "Quem veio hoje".
+// Crew forms (issue 73): "New person" and "Who came today".
 
-function formulario(campos: Record<string, string | string[]>) {
+function formElement(fields: Record<string, string | string[]>) {
   const f = new FormData();
-  for (const [k, v] of Object.entries(campos)) for (const x of [v].flat()) f.append(k, x);
+  for (const [k, v] of Object.entries(fields)) for (const x of [v].flat()) f.append(k, x);
   return f;
 }
 
 const ID_A = '11111111-1111-4111-8111-111111111111';
 const ID_B = '22222222-2222-4222-8222-222222222222';
 
-describe('formulário da pessoa', () => {
-  it('lê nome e função do chip', () => {
-    expect(lerFormularioDaPessoa(formulario({ nome: ' Zé Carlos ', funcao: 'Pedreiro' }))).toEqual({
+describe('person form', () => {
+  it('reads name and role from the chip', () => {
+    expect(readPersonForm(formElement({ nome: ' Zé Carlos ', funcao: 'Pedreiro' }))).toEqual({
       ok: true,
-      pessoa: { name: 'Zé Carlos', jobTitle: 'Pedreiro' },
+      person: { name: 'Zé Carlos', jobTitle: 'Pedreiro' },
     });
   });
 
-  it('"Outra" usa o campo "Qual função?"', () => {
-    expect(
-      lerFormularioDaPessoa(formulario({ nome: 'Rui', funcao: 'outra', funcao_outra: ' Gesseiro ' })),
-    ).toEqual({ ok: true, pessoa: { name: 'Rui', jobTitle: 'Gesseiro' } });
-    expect(lerFormularioDaPessoa(formulario({ nome: 'Rui', funcao: 'outra', funcao_outra: '  ' }))).toEqual({
+  it('"Outra" uses the "Qual função?" field', () => {
+    expect(readPersonForm(formElement({ nome: 'Rui', funcao: 'outra', funcao_outra: ' Gesseiro ' }))).toEqual(
+      { ok: true, person: { name: 'Rui', jobTitle: 'Gesseiro' } },
+    );
+    expect(readPersonForm(formElement({ nome: 'Rui', funcao: 'outra', funcao_outra: '  ' }))).toEqual({
       ok: false,
-      erros: { funcaoOutra: MENSAGENS_DA_PESSOA.funcaoOutra },
+      errors: { funcaoOutra: PERSON_MESSAGES.funcaoOutra },
     });
   });
 
-  it('aponta nome e função faltando, e recusa função fora dos chips', () => {
-    expect(lerFormularioDaPessoa(formulario({ nome: '', funcao: '' }))).toEqual({
+  it('points out missing name and role, and refuses a role outside the chips', () => {
+    expect(readPersonForm(formElement({ nome: '', funcao: '' }))).toEqual({
       ok: false,
-      erros: { nome: MENSAGENS_DA_PESSOA.nome, funcao: MENSAGENS_DA_PESSOA.funcao },
+      errors: { nome: PERSON_MESSAGES.nome, funcao: PERSON_MESSAGES.funcao },
     });
-    expect(lerFormularioDaPessoa(formulario({ nome: 'Rui', funcao: 'Astronauta' }))).toMatchObject({
+    expect(readPersonForm(formElement({ nome: 'Rui', funcao: 'Astronauta' }))).toMatchObject({
       ok: false,
-      erros: { funcao: MENSAGENS_DA_PESSOA.funcao },
+      errors: { funcao: PERSON_MESSAGES.funcao },
     });
-    expect(lerFormularioDaPessoa(formulario({ nome: 'a'.repeat(81), funcao: 'Pedreiro' }))).toMatchObject({
+    expect(readPersonForm(formElement({ nome: 'a'.repeat(81), funcao: 'Pedreiro' }))).toMatchObject({
       ok: false,
-      erros: { nome: MENSAGENS_DA_PESSOA.nomeLongo },
+      errors: { nome: PERSON_MESSAGES.nomeLongo },
     });
   });
 
-  it('a função cadastrada volta como chip ou como "outra"', () => {
-    expect(funcaoNaTela('Servente')).toEqual({ funcao: 'Servente', funcaoOutra: '' });
-    expect(funcaoNaTela('Gesseiro')).toEqual({ funcao: 'outra', funcaoOutra: 'Gesseiro' });
+  it('the saved role comes back as a chip or as "outra"', () => {
+    expect(roleOnScreen('Servente')).toEqual({ role: 'Servente', otherRole: '' });
+    expect(roleOnScreen('Gesseiro')).toEqual({ role: 'outra', otherRole: 'Gesseiro' });
   });
 });
 
-describe('formulário de quem veio', () => {
-  it('lê as caixas marcadas, sem repetir, e os avulsos', () => {
-    expect(readWhoCame(formulario({ veio: [ID_A, ID_B, ID_A], avulsos: '2' }))).toEqual({
+describe('who-came form', () => {
+  it('reads the checked boxes, without repeating, and the loose ones', () => {
+    expect(readWhoCame(formElement({ veio: [ID_A, ID_B, ID_A], avulsos: '2' }))).toEqual({
       ok: true,
       who: { memberIds: [ID_A, ID_B], oneOff: 2 },
     });
-    expect(readWhoCame(formulario({}))).toEqual({ ok: true, who: { memberIds: [], oneOff: 0 } });
+    expect(readWhoCame(formElement({}))).toEqual({ ok: true, who: { memberIds: [], oneOff: 0 } });
   });
 
-  it('recusa id que não é id, avulsos negativos e total acima de 999', () => {
-    expect(readWhoCame(formulario({ veio: '1 or 1=1' })).ok).toBe(false);
-    expect(readWhoCame(formulario({ avulsos: '-1' })).ok).toBe(false);
-    expect(readWhoCame(formulario({ veio: ID_A, avulsos: '999' })).ok).toBe(false);
+  it('refuses an id that is not an id, negative loose ones and a total above 999', () => {
+    expect(readWhoCame(formElement({ veio: '1 or 1=1' })).ok).toBe(false);
+    expect(readWhoCame(formElement({ avulsos: '-1' })).ok).toBe(false);
+    expect(readWhoCame(formElement({ veio: ID_A, avulsos: '999' })).ok).toBe(false);
   });
 });

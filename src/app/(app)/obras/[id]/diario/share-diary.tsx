@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ConviteDoPro } from '@/app/plans/pro-invite';
-import { SeloPro } from '@/app/plans/pro-badge';
-import { IconeAvancar, IconeCompartilhar, IconeFechar, IconeRelatorio } from '@/app/icons';
+import { ProInvitation } from '@/app/plans/pro-invite';
+import { ProBadge } from '@/app/plans/pro-badge';
+import { ForwardIcon, ShareIcon, CloseIcon, ReportIcon } from '@/app/icons';
 import { dailyLog } from '@/i18n/pt-BR/daily-log';
 
 const T = dailyLog.share;
@@ -43,7 +43,7 @@ export function ShareDiary(props: ShareProps) {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <IconeCompartilhar />
+        <ShareIcon />
       </button>
       {open && (
         <ShareSheet
@@ -59,11 +59,11 @@ export function ShareDiary(props: ShareProps) {
         />
       )}
       {invite && (
-        <ConviteDoPro
-          motivo="pdf"
-          testeUsado={props.trialUsed}
-          podeAssinar={props.canSubscribe}
-          onFechar={() => {
+        <ProInvitation
+          reason="pdf"
+          trialUsed={props.trialUsed}
+          canSubscribe={props.canSubscribe}
+          onClose={() => {
             setInvite(false);
             button.current?.focus();
           }}
@@ -109,26 +109,26 @@ export function ShareSheet({
             aria-label={T.close}
             onClick={() => dialog.current?.close()}
           >
-            <IconeFechar />
+            <CloseIcon />
           </button>
         </div>
 
         {linkValidUntil ? (
           <Link className="opcao-de-compartilhar" href={linkRoute}>
             <span className="opcao-de-compartilhar__icone">
-              <IconeCompartilhar />
+              <ShareIcon />
             </span>
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.link}</strong>
               <span>{T.linkDescription(shortDay)}</span>
               <span className="opcao-de-compartilhar__nota">{T.linkUntil(linkValidUntil)}</span>
             </span>
-            <IconeAvancar />
+            <ForwardIcon />
           </Link>
         ) : (
           <div className="opcao-de-compartilhar opcao-de-compartilhar--sem-link">
             <span className="opcao-de-compartilhar__icone">
-              <IconeCompartilhar />
+              <ShareIcon />
             </span>
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.link}</strong>
@@ -143,13 +143,13 @@ export function ShareSheet({
         {pro ? (
           <Link className="opcao-de-compartilhar" href={`/obras/${projectId}/diario/pdf?dia=${date}`}>
             <span className="opcao-de-compartilhar__icone">
-              <IconeRelatorio />
+              <ReportIcon />
             </span>
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.pdf}</strong>
               <span>{T.pdfDescription}</span>
             </span>
-            <IconeAvancar />
+            <ForwardIcon />
           </Link>
         ) : (
           <button
@@ -159,12 +159,12 @@ export function ShareSheet({
             onClick={onInvite}
           >
             <span className="opcao-de-compartilhar__icone">
-              <IconeRelatorio />
+              <ReportIcon />
             </span>
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.pdf}</strong>
             </span>
-            <SeloPro />
+            <ProBadge />
           </button>
         )}
 

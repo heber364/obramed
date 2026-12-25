@@ -1,8 +1,8 @@
 /**
- * Cobrança do Pro no banco (#79, migração 0011). Conectam com o login da app
- * (DATABASE_URL). Provam que a app só muda a assinatura pelas funções, que as
- * funções conferem o dono, que o webhook não grava o corpo do evento e não
- * aceita campo fora da lista, e que o cancelado não ganha carência.
+ * Pro billing in the database (issue 79, migration 0011). They connect with the app login
+ * (DATABASE_URL). They prove that the app only changes the subscription through the functions,
+ * that the functions check the owner, that the webhook does not store the event body and does
+ * not accept a field outside the list, and that a cancelled one gets no grace period.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -12,16 +12,16 @@ import { withCompany } from '@/infra/postgres/context';
 import { createPostgresData } from '@/infra/postgres/data-postgres';
 
 const db = createDb(process.env.DATABASE_URL!);
-const dados = createPostgresData(db);
+const payload = createPostgresData(db);
 
 afterAll(async () => {
   await db.destroy();
 });
 
-async function novaConta() {
+async function newAccount() {
   const userId = randomUUID();
   const companyId = randomUUID();
-  await dados.createAccount({
+  await payload.createAccount({
     userId: userId,
     companyId: companyId,
     email: `${userId}@teste.invalid`,
@@ -32,14 +32,14 @@ async function novaConta() {
   return { companyId, userId };
 }
 
-const codigoDoErro = (p: Promise<unknown>) =>
+const errorCode = (p: Promise<unknown>) =>
   p.then(
     () => 'sem erro',
     (e: unknown) => (e as { code?: string }).code ?? String(e),
   );
 
-describe('cobrança do Pro no banco (#79)', () => {
-  it('as funções que mudam o plano pertencem a obramed_cobranca, sem superusuário nem BYPASSRLS', async () => {
+describe('Pro billing in the database (issue 79)', () => {
+  it('the functions that change the plan belong to obramed_cobranca, with no superuser or BYPASSRLS', async () => {
     const { rows } = await sql<{ funcao: string; dono: string; superusuario: boolean; ignora_rls: boolean }>`
       select p.proname as funcao, r.rolname as dono, r.rolsuper as superusuario, r.rolbypassrls as ignora_rls
         from pg_proc p join pg_roles r on r.oid = p.proowner
@@ -56,50 +56,50 @@ describe('cobrança do Pro no banco (#79)', () => {
       expect(r).toMatchObject({ dono: 'obramed_cobranca', superusuario: false, ignora_rls: false });
   });
 
-  it('o membro que não é dono, na própria empresa, é recusado com OB003', async () => {
-    const dono = await novaConta();
-    const outra = await novaConta();
-    // Põe a pessoa da outra conta como membro comum da empresa do dono.
+  it('a member who is not the owner, in their own company, is refused with OB003', async () => {
+    const owner = await newAccount();
+    const other = await newAccount();
+    // Makes the person of the other account a regular member of the owner's company.
     await withCompany(
-      dono,
+      owner,
       (trx) =>
         trx
           .insertInto('membros')
-          .values({ empresa_id: dono.companyId, usuario_id: outra.userId, papel: 'membro' })
+          .values({ empresa_id: owner.companyId, usuario_id: other.userId, papel: 'membro' })
           .execute(),
       db,
     );
-    const membro = { companyId: dono.companyId, userId: outra.userId };
+    const member = { companyId: owner.companyId, userId: other.userId };
     expect(
-      await codigoDoErro(
-        withCompany(membro, (trx) => sql`select iniciar_teste_com_pix('mensal')`.execute(trx), db),
+      await errorCode(
+        withCompany(member, (trx) => sql`select iniciar_teste_com_pix('mensal')`.execute(trx), db),
       ),
     ).toBe('OB003');
-    expect(
-      await codigoDoErro(withCompany(membro, (trx) => sql`select cancelar_o_pro()`.execute(trx), db)),
-    ).toBe('OB003');
-    // Sem sessão nenhuma também.
-    expect(await codigoDoErro(sql`select iniciar_teste_com_pix('mensal')`.execute(db))).toBe('OB003');
+    expect(await errorCode(withCompany(member, (trx) => sql`select cancelar_o_pro()`.execute(trx), db))).toBe(
+      'OB003',
+    );
+    // With no session at all too.
+    expect(await errorCode(sql`select iniciar_teste_com_pix('mensal')`.execute(db))).toBe('OB003');
   });
 
-  it('o webhook recusa campo fora da lista e grava só id, tipo e empresa do evento', async () => {
-    const conta = await novaConta();
+  it('the webhook refuses a field outside the list and stores only id, type and company of the event', async () => {
+    const account = await newAccount();
     const checkout = `chk_${randomUUID()}`;
-    await dados.forCompany(conta, (r) => r.subscription.startCheckout('asaas', checkout, true));
+    await payload.forCompany(account, (r) => r.subscription.startCheckout('asaas', checkout, true));
 
-    const evento = `evt_${randomUUID()}`;
+    const event = `evt_${randomUUID()}`;
     expect(
-      await codigoDoErro(
-        sql`select aplicar_evento_de_cobranca('asaas', ${evento}, 'SUBSCRIPTION_CREATED', ${checkout},
+      await errorCode(
+        sql`select aplicar_evento_de_cobranca('asaas', ${event}, 'SUBSCRIPTION_CREATED', ${checkout},
               null, null, '{"gateway_assinatura_id": "sub_x"}'::jsonb)`.execute(db),
       ),
     ).toBe('OB005');
 
     // O erro desfez tudo: o mesmo evento ainda pode ser aplicado.
     expect(
-      await dados.billing.applyEvent({
+      await payload.billing.applyEvent({
         gateway: 'asaas',
-        eventId: evento,
+        eventId: event,
         type: 'SUBSCRIPTION_CREATED',
         checkoutId: checkout,
         subscriptionId: `sub_${randomUUID()}`,
@@ -115,26 +115,26 @@ describe('cobrança do Pro no banco (#79)', () => {
     expect(rows.map((r) => r.coluna)).toEqual(['gateway', 'evento_id', 'empresa_id', 'tipo', 'recebido_em']);
   });
 
-  it('a app continua sem gravar direto em assinaturas', async () => {
-    const conta = await novaConta();
+  it('the app still does not write directly to subscriptions', async () => {
+    const account = await newAccount();
     expect(
-      await codigoDoErro(
+      await errorCode(
         withCompany(
-          conta,
+          account,
           (trx) =>
             trx
               .updateTable('assinaturas')
               .set({} as never)
-              .where('empresa_id', '=', conta.companyId)
+              .where('empresa_id', '=', account.companyId)
               .execute(),
           db,
         ),
       ),
     ).not.toBe('sem erro');
     expect(
-      await codigoDoErro(
+      await errorCode(
         withCompany(
-          conta,
+          account,
           (trx) => sql`update assinaturas set plano = 'pro', final_do_cartao = '1234'`.execute(trx),
           db,
         ),

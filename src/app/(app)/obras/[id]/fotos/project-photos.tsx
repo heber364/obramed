@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
-import { IconeCadeado, IconeCamera, IconeErro, IconeFechar, IconeGaleria, IconeOk } from '@/app/icons';
-import { ConviteDoPro } from '@/app/plans/pro-invite';
+import { LockIcon, CameraIcon, ErrorIcon, CloseIcon, GalleryIcon, CheckIcon } from '@/app/icons';
+import { ProInvitation } from '@/app/plans/pro-invite';
 import {
-  avisoDeFotosQueFaltam,
-  fotosQueFaltamParaAvisar,
-  MENSAGEM_DE_FOTOS_DO_PLANO,
-  ROTA_DO_PLANO,
-  vagasDeFotos,
+  missingPhotosNotice,
+  photosUntilNotice,
+  PLAN_PHOTOS_MESSAGE,
+  PLAN_ROUTE,
+  photoSlots,
 } from '@/app/plans/helpers';
 import { photos as T } from '@/i18n/pt-BR/photos';
 import { dayGroupLabel } from '@/lib/dates';
@@ -91,13 +91,13 @@ export function ProjectPhotos({
     if (!list || list.length === 0) return;
     const accepted: { name: string; file: Blob; preview: string }[] = [];
     const rejected: { name: string; reason: string }[] = [];
-    let slots = vagasDeFotos(plan.photoLimit, photos.length, upload.items.length);
+    let slots = photoSlots(plan.photoLimit, photos.length, upload.items.length);
     let passed = false;
     for (const file of Array.from(list)) {
       const reason = rejectionReason(file);
       if (reason) rejected.push({ name: file.name, reason });
       else if (slots === 0) {
-        rejected.push({ name: file.name, reason: MENSAGEM_DE_FOTOS_DO_PLANO });
+        rejected.push({ name: file.name, reason: PLAN_PHOTOS_MESSAGE });
         passed = true;
       } else {
         accepted.push({ name: file.name, file, preview: URL.createObjectURL(file) });
@@ -112,7 +112,7 @@ export function ProjectPhotos({
 
   /** With no room in the plan, tapping "Tirar foto" or "Galeria" opens the Pro invitation. */
   function chooseBy(input: React.RefObject<HTMLInputElement | null>) {
-    if (vagasDeFotos(plan.photoLimit, photos.length, upload.items.length) === 0) setInviteOpen(true);
+    if (photoSlots(plan.photoLimit, photos.length, upload.items.length) === 0) setInviteOpen(true);
     else input.current?.click();
   }
 
@@ -126,7 +126,7 @@ export function ProjectPhotos({
   const failures = upload.items.filter((i) => i.state === 'falhou');
   const empty = photos.length === 0 && upload.items.length === 0;
   const rejection = rejectionsText(upload.rejected.length, upload.total);
-  const missing = noticeDismissed ? null : fotosQueFaltamParaAvisar(plan.photoLimit, photos.length);
+  const missing = noticeDismissed ? null : photosUntilNotice(plan.photoLimit, photos.length);
 
   // The photos being uploaded go to the top of today's group.
   const pending = upload.items.map((item) => (
@@ -135,7 +135,7 @@ export function ProjectPhotos({
         {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), sem otimização */}
         <img src={item.preview} alt={T.chosenPhoto(item.name)} />
         <span className="foto-miniatura__estado">
-          {item.state === 'falhou' && <IconeErro />}
+          {item.state === 'falhou' && <ErrorIcon />}
           {itemBand(item)}
           {item.state === 'enviando' && (
             <span className="progresso progresso--fina" aria-hidden="true">
@@ -151,10 +151,10 @@ export function ProjectPhotos({
     <div className="pilha">
       {missing !== null && !plan.readOnly && (
         <div className="faixa-do-plano faixa-do-plano--cartao" role="status">
-          <IconeCamera />
+          <CameraIcon />
           <div className="faixa-do-plano__texto">
-            <p>{avisoDeFotosQueFaltam(missing)}</p>
-            <Link href={ROTA_DO_PLANO}>{T.viewPro}</Link>
+            <p>{missingPhotosNotice(missing)}</p>
+            <Link href={PLAN_ROUTE}>{T.viewPro}</Link>
           </div>
           <button
             type="button"
@@ -162,21 +162,21 @@ export function ProjectPhotos({
             aria-label={T.closeNotice}
             onClick={() => setNoticeDismissed(true)}
           >
-            <IconeFechar />
+            <CloseIcon />
           </button>
         </div>
       )}
 
       {deleted && (
         <div className="aviso aviso--sucesso" role="status">
-          <IconeOk />
+          <CheckIcon />
           <p>{T.deleted}</p>
         </div>
       )}
 
       {upload.total > 0 && failures.length < upload.items.length && (
         <div className="aviso" role="status" aria-live="polite">
-          <IconeCamera />
+          <CameraIcon />
           <div>
             <p className="aviso__titulo">{uploadText(upload.done, upload.total)}</p>
             <p>{T.keepUsing}</p>
@@ -186,7 +186,7 @@ export function ProjectPhotos({
 
       {failures.length > 0 && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <div className="pilha pilha--estreita">
             <p>
               {failuresText(failures.length)} {failures[0]?.error}
@@ -200,7 +200,7 @@ export function ProjectPhotos({
 
       {upload.rejected.length > 0 && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <div className="pilha pilha--estreita">
             <p className="aviso__titulo">{rejection.title}</p>
             {upload.items.length > 0 && <p>{rejection.detail}</p>}
@@ -221,12 +221,12 @@ export function ProjectPhotos({
       {empty ? (
         <div className="vazio">
           <span className="vazio__icone">
-            <IconeCamera />
+            <CameraIcon />
           </span>
           <p className="vazio__titulo">{T.empty.title}</p>
           <p>{T.empty.text}</p>
           <p className="nota-privacidade">
-            <IconeCadeado />
+            <LockIcon />
             {T.empty.privacy}
           </p>
         </div>
@@ -295,7 +295,7 @@ export function ProjectPhotos({
       />
       <div className="barra-acoes barra-acoes--sobre-barra-inferior barra-acoes--dupla">
         <button type="button" className="botao" disabled={plan.readOnly} onClick={() => chooseBy(camera)}>
-          <IconeCamera />
+          <CameraIcon />
           {T.takePhoto}
         </button>
         <button
@@ -304,7 +304,7 @@ export function ProjectPhotos({
           disabled={plan.readOnly}
           onClick={() => chooseBy(gallery)}
         >
-          <IconeGaleria />
+          <GalleryIcon />
           {T.gallery}
         </button>
       </div>
@@ -318,11 +318,11 @@ export function ProjectPhotos({
         canDelete={!plan.readOnly}
       />
       {inviteOpen && (
-        <ConviteDoPro
-          motivo="fotos"
-          testeUsado={plan.trialUsed}
-          podeAssinar={plan.canSubscribe}
-          onFechar={() => setInviteOpen(false)}
+        <ProInvitation
+          reason="fotos"
+          trialUsed={plan.trialUsed}
+          canSubscribe={plan.canSubscribe}
+          onClose={() => setInviteOpen(false)}
         />
       )}
     </div>

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { IconeAlerta, IconeErro, IconeFechar, IconeHistorico } from '@/app/icons';
+import { AlertIcon, ErrorIcon, CloseIcon, HistoryIcon } from '@/app/icons';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import {
   stepProgress,
@@ -129,13 +129,13 @@ export function StageSheet({
             aria-label={T.sheet.closeWithoutSaving}
             onClick={() => dialogRef.current?.close()}
           >
-            <IconeFechar />
+            <CloseIcon />
           </button>
         </div>
 
         {state.changedBefore && (
           <div className="aviso aviso--alerta" role="status">
-            <IconeAlerta />
+            <AlertIcon />
             <p>{changedBeforeNotice(stage.name, state.changedBefore.percent, state.changedBefore.byName)}</p>
           </div>
         )}
@@ -221,7 +221,7 @@ export function StageSheet({
 
         {error && (
           <div className="aviso aviso--erro" role="alert">
-            <IconeErro />
+            <ErrorIcon />
             <p>{error}</p>
           </div>
         )}
@@ -236,7 +236,7 @@ export function StageSheet({
         </button>
 
         <Link className="folha__link" href={`/obras/${projectId}/avanco/${stage.id}/historico`}>
-          <IconeHistorico />
+          <HistoryIcon />
           {T.sheet.history}
         </Link>
       </form>

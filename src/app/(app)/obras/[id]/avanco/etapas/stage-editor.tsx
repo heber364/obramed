@@ -2,15 +2,7 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
-import {
-  IconeAlerta,
-  IconeDescer,
-  IconeErro,
-  IconeLixeira,
-  IconeMais,
-  IconeOk,
-  IconeSubir,
-} from '@/app/icons';
+import { AlertIcon, DownIcon, ErrorIcon, TrashIcon, PlusIcon, CheckIcon, UpIcon } from '@/app/icons';
 import { MAX_STAGES, NAME_MAX, sumStatus } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { saveStages, type StagesState } from '../actions';
@@ -143,7 +135,7 @@ export function StagesEditor({ projectId, stages }: { projectId: string; stages:
 
       {state.error && (
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <p>{state.error}</p>
         </div>
       )}
@@ -173,7 +165,7 @@ export function StagesEditor({ projectId, stages }: { projectId: string; stages:
                     disabled={position === 0}
                     onClick={() => move(position, -1)}
                   >
-                    <IconeSubir />
+                    <UpIcon />
                   </button>
                   <button
                     type="button"
@@ -183,7 +175,7 @@ export function StagesEditor({ projectId, stages }: { projectId: string; stages:
                     disabled={position === rows.length - 1}
                     onClick={() => move(position, 1)}
                   >
-                    <IconeDescer />
+                    <DownIcon />
                   </button>
                 </div>
 
@@ -243,7 +235,7 @@ export function StagesEditor({ projectId, stages }: { projectId: string; stages:
                   aria-label={T.editor.remove(name)}
                   onClick={() => askToRemove(l)}
                 >
-                  <IconeLixeira />
+                  <TrashIcon />
                 </button>
               </li>
             );
@@ -257,7 +249,7 @@ export function StagesEditor({ projectId, stages }: { projectId: string; stages:
           disabled={rows.length >= MAX_STAGES}
           onClick={add}
         >
-          <IconeMais />
+          <PlusIcon />
           {T.editor.add}
         </button>
       </fieldset>
@@ -270,12 +262,12 @@ export function StagesEditor({ projectId, stages }: { projectId: string; stages:
         >
           <span className="soma-pesos__rotulo">{T.editor.sum}</span>
           <span className="soma-pesos__total">
-            {sum.ok && <IconeOk />}
+            {sum.ok && <CheckIcon />}
             {sum.sum}%
           </span>
           {sum.notice && (
             <span className="soma-pesos__aviso">
-              <IconeAlerta />
+              <AlertIcon />
               {sum.notice}
             </span>
           )}

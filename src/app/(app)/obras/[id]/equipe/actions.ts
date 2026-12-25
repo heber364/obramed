@@ -6,11 +6,7 @@ import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
 import { addCrewMember, editCrewMember, restoreCrewMember, removeCrewMember } from '@/domain/rules/crew';
 import { data } from '@/infra/data';
-import {
-  lerFormularioDaPessoa,
-  MENSAGENS_DA_PESSOA,
-  type ErrosDaPessoa,
-} from '@/app/(app)/equipe/validation';
+import { readPersonForm, PERSON_MESSAGES, type PersonErrors } from '@/app/(app)/equipe/validation';
 import { team as T } from '@/i18n/pt-BR/team';
 import { readOrigin, inCrew } from './crew-helpers';
 
@@ -20,14 +16,14 @@ import { readOrigin, inCrew } from './crew-helpers';
 
 export interface MemberState {
   error?: string;
-  errors?: ErrosDaPessoa;
+  errors?: PersonErrors;
 }
 
 const idSchema = z.uuid();
 
-function summary(errors: ErrosDaPessoa): string {
-  if (errors.nome === MENSAGENS_DA_PESSOA.nome && !errors.funcao && !errors.funcaoOutra)
-    return MENSAGENS_DA_PESSOA.faltaNome;
+function summary(errors: PersonErrors): string {
+  if (errors.nome === PERSON_MESSAGES.nome && !errors.funcao && !errors.funcaoOutra)
+    return PERSON_MESSAGES.faltaNome;
   return T.errors.checkFields;
 }
 
@@ -39,11 +35,11 @@ export async function saveMember(previous: MemberState, form: FormData): Promise
   const raw = form.get('pessoaId');
   const memberId = typeof raw === 'string' && raw !== '' ? idSchema.safeParse(raw) : undefined;
   if (memberId && !memberId.success) return { error: T.errors.noPerson };
-  const read = lerFormularioDaPessoa(form);
-  if (!read.ok) return { error: summary(read.erros), errors: read.erros };
+  const read = readPersonForm(form);
+  if (!read.ok) return { error: summary(read.errors), errors: read.errors };
 
   const result = await data().forCompany(session, (repos) =>
-    memberId ? editCrewMember(repos, memberId.data, read.pessoa) : addCrewMember(repos, read.pessoa),
+    memberId ? editCrewMember(repos, memberId.data, read.person) : addCrewMember(repos, read.person),
   );
   switch (result.status) {
     case 'invalida':

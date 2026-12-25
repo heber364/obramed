@@ -2,68 +2,68 @@ import { describe, expect, it } from 'vitest';
 import type { Subscription } from '@/domain/entities';
 import { myPlan, myPlanStatus } from '@/domain/rules/my-plan';
 
-// 18/12/2026 às 15h em São Paulo (18h UTC).
-const AGORA = new Date('2026-12-18T18:00:00Z');
+// 18/12/2026 at 3 pm in São Paulo (6 pm UTC).
+const NOW = new Date('2026-12-18T18:00:00Z');
 const MB = 1024 * 1024;
 
-const gratis: Subscription = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
-const uso = { activeProjects: 2, usedSpace: 120 * MB };
+const free: Subscription = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
+const usage = { activeProjects: 2, usedSpace: 120 * MB };
 
-function teste(fimUtc: string): Subscription {
-  return { plan: 'pro', status: 'teste', trialEndsAt: new Date(fimUtc), paidUntil: null };
+function trial(endUtc: string): Subscription {
+  return { plan: 'pro', status: 'teste', trialEndsAt: new Date(endUtc), paidUntil: null };
 }
 
-function pago(situacao: Subscription['status'], pagoAteUtc: string): Subscription {
-  return { plan: 'pro', status: situacao, trialEndsAt: null, paidUntil: new Date(pagoAteUtc) };
+function paid(status: Subscription['status'], paidUntilUtc: string): Subscription {
+  return { plan: 'pro', status: status, trialEndsAt: null, paidUntil: new Date(paidUntilUtc) };
 }
 
-describe('meuPlano: frase e botão de cada situação', () => {
-  it('grátis sem teste usado convida a testar', () => {
-    const p = myPlan(gratis, uso, 'dono', AGORA);
+describe('myPlan: sentence and button of each status', () => {
+  it('free with no trial used invites to try', () => {
+    const p = myPlan(free, usage, 'dono', NOW);
     expect(p.status).toBe('gratis');
     expect(p.badge).toBeNull();
     expect(p.sentence).toBe('Você está no plano grátis.');
     expect(p.button).toEqual({ action: 'testar', label: 'Testar o Pro por 14 dias', danger: false });
   });
 
-  it('grátis com o teste já usado convida a assinar', () => {
-    const vencido = { ...teste('2026-12-01T12:00:00Z') };
-    const p = myPlan(vencido, uso, 'dono', AGORA);
+  it('free with the trial already used invites to subscribe', () => {
+    const expired = { ...trial('2026-12-01T12:00:00Z') };
+    const p = myPlan(expired, usage, 'dono', NOW);
     expect(p.status).toBe('gratis');
     expect(p.button).toEqual({ action: 'assinar', label: 'Assinar o Pro', danger: false });
   });
 
-  it('teste conta os dias no calendário de São Paulo', () => {
-    // 21/12 à 1h em São Paulo: 3 dias de calendário, mesmo com menos de 72h.
-    const p = myPlan(teste('2026-12-21T04:00:00Z'), uso, 'dono', AGORA);
+  it('trial counts the days in the São Paulo calendar', () => {
+    // 21/12 at 1 am in São Paulo: 3 calendar days, even with less than 72h.
+    const p = myPlan(trial('2026-12-21T04:00:00Z'), usage, 'dono', NOW);
     expect(p.status).toBe('teste');
     expect(p.badge).toBe('Em teste');
     expect(p.sentence).toBe('Teste do Pro: faltam 3 dias. A primeira cobrança de R$ 79,90 é em 21/12/2026.');
     expect(p.button).toEqual({ action: 'cancelar-teste', label: 'Cancelar o teste', danger: true });
   });
 
-  it('teste com 1 dia fala no singular', () => {
-    expect(myPlan(teste('2026-12-19T20:00:00Z'), uso, 'dono', AGORA).sentence).toMatch(
+  it('a trial with 1 day speaks in the singular', () => {
+    expect(myPlan(trial('2026-12-19T20:00:00Z'), usage, 'dono', NOW).sentence).toMatch(
       /^Teste do Pro: falta 1 dia\./,
     );
   });
 
-  it('no último dia, o teste termina hoje', () => {
-    // 23h30 em São Paulo: ainda é 18/12 lá, já é 19/12 em UTC.
-    const p = myPlan(teste('2026-12-19T02:30:00Z'), uso, 'dono', AGORA);
+  it('on the last day, the trial ends today', () => {
+    // 11:30 pm in São Paulo: still 18/12 there, already 19/12 in UTC.
+    const p = myPlan(trial('2026-12-19T02:30:00Z'), usage, 'dono', NOW);
     expect(p.sentence).toBe('O teste do Pro termina hoje. A primeira cobrança de R$ 79,90 é em 18/12/2026.');
   });
 
-  it('Pro ativo mostra a próxima cobrança', () => {
-    const p = myPlan(pago('ativa', '2027-01-18T12:00:00Z'), uso, 'dono', AGORA);
+  it('active Pro shows the next charge', () => {
+    const p = myPlan(paid('ativa', '2027-01-18T12:00:00Z'), usage, 'dono', NOW);
     expect(p.status).toBe('pro');
     expect(p.badge).toBe('Pro');
     expect(p.sentence).toBe('Você está no Pro. Próxima cobrança de R$ 79,90 em 18/01/2027.');
     expect(p.button).toEqual({ action: 'cancelar', label: 'Cancelar assinatura', danger: true });
   });
 
-  it('atraso dá a data limite com a carência de 3 dias', () => {
-    const p = myPlan(pago('atrasada', '2026-12-17T12:00:00Z'), uso, 'dono', AGORA);
+  it('overdue gives the deadline with the 3-day grace', () => {
+    const p = myPlan(paid('atrasada', '2026-12-17T12:00:00Z'), usage, 'dono', NOW);
     expect(p.status).toBe('atrasado');
     expect(p.badge).toBe('Atrasado');
     expect(p.sentence).toBe(
@@ -72,16 +72,16 @@ describe('meuPlano: frase e botão de cada situação', () => {
     expect(p.button).toEqual({ action: 'pagar', label: 'Pagar agora', danger: false });
   });
 
-  it('pagamento vencido sem aviso da cobrança já conta como atraso', () => {
-    expect(myPlanStatus(pago('ativa', '2026-12-17T12:00:00Z'), AGORA)).toBe('atrasado');
+  it('an expired payment with no billing notice already counts as overdue', () => {
+    expect(myPlanStatus(paid('ativa', '2026-12-17T12:00:00Z'), NOW)).toBe('atrasado');
   });
 
-  it('atraso além da carência volta para o grátis', () => {
-    expect(myPlanStatus(pago('atrasada', '2026-12-10T12:00:00Z'), AGORA)).toBe('gratis');
+  it('overdue beyond the grace goes back to free', () => {
+    expect(myPlanStatus(paid('atrasada', '2026-12-10T12:00:00Z'), NOW)).toBe('gratis');
   });
 
-  it('cancelado ainda no período pago diz até quando vale', () => {
-    const p = myPlan(pago('cancelada', '2027-01-05T12:00:00Z'), uso, 'dono', AGORA);
+  it('cancelled still in the paid period says until when it holds', () => {
+    const p = myPlan(paid('cancelada', '2027-01-05T12:00:00Z'), usage, 'dono', NOW);
     expect(p.status).toBe('cancelado');
     expect(p.badge).toBe('Cancelado');
     expect(p.sentence).toBe(
@@ -90,29 +90,24 @@ describe('meuPlano: frase e botão de cada situação', () => {
     expect(p.button).toEqual({ action: 'voltar', label: 'Voltar a assinar', danger: false });
   });
 
-  it('admin e membro não recebem botão', () => {
-    expect(myPlan(gratis, uso, 'admin', AGORA).button).toBeNull();
-    expect(myPlan(pago('ativa', '2027-01-18T12:00:00Z'), uso, 'membro', AGORA).button).toBeNull();
-    expect(myPlan(gratis, uso, undefined, AGORA).button).toBeNull();
+  it('admin and member get no button', () => {
+    expect(myPlan(free, usage, 'admin', NOW).button).toBeNull();
+    expect(myPlan(paid('ativa', '2027-01-18T12:00:00Z'), usage, 'membro', NOW).button).toBeNull();
+    expect(myPlan(free, usage, undefined, NOW).button).toBeNull();
   });
 });
 
-describe('meuPlano: uso', () => {
-  it('no grátis mostra os limites', () => {
-    expect(myPlan(gratis, uso, 'dono', AGORA).usage).toEqual([
+describe('myPlan: usage', () => {
+  it('on free shows the limits', () => {
+    expect(myPlan(free, usage, 'dono', NOW).usage).toEqual([
       { label: 'Obras ativas', value: '2 de 3' },
       { label: 'Fotos', value: 'até 30 por obra' },
       { label: 'Espaço de fotos da conta', value: '120 MB de 500 MB' },
     ]);
   });
 
-  it('no Pro, obras e fotos sem limite; o espaço é o mesmo', () => {
-    const p = myPlan(
-      teste('2027-01-01T12:00:00Z'),
-      { activeProjects: 4, usedSpace: 120 * MB },
-      'dono',
-      AGORA,
-    );
+  it('on Pro, projects and photos have no limit; the space is the same', () => {
+    const p = myPlan(trial('2027-01-01T12:00:00Z'), { activeProjects: 4, usedSpace: 120 * MB }, 'dono', NOW);
     expect(p.usage).toEqual([
       { label: 'Obras ativas', value: '4, sem limite' },
       { label: 'Fotos', value: 'sem limite por obra' },
@@ -121,15 +116,13 @@ describe('meuPlano: uso', () => {
     expect(p.usedSpacePercent).toBe(24);
   });
 
-  it('pouco espaço usado não aparece como 0 MB, e a barra não passa de 100', () => {
-    expect(myPlan(gratis, { activeProjects: 0, usedSpace: 300_000 }, 'dono', AGORA).usage[2]?.value).toBe(
+  it('little space used does not show as 0 MB, and the bar does not go past 100', () => {
+    expect(myPlan(free, { activeProjects: 0, usedSpace: 300_000 }, 'dono', NOW).usage[2]?.value).toBe(
       'menos de 1 MB de 500 MB',
     );
-    expect(myPlan(gratis, { activeProjects: 0, usedSpace: 0 }, 'dono', AGORA).usage[2]?.value).toBe(
+    expect(myPlan(free, { activeProjects: 0, usedSpace: 0 }, 'dono', NOW).usage[2]?.value).toBe(
       '0 MB de 500 MB',
     );
-    expect(myPlan(gratis, { activeProjects: 0, usedSpace: 600 * MB }, 'dono', AGORA).usedSpacePercent).toBe(
-      100,
-    );
+    expect(myPlan(free, { activeProjects: 0, usedSpace: 600 * MB }, 'dono', NOW).usedSpacePercent).toBe(100);
   });
 });

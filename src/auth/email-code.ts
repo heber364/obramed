@@ -48,7 +48,7 @@ export interface SendOptions {
  */
 export async function sendEmailCode(options: SendOptions): Promise<SendResult> {
   const { data, sender, user, ip } = options;
-  const purpose = options.purpose ?? 'confirmar_email';
+  const purpose = options.purpose ?? 'confirm_email';
   const now = options.now ?? new Date();
 
   const last = await data.emailCodes.findActive(user.id, purpose, now);
@@ -100,7 +100,7 @@ export async function checkEmailCode(options: {
   now?: Date;
 }): Promise<CheckResult> {
   const { data, userId, code } = options;
-  const purpose = options.purpose ?? 'confirmar_email';
+  const purpose = options.purpose ?? 'confirm_email';
   const now = options.now ?? new Date();
 
   const active = await data.emailCodes.findActive(userId, purpose, now);
@@ -108,11 +108,11 @@ export async function checkEmailCode(options: {
   if (active.attempts >= MAX_ATTEMPTS) return 'dead';
 
   if (!sameHash(hashCode(code, active.id), active.codeHash)) {
-    const attempts = await data.emailCodes.addAttempt(active.id);
+    const attempts = await data.emailCodes.addAttempt(active.id, MAX_ATTEMPTS);
     return attempts >= MAX_ATTEMPTS ? 'dead' : 'wrong';
   }
   // The single-use mark decides: with two requests at once, only one wins.
   if (!(await data.emailCodes.use(active.id, now))) return 'expired';
-  if (purpose === 'confirmar_email') await data.users.markEmailVerified(userId, now);
+  if (purpose === 'confirm_email') await data.users.markEmailVerified(userId, now);
   return 'confirmed';
 }

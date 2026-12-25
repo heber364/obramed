@@ -57,7 +57,7 @@ export interface UsersRepository {
   markEmailVerified(userId: string, at: Date): Promise<void>;
 }
 
-export type EmailCodePurpose = 'confirmar_email' | 'redefinir_senha';
+export type EmailCodePurpose = 'confirm_email' | 'reset_password';
 
 export interface EmailCode {
   id: string;
@@ -82,7 +82,7 @@ export interface EmailCodesRepository {
   /** The newest code of the user and purpose that is not used and not expired. */
   findActive(userId: string, purpose: EmailCodePurpose, now: Date): Promise<EmailCode | undefined>;
   /** Counts one more wrong try on the code and returns how many it has now. */
-  addAttempt(id: string): Promise<number>;
+  addAttempt(id: string, max: number): Promise<number>;
   /** Marks the code as used. false if it was already used: a code works once. */
   use(id: string, now: Date): Promise<boolean>;
 }

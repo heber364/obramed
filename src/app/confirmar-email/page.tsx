@@ -17,7 +17,7 @@ export default async function ConfirmEmailPage() {
   const user = await data().users.findById(session.userId);
   if (!env.EMAIL_VERIFICATION_REQUIRED || !user || user.emailVerifiedAt) redirect('/obras');
 
-  const last = await data().emailCodes.findActive(user.id, 'confirmar_email', new Date());
+  const last = await data().emailCodes.findActive(user.id, 'confirm_email', new Date());
   const resendAt = last ? last.createdAt.getTime() + RESEND_COOLDOWN_MS : 0;
 
   return (

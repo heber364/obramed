@@ -24,7 +24,7 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
       async findByEmail(email): Promise<User | undefined> {
         const row = await db
           .selectFrom('usuarios')
-          .select(['id', 'email', 'nome', 'senha_hash', 'email_verificado_em'])
+          .select(['id', 'email', 'nome', 'senha_hash', 'email_verified_at'])
           .where('email', '=', email)
           .executeTakeFirst();
         return row && toUser(row);
@@ -32,13 +32,13 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
       async findById(id): Promise<User | undefined> {
         const row = await db
           .selectFrom('usuarios')
-          .select(['id', 'email', 'nome', 'senha_hash', 'email_verificado_em'])
+          .select(['id', 'email', 'nome', 'senha_hash', 'email_verified_at'])
           .where('id', '=', id)
           .executeTakeFirst();
         return row && toUser(row);
       },
       async markEmailVerified(userId, at) {
-        await db.updateTable('usuarios').set({ email_verificado_em: at }).where('id', '=', userId).execute();
+        await db.updateTable('usuarios').set({ email_verified_at: at }).where('id', '=', userId).execute();
       },
     },
 
@@ -120,63 +120,65 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
       async issue(code, now) {
         await db.transaction().execute(async (trx) => {
           await trx
-            .updateTable('codigos_de_email')
-            .set({ usado_em: now })
-            .where('usuario_id', '=', code.userId)
-            .where('finalidade', '=', code.purpose)
-            .where('usado_em', 'is', null)
+            .updateTable('email_codes')
+            .set({ used_at: now })
+            .where('user_id', '=', code.userId)
+            .where('purpose', '=', code.purpose)
+            .where('used_at', 'is', null)
             .execute();
-          await trx.deleteFrom('codigos_de_email').where('expira_em', '<', now).execute();
+          await trx.deleteFrom('email_codes').where('expires_at', '<', now).execute();
           await trx
-            .insertInto('codigos_de_email')
+            .insertInto('email_codes')
             .values({
               id: code.id,
-              usuario_id: code.userId,
-              finalidade: code.purpose,
-              codigo_hash: code.codeHash,
-              expira_em: code.expiresAt,
-              criado_em: now,
+              user_id: code.userId,
+              purpose: code.purpose,
+              code_hash: code.codeHash,
+              expires_at: code.expiresAt,
+              created_at: now,
             })
             .execute();
         });
       },
       async findActive(userId, purpose, now) {
         const row = await db
-          .selectFrom('codigos_de_email')
+          .selectFrom('email_codes')
           .selectAll()
-          .where('usuario_id', '=', userId)
-          .where('finalidade', '=', purpose)
-          .where('usado_em', 'is', null)
-          .where('expira_em', '>', now)
-          .orderBy('criado_em', 'desc')
+          .where('user_id', '=', userId)
+          .where('purpose', '=', purpose)
+          .where('used_at', 'is', null)
+          .where('expires_at', '>', now)
+          .orderBy('created_at', 'desc')
           .executeTakeFirst();
         return (
           row && {
             id: row.id,
-            userId: row.usuario_id,
-            purpose: row.finalidade,
-            codeHash: row.codigo_hash,
-            expiresAt: new Date(row.expira_em),
-            attempts: row.tentativas,
-            createdAt: new Date(row.criado_em),
+            userId: row.user_id,
+            purpose: row.purpose,
+            codeHash: row.code_hash,
+            expiresAt: new Date(row.expires_at),
+            attempts: row.attempts,
+            createdAt: new Date(row.created_at),
           }
         );
       },
-      async addAttempt(id) {
+      async addAttempt(id, max) {
+        // One atomic update: parallel requests cannot go past the limit.
         const row = await db
-          .updateTable('codigos_de_email')
-          .set((eb) => ({ tentativas: eb('tentativas', '+', 1) }))
+          .updateTable('email_codes')
+          .set((eb) => ({ attempts: eb('attempts', '+', 1) }))
           .where('id', '=', id)
-          .returning('tentativas')
+          .where('attempts', '<', max)
+          .returning('attempts')
           .executeTakeFirst();
-        return row?.tentativas ?? 0;
+        return row?.attempts ?? max;
       },
       async use(id, now) {
         const row = await db
-          .updateTable('codigos_de_email')
-          .set({ usado_em: now })
+          .updateTable('email_codes')
+          .set({ used_at: now })
           .where('id', '=', id)
-          .where('usado_em', 'is', null)
+          .where('used_at', 'is', null)
           .returning('id')
           .executeTakeFirst();
         return row !== undefined;
@@ -856,13 +858,13 @@ function toUser(row: {
   email: string;
   nome: string;
   senha_hash: string;
-  email_verificado_em: Date | null;
+  email_verified_at: Date | null;
 }): User {
   return {
     id: row.id,
     email: row.email,
     name: row.nome,
     passwordHash: row.senha_hash,
-    emailVerifiedAt: row.email_verificado_em ? new Date(row.email_verificado_em) : null,
+    emailVerifiedAt: row.email_verified_at ? new Date(row.email_verified_at) : null,
   };
 }

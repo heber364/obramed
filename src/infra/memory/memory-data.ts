@@ -182,9 +182,9 @@ export function createMemoryData(): MemoryData {
           createdAt: found.createdAt,
         };
       },
-      async addAttempt(id) {
+      async addAttempt(id, max) {
         const c = emailCodes.find((x) => x.id === id);
-        if (!c) return 0;
+        if (!c || c.attempts >= max) return max;
         c.attempts += 1;
         return c.attempts;
       },

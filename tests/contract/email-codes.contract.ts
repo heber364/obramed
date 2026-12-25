@@ -56,7 +56,7 @@ export function testEmailCodesContract(name: string, create: () => Data): void {
       const d = create();
       const u = await account(d);
       const now = new Date('2026-12-25T12:00:00Z');
-      const first = { id: randomUUID(), userId: u.id, purpose: 'confirmar_email' as const };
+      const first = { id: randomUUID(), userId: u.id, purpose: 'confirm_email' as const };
       await d.emailCodes.issue(
         {
           ...first,
@@ -65,7 +65,7 @@ export function testEmailCodesContract(name: string, create: () => Data): void {
         },
         now,
       );
-      const second = { id: randomUUID(), userId: u.id, purpose: 'confirmar_email' as const };
+      const second = { id: randomUUID(), userId: u.id, purpose: 'confirm_email' as const };
       const later = new Date(now.getTime() + 1000);
       await d.emailCodes.issue(
         {
@@ -75,7 +75,7 @@ export function testEmailCodesContract(name: string, create: () => Data): void {
         },
         later,
       );
-      const active = await d.emailCodes.findActive(u.id, 'confirmar_email', later);
+      const active = await d.emailCodes.findActive(u.id, 'confirm_email', later);
       expect(active?.id).toBe(second.id);
       expect(active?.codeHash).not.toContain('222222');
       expect(await d.emailCodes.use(first.id, later)).toBe(false);
@@ -90,18 +90,18 @@ export function testEmailCodesContract(name: string, create: () => Data): void {
         {
           id,
           userId: u.id,
-          purpose: 'confirmar_email',
+          purpose: 'confirm_email',
           codeHash: hashCode('123456', id),
           expiresAt: new Date(now.getTime() + 1000),
         },
         now,
       );
       expect(
-        await d.emailCodes.findActive(u.id, 'confirmar_email', new Date(now.getTime() + 2000)),
+        await d.emailCodes.findActive(u.id, 'confirm_email', new Date(now.getTime() + 2000)),
       ).toBeUndefined();
       expect(await d.emailCodes.use(id, now)).toBe(true);
       expect(await d.emailCodes.use(id, now)).toBe(false);
-      expect(await d.emailCodes.findActive(u.id, 'confirmar_email', now)).toBeUndefined();
+      expect(await d.emailCodes.findActive(u.id, 'confirm_email', now)).toBeUndefined();
     });
 
     it('counts the wrong tries of one code', async () => {
@@ -113,14 +113,19 @@ export function testEmailCodesContract(name: string, create: () => Data): void {
         {
           id,
           userId: u.id,
-          purpose: 'confirmar_email',
+          purpose: 'confirm_email',
           codeHash: hashCode('123456', id),
           expiresAt: new Date(now.getTime() + CODE_TTL_MS),
         },
         now,
       );
-      expect(await d.emailCodes.addAttempt(id)).toBe(1);
-      expect(await d.emailCodes.addAttempt(id)).toBe(2);
+      expect(await d.emailCodes.addAttempt(id, 3)).toBe(1);
+      expect(await d.emailCodes.addAttempt(id, 3)).toBe(2);
+      expect(await d.emailCodes.addAttempt(id, 3)).toBe(3);
+      // At the limit nothing is added any more (single atomic update).
+      expect(await d.emailCodes.addAttempt(id, 3)).toBe(3);
+      const all = await Promise.all([1, 2, 3].map(() => d.emailCodes.addAttempt(id, 3)));
+      expect(all.every((n) => n === 3)).toBe(true);
     });
 
     describe('code service', () => {

@@ -116,4 +116,20 @@ describe('email confirmation flow (issue 211)', () => {
     expect((await resendEmailCode()).error).toContain('Espere');
     expect(state.sender.sent).toHaveLength(1);
   });
+
+  it('a provider failure after the session exists still goes to the code screen (no 500)', async () => {
+    state.sender.send = async () => {
+      throw new Error('provider down');
+    };
+    const signed = signUp(
+      {},
+      form({
+        nome: 'Ana',
+        empresa: 'Construtora',
+        email: 'ana3@exemplo.invalid',
+        senha: 'uma-senha-longa-1',
+      }),
+    );
+    expect(await destinationOf(signed)).toBe('/confirmar-email');
+  });
 });

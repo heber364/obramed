@@ -1,5 +1,5 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { relatorioDaObra } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
 import { dados } from '@/infra/data';
@@ -22,7 +22,7 @@ function texto(mensagem: string, status: number): Response {
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const { id } = await params;
   const busca = Object.fromEntries(new URL(request.url).searchParams);
   const pedido = pedidoDoRelatorio.safeParse(busca);

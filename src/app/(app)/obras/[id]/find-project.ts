@@ -1,6 +1,6 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import type { Etapa, Obra } from '@/domain/entities';
 import { resumirTotais, type Resumo } from '@/domain/rules/entries';
 import { dados } from '@/infra/data';
@@ -12,7 +12,7 @@ import { obraEstaSoConsulta } from '@/app/plans/read-only';
  * tela não revela que a obra existe.
  */
 export async function buscarObraAtiva(id: string): Promise<Obra> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obra = await dados().naEmpresa(sessao, (repos) => repos.obras.buscar(id));
   if (!obra || obra.arquivadaEm) notFound();
   return obra;
@@ -25,7 +25,7 @@ export async function buscarObraAtiva(id: string): Promise<Obra> {
 export async function buscarObraAtivaComResumo(
   id: string,
 ): Promise<{ obra: Obra; resumo: Resumo; etapas: Etapa[]; fotos: number }> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(id);
     if (!obra || obra.arquivadaEm) return undefined;
@@ -47,7 +47,7 @@ export async function buscarObraAtivaComResumo(
 export async function carregarBarraDaObra(
   id: string,
 ): Promise<{ obraId: string; soConsulta: boolean } | null> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obra = await dados().naEmpresa(sessao, (repos) => repos.obras.buscar(id));
   if (!obra || obra.arquivadaEm) return null;
   return { obraId: obra.id, soConsulta: await obraEstaSoConsulta(obra.id) };

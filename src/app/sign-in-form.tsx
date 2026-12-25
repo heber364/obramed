@@ -7,12 +7,12 @@
 // 4. bloqueado: alerta laranja e o botão desativado até trocar o e-mail.
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from 'react';
-import type { EstadoDoFormulario } from '@/auth/actions';
+import type { FormState } from '@/auth/actions';
 import { avisoDoServidor, conferirEntrar, primeiroComErro, type CampoDeEntrar, type Erros } from './access';
 import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from './access-fields';
 import { auth as T } from '@/i18n/pt-BR/auth';
 
-type Acao = (anterior: EstadoDoFormulario, form: FormData) => Promise<EstadoDoFormulario>;
+type Acao = (anterior: FormState, form: FormData) => Promise<FormState>;
 
 const ORDEM: readonly CampoDeEntrar[] = ['email', 'senha'];
 
@@ -28,9 +28,9 @@ export function FormularioEntrar({ acao }: { acao: Acao }) {
 
   // Depois de erro do servidor, a senha é limpa. No erro de senha ela recebe o
   // foco; no bloqueio, o botão fica desativado enquanto o e-mail for o mesmo.
-  const [estado, enviar, enviando] = useActionState(async (anterior: EstadoDoFormulario, form: FormData) => {
+  const [estado, enviar, enviando] = useActionState(async (anterior: FormState, form: FormData) => {
     const resposta = await acao(anterior, form);
-    const aviso = avisoDoServidor(resposta.erro);
+    const aviso = avisoDoServidor(resposta.error);
     if (aviso) {
       setSenha('');
       if (aviso.tipo === 'bloqueado') setEmailBloqueado(String(form.get('email') ?? ''));
@@ -45,7 +45,7 @@ export function FormularioEntrar({ acao }: { acao: Acao }) {
     document.getElementById(`${id}-senha`)?.focus();
   }, [estado, id]);
 
-  const aviso = avisoDoServidor(estado.erro);
+  const aviso = avisoDoServidor(estado.error);
   const bloqueado = aviso?.tipo === 'bloqueado' && emailBloqueado === email;
 
   function mudar(campo: CampoDeEntrar, valor: string) {

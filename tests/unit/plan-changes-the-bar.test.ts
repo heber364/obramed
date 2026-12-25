@@ -26,7 +26,7 @@ vi.mock('next/cache', () => ({
   revalidatePath: (caminho: string, tipo?: string) => estado.revalidados.push([caminho, tipo]),
 }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
-vi.mock('@/auth/require-session', () => ({ exigirSessao: async () => estado.sessao }));
+vi.mock('@/auth/require-session', () => ({ requireSession: async () => estado.sessao }));
 vi.mock('@/infra/data', () => ({ dados: () => estado.dados }));
 vi.mock('@/infra/billing', () => ({ gatewayDeCobranca: () => undefined }));
 

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import {
   avisoDaVolta,
   faixaDoPlano,
@@ -23,7 +23,7 @@ export function lerVolta(valor: string | undefined): VoltaDoGateway | null {
 }
 
 async function carregar() {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   return dados().naEmpresa(sessao, async (repos) => ({
     assinatura: await repos.assinatura.daEmpresa(),
     cobranca: await repos.assinatura.cobranca(),

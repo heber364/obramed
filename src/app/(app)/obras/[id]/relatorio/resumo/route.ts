@@ -1,5 +1,5 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { resumoDasDespesas } from '@/domain/rules/report';
 import { dados } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 const SEM_CACHE = { 'Cache-Control': 'private, no-store' };
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const { id } = await params;
   const pedido = pedidoDoRelatorio.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!pedido.success) return Response.json({ erro: 'periodo' }, { status: 400, headers: SEM_CACHE });

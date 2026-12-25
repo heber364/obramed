@@ -1,11 +1,11 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
-import { sessaoAtual, type Sessao } from './session';
+import { currentSession, type Sessao } from './session';
 
-// Chame no começo de toda página ou ação protegida, perto de onde os dados
-// são lidos. Não confie só no layout: layouts não rodam de novo em toda navegação.
-export async function exigirSessao(): Promise<Sessao> {
-  const sessao = await sessaoAtual();
-  if (!sessao) redirect('/entrar');
-  return sessao;
+// Call at the start of every protected page or action, close to where the data
+// is read. Do not rely on the layout alone: layouts do not rerun on every navigation.
+export async function requireSession(): Promise<Sessao> {
+  const session = await currentSession();
+  if (!session) redirect('/entrar');
+  return session;
 }

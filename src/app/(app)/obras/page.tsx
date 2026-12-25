@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { lerPrimeirosPassos } from '@/domain/rules/first-steps';
 import { dados } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
@@ -20,7 +20,7 @@ export default async function PaginaObras({
 }: {
   searchParams: Promise<{ arquivada?: string; nova?: string; plano?: string }>;
 }) {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const { arquivada, nova, plano: volta } = await searchParams;
   // A página só conhece a interface. Quem garante que vêm só obras da empresa
   // ativa é o adaptador de dados (no Postgres, com RLS e filtro).

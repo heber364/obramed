@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { GatewayIndisponivel } from '@/domain/billing';
 import { abrirCheckout, cancelarPro } from '@/domain/rules/billing';
 import { AssinaturaEmOutraSituacao, SoODonoMudaOPlano, TesteJaUsado } from '@/domain/rules/plans';
@@ -34,7 +34,7 @@ async function origemDaApp(): Promise<string> {
 
 /** Vai para a página de pagamento do Asaas: teste com cartão, assinar ou pagar o fim do teste com Pix. */
 export async function irParaOPagamento(form: FormData): Promise<void> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const lido = pedidoDoCheckout.safeParse({
     ciclo: form.get('ciclo'),
     comTeste: form.get('comTeste'),
@@ -60,7 +60,7 @@ export async function irParaOPagamento(form: FormData): Promise<void> {
 
 /** Começa os 14 dias com Pix, sem cartão e sem passar pelo Asaas. */
 export async function comecarOTesteComPix(form: FormData): Promise<void> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const lido = soOCiclo.safeParse({ ciclo: form.get('ciclo') });
   if (!lido.success) redirect('/plano');
   try {
@@ -76,7 +76,7 @@ export async function comecarOTesteComPix(form: FormData): Promise<void> {
 
 /** Cancela o teste ou a assinatura. */
 export async function cancelarOPro(): Promise<void> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const gateway = gatewayDeCobranca();
   try {
     // Sem gateway ligado só o teste com Pix cancela: ele não passa pelo Asaas.

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { IconeVoltar } from '@/app/icons';
 import { planoDaTela } from '@/app/plans/load';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { dados } from '@/infra/data';
 import { report as T } from '@/i18n/pt-BR/report';
 import { shiftMonth, todayInSaoPaulo, monthOf, monthName, lowercaseMonthName } from '@/lib/dates';
@@ -14,7 +14,7 @@ import { GerarRelatorio, type OpcaoDePeriodo } from './generate-report';
 export default async function Relatorio({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const obra = await buscarObraAtiva(id);
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const plano = await dados().naEmpresa(sessao, (repos) => planoDaTela(repos, obra.id));
   const hoje = todayInSaoPaulo();
   const mes = monthOf(hoje);

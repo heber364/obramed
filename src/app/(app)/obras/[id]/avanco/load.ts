@@ -1,7 +1,7 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import type { Etapa, MudancaDeAndamento, Obra } from '@/domain/entities';
 import { percentualDaObra, percentualNoInicioDoDia, variacaoDoDia } from '@/domain/rules/stages';
 import { dados } from '@/infra/data';
@@ -37,7 +37,7 @@ export async function carregarAvanco(
   abertaId: string | undefined,
   atualizadaId: string | undefined,
 ): Promise<TelaDoAvanco> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const tela = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;
@@ -77,7 +77,7 @@ export interface TelaDoHistorico {
 
 /** A etapa ativa da obra ativa e o histórico dela, do mais novo para o mais antigo. */
 export async function carregarHistorico(obraId: string, etapaId: string): Promise<TelaDoHistorico> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const tela = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/auth/require-session', () => ({ exigirSessao: vi.fn() }));
+vi.mock('@/auth/require-session', () => ({ requireSession: vi.fn() }));
 vi.mock('@/infra/data', () => ({ dados: vi.fn() }));
 
 const { EscolhaDoCiclo, ResumoDoTeste, lerCiclo, lerErro, AvisoDeErro } =

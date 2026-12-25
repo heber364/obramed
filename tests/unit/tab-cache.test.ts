@@ -36,8 +36,8 @@ describe('cache das abas da obra', () => {
     // a ponta confere o efeito no navegador.
     const acoes = readFileSync(path.join(RAIZ, 'src/auth/actions.ts'), 'utf8');
     expect(acoes.startsWith("'use server'")).toBe(true);
-    expect(acoes).toMatch(/export async function sair\(\)[\s\S]*?encerrarSessao\(\)/);
+    expect(acoes).toMatch(/export async function signOut\(\)[\s\S]*?endSession\(\)/);
     const sessao = readFileSync(path.join(RAIZ, 'src/auth/session.ts'), 'utf8');
-    expect(sessao).toMatch(/export async function encerrarSessao[\s\S]*?jar\.delete\(COOKIE_SESSAO\)/);
+    expect(sessao).toMatch(/export async function endSession[\s\S]*?jar\.delete\(SESSION_COOKIE\)/);
   });
 });

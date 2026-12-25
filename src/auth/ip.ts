@@ -1,12 +1,12 @@
 /**
- * IP do cliente para o limite de tentativas (login e, depois, link do dono).
+ * Client IP for the attempt limit (login and, later, the owner link).
  *
- * Só lê cabeçalhos que o provedor preenche e o cliente não consegue forjar:
- * na Vercel, `x-vercel-forwarded-for` e `x-real-ip`. Numa VPS, o nginx precisa
- * gravar `x-real-ip` com `$remote_addr`. `x-forwarded-for` fica de fora porque,
- * fora da Vercel, o primeiro item vem de quem fez a requisição.
+ * Only reads headers that the provider fills in and the client cannot forge:
+ * on Vercel, `x-vercel-forwarded-for` and `x-real-ip`. On a VPS, nginx must
+ * set `x-real-ip` to `$remote_addr`. `x-forwarded-for` is left out because,
+ * outside Vercel, its first item comes from whoever made the request.
  */
-export function ipDoCliente(h: Pick<Headers, 'get'>): string {
-  const daVercel = h.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
-  return daVercel || h.get('x-real-ip')?.trim() || 'desconhecido';
+export function clientIp(headers: Pick<Headers, 'get'>): string {
+  const fromVercel = headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+  return fromVercel || headers.get('x-real-ip')?.trim() || 'desconhecido';
 }

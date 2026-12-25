@@ -2,7 +2,7 @@
 
 import { useFormStatus } from 'react-dom';
 import { IconeSair } from '@/app/icons';
-import { sair } from '@/auth/actions';
+import { signOut } from '@/auth/actions';
 import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.signOut;
@@ -20,7 +20,7 @@ export type FormatoDoSair = 'botao' | 'cabecalho';
 
 export function SairDaConta({ formato = 'botao' }: { formato?: FormatoDoSair }) {
   return (
-    <form action={sair}>
+    <form action={signOut}>
       <BotaoDeSair formato={formato} />
     </form>
   );

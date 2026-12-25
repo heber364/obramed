@@ -26,7 +26,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
-vi.mock('@/auth/require-session', () => ({ exigirSessao: async () => estado.sessao }));
+vi.mock('@/auth/require-session', () => ({ requireSession: async () => estado.sessao }));
 vi.mock('@/infra/data', () => ({ dados: () => estado.dados }));
 
 const { salvarDia } = await import('@/app/(app)/obras/[id]/diario/actions');

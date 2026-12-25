@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { editarNoDiario, linhaDoTempo, registrarNoDiario, registroDaObraAtiva } from '@/domain/rules/diary';
 import { salvarQuemVeio } from '@/domain/rules/crew';
 import { ligarFotosAoDia } from '@/domain/rules/photos';
@@ -23,7 +23,7 @@ import {
 } from './validation';
 
 // Ações do diário de obra (#14). Mesmo padrão das outras features:
-// 1. exigirSessao()  2. validar com zod  3. ler/gravar só por
+// 1. requireSession()  2. validar com zod  3. ler/gravar só por
 // dados().naEmpresa(sessao, ...). A empresa vem da sessão; o id da obra vem
 // do formulário, mas o repositório só aceita obra da empresa da sessão.
 
@@ -53,7 +53,7 @@ function avisoDeDiaRegistrado(data: string): EstadoDoDia {
  * daquele dia (e pode trocar a data). Volta para a linha do tempo com o aviso.
  */
 export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise<EstadoDoDia> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obraId = idSchema.safeParse(form.get('obraId'));
   if (!obraId.success) return { erro: SEM_OBRA };
   const original = form.get('dataOriginal');
@@ -110,7 +110,7 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
  * aviso e desativa Salvar antes de a pessoa preencher tudo.
  */
 export async function diaTemRegistro(obraId: string, data: string): Promise<boolean> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
   if (!id.success || !isValidDate(data)) return false;
   const registro = await dados().naEmpresa(sessao, (repos) => registroDaObraAtiva(repos, id.data, data));
@@ -122,7 +122,7 @@ export async function diaTemRegistro(obraId: string, data: string): Promise<bool
  * (issue 145). Project from another company, archived or invalid date: none.
  */
 export async function photosOfDate(obraId: string, data: string): Promise<FotoDaTela[]> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
   if (!id.success || !isValidDate(data)) return [];
   return dados().naEmpresa(sessao, async (repos) => {
@@ -136,7 +136,7 @@ export type MaisDias = { ok: true; dias: DiaDaLinha[]; proximaAntesDe: string | 
 
 /** Próxima página da linha do tempo, ao rolar. Obra fora da empresa: ok false. */
 export async function maisDias(obraId: string, antesDe: string): Promise<MaisDias> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
   if (!id.success || !isValidDate(antesDe)) return { ok: false };
   const pagina = await dados().naEmpresa(sessao, (repos) => linhaDoTempo(repos, id.data, antesDe));

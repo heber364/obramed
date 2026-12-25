@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/auth/require-session', () => ({ exigirSessao: async () => ({}) }));
+vi.mock('@/auth/require-session', () => ({ requireSession: async () => ({}) }));
 vi.mock('@/infra/data', () => ({ dados: () => ({}) }));
 
 const { FaixaSoConsulta, LinkDeEditar } = await import('@/app/plans/read-only');

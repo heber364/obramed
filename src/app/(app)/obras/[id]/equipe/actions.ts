@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { cadastrarNaEquipe, editarNaEquipe, porDeVoltaNaEquipe, tirarDaEquipe } from '@/domain/rules/crew';
 import { dados } from '@/infra/data';
 import {
@@ -14,7 +14,7 @@ import {
 import { team as T } from '@/i18n/pt-BR/team';
 import { lerOrigem, naEquipe } from './crew-helpers';
 
-// Ações da equipe (#73). Mesmo padrão das outras features: exigirSessao(),
+// Ações da equipe (#73). Mesmo padrão das outras features: requireSession(),
 // zod, e só dados().naEmpresa(sessao, ...). A equipe é da empresa da sessão; a
 // obra no formulário só serve para voltar à tela certa.
 
@@ -33,7 +33,7 @@ function resumo(erros: ErrosDaPessoa): string {
 
 /** Nova pessoa (sem pessoaId) ou edição. depois=outra volta para "Nova pessoa". */
 export async function salvarPessoa(_anterior: EstadoDaPessoa, form: FormData): Promise<EstadoDaPessoa> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obraId = idSchema.safeParse(form.get('obraId'));
   if (!obraId.success) return { erro: T.errors.noProject };
   const bruto = form.get('pessoaId');
@@ -63,7 +63,7 @@ export async function salvarPessoa(_anterior: EstadoDaPessoa, form: FormData): P
 
 /** "Tirar da equipe": arquiva. Os dias antigos continuam com a pessoa. */
 export async function tirarPessoa(_anterior: EstadoDaPessoa, form: FormData): Promise<EstadoDaPessoa> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obraId = idSchema.safeParse(form.get('obraId'));
   const pessoaId = idSchema.safeParse(form.get('pessoaId'));
   if (!obraId.success || !pessoaId.success) return { erro: T.errors.noPerson };
@@ -75,7 +75,7 @@ export async function tirarPessoa(_anterior: EstadoDaPessoa, form: FormData): Pr
 
 /** "Pôr de volta", na lista de quem está fora da equipe. */
 export async function porDeVolta(_anterior: EstadoDaPessoa, form: FormData): Promise<EstadoDaPessoa> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obraId = idSchema.safeParse(form.get('obraId'));
   const pessoaId = idSchema.safeParse(form.get('pessoaId'));
   if (!obraId.success || !pessoaId.success) return { erro: T.errors.noPerson };

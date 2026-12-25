@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FORMATO_DO_TOKEN_DO_LINK, gerarTokenDoLink, hashDoTokenDoLink } from '@/auth/token';
+import { LINK_TOKEN_FORMAT, generateLinkToken, hashLinkToken } from '@/auth/token';
 import {
   CABECALHOS_DO_LINK,
   FOTOS_POR_IP,
@@ -28,11 +28,11 @@ describe('regras do link do dono', () => {
   });
 
   it('token de 32 bytes em base64url, e o banco só recebe os 32 bytes do sha256', () => {
-    const token = gerarTokenDoLink();
-    expect(token).toMatch(FORMATO_DO_TOKEN_DO_LINK);
-    expect(gerarTokenDoLink()).not.toBe(token);
-    expect(hashDoTokenDoLink(token)).toHaveLength(32);
-    expect(hashDoTokenDoLink(token).equals(hashDoTokenDoLink(token))).toBe(true);
+    const token = generateLinkToken();
+    expect(token).toMatch(LINK_TOKEN_FORMAT);
+    expect(generateLinkToken()).not.toBe(token);
+    expect(hashLinkToken(token)).toHaveLength(32);
+    expect(hashLinkToken(token).equals(hashLinkToken(token))).toBe(true);
   });
 
   it('até 60 visitas por IP passam; a 61ª não, e outro IP não é afetado', async () => {
@@ -69,7 +69,7 @@ describe('regras do link do dono', () => {
     };
     await d.criarConta(conta);
     const ctx = { empresaId: conta.empresaId, usuarioId: conta.usuarioId };
-    const token = hashDoTokenDoLink(gerarTokenDoLink());
+    const token = hashLinkToken(generateLinkToken());
     await d.naEmpresa(ctx, async (r) => {
       const obra = await r.obras.criar({ nome: 'Casa' });
       expect(await gerarLinkDoDono(r, obra.id, token, '90_dias')).toBeDefined();

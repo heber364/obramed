@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { CABECALHOS_DO_LINK } from './src/domain/rules/owner-link';
+import { LINK_HEADERS } from './src/domain/rules/owner-link';
 
 // Cabeçalhos de segurança aplicados a todas as respostas.
 // A CSP ainda permite scripts inline porque o Next.js precisa deles sem nonce.
@@ -50,7 +50,7 @@ const nextConfig: NextConfig = {
       // vale sobre o Referrer-Policy geral.
       {
         source: '/d/:path*',
-        headers: Object.entries(CABECALHOS_DO_LINK).map(([key, value]) => ({ key, value })),
+        headers: Object.entries(LINK_HEADERS).map(([key, value]) => ({ key, value })),
       },
     ];
   },

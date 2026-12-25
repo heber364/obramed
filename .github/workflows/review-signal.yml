@@ -4,6 +4,9 @@ name: Revisor review
 # this run ends green and auto-merge.yml (workflow_run) checks the PR again:
 # CI green on the head commit plus an "OK TO MERGE" review of that same commit.
 #
+# Only reviews by the agents' GitHub App or Héber count (the repository is
+# public; auto-merge.yml checks the same list again).
+#
 # Security: this job has no permissions and runs no code from the PR. The
 # merge decision lives in auto-merge.yml, which runs as it is on the default
 # branch. The review body is never put into a shell command.
@@ -18,7 +21,8 @@ jobs:
     name: Review recorded
     if: >-
       github.event.pull_request.base.ref == 'preview' &&
-      startsWith(github.event.review.body, 'Revisor (')
+      startsWith(github.event.review.body, 'Revisor (') &&
+      contains(fromJSON('["openbotgit[bot]", "heber364"]'), github.event.review.user.login)
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:

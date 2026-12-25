@@ -20,6 +20,8 @@ name: Merge automático
 # head commit (the review's commit_id, set by GitHub). A new commit therefore
 # needs a new review. CI and the review can end in any order: this workflow
 # runs after CI and after review-signal.yml, and the second run merges.
+# The repository is public, so anyone can post a review: only reviews by the
+# accounts in TRUSTED_REVIEWERS count (the agents' GitHub App and Héber).
 #
 # Closing issues: a merge made with GITHUB_TOKEN does not fire GitHub's
 # "Closes #N" automation, so after the merge this workflow closes the open
@@ -65,7 +67,9 @@ jobs:
       BASE: preview
       ROTULO: needs-human-review
       ROTULO_ANTIGO: precisa-heber # old name, kept as a safety net (remove later)
-      VEREDITO: OK TO MERGE
+      VERDICT: '— OK TO MERGE'
+      # Logins whose reviews count for the gate, separated by spaces.
+      TRUSTED_REVIEWERS: 'openbotgit[bot] heber364'
       # CI, workflows and repository settings, and the agents' rules.
       PADRAO: '^(\.github/|\.claude/|CLAUDE\.md$)'
     steps:
@@ -107,20 +111,24 @@ jobs:
             exit 0
           fi
 
-          # Revisor: the latest Revisor review must say OK TO MERGE for this commit.
-          revisao=$(gh api "repos/$REPO/pulls/$numero/reviews?per_page=100" --paginate \
-            --jq '.[] | select((.body // "") | startswith("Revisor (")) | {commit_id, line: (.body | split("\n")[0] | rtrimstr("\r") | rtrimstr(" "))}' |
-            jq -s 'last // empty')
-          if [ -z "$revisao" ]; then
+          # Revisor: the latest Revisor review by a trusted account must say
+          # OK TO MERGE for this commit.
+          review=$(gh api "repos/$REPO/pulls/$numero/reviews?per_page=100" --paginate --jq '.[]' |
+            jq -s --arg trusted "$TRUSTED_REVIEWERS" '
+              ($trusted | split(" ")) as $t
+              | map(select((.user.login as $l | $t | index($l)) and ((.body // "") | startswith("Revisor ("))))
+              | last // empty
+              | {commit_id, line: (.body | split("\n")[0] | rtrimstr("\r") | rtrimstr(" "))}')
+          if [ -z "$review" ]; then
             echo "PR #$numero: waiting for the Revisor review."
             exit 0
           fi
-          if [ "$(jq -r .commit_id <<<"$revisao")" != "$SHA" ]; then
+          if [ "$(jq -r .commit_id <<<"$review")" != "$SHA" ]; then
             echo "PR #$numero: the last Revisor review is for an older commit; waiting for a new one."
             exit 0
           fi
-          if ! jq -e --arg v "$VEREDITO" '.line | endswith($v)' <<<"$revisao" >/dev/null; then
-            echo "PR #$numero: the Revisor did not say $VEREDITO; the author fixes it first."
+          if ! jq -e --arg v "$VERDICT" '.line | endswith($v)' <<<"$review" >/dev/null; then
+            echo "PR #$numero: the Revisor did not say OK TO MERGE; the author fixes it first."
             exit 0
           fi
 

@@ -234,36 +234,38 @@ export function PostSheet({
           </button>
         </div>
         {children}
+      </dialog>
 
-        <dialog
-          ref={discard}
-          className="aviso-de-descarte"
-          role="alertdialog"
-          aria-labelledby="descarte-titulo"
-          aria-describedby="descarte-texto"
-          onCancel={(e) => {
-            e.preventDefault();
+      {/* Sibling of the sheet, not a child: it must not inherit the sheet's fixed height,
+          flex layout and drag transform (bug 222, WebKit stretched it to the whole screen). */}
+      <dialog
+        ref={discard}
+        className="aviso-de-descarte"
+        role="alertdialog"
+        aria-labelledby="descarte-titulo"
+        aria-describedby="descarte-texto"
+        onCancel={(e) => {
+          e.preventDefault();
+          setAsking(false);
+        }}
+      >
+        <h2 id="descarte-titulo" className="aviso-de-descarte__titulo">
+          {DISCARD_TITLE}
+        </h2>
+        <p id="descarte-texto">{change.notice}</p>
+        <button type="button" className="botao" autoFocus onClick={() => setAsking(false)}>
+          {CONTINUE_POSTING}
+        </button>
+        <button
+          type="button"
+          className="botao botao--perigo"
+          onClick={() => {
             setAsking(false);
+            leave();
           }}
         >
-          <h2 id="descarte-titulo" className="aviso-de-descarte__titulo">
-            {DISCARD_TITLE}
-          </h2>
-          <p id="descarte-texto">{change.notice}</p>
-          <button type="button" className="botao" autoFocus onClick={() => setAsking(false)}>
-            {CONTINUE_POSTING}
-          </button>
-          <button
-            type="button"
-            className="botao botao--perigo"
-            onClick={() => {
-              setAsking(false);
-              leave();
-            }}
-          >
-            {DISCARD}
-          </button>
-        </dialog>
+          {DISCARD}
+        </button>
       </dialog>
     </SheetContext.Provider>
   );

@@ -7,12 +7,11 @@ import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.summary;
 
-/** "Dia 3 · começou em 02/09/2026", "Dia 1 · começou hoje" or "Começa em 10/09/2026". */
+/** "Dia 3 da obra" (also "Dia 1 da obra") or "Começa em 10/09/2026" when it has not started. */
 export function projectSubtitle(startDate: string | null, today: string): string | null {
   if (!startDate) return null;
   if (startDate > today) return T.startsOn(formatDate(startDate));
-  if (startDate === today) return T.startedToday;
-  return T.dayStartedOn(projectDay(startDate, today), formatDate(startDate));
+  return T.projectDay(projectDay(startDate, today));
 }
 
 /** A number above 10 characters uses the smaller font, to never break a line. */

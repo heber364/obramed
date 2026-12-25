@@ -3,8 +3,8 @@ import { longNumber, balance, projectSubtitle, totalSpent } from '@/app/(app)/ob
 
 describe('project subtitle', () => {
   it('counts the start day as day 1', () => {
-    expect(projectSubtitle('2026-09-02', '2026-09-02')).toBe('Dia 1 · começou hoje');
-    expect(projectSubtitle('2026-09-02', '2026-09-04')).toBe('Dia 3 · começou em 02/09/2026');
+    expect(projectSubtitle('2026-09-02', '2026-09-02')).toBe('Dia 1 da obra');
+    expect(projectSubtitle('2026-09-02', '2026-09-04')).toBe('Dia 3 da obra');
   });
 
   it('a project that is yet to start', () => {

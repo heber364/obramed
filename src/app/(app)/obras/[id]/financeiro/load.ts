@@ -1,6 +1,6 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import type { Categoria, Lancamento, Obra, TipoDeLancamento } from '@/domain/entities';
 import { ehCategoriaDoTipo, ehTipoDeLancamento, resumirTotais, type Resumo } from '@/domain/rules/entries';
 import { dados } from '@/infra/data';
@@ -38,7 +38,7 @@ export async function carregarDinheiro(
   filtro: Filtro | undefined,
   lancadoId: string | undefined,
 ): Promise<TelaDoDinheiro> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const tela = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;
@@ -66,7 +66,7 @@ export async function carregarLancamento(
   obraId: string,
   lancamentoId: string,
 ): Promise<{ obra: Obra; lancamento: Lancamento }> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;

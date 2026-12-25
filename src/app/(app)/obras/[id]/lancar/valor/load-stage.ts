@@ -1,5 +1,5 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import type { Lancamento } from '@/domain/entities';
 import { escolhaDaEtapa } from '@/domain/rules/expense-by-stage';
 import { dados } from '@/infra/data';
@@ -15,7 +15,7 @@ export async function carregarCampoDaEtapa(
   obraId: string,
   atual?: Pick<Lancamento, 'etapaId' | 'etapaNome'>,
 ): Promise<PropsDoCampoDaEtapa> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   return dados().naEmpresa(sessao, async (repos): Promise<PropsDoCampoDaEtapa> => {
     const escolha = await escolhaDaEtapa(repos, obraId, new Date());
     if (escolha.plano !== 'pro') {

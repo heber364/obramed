@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import type { ReactNode } from 'react';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import type { Assinatura, CicloDoPro, DadosDaCobranca, Sessao } from '@/domain/entities';
 import { podeMudarOPlano } from '@/domain/rules/plans';
 import { ESCOLHA } from '@/domain/rules/plan-notices';
@@ -23,7 +23,7 @@ export interface SituacaoDaCobranca {
 
 /** Só o dono chega às telas de pagar e cancelar; os outros voltam a Meu plano. */
 export async function carregarParaODono(): Promise<SituacaoDaCobranca> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const { papel, assinatura, cobranca } = await dados().naEmpresa(sessao, async (repos) => ({
     papel: await repos.membros.meuPapel(),
     assinatura: await repos.assinatura.daEmpresa(),

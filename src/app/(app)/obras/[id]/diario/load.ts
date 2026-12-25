@@ -1,6 +1,6 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import type { Obra, RegistroDoDiario } from '@/domain/entities';
 import { linhaDoTempo, type PaginaDaLinhaDoTempo } from '@/domain/rules/diary';
 import { equipeParaRepetir } from '@/domain/rules/crew';
@@ -17,7 +17,7 @@ import { isValidDate, formatDate, todayInSaoPaulo } from '@/lib/dates';
 
 /** A obra ativa e a primeira página da linha do tempo, numa transação só. */
 export async function carregarDiario(obraId: string): Promise<{ obra: Obra; pagina: PaginaDaLinhaDoTempo }> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;
@@ -34,7 +34,7 @@ export async function carregarDia(
   data: string,
 ): Promise<{ obra: Obra; registro: RegistroDoDiario | undefined }> {
   if (!isValidDate(data)) notFound();
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;
@@ -108,7 +108,7 @@ export async function carregarFormularioDoDia(
   fotos: FotoDaTela[];
 }> {
   if (!isValidDate(data)) notFound();
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;
@@ -146,7 +146,7 @@ export async function carregarDiaAberto(
   fotos: FotoDaTela[];
 }> {
   if (!isValidDate(data)) notFound();
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;

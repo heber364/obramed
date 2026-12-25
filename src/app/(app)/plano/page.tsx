@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { dados } from '@/infra/data';
 import { meuPlano } from '@/domain/rules/my-plan';
 import { confirmacaoDoCancelar } from '@/domain/rules/plan-notices';
@@ -16,7 +16,7 @@ export default async function PaginaMeuPlano({
 }: {
   searchParams: Promise<{ cancelado?: string }>;
 }) {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const { plano, assinatura } = await dados().naEmpresa(sessao, async (repos) => {
     const assinatura = await repos.assinatura.daEmpresa();
     const plano = meuPlano(

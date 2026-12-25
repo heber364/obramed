@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { IconeVoltar } from '@/app/icons';
 import { linkVenceu } from '@/domain/rules/owner-link';
 import { dados } from '@/infra/data';
@@ -11,7 +11,7 @@ export const metadata = { title: T.metaTitle };
 
 export default async function TelaDoLinkDoDono({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(id);
     if (!obra || obra.arquivadaEm) return undefined;

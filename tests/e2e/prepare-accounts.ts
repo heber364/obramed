@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { gerarHashDeSenha } from '@/auth/password';
+import { hashPassword } from '@/auth/password';
 import { criarBanco } from '@/infra/postgres/client';
 import { criarDadosPostgres } from '@/infra/postgres/data-postgres';
 import { todayInSaoPaulo } from '@/lib/dates';
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   }
   const db = criarBanco(url);
   const dados = criarDadosPostgres(db);
-  const senhaHash = await gerarHashDeSenha(SENHA_DE_TESTE);
+  const senhaHash = await hashPassword(SENHA_DE_TESTE);
   const hoje = todayInSaoPaulo();
   // Um sufixo por rodada: o mesmo banco pode receber o teste mais de uma vez.
   const rodada = randomUUID().slice(0, 8);

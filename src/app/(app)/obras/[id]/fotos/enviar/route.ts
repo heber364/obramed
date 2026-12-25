@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { contarEnvioDeFoto, enviarFoto, podeEnviarFoto } from '@/domain/rules/photos';
 import { armazenamento } from '@/infra/storage';
 import { dados } from '@/infra/data';
@@ -30,7 +30,7 @@ const erro = (mensagem: string, status: number) => resposta({ erro: mensagem }, 
 const novaChave = () => `f/${randomBytes(32).toString('base64url')}`;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   if (!origemDaPropriaApp(request.headers)) return erro(MENSAGENS_DAS_FOTOS.origem, 403);
   const tamanho = Number(request.headers.get('content-length') ?? NaN);
   if (!Number.isFinite(tamanho) || tamanho > CORPO_MAXIMO) return erro(MENSAGENS_DAS_FOTOS.grande, 413);

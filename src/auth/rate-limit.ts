@@ -1,33 +1,33 @@
 import type { TentativasLoginRepositorio } from '@/domain/repositories';
 
-// Limite de tentativas de login: freia quem tenta adivinhar senhas.
-// Guardado no banco para valer mesmo com várias instâncias do app.
-// Recebe o repositório como parâmetro: assim o teste usa o adaptador em memória.
-const JANELA_MS = 15 * 60 * 1000;
-export const MAX_POR_EMAIL = 5;
-export const MAX_POR_IP = 30;
+// Login attempt limit: slows down anyone trying to guess passwords.
+// Stored in the database so it holds even with several app instances.
+// Takes the repository as a parameter, so tests can use the in-memory adapter.
+const WINDOW_MS = 15 * 60 * 1000;
+export const MAX_PER_EMAIL = 5;
+export const MAX_PER_IP = 30;
 
-const chaves = (email: string, ip: string) => ({ email: `email:${email}`, ip: `ip:${ip}` });
+const keys = (email: string, ip: string) => ({ email: `email:${email}`, ip: `ip:${ip}` });
 
-export async function podeTentarLogin(
+export async function canTryLogin(
   repo: TentativasLoginRepositorio,
   email: string,
   ip: string,
 ): Promise<boolean> {
-  const c = chaves(email, ip);
-  const contagem = await repo.contarDesde([c.email, c.ip], new Date(Date.now() - JANELA_MS));
-  return (contagem[c.email] ?? 0) < MAX_POR_EMAIL && (contagem[c.ip] ?? 0) < MAX_POR_IP;
+  const k = keys(email, ip);
+  const counts = await repo.contarDesde([k.email, k.ip], new Date(Date.now() - WINDOW_MS));
+  return (counts[k.email] ?? 0) < MAX_PER_EMAIL && (counts[k.ip] ?? 0) < MAX_PER_IP;
 }
 
-export async function registrarFalhaDeLogin(
+export async function recordLoginFailure(
   repo: TentativasLoginRepositorio,
   email: string,
   ip: string,
 ): Promise<void> {
-  const c = chaves(email, ip);
-  await repo.registrar([c.email, c.ip]);
+  const k = keys(email, ip);
+  await repo.registrar([k.email, k.ip]);
 }
 
-export async function limparFalhasDeLogin(repo: TentativasLoginRepositorio, email: string): Promise<void> {
-  await repo.limpar(chaves(email, '').email);
+export async function clearLoginFailures(repo: TentativasLoginRepositorio, email: string): Promise<void> {
+  await repo.limpar(keys(email, '').email);
 }

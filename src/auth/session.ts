@@ -2,52 +2,57 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import type { Sessao } from '@/domain/entities';
 import { dados } from '@/infra/data';
-import { gerarTokenDeSessao, hashDoToken } from './token';
+import { generateSessionToken, hashToken } from './token';
 
 export type { Sessao };
 
-export const COOKIE_SESSAO = 'obramed_sessao';
-// Duração fixa de 30 dias. Renovar a sessão exige gravar o cookie de novo, o que
-// só pode ser feito em Server Actions ou Route Handlers; fica para uma issue.
-const DURACAO_MS = 30 * 24 * 60 * 60 * 1000;
+export const SESSION_COOKIE = 'obramed_sessao';
+// Fixed duration of 30 days. Renewing the session requires writing the cookie again, which
+// can only be done in Server Actions or Route Handlers; left for a future issue.
+const DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 
-export async function criarSessao(usuarioId: string, empresaId: string): Promise<void> {
-  const token = gerarTokenDeSessao();
-  const expiraEm = new Date(Date.now() + DURACAO_MS);
-  await dados().sessoes.criar({ idHash: hashDoToken(token), usuarioId, empresaId, expiraEm });
-  await gravarCookie(token, expiraEm);
+export async function createSession(userId: string, companyId: string): Promise<void> {
+  const token = generateSessionToken();
+  const expiresAt = new Date(Date.now() + DURATION_MS);
+  await dados().sessoes.criar({
+    idHash: hashToken(token),
+    usuarioId: userId,
+    empresaId: companyId,
+    expiraEm: expiresAt,
+  });
+  await writeCookie(token, expiresAt);
 }
 
-export async function sessaoAtual(): Promise<Sessao | null> {
+export async function currentSession(): Promise<Sessao | null> {
   const jar = await cookies();
-  const token = jar.get(COOKIE_SESSAO)?.value;
+  const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const idHash = hashDoToken(token);
-  const sessao = await dados().sessoes.buscar(idHash);
-  if (!sessao) return null;
+  const idHash = hashToken(token);
+  const session = await dados().sessoes.buscar(idHash);
+  if (!session) return null;
 
-  if (sessao.expiraEm.getTime() <= Date.now()) {
+  if (session.expiraEm.getTime() <= Date.now()) {
     await dados().sessoes.remover(idHash);
     return null;
   }
-  return sessao;
+  return session;
 }
 
-export async function encerrarSessao(): Promise<void> {
+export async function endSession(): Promise<void> {
   const jar = await cookies();
-  const token = jar.get(COOKIE_SESSAO)?.value;
-  if (token) await dados().sessoes.remover(hashDoToken(token));
-  jar.delete(COOKIE_SESSAO);
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token) await dados().sessoes.remover(hashToken(token));
+  jar.delete(SESSION_COOKIE);
 }
 
-async function gravarCookie(token: string, expiraEm: Date): Promise<void> {
+async function writeCookie(token: string, expiresAt: Date): Promise<void> {
   const jar = await cookies();
-  jar.set(COOKIE_SESSAO, token, {
-    httpOnly: true, // JavaScript da página não lê o cookie (protege contra XSS)
-    secure: process.env.NODE_ENV === 'production', // só via HTTPS em produção
-    sameSite: 'lax', // não vai em requisições de outros sites (CSRF)
+  jar.set(SESSION_COOKIE, token, {
+    httpOnly: true, // page JavaScript cannot read the cookie (XSS protection)
+    secure: process.env.NODE_ENV === 'production', // HTTPS only in production
+    sameSite: 'lax', // not sent on requests from other sites (CSRF)
     path: '/',
-    expires: expiraEm,
+    expires: expiresAt,
   });
 }

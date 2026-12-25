@@ -1,6 +1,6 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import type { Arquivo, Obra } from '@/domain/entities';
 import { dados } from '@/infra/data';
 import { planoDaTela, type PlanoDaTela } from '@/app/plans/load';
@@ -19,7 +19,7 @@ export function fotoDaTela(a: Arquivo): FotoDaTela {
 export async function carregarFotos(
   obraId: string,
 ): Promise<{ obra: Obra; fotos: FotoDaTela[]; plano: PlanoDaTela }> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;

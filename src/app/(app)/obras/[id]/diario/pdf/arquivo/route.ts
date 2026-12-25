@@ -1,5 +1,5 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import {
   lerFotosDoPdf,
   montarDiarioEmPdf,
@@ -35,7 +35,7 @@ const ERROS_DO_PERIODO = {
 } as const;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const { id } = await params;
   const busca = Object.fromEntries(new URL(request.url).searchParams);
   const pedido = pedidoDoPdfDoDiario.safeParse(busca);

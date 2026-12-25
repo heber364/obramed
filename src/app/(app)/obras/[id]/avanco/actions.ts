@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import {
   atualizarAndamentoDaEtapa,
   criarEtapasDoModelo,
@@ -15,7 +15,7 @@ import { progress as T } from '@/i18n/pt-BR/progress';
 import { lerFormularioDeAndamento, lerFormularioDeEtapas, type ErroDaEtapa } from './validation';
 
 // Ações do avanço físico (issue #16). Mesmo padrão das outras features:
-// 1. exigirSessao()  2. validar com zod  3. ler/gravar só por
+// 1. requireSession()  2. validar com zod  3. ler/gravar só por
 // dados().naEmpresa(sessao, ...). O id da obra vem do formulário, mas o
 // repositório só aceita obra e etapa da empresa da sessão.
 
@@ -44,7 +44,7 @@ function erroDaLista(r: Exclude<ResultadoDaLista, { ok: true }>): EstadoDasEtapa
 }
 
 export async function salvarEtapas(_anterior: EstadoDasEtapas, form: FormData): Promise<EstadoDasEtapas> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obraId = idSchema.safeParse(form.get('obraId'));
   if (!obraId.success) return { erro: SEM_OBRA };
   const lido = lerFormularioDeEtapas(form);
@@ -64,7 +64,7 @@ export async function usarModeloDeCasaTerrea(
   _anterior: EstadoDasEtapas,
   form: FormData,
 ): Promise<EstadoDasEtapas> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obraId = idSchema.safeParse(form.get('obraId'));
   if (!obraId.success) return { erro: SEM_OBRA };
 
@@ -94,7 +94,7 @@ export async function atualizarAndamento(
   _anterior: EstadoDoAndamento,
   form: FormData,
 ): Promise<EstadoDoAndamento> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const lido = lerFormularioDeAndamento(form);
   if (!lido) return { erro: FALHOU, falhou: true };
 

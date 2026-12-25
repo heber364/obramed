@@ -19,7 +19,7 @@ import { auth } from '@/i18n/pt-BR/auth';
 import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from '@/app/access-fields';
 import { PlacaDeObra } from '@/app/project-sign';
 
-vi.mock('@/auth/actions', () => ({ entrar: async () => ({}), cadastrar: async () => ({}) }));
+vi.mock('@/auth/actions', () => ({ signIn: async () => ({}), signUp: async () => ({}) }));
 
 const { default: PaginaEntrar } = await import('@/app/entrar/page');
 const { default: PaginaCadastro } = await import('@/app/cadastro/page');

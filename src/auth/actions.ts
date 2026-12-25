@@ -5,79 +5,82 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { dados } from '@/infra/data';
 import { auth } from '@/i18n/pt-BR/auth';
-import { limparFalhasDeLogin, podeTentarLogin, registrarFalhaDeLogin } from './rate-limit';
-import { ipDoCliente } from './ip';
-import { conferirSenha, gerarHashDeSenha, hashParaEmailInexistente } from './password';
-import { criarSessao, encerrarSessao } from './session';
-import { cadastroSchema, entrarSchema } from './validation';
+import { clearLoginFailures, canTryLogin, recordLoginFailure } from './rate-limit';
+import { clientIp } from './ip';
+import { verifyPassword, hashPassword, dummyHashForUnknownEmail } from './password';
+import { createSession, endSession } from './session';
+import { signUpSchema, signInSchema } from './validation';
 
-export interface EstadoDoFormulario {
-  erro?: string;
+export interface FormState {
+  error?: string;
 }
 
-// Server Actions do Next já conferem a origem da requisição (proteção contra
-// CSRF). Mesmo assim, nada que vem do formulário é confiável: tudo passa pelo zod.
-// Repare que este arquivo não sabe qual banco existe: ele só usa dados().
+// Next Server Actions already check the request origin (CSRF protection).
+// Even so, nothing that comes from the form is trusted: everything goes through zod.
+// Note that this file does not know which database exists: it only uses dados().
 
-export async function entrar(_anterior: EstadoDoFormulario, form: FormData): Promise<EstadoDoFormulario> {
-  const dadosDoForm = entrarSchema.safeParse({ email: form.get('email'), senha: form.get('senha') });
-  // Mesma mensagem para todo erro: não dizemos se o e-mail existe.
-  const erroGenerico = { erro: auth.server.wrongLogin };
-  if (!dadosDoForm.success) return erroGenerico;
-  const { email, senha } = dadosDoForm.data;
-  const ip = await ipDaRequisicao();
+export async function signIn(_previous: FormState, form: FormData): Promise<FormState> {
+  const parsed = signInSchema.safeParse({ email: form.get('email'), password: form.get('senha') });
+  // Same message for every error: we never reveal whether the email exists.
+  const genericError = { error: auth.server.wrongLogin };
+  if (!parsed.success) return genericError;
+  const { email, password } = parsed.data;
+  const ip = await requestIp();
   const repo = dados();
 
-  if (!(await podeTentarLogin(repo.tentativasLogin, email, ip))) {
-    return { erro: auth.server.blocked };
+  if (!(await canTryLogin(repo.tentativasLogin, email, ip))) {
+    return { error: auth.server.blocked };
   }
 
-  const usuario = await repo.usuarios.buscarPorEmail(email);
-  const senhaConfere = await conferirSenha(usuario?.senhaHash ?? (await hashParaEmailInexistente()), senha);
-  if (!usuario || !senhaConfere) {
-    await registrarFalhaDeLogin(repo.tentativasLogin, email, ip);
-    return erroGenerico;
+  const user = await repo.usuarios.buscarPorEmail(email);
+  const passwordMatches = await verifyPassword(
+    user?.senhaHash ?? (await dummyHashForUnknownEmail()),
+    password,
+  );
+  if (!user || !passwordMatches) {
+    await recordLoginFailure(repo.tentativasLogin, email, ip);
+    return genericError;
   }
 
-  const [empresaId] = await repo.empresasDoUsuario(usuario.id);
-  if (!empresaId) return erroGenerico;
+  const [companyId] = await repo.empresasDoUsuario(user.id);
+  if (!companyId) return genericError;
 
-  await limparFalhasDeLogin(repo.tentativasLogin, email);
-  await criarSessao(usuario.id, empresaId);
+  await clearLoginFailures(repo.tentativasLogin, email);
+  await createSession(user.id, companyId);
   redirect('/obras');
 }
 
-export async function cadastrar(_anterior: EstadoDoFormulario, form: FormData): Promise<EstadoDoFormulario> {
-  const dadosDoForm = cadastroSchema.safeParse({
-    nome: form.get('nome'),
-    empresa: form.get('empresa'),
+export async function signUp(_previous: FormState, form: FormData): Promise<FormState> {
+  const parsed = signUpSchema.safeParse({
+    name: form.get('nome'),
+    company: form.get('empresa'),
     email: form.get('email'),
-    senha: form.get('senha'),
+    password: form.get('senha'),
   });
-  if (!dadosDoForm.success) return { erro: dadosDoForm.error.issues[0]?.message ?? auth.server.invalidData };
-  const { nome, empresa, email, senha } = dadosDoForm.data;
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? auth.server.invalidData };
+  const { name, company, email, password } = parsed.data;
 
-  const usuarioId = randomUUID();
-  const empresaId = randomUUID();
-  const resultado = await dados().criarConta({
-    usuarioId,
-    empresaId,
+  const userId = randomUUID();
+  const companyId = randomUUID();
+  const result = await dados().criarConta({
+    usuarioId: userId,
+    empresaId: companyId,
     email,
-    nome,
-    nomeEmpresa: empresa,
-    senhaHash: await gerarHashDeSenha(senha),
+    nome: name,
+    nomeEmpresa: company,
+    senhaHash: await hashPassword(password),
   });
-  if (resultado === 'email_em_uso') return { erro: auth.server.emailInUse };
+  if (result === 'email_em_uso') return { error: auth.server.emailInUse };
 
-  await criarSessao(usuarioId, empresaId);
+  await createSession(userId, companyId);
   redirect('/obras');
 }
 
-export async function sair(): Promise<void> {
-  await encerrarSessao();
+export async function signOut(): Promise<void> {
+  await endSession();
   redirect('/entrar');
 }
 
-async function ipDaRequisicao(): Promise<string> {
-  return ipDoCliente(await headers());
+async function requestIp(): Promise<string> {
+  return clientIp(await headers());
 }

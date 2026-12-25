@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect, RedirectType } from 'next/navigation';
 import { z } from 'zod';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import {
   alterarLancamentoDeObraAtiva,
   lancamentoDeObraAtiva,
@@ -16,7 +16,7 @@ import { lerFormularioDeLancamento, type ErrosDoLancamento } from '../lancar/val
 import { money as T } from '@/i18n/pt-BR/money';
 
 // Ações de receitas e despesas (issue #12). Mesmo padrão das obras:
-// 1. exigirSessao()  2. validar com zod  3. ler/gravar só por
+// 1. requireSession()  2. validar com zod  3. ler/gravar só por
 // dados().naEmpresa(sessao, ...). A empresa vem da sessão. O id da obra vem do
 // formulário, mas o repositório só aceita obra da empresa da sessão.
 
@@ -52,7 +52,7 @@ function atualizarTelas(obraId: string) {
 }
 
 export async function lancar(_anterior: EstadoDoLancamento, form: FormData): Promise<EstadoDoLancamento> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const obraId = idSchema.safeParse(form.get('obraId'));
   if (!obraId.success) return { erro: SEM_OBRA };
   const lido = lerFormularioDeLancamento(form);
@@ -79,7 +79,7 @@ export async function alterarLancamento(
   _anterior: EstadoDoLancamento,
   form: FormData,
 ): Promise<EstadoDoLancamento> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const id = idSchema.safeParse(form.get('id'));
   if (!id.success) return { erro: SUMIU };
   const lido = lerFormularioDeLancamento(form);
@@ -103,7 +103,7 @@ export async function excluirLancamento(
   _anterior: EstadoDoLancamento,
   form: FormData,
 ): Promise<EstadoDoLancamento> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const id = idSchema.safeParse(form.get('id'));
   if (!id.success) return { erro: SUMIU };
   const desfazer = form.get('desfazer') === '1';

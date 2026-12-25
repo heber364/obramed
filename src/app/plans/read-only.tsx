@@ -2,7 +2,7 @@ import 'server-only';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { cache, type ReactNode } from 'react';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { IconeCadeado } from '@/app/icons';
 import { planoDaEmpresa } from '@/domain/rules/projects';
 import { dados } from '@/infra/data';
@@ -15,7 +15,7 @@ import { ROTA_DO_PLANO, SO_CONSULTA } from './helpers';
 
 /** A obra está só para consulta? Uma leitura por pedido, mesmo chamada em vários lugares. */
 export const obraEstaSoConsulta = cache(async (obraId: string): Promise<boolean> => {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const plano = await dados().naEmpresa(sessao, (repos) => planoDaEmpresa(repos));
   return plano.soConsulta.has(obraId);
 });

@@ -1,5 +1,5 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { fotoParaLer } from '@/domain/rules/photos';
 import { armazenamento } from '@/infra/storage';
 import { dados } from '@/infra/data';
@@ -18,7 +18,7 @@ function naoAchou(): Response {
 }
 
 export async function lerFoto(id: string, versao: 'foto' | 'miniatura'): Promise<Response> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   if (!UUID.test(id)) return naoAchou();
   const loja = armazenamento();
   if (!loja) return naoAchou();

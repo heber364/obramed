@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { criarObraDentroDoLimite } from '@/domain/rules/projects';
 import { LimiteDoPlano } from '@/domain/rules/plans';
 import { arquivarObra as arquivarObraERevogarLink } from '@/domain/rules/owner-link';
@@ -13,7 +13,7 @@ import { lerFormularioDeObra, type ErrosDeCampo } from './validation';
 
 const T = projects.actions;
 
-// Padrão de toda ação: 1. exigirSessao()  2. validar com zod
+// Padrão de toda ação: 1. requireSession()  2. validar com zod
 // 3. ler/gravar só por dados().naEmpresa(sessao, ...). A empresa vem da sessão,
 // nunca do formulário.
 
@@ -37,7 +37,7 @@ function resumoDosErros(erros: ErrosDeCampo): string {
 }
 
 export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const lido = lerFormularioDeObra(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
@@ -56,7 +56,7 @@ export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promis
 }
 
 export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const id = idSchema.safeParse(form.get('id'));
   if (!id.success) return { erro: T.notFound };
   const lido = lerFormularioDeObra(form);
@@ -70,7 +70,7 @@ export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Prom
 }
 
 export async function arquivarObra(_anterior: EstadoDaObra, form: FormData): Promise<EstadoDaObra> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const id = idSchema.safeParse(form.get('id'));
   if (!id.success) return { erro: T.notFound };
 

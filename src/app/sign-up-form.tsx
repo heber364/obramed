@@ -5,7 +5,7 @@
 // continuam preenchidos e o foco vai para o e-mail) e "Criando conta…".
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useId, useState } from 'react';
-import type { EstadoDoFormulario } from '@/auth/actions';
+import type { FormState } from '@/auth/actions';
 import {
   avisoDoServidor,
   conferirCadastro,
@@ -16,7 +16,7 @@ import {
 import { AvisoDoTopo, BotaoEnviar, CampoSenha, CampoTexto } from './access-fields';
 import { auth as T } from '@/i18n/pt-BR/auth';
 
-type Acao = (anterior: EstadoDoFormulario, form: FormData) => Promise<EstadoDoFormulario>;
+type Acao = (anterior: FormState, form: FormData) => Promise<FormState>;
 
 const ORDEM: readonly CampoDeCadastro[] = ['nome', 'empresa', 'email', 'senha'];
 const VAZIO: Record<CampoDeCadastro, string> = { nome: '', empresa: '', email: '', senha: '' };
@@ -31,7 +31,7 @@ export function FormularioCadastro({ acao }: { acao: Acao }) {
 
   // Erro do servidor (quase sempre o e-mail): o foco vai para o e-mail.
   useEffect(() => {
-    if (estado.erro) document.getElementById(`${id}-email`)?.focus();
+    if (estado.error) document.getElementById(`${id}-email`)?.focus();
   }, [estado, id]);
 
   function mudar(campo: CampoDeCadastro, valor: string) {
@@ -68,7 +68,7 @@ export function FormularioCadastro({ acao }: { acao: Acao }) {
   return (
     <>
       <form action={enviar} onSubmit={aoEnviar} noValidate>
-        <AvisoDoTopo aviso={avisoDoServidor(estado.erro)} />
+        <AvisoDoTopo aviso={avisoDoServidor(estado.error)} />
         <CampoTexto {...comum('nome')} rotulo={T.signUp.nameLabel} autoComplete="name" maxLength={120} />
         <CampoTexto
           {...comum('empresa')}

@@ -1,6 +1,6 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import type { Obra, PessoaDaEquipe } from '@/domain/entities';
 import { dados } from '@/infra/data';
 
@@ -11,7 +11,7 @@ import { dados } from '@/infra/data';
 export async function carregarEquipe(
   obraId: string,
 ): Promise<{ obra: Obra; naEquipe: PessoaDaEquipe[]; fora: PessoaDaEquipe[] }> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;
@@ -31,7 +31,7 @@ export async function carregarPessoa(
   obraId: string,
   pessoaId: string,
 ): Promise<{ obra: Obra; pessoa: PessoaDaEquipe }> {
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;

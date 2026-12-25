@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { exigirSessao } from '@/auth/require-session';
+import { requireSession } from '@/auth/require-session';
 import { IconeRelatorio, IconeVoltar } from '@/app/icons';
 import { BotaoDoPro } from '@/app/plans/pro-button';
 import { planoDaTela } from '@/app/plans/load';
@@ -29,7 +29,7 @@ export default async function TelaDoPdfDoDiario({
   const { id } = await params;
   const { dia: diaPedido } = await searchParams;
   const dia = diaPedido && isValidDate(diaPedido) ? diaPedido : todayInSaoPaulo();
-  const sessao = await exigirSessao();
+  const sessao = await requireSession();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(id);
     if (!obra || obra.arquivadaEm) return undefined;

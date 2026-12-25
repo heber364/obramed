@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { z } from 'zod';
-import { hashDoTokenDoLink, FORMATO_DO_TOKEN_DO_LINK } from '@/auth/token';
+import { hashLinkToken, LINK_TOKEN_FORMAT } from '@/auth/token';
 import type { ObraDoLink } from '@/domain/entities';
 import { dados } from '@/infra/data';
 import { isValidDate } from '@/lib/dates';
@@ -10,11 +10,11 @@ import { isValidDate } from '@/lib/dates';
 // com zod antes de ir ao banco, e o banco só recebe o hash. Link vencido,
 // revogado, errado ou de obra arquivada dão todos undefined.
 
-const tokenSchema = z.string().regex(FORMATO_DO_TOKEN_DO_LINK);
+const tokenSchema = z.string().regex(LINK_TOKEN_FORMAT);
 
 export function hashDoToken(token: string): Buffer | undefined {
   const t = tokenSchema.safeParse(token);
-  return t.success ? hashDoTokenDoLink(t.data) : undefined;
+  return t.success ? hashLinkToken(t.data) : undefined;
 }
 
 export function diaAntesValido(antes: unknown): string | undefined {

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Semi_Condensed } from 'next/font/google';
 import './globals.css';
+import { PreviewBanner } from './preview-banner';
 import { theme } from './theme';
 
 // Fonts of the Sinalização identity (docs/design.md): Barlow for text and
@@ -39,7 +40,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={`${baseFont.variable} ${titleFont.variable}`}>
-      <body>{children}</body>
+      <body>
+        <PreviewBanner />
+        {children}
+      </body>
     </html>
   );
 }

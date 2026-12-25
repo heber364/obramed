@@ -2644,6 +2644,22 @@ body:has(.pagina-publica) {
   font-weight: var(--fonte-peso-forte);
 }
 
+/* Faixa do ambiente de teste (só no preview da Vercel, issue 136). Fica no fluxo, no
+   topo, e acompanha a rolagem sem cobrir nada: empurra a tela para baixo em vez de
+   flutuar sobre ela. Tinta com texto claro: contraste acima de AA. */
+.faixa-ambiente-de-teste {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  padding: var(--espaco-1) var(--espaco-2);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+  line-height: var(--altura-linha-texto-curto);
+  text-align: center;
+}
+
 /* ---------- Login e cadastro: placa de obra (issue #67) ---------- */
 
 /* Faixa de obra: listras amarelas e pretas a 45 graus. Só em faixa fina; em área

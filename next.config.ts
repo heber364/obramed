@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { LINK_HEADERS } from './src/domain/rules/owner-link';
+import { previewRobotsHeaders } from './src/lib/preview';
 
 // Cabeçalhos de segurança aplicados a todas as respostas.
 // A CSP ainda permite scripts inline porque o Next.js precisa deles sem nonce.
@@ -45,7 +46,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: '/:path*', headers: cabecalhosDeSeguranca },
+      { source: '/:path*', headers: [...cabecalhosDeSeguranca, ...previewRobotsHeaders()] },
       // Página do dono da obra (#15): o token está na URL. Vem depois, então
       // vale sobre o Referrer-Policy geral.
       {

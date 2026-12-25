@@ -18,8 +18,7 @@ export default defineConfig([
             { name: 'kysely', message: 'Acesso ao banco só em src/infra. Use data() de @/infra/data.' },
             {
               name: '@vercel/blob',
-              message:
-                'Fotos só pela porta de @/domain/storage. Use storage() de @/infra/storage.',
+              message: 'Fotos só pela porta de @/domain/storage. Use storage() de @/infra/storage.',
             },
           ],
           patterns: [
@@ -34,8 +33,7 @@ export default defineConfig([
                 '**/infra/vercel-blob/*',
                 '**/infra/asaas/*',
               ],
-              message:
-                'Dependa das interfaces de @/domain e de data() em @/infra/data, não de um adaptador.',
+              message: 'Dependa das interfaces de @/domain e de data() em @/infra/data, não de um adaptador.',
             },
           ],
         },

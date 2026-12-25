@@ -6,17 +6,17 @@ import { isValidDate, todayInSaoPaulo } from '@/lib/dates';
 
 const T = money.validation;
 
-// O teclado manda o valor já em centavos, só dígitos. A data vem do botão
-// Data; sem data, vale hoje no fuso de São Paulo.
+// The keypad sends the amount already in cents, digits only. The date comes from the
+// Data button; without a date, today in the São Paulo time zone.
 //
-// Etapa (issue 105): sem o campo no formulário, a etapa fica como está (undefined);
-// vazio é "Sem etapa" (null); senão, o id da etapa. Se a etapa pode ser
-// gravada (plano Pro, etapa ativa da obra) quem decide é a regra no servidor.
+// Stage (issue 105): without the field in the form, the stage stays as it is (undefined);
+// empty is "Sem etapa" (null); otherwise, the stage id. Whether the stage can be
+// saved (Pro plan, active stage of the project) is decided by the server rule.
 
-const vazioVira = (padrao: () => unknown) => (v: unknown) =>
-  v === null || v === undefined || (typeof v === 'string' && v.trim() === '') ? padrao() : v;
+const emptyBecomes = (defaultValue: () => unknown) => (v: unknown) =>
+  v === null || v === undefined || (typeof v === 'string' && v.trim() === '') ? defaultValue() : v;
 
-export const lancamentoSchema = z
+export const entrySchema = z
   .object({
     tipo: z.enum(['despesa', 'receita'], { message: T.chooseKind }),
     categoria: z.string(),
@@ -27,11 +27,11 @@ export const lancamentoSchema = z
       .refine((v) => v > 0, T.typeAmount)
       .refine((v) => v <= MAX_AMOUNT_CENTS, T.amountMax),
     data: z.preprocess(
-      vazioVira(() => todayInSaoPaulo()),
+      emptyBecomes(() => todayInSaoPaulo()),
       z.string().trim().refine(isValidDate, T.chooseDate),
     ),
     descricao: z.preprocess(
-      vazioVira(() => null),
+      emptyBecomes(() => null),
       z.string().trim().max(120, T.descriptionMax).nullable(),
     ),
     etapaId: z
@@ -50,24 +50,24 @@ export const lancamentoSchema = z
     }
   });
 
-export type CampoDoLancamento = keyof z.input<typeof lancamentoSchema>;
-export type ErrosDoLancamento = Partial<Record<CampoDoLancamento, string>>;
+export type EntryField = keyof z.input<typeof entrySchema>;
+export type EntryErrors = Partial<Record<EntryField, string>>;
 
-export interface LancamentoLido {
-  tipo: EntryType;
-  categoria: Category;
-  valorCentavos: number;
-  data: string;
-  descricao: string | null;
-  /** undefined: o formulário não mandou o campo, a etapa fica como está. */
-  etapaId?: string | null;
+export interface EntryRead {
+  type: EntryType;
+  category: Category;
+  amountCents: number;
+  date: string;
+  description: string | null;
+  /** undefined: the form did not send the field, the stage stays as it is. */
+  stageId?: string | null;
 }
 
-/** Lê o formulário do lançamento. A obra e a empresa não vêm daqui. */
-export function lerFormularioDeLancamento(
+/** Reads the entry form. The project and the company do not come from here. */
+export function readEntryForm(
   form: FormData,
-): { ok: true; lancamento: LancamentoLido } | { ok: false; erros: ErrosDoLancamento } {
-  const r = lancamentoSchema.safeParse({
+): { ok: true; entry: EntryRead } | { ok: false; errors: EntryErrors } {
+  const r = entrySchema.safeParse({
     tipo: form.get('tipo'),
     categoria: form.get('categoria') ?? '',
     valorCentavos: form.get('valorCentavos') ?? '',
@@ -76,24 +76,24 @@ export function lerFormularioDeLancamento(
     etapaId: form.get('etapaId'),
   });
   if (!r.success) {
-    const erros: ErrosDoLancamento = {};
+    const errors: EntryErrors = {};
     for (const issue of r.error.issues) {
-      const campo = issue.path[0] as CampoDoLancamento | undefined;
-      if (campo && !erros[campo]) erros[campo] = issue.message;
+      const field = issue.path[0] as EntryField | undefined;
+      if (field && !errors[field]) errors[field] = issue.message;
     }
-    return { ok: false, erros };
+    return { ok: false, errors };
   }
   const { tipo, categoria, valorCentavos, data, descricao, etapaId } = r.data;
-  // O superRefine já garantiu que a categoria é do tipo.
+  //   // superRefine already guaranteed that the category belongs to the type.
   return {
     ok: true,
-    lancamento: {
-      tipo,
-      categoria: categoria as Category,
-      valorCentavos,
-      data,
-      descricao,
-      ...(etapaId !== undefined && { etapaId }),
+    entry: {
+      type: tipo,
+      category: categoria as Category,
+      amountCents: valorCentavos,
+      date: data,
+      description: descricao,
+      ...(etapaId !== undefined && { stageId: etapaId }),
     },
   };
 }

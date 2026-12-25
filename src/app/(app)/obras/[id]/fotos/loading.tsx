@@ -1,19 +1,19 @@
 import { IconeVoltar } from '@/app/icons';
 import { photos as T } from '@/i18n/pt-BR/photos';
-import { IconeParado, SubDaObra } from '../project-skeleton';
+import { StoppedIcon, ProjectSubtitle } from '../project-skeleton';
 
-// Mesmo cabeçalho das Fotos (issue 129).
+// Same header as Fotos (issue 129).
 
-export default function CarregandoFotos() {
+export default function LoadingPhotos() {
   return (
     <main aria-busy="true">
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <IconeParado>
+        <StoppedIcon>
           <IconeVoltar />
-        </IconeParado>
+        </StoppedIcon>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <SubDaObra />
+          <ProjectSubtitle />
         </div>
       </header>
       <div className="pilha">

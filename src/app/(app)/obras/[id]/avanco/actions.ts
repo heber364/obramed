@@ -12,109 +12,106 @@ import {
 } from '@/domain/rules/stages';
 import { data } from '@/infra/data';
 import { progress as T } from '@/i18n/pt-BR/progress';
-import { lerFormularioDeAndamento, lerFormularioDeEtapas, type ErroDaEtapa } from './validation';
+import { readProgressForm, readStagesForm, type StageError } from './validation';
 
-// Ações do avanço físico (issue #16). Mesmo padrão das outras features:
-// 1. requireSession()  2. validar com zod  3. ler/gravar só por
-// dados().naEmpresa(sessao, ...). O id da obra vem do formulário, mas o
-// repositório só aceita obra e etapa da empresa da sessão.
+// Physical progress actions (issue #16). Same pattern as the other features:
+// 1. requireSession()  2. validate with zod  3. read/write only through
+// data().forCompany(session, ...). The project id comes from the form, but the
+// repository only accepts a project and stage of the session's company.
 
 const idSchema = z.uuid();
-const SEM_OBRA = T.errors.noProject;
-const MUDOU = T.errors.changedMeanwhile;
-const SUMIU = T.errors.noStage;
+const NO_PROJECT = T.errors.noProject;
+const CHANGED = T.errors.changedMeanwhile;
+const VANISHED = T.errors.noStage;
 
-function atualizarTelas(obraId: string) {
-  revalidatePath(`/obras/${obraId}`, 'layout');
+function updateScreens(projectId: string) {
+  revalidatePath(`/obras/${projectId}`, 'layout');
 }
 
-export interface EstadoDasEtapas {
-  /** Mensagem geral, no aviso do topo ou da barra da soma. */
-  erro?: string;
-  /** Erros por linha e campo. */
-  erros?: ErroDaEtapa[];
+export interface StagesState {
+  /** General message, in the top notice or the sum bar. */
+  error?: string;
+  /** Errors by row and field. */
+  errors?: StageError[];
 }
 
-function erroDaLista(r: Exclude<ListResult, { ok: true }>): EstadoDasEtapas {
-  if (r.reason === 'lista') return { erro: r.notice };
-  if (r.reason === 'mudou') return { erro: MUDOU };
-  if (r.reason === 'ja_tem_etapas') return { erro: T.errors.alreadyHasStages };
-  if (r.reason === 'so_no_pro') return { erro: T.errors.onlyPro };
-  return { erro: SEM_OBRA };
+function listError(r: Exclude<ListResult, { ok: true }>): StagesState {
+  if (r.reason === 'lista') return { error: r.notice };
+  if (r.reason === 'mudou') return { error: CHANGED };
+  if (r.reason === 'ja_tem_etapas') return { error: T.errors.alreadyHasStages };
+  if (r.reason === 'so_no_pro') return { error: T.errors.onlyPro };
+  return { error: NO_PROJECT };
 }
 
-export async function salvarEtapas(_anterior: EstadoDasEtapas, form: FormData): Promise<EstadoDasEtapas> {
-  const sessao = await requireSession();
-  const obraId = idSchema.safeParse(form.get('obraId'));
-  if (!obraId.success) return { erro: SEM_OBRA };
-  const lido = lerFormularioDeEtapas(form);
-  if (!lido.ok) return { erro: lido.erros[0]?.mensagem ?? T.errors.checkStages, erros: lido.erros };
+export async function saveStages(previous: StagesState, form: FormData): Promise<StagesState> {
+  const session = await requireSession();
+  const projectId = idSchema.safeParse(form.get('obraId'));
+  if (!projectId.success) return { error: NO_PROJECT };
+  const read = readStagesForm(form);
+  if (!read.ok) return { error: read.errors[0]?.message ?? T.errors.checkStages, errors: read.errors };
 
-  const r = await data().forCompany(sessao, (repos) =>
-    saveStagesOfActiveProject(repos, obraId.data, lido.lista),
+  const r = await data().forCompany(session, (repos) =>
+    saveStagesOfActiveProject(repos, projectId.data, read.list),
   );
-  if (!r.ok) return erroDaLista(r);
+  if (!r.ok) return listError(r);
 
-  atualizarTelas(obraId.data);
-  redirect(`/obras/${obraId.data}/avanco?salvas=1`);
+  updateScreens(projectId.data);
+  redirect(`/obras/${projectId.data}/avanco?salvas=1`);
 }
 
-/** "Usar estas etapas" na prévia do modelo de casa térrea. */
-export async function usarModeloDeCasaTerrea(
-  _anterior: EstadoDasEtapas,
+/** "Use these stages" on the single-story house template preview. */
+export async function applySingleStoryHouseTemplate(
+  previous: StagesState,
   form: FormData,
-): Promise<EstadoDasEtapas> {
-  const sessao = await requireSession();
-  const obraId = idSchema.safeParse(form.get('obraId'));
-  if (!obraId.success) return { erro: SEM_OBRA };
+): Promise<StagesState> {
+  const session = await requireSession();
+  const projectId = idSchema.safeParse(form.get('obraId'));
+  if (!projectId.success) return { error: NO_PROJECT };
 
-  const r = await data().forCompany(sessao, (repos) => createStagesFromTemplate(repos, obraId.data));
-  // Um segundo toque (ou outra pessoa antes) não duplica: volta para o avanço.
-  if (!r.ok && r.reason !== 'ja_tem_etapas') return erroDaLista(r);
+  const r = await data().forCompany(session, (repos) => createStagesFromTemplate(repos, projectId.data));
+  // A second tap (or another person before) does not duplicate: go back to progress.
+  if (!r.ok && r.reason !== 'ja_tem_etapas') return listError(r);
 
-  atualizarTelas(obraId.data);
-  redirect(`/obras/${obraId.data}/avanco${r.ok ? `?criadas=${r.stages.length}` : ''}`);
+  updateScreens(projectId.data);
+  redirect(`/obras/${projectId.data}/avanco${r.ok ? `?criadas=${r.stages.length}` : ''}`);
 }
 
-export interface EstadoDoAndamento {
-  erro?: string;
-  /** Falha ao gravar: a etapa continua como estava e a pessoa pode tentar de novo. */
-  falhou?: boolean;
+export interface ProgressState {
+  error?: string;
+  /** Failed to save: the stage stays as it was and the person can try again. */
+  failed?: boolean;
   /**
-   * Alguém mudou a etapa depois que a folha abriu. Nada foi gravado; a tela
-   * mostra o valor novo e quem mudou.
+   * Someone changed the stage after the sheet opened. Nothing was saved; the screen
+   * shows the new value and who changed it.
    */
-  mudouAntes?: { percentual: number; porNome: string | null };
+  changedBefore?: { percent: number; byName: string | null };
 }
 
-const FALHOU = T.errors.saveFailed;
+const FAILED = T.errors.saveFailed;
 
-/** Botão "Salvar" da folha de atualizar uma etapa. */
-export async function atualizarAndamento(
-  _anterior: EstadoDoAndamento,
-  form: FormData,
-): Promise<EstadoDoAndamento> {
-  const sessao = await requireSession();
-  const lido = lerFormularioDeAndamento(form);
-  if (!lido) return { erro: FALHOU, falhou: true };
+/** "Save" button of the stage update sheet. */
+export async function updateProgress(previous: ProgressState, form: FormData): Promise<ProgressState> {
+  const session = await requireSession();
+  const read = readProgressForm(form);
+  if (!read) return { error: FAILED, failed: true };
 
-  let resultado: Awaited<ReturnType<typeof updateStageProgress>>;
+  let result: Awaited<ReturnType<typeof updateStageProgress>>;
   try {
-    resultado = await data().forCompany(sessao, (repos) =>
-      updateStageProgress(repos, lido.etapaId, lido.percentual, lido.esperado),
+    result = await data().forCompany(session, (repos) =>
+      updateStageProgress(repos, read.stageId, read.percent, read.expected),
     );
   } catch {
-    // A folha continua aberta com o valor escolhido. Nada de dado no log.
-    return { erro: FALHOU, falhou: true };
+    // The sheet stays open with the chosen value. No data in the log.
+    return { error: FAILED, failed: true };
   }
-  if (!resultado) return { erro: SUMIU };
-  const { status: situacao, stage: etapa } = resultado;
-  if (situacao === 'mudou_antes') {
-    return { mudouAntes: { percentual: etapa.percentComplete, porNome: etapa.updatedByName } };
+  if (!result) return { error: VANISHED };
+  const { status, stage } = result;
+  if (status === 'mudou_antes') {
+    return { changedBefore: { percent: stage.percentComplete, byName: stage.updatedByName } };
   }
 
-  atualizarTelas(etapa.projectId);
-  // O aviso "Revestimentos em 60%. A obra está em 63%." lê os valores do banco
-  // pelo id da etapa; a URL não carrega valor nenhum.
-  redirect(`/obras/${etapa.projectId}/avanco${situacao === 'salvo' ? `?atualizada=${etapa.id}` : ''}`);
+  updateScreens(stage.projectId);
+  // The notice "Revestimentos em 60%. A obra está em 63%." reads the values from the database
+  // by stage id; the URL carries no value.
+  redirect(`/obras/${stage.projectId}/avanco${status === 'salvo' ? `?atualizada=${stage.id}` : ''}`);
 }

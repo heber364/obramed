@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { IconeAvancar, IconeEquipe, IconeMais, IconeOk, IconeVoltar } from '@/app/icons';
 import { team as T } from '@/i18n/pt-BR/team';
-import { avisoDaEquipe, iniciais, lerOrigem, naEquipe, voltarDaEquipe } from './crew-helpers';
-import { carregarEquipe } from './load';
+import { crewNotice, initials, readOrigin, inCrew, backFromCrew } from './crew-helpers';
+import { loadCrew } from './load';
 
-/** Equipe da conta (#73, telas D2-equipe e D2-equipe-vazia). */
-export default async function Equipe({
+/** Account crew (#73, screens D2-equipe and D2-equipe-vazia). */
+export default async function Crew({
   params,
   searchParams,
 }: {
@@ -13,32 +13,32 @@ export default async function Equipe({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const busca = await searchParams;
-  const de = lerOrigem(busca.de);
-  const { obra, naEquipe: pessoas, fora } = await carregarEquipe(id);
-  const aviso = avisoDaEquipe(busca);
+  const search = await searchParams;
+  const from = readOrigin(search.de);
+  const { project, inCrew: members, outside } = await loadCrew(id);
+  const notice = crewNotice(search);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={voltarDaEquipe(obra.id, de)} aria-label={T.backToDiary}>
+        <Link className="botao-icone" href={backFromCrew(project.id, from)} aria-label={T.backToDiary}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.name}</p>
+          <p className="cabecalho-tela__sub">{project.name}</p>
         </div>
       </header>
 
       <div className="pilha">
-        {aviso && (
+        {notice && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>{aviso}</p>
+            <p>{notice}</p>
           </div>
         )}
 
-        {pessoas.length === 0 ? (
+        {members.length === 0 ? (
           <div className="equipe-vazia">
             <span className="vazio__icone">
               <IconeEquipe />
@@ -50,19 +50,19 @@ export default async function Equipe({
         ) : (
           <>
             <div className="equipe__topo">
-              <p className="equipe__contagem">{T.peopleCount(pessoas.length)}</p>
+              <p className="equipe__contagem">{T.peopleCount(members.length)}</p>
               <p className="campo__ajuda">{T.tapToEdit}</p>
             </div>
             <ul className="equipe">
-              {pessoas.map((p) => (
+              {members.map((p) => (
                 <li key={p.id}>
                   <Link
                     className="equipe__pessoa"
-                    href={naEquipe(obra.id, `/${p.id}`, de)}
+                    href={inCrew(project.id, `/${p.id}`, from)}
                     aria-label={T.editPerson(p.name, p.jobTitle)}
                   >
                     <span className="equipe__iniciais" aria-hidden="true">
-                      {iniciais(p.name)}
+                      {initials(p.name)}
                     </span>
                     <span className="equipe__texto">
                       <strong>{p.name}</strong>
@@ -76,15 +76,15 @@ export default async function Equipe({
           </>
         )}
 
-        {fora.length > 0 && (
-          <Link className="equipe__fora" href={naEquipe(obra.id, '/fora', de)}>
-            {T.outOfTeamLink(fora.length)}
+        {outside.length > 0 && (
+          <Link className="equipe__fora" href={inCrew(project.id, '/fora', from)}>
+            {T.outOfTeamLink(outside.length)}
           </Link>
         )}
       </div>
 
       <div className="barra-acoes">
-        <Link className="botao" href={naEquipe(obra.id, '/nova', de)}>
+        <Link className="botao" href={inCrew(project.id, '/nova', from)}>
           <IconeMais />
           {T.addPerson}
         </Link>

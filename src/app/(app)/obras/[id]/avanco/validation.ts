@@ -3,92 +3,92 @@ import type { StageInList } from '@/domain/entities';
 import { MAX_STAGES, NAME_MAX } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
 
-// Formulários do avanço físico (issue #16). A obra e a empresa não vêm daqui:
-// a empresa vem da sessão, e o repositório só aceita obra e etapa dela.
+// Physical progress forms (issue #16). The project and the company do not come from here:
+// the company comes from the session, and the repository only accepts its project and stage.
 
-const percentual = (mensagem: string) =>
+const percent = (message: string) =>
   z
     .string()
     .trim()
-    .regex(/^\d{1,3}$/, mensagem)
+    .regex(/^\d{1,3}$/, message)
     .transform(Number)
-    .refine((v) => v <= 100, mensagem);
+    .refine((v) => v <= 100, message);
 
-const etapaSchema = z.object({
+const stageSchema = z.object({
   id: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.uuid().optional()),
-  nome: z.string().trim().min(1, T.errors.nameRequired).max(NAME_MAX, T.errors.nameTooLong(NAME_MAX)),
-  peso: percentual(T.errors.weightRange),
+  name: z.string().trim().min(1, T.errors.nameRequired).max(NAME_MAX, T.errors.nameTooLong(NAME_MAX)),
+  weight: percent(T.errors.weightRange),
 });
 
-export type CampoDaEtapa = 'nome' | 'peso';
+export type StageField = 'nome' | 'peso';
 
-export interface ErroDaEtapa {
-  /** Posição da linha na lista, de 0 em diante. */
-  linha: number;
-  campo: CampoDaEtapa | 'lista';
-  mensagem: string;
+export interface StageError {
+  /** Position of the row in the list, from 0. */
+  row: number;
+  field: StageField | 'lista';
+  message: string;
 }
 
 /**
- * Lê a lista de etapas. Cada linha manda `id` (vazio para etapa nova), `nome`
- * e `peso`, na ordem da tela; a ordem salva é a ordem dos campos.
+ * Reads the list of stages. Each row sends `id` (empty for a new stage), `nome`
+ * and `peso`, in screen order; the saved order is the order of the fields.
  */
-export function lerFormularioDeEtapas(
+export function readStagesForm(
   form: FormData,
-): { ok: true; lista: StageInList[] } | { ok: false; erros: ErroDaEtapa[] } {
+): { ok: true; list: StageInList[] } | { ok: false; errors: StageError[] } {
   const ids = form.getAll('id');
-  const nomes = form.getAll('nome');
-  const pesos = form.getAll('peso');
-  if (ids.length !== nomes.length || nomes.length !== pesos.length) {
-    return { ok: false, erros: [{ linha: 0, campo: 'lista', mensagem: T.errors.checkStages }] };
+  const names = form.getAll('nome');
+  const weights = form.getAll('peso');
+  if (ids.length !== names.length || names.length !== weights.length) {
+    return { ok: false, errors: [{ row: 0, field: 'lista', message: T.errors.checkStages }] };
   }
-  if (nomes.length > MAX_STAGES) {
+  if (names.length > MAX_STAGES) {
     return {
       ok: false,
-      erros: [{ linha: 0, campo: 'lista', mensagem: T.errors.tooManyStages(MAX_STAGES) }],
+      errors: [{ row: 0, field: 'lista', message: T.errors.tooManyStages(MAX_STAGES) }],
     };
   }
 
-  const lista: StageInList[] = [];
-  const erros: ErroDaEtapa[] = [];
-  nomes.forEach((nome, linha) => {
-    const r = etapaSchema.safeParse({ id: ids[linha], nome, peso: pesos[linha] });
+  const list: StageInList[] = [];
+  const errors: StageError[] = [];
+  names.forEach((name, row) => {
+    const r = stageSchema.safeParse({ id: ids[row], name, weight: weights[row] });
     if (r.success) {
-      const { id, nome: nomeLido, peso } = r.data;
-      lista.push(id ? { id, name: nomeLido, weight: peso } : { name: nomeLido, weight: peso });
+      const { id, name: parsedName, weight } = r.data;
+      list.push(id ? { id, name: parsedName, weight } : { name: parsedName, weight });
       return;
     }
     for (const issue of r.error.issues) {
-      const campo = issue.path[0];
-      erros.push({
-        linha,
-        campo: campo === 'nome' || campo === 'peso' ? campo : 'lista',
-        mensagem: campo === 'id' ? T.errors.checkStages : issue.message,
+      const field = issue.path[0];
+      errors.push({
+        row,
+        field: field === 'name' ? 'nome' : field === 'weight' ? 'peso' : 'lista',
+        message: field === 'id' ? T.errors.checkStages : issue.message,
       });
     }
   });
-  return erros.length > 0 ? { ok: false, erros } : { ok: true, lista };
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, list };
 }
 
-const andamentoSchema = z.object({
-  etapaId: z.uuid(),
-  percentual: percentual(T.errors.percentRange),
-  esperado: percentual(T.errors.percentRange),
+const progressSchema = z.object({
+  stageId: z.uuid(),
+  percent: percent(T.errors.percentRange),
+  expected: percent(T.errors.percentRange),
 });
 
-export interface AndamentoLido {
-  etapaId: string;
-  percentual: number;
-  /** O valor que estava na tela quando a folha abriu. */
-  esperado: number;
+export interface ProgressRead {
+  stageId: string;
+  percent: number;
+  /** The value that was on screen when the sheet opened. */
+  expected: number;
 }
 
-/** Lê a folha de atualizar uma etapa. */
-export function lerFormularioDeAndamento(form: FormData): AndamentoLido | undefined {
-  const r = andamentoSchema.safeParse({
-    etapaId: form.get('etapaId'),
-    percentual: form.get('percentual') ?? '',
-    esperado: form.get('esperado') ?? '',
+/** Reads the stage update sheet. */
+export function readProgressForm(form: FormData): ProgressRead | undefined {
+  const r = progressSchema.safeParse({
+    stageId: form.get('etapaId'),
+    percent: form.get('percentual') ?? '',
+    expected: form.get('esperado') ?? '',
   });
   return r.success ? r.data : undefined;
 }

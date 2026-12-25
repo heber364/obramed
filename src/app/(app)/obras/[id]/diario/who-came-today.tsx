@@ -5,56 +5,56 @@ import { useState, type RefObject } from 'react';
 import { IconeEditar, IconeEquipe, IconeMais, IconeMenos } from '@/app/icons';
 import { MAX_CREW_SIZE } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import type { EquipeDoFormulario } from './load';
-import { equipeDigitada, equipeMaisUm, totalDoDia, totalNaObra } from './diary-helpers';
+import type { FormCrew } from './load';
+import { typedCrew, crewPlusOne, dayTotal, projectTotal } from './diary-helpers';
 
 /**
- * "Quem veio hoje" no formulário do dia (#73, D2-dia-form e D2-dia-sem-equipe).
- * A pessoa marca quem veio e soma os "outros sem cadastro". O número da equipe
- * do dia vai junto, em `equipe`, igual a marcados + avulsos.
+ * "Quem veio hoje" in the day form (#73, D2-dia-form and D2-dia-sem-equipe).
+ * The person marks who came and adds the "outros sem cadastro". The crew number
+ * of the day goes along, in `crew`, equal to marked + one-off people.
  */
-export function QuemVeioHoje({
-  obraId,
-  origem,
-  equipe,
-  erro,
-  avulsosRef,
+export function WhoCameToday({
+  projectId,
+  origin,
+  crew,
+  error,
+  oneOffRef,
 }: {
-  obraId: string;
-  /** Para o Voltar da equipe trazer de volta a este formulário. */
-  origem: string;
-  equipe: EquipeDoFormulario;
-  erro?: string;
-  avulsosRef: RefObject<HTMLInputElement | null>;
+  projectId: string;
+  /** So the crew's Back button brings the person back to this form. */
+  origin: string;
+  crew: FormCrew;
+  error?: string;
+  oneOffRef: RefObject<HTMLInputElement | null>;
 }) {
-  const [marcados, setMarcados] = useState(() => new Set(equipe.marcados));
-  const [avulsos, setAvulsos] = useState(String(equipe.avulsos));
-  const [anuncio, setAnuncio] = useState('');
+  const [marked, setMarked] = useState(() => new Set(crew.marked));
+  const [oneOff, setOneOff] = useState(String(crew.oneOff));
+  const [announcement, setAnnouncement] = useState('');
 
-  const naEquipe = new Set(equipe.pessoas.map((p) => p.id));
-  const ontem = equipe.ontem.filter((id) => naEquipe.has(id));
-  const total = totalDoDia(marcados.size, avulsos);
-  const cheio = total >= MAX_CREW_SIZE;
-  const linkDaEquipe = `/obras/${obraId}/equipe?de=${encodeURIComponent(origem)}`;
+  const inCrew = new Set(crew.members.map((p) => p.id));
+  const yesterday = crew.yesterday.filter((id) => inCrew.has(id));
+  const total = dayTotal(marked.size, oneOff);
+  const full = total >= MAX_CREW_SIZE;
+  const crewLink = `/obras/${projectId}/equipe?de=${encodeURIComponent(origin)}`;
 
-  function marcar(id: string, veio: boolean) {
-    setMarcados((atual) => {
-      const novo = new Set(atual);
-      if (veio) novo.add(id);
-      else novo.delete(id);
-      return novo;
+  function mark(id: string, came: boolean) {
+    setMarked((current) => {
+      const next = new Set(current);
+      if (came) next.add(id);
+      else next.delete(id);
+      return next;
     });
   }
 
-  function repetirOntem() {
-    setMarcados(new Set(ontem));
-    setAnuncio(T.whoCame.sameAsYesterdayMarked(ontem.length));
+  function repeatYesterday() {
+    setMarked(new Set(yesterday));
+    setAnnouncement(T.whoCame.sameAsYesterdayMarked(yesterday.length));
   }
 
-  function mudarAvulsos(passo: 1 | -1) {
-    const novo = equipeMaisUm(avulsos, passo);
-    setAvulsos(novo);
-    setAnuncio(T.unregistered(novo));
+  function changeOneOff(step: 1 | -1) {
+    const next = crewPlusOne(oneOff, step);
+    setOneOff(next);
+    setAnnouncement(T.unregistered(next));
   }
 
   return (
@@ -64,23 +64,23 @@ export function QuemVeioHoje({
           {T.whoCame.title}
         </h2>
         <output className="quem-veio__total" aria-live="polite">
-          {totalNaObra(total)}
+          {projectTotal(total)}
         </output>
       </div>
 
-      {[...marcados].map((id) => (
+      {[...marked].map((id) => (
         <input key={id} type="hidden" name="veio" value={id} />
       ))}
       <input type="hidden" name="quem_veio" value="1" />
       <input type="hidden" name="equipe" value={total} />
 
-      {equipe.pessoas.length === 0 ? (
+      {crew.members.length === 0 ? (
         <>
           <div className="card quem-veio__convite">
             <p>{T.whoCame.inviteText}</p>
             <Link
               className="botao botao--secundario"
-              href={`/obras/${obraId}/equipe/nova?de=${encodeURIComponent(origem)}`}
+              href={`/obras/${projectId}/equipe/nova?de=${encodeURIComponent(origin)}`}
             >
               <IconeMais />
               {T.whoCame.addPerson}
@@ -90,27 +90,31 @@ export function QuemVeioHoje({
         </>
       ) : (
         <>
-          {ontem.length > 0 && (
-            <button type="button" className="botao botao--secundario quem-veio__ontem" onClick={repetirOntem}>
+          {yesterday.length > 0 && (
+            <button
+              type="button"
+              className="botao botao--secundario quem-veio__ontem"
+              onClick={repeatYesterday}
+            >
               <IconeEquipe />
-              {T.whoCame.sameAsYesterday(ontem.length)}
+              {T.whoCame.sameAsYesterday(yesterday.length)}
             </button>
           )}
           <ul className="quem-veio__lista">
-            {equipe.pessoas.map((p) => {
-              const veio = marcados.has(p.id);
+            {crew.members.map((p) => {
+              const came = marked.has(p.id);
               return (
                 <li key={p.id}>
                   <label className="quem-veio__pessoa">
                     <input
                       type="checkbox"
-                      checked={veio}
-                      disabled={!veio && cheio}
-                      onChange={(e) => marcar(p.id, e.currentTarget.checked)}
+                      checked={came}
+                      disabled={!came && full}
+                      onChange={(e) => mark(p.id, e.currentTarget.checked)}
                     />
                     <span className="equipe__texto">
-                      <strong>{p.nome}</strong>
-                      <span>{p.funcao}</span>
+                      <strong>{p.name}</strong>
+                      <span>{p.jobTitle}</span>
                     </span>
                   </label>
                 </li>
@@ -129,14 +133,14 @@ export function QuemVeioHoje({
             type="button"
             className="contador__botao"
             aria-label={T.whoCame.oneLess}
-            onClick={() => mudarAvulsos(-1)}
-            disabled={avulsos === '0' || avulsos === ''}
+            onClick={() => changeOneOff(-1)}
+            disabled={oneOff === '0' || oneOff === ''}
           >
             <IconeMenos />
           </button>
           <span className="contador__valor">
             <input
-              ref={avulsosRef}
+              ref={oneOffRef}
               id="dia-avulsos"
               name="avulsos"
               className="contador__numero"
@@ -144,19 +148,19 @@ export function QuemVeioHoje({
               pattern="[0-9]*"
               autoComplete="off"
               enterKeyHint="next"
-              value={avulsos}
-              aria-invalid={erro ? true : undefined}
-              aria-describedby={`dia-avulsos-ajuda${erro ? ' dia-erro-equipe' : ''}`}
-              onChange={(e) => setAvulsos(equipeDigitada(e.currentTarget.value))}
-              onBlur={() => setAvulsos((v) => (v === '' ? '0' : v))}
+              value={oneOff}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={`dia-avulsos-ajuda${error ? ' dia-erro-equipe' : ''}`}
+              onChange={(e) => setOneOff(typedCrew(e.currentTarget.value))}
+              onBlur={() => setOneOff((v) => (v === '' ? '0' : v))}
             />
           </span>
           <button
             type="button"
             className="contador__botao"
             aria-label={T.whoCame.oneMore}
-            onClick={() => mudarAvulsos(1)}
-            disabled={cheio}
+            onClick={() => changeOneOff(1)}
+            disabled={full}
           >
             <IconeMais />
           </button>
@@ -167,16 +171,16 @@ export function QuemVeioHoje({
       </div>
 
       <output className="so-leitor" aria-live="polite">
-        {anuncio}
+        {announcement}
       </output>
-      {erro && (
+      {error && (
         <p id="dia-erro-equipe" className="campo__erro">
-          {erro}
+          {error}
         </p>
       )}
 
-      {equipe.pessoas.length > 0 && (
-        <Link className="quem-veio__editar" href={linkDaEquipe}>
+      {crew.members.length > 0 && (
+        <Link className="quem-veio__editar" href={crewLink}>
           <IconeEditar />
           {T.whoCame.editCrew}
         </Link>

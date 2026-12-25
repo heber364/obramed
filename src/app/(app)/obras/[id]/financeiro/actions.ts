@@ -12,125 +12,120 @@ import {
 } from '@/domain/rules/entries';
 import { data } from '@/infra/data';
 import { monthOf } from '@/lib/dates';
-import { lerFormularioDeLancamento, type ErrosDoLancamento, type LancamentoLido } from '../lancar/validation';
+import { readEntryForm, type EntryErrors, type EntryRead } from '../lancar/validation';
 import { money as T } from '@/i18n/pt-BR/money';
 
-// Ações de receitas e despesas (issue #12). Mesmo padrão das obras:
-// 1. requireSession()  2. validar com zod  3. ler/gravar só por
-// dados().naEmpresa(sessao, ...). A empresa vem da sessão. O id da obra vem do
-// formulário, mas o repositório só aceita obra da empresa da sessão.
+// Income and expense actions (issue #12). Same pattern as the projects:
+// 1. requireSession()  2. validate with zod  3. read/write only through
+// data().forCompany(session, ...). The company comes from the session. The project id comes from the
+// form, but the repository only accepts a project of the session's company.
 
-export interface EstadoDoLancamento {
-  /** Mensagem geral, no topo da tela. */
-  erro?: string;
-  /** Um erro por campo. */
-  erros?: ErrosDoLancamento;
+export interface EntryState {
+  /** General message, at the top of the screen. */
+  error?: string;
+  /** One error per field. */
+  errors?: EntryErrors;
 }
 
 const idSchema = z.uuid();
-const SUMIU = T.errors.entryGone;
-const SEM_OBRA = T.errors.projectGone;
-const ETAPA_SO_NO_PRO = T.errors.stageProOnly;
-const ETAPA_INVALIDA = T.errors.stageInvalid;
+const VANISHED = T.errors.entryGone;
+const NO_PROJECT = T.errors.projectGone;
+const STAGE_ONLY_IN_PRO = T.errors.stageProOnly;
+const INVALID_STAGE = T.errors.stageInvalid;
 
-/** O estado de erro de um lançamento recusado pela regra (issue 105: etapa). */
-function estadoDaRecusa(r: Exclude<EntryResult, { ok: true }>, semNada: string): EstadoDoLancamento {
-  if (r.reason === 'etapa_so_no_pro') return { erro: ETAPA_SO_NO_PRO, erros: { etapaId: ETAPA_SO_NO_PRO } };
-  if (r.reason === 'etapa_invalida') return { erro: ETAPA_INVALIDA, erros: { etapaId: ETAPA_INVALIDA } };
-  return { erro: semNada };
+/** The error state of an entry refused by the rule (issue 105: stage). */
+function rejectionState(r: Exclude<EntryResult, { ok: true }>, nothing: string): EntryState {
+  if (r.reason === 'etapa_so_no_pro')
+    return { error: STAGE_ONLY_IN_PRO, errors: { etapaId: STAGE_ONLY_IN_PRO } };
+  if (r.reason === 'etapa_invalida') return { error: INVALID_STAGE, errors: { etapaId: INVALID_STAGE } };
+  return { error: nothing };
 }
 
-function resumoDosErros(erros: ErrosDoLancamento): string {
-  return Object.values(erros)[0] ?? T.errors.checkData;
+function errorsSummary(errors: EntryErrors): string {
+  return Object.values(errors)[0] ?? T.errors.checkData;
 }
 
-/** Os campos do formulário (em português) viram os campos do domínio. */
-function paraODominio(l: LancamentoLido) {
+/** The form fields (in Portuguese) become the domain fields. */
+function toDomain(l: EntryRead) {
   return {
-    type: l.tipo,
-    category: l.categoria,
-    amountCents: l.valorCentavos,
-    date: l.data,
-    description: l.descricao,
-    ...(l.etapaId !== undefined && { stageId: l.etapaId }),
+    type: l.type,
+    category: l.category,
+    amountCents: l.amountCents,
+    date: l.date,
+    description: l.description,
+    ...(l.stageId !== undefined && { stageId: l.stageId }),
   };
 }
 
-function atualizarTelas(obraId: string) {
-  revalidatePath(`/obras/${obraId}`, 'layout');
+function updateScreens(projectId: string) {
+  revalidatePath(`/obras/${projectId}`, 'layout');
 }
 
-export async function lancar(_anterior: EstadoDoLancamento, form: FormData): Promise<EstadoDoLancamento> {
-  const sessao = await requireSession();
-  const obraId = idSchema.safeParse(form.get('obraId'));
-  if (!obraId.success) return { erro: SEM_OBRA };
-  const lido = lerFormularioDeLancamento(form);
-  if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
+export async function post(previous: EntryState, form: FormData): Promise<EntryState> {
+  const session = await requireSession();
+  const projectId = idSchema.safeParse(form.get('obraId'));
+  if (!projectId.success) return { error: NO_PROJECT };
+  const read = readEntryForm(form);
+  if (!read.ok) return { error: errorsSummary(read.errors), errors: read.errors };
 
-  const resultado = await data().forCompany(sessao, (repos) =>
-    postToActiveProject(repos, { projectId: obraId.data, ...paraODominio(lido.lancamento) }),
+  const result = await data().forCompany(session, (repos) =>
+    postToActiveProject(repos, { projectId: projectId.data, ...toDomain(read.entry) }),
   );
-  if (!resultado.ok) return estadoDaRecusa(resultado, SEM_OBRA);
-  const { entry: lancamento } = resultado;
+  if (!result.ok) return rejectionState(result, NO_PROJECT);
+  const { entry } = result;
 
-  atualizarTelas(lancamento.projectId);
-  // O aviso "Despesa de R$ … lançada." lê o valor do banco pelo id; a URL
-  // não carrega valor nenhum.
-  // replace: a tela salva entra no lugar do Lançar (página ou folha). Voltar
-  // não reabre um lançamento já salvo.
+  updateScreens(entry.projectId);
+  // The notice "Despesa de R$ … lançada." reads the amount from the database by id; the URL
+  // carries no value.
+  // replace: the saved screen takes the place of Post (page or sheet). Back
+  // does not reopen an entry that was already saved.
   redirect(
-    `/obras/${lancamento.projectId}/financeiro?mes=${monthOf(lancamento.date)}&lancado=${lancamento.id}`,
+    `/obras/${entry.projectId}/financeiro?mes=${monthOf(entry.date)}&lancado=${entry.id}`,
     RedirectType.replace,
   );
 }
 
-export async function alterarLancamento(
-  _anterior: EstadoDoLancamento,
-  form: FormData,
-): Promise<EstadoDoLancamento> {
-  const sessao = await requireSession();
+export async function changeEntry(previous: EntryState, form: FormData): Promise<EntryState> {
+  const session = await requireSession();
   const id = idSchema.safeParse(form.get('id'));
-  if (!id.success) return { erro: SUMIU };
-  const lido = lerFormularioDeLancamento(form);
-  if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
+  if (!id.success) return { error: VANISHED };
+  const read = readEntryForm(form);
+  if (!read.ok) return { error: errorsSummary(read.errors), errors: read.errors };
 
-  const resultado = await data().forCompany(sessao, (repos) =>
-    updateEntryOfActiveProject(repos, id.data, paraODominio(lido.lancamento)),
+  const result = await data().forCompany(session, (repos) =>
+    updateEntryOfActiveProject(repos, id.data, toDomain(read.entry)),
   );
-  if (!resultado.ok) return estadoDaRecusa(resultado, SUMIU);
-  const alterado = resultado.entry;
+  if (!result.ok) return rejectionState(result, VANISHED);
+  const changed = result.entry;
 
-  atualizarTelas(alterado.projectId);
-  redirect(`/obras/${alterado.projectId}/financeiro/${alterado.id}?salvo=1`, RedirectType.replace);
+  updateScreens(changed.projectId);
+  redirect(`/obras/${changed.projectId}/financeiro/${changed.id}?salvo=1`, RedirectType.replace);
 }
 
 /**
- * Exclui marcando quem e quando. O Desfazer do aviso de sucesso usa esta
- * mesma ação, com desfazer=1, e volta para a lista sem aviso de exclusão.
+ * Deletes, recording who and when. The Undo of the success notice uses this
+ * same action, with desfazer=1, and goes back to the list without a delete notice.
  */
-export async function excluirLancamento(
-  _anterior: EstadoDoLancamento,
-  form: FormData,
-): Promise<EstadoDoLancamento> {
-  const sessao = await requireSession();
+export async function deleteEntry(previous: EntryState, form: FormData): Promise<EntryState> {
+  const session = await requireSession();
   const id = idSchema.safeParse(form.get('id'));
-  if (!id.success) return { erro: SUMIU };
-  const desfazer = form.get('desfazer') === '1';
+  if (!id.success) return { error: VANISHED };
+  const undo = form.get('desfazer') === '1';
 
-  const excluido = await data().forCompany(sessao, async (repos) => {
-    const lancamento = await entryOfActiveProject(repos, id.data);
-    if (!lancamento || !(await repos.entries.delete(lancamento.id))) return undefined;
-    return lancamento;
+  const deleted = await data().forCompany(session, async (repos) => {
+    const entry = await entryOfActiveProject(repos, id.data);
+    if (!entry || !(await repos.entries.delete(entry.id))) return undefined;
+    return entry;
   });
-  if (!excluido) return { erro: SUMIU };
+  if (!deleted) return { error: VANISHED };
 
-  atualizarTelas(excluido.projectId);
-  const aviso = desfazer ? 'desfeito=1' : 'excluido=1';
-  redirect(`/obras/${excluido.projectId}/financeiro?mes=${monthOf(excluido.date)}&${aviso}`);
+  updateScreens(deleted.projectId);
+  const notice = undo ? 'desfeito=1' : 'excluido=1';
+  redirect(`/obras/${deleted.projectId}/financeiro?mes=${monthOf(deleted.date)}&${notice}`);
 }
 
-/** O Desfazer do aviso de sucesso: a mesma exclusão, chamada direto do formulário. */
-export async function desfazerLancamento(form: FormData): Promise<void> {
+/** The Undo of the success notice: the same deletion, called directly from the form. */
+export async function undoEntry(form: FormData): Promise<void> {
   form.set('desfazer', '1');
-  await excluirLancamento({}, form);
+  await deleteEntry({}, form);
 }

@@ -4,20 +4,20 @@ import { redirect } from 'next/navigation';
 import { IconeVoltar } from '@/app/icons';
 import { SINGLE_STOREY_HOUSE_TEMPLATE, weightSum } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
-import { carregarAvanco } from '../load';
-import { UsarModelo } from './use-template';
+import { loadProgress } from '../load';
+import { UseTemplate } from './use-template';
 
-// Prévia do modelo de casa térrea (issue #16). "Usar estas etapas" cria as 12
-// etapas com 0% e volta para o avanço.
+// Preview of the single-story house template (issue #16). "Usar estas etapas" creates the 12
+// stages at 0% and goes back to progress.
 
-export default async function ModeloDeCasaTerrea({ params }: { params: Promise<{ id: string }> }) {
+export default async function SingleStoryHouseTemplate({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { obra, etapas } = await carregarAvanco(id, undefined, undefined);
-  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
-  await exigirObraEditavel(obra.id);
-  const base = `/obras/${obra.id}/avanco`;
-  // Obra que já tem etapas não usa o modelo de novo.
-  if (etapas.length > 0) redirect(base);
+  const { project, stages } = await loadProgress(id, undefined, undefined);
+  // Read-only project on Free (#75): this screen only serves to change.
+  await exigirObraEditavel(project.id);
+  const base = `/obras/${project.id}/avanco`;
+  // A project that already has stages does not use the template again.
+  if (stages.length > 0) redirect(base);
 
   return (
     <main>
@@ -27,7 +27,7 @@ export default async function ModeloDeCasaTerrea({ params }: { params: Promise<{
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.template.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
       </header>
 
@@ -43,7 +43,7 @@ export default async function ModeloDeCasaTerrea({ params }: { params: Promise<{
             </li>
           ))}
         </ol>
-        <UsarModelo obraId={obra.id} />
+        <UseTemplate projectId={project.id} />
       </div>
     </main>
   );

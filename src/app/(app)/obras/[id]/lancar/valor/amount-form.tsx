@@ -7,218 +7,218 @@ import { IconeApagar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
 import type { Category, EntryType } from '@/domain/entities';
 import { money as T } from '@/i18n/pt-BR/money';
 import { formatReais } from '@/lib/money';
-import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../financeiro/actions';
-import { IconeDaCategoria } from '../../category-icon';
-import { useFolhaDoLancar } from '../entry-sheet';
-import { aplicarTecla, ehTecla, type Tecla } from '../keypad';
-import { textoDoDescarte } from '../sheet-format';
-import { CampoDaEtapa, type PropsDoCampoDaEtapa } from './stage-field';
-import { DataDoLancamento } from './entry-date';
+import { changeEntry, post, type EntryState } from '../../financeiro/actions';
+import { CategoryIcon } from '../../category-icon';
+import { usePostSheet } from '../entry-sheet';
+import { applyKey, isKey, type Key } from '../keypad';
+import { discardText } from '../sheet-format';
+import { StageField, type StageFieldProps } from './stage-field';
+import { EntryDate } from './entry-date';
 
-interface Estado extends EstadoDoLancamento {
-  /** Não chegou ao servidor ou o servidor falhou. O valor digitado continua. */
-  falha?: boolean;
-  tentativa: number;
+interface State extends EntryState {
+  /** It did not reach the server or the server failed. The typed amount stays. */
+  failure?: boolean;
+  attempt: number;
 }
 
-const TECLAS: { tecla: Tecla; rotulo?: string }[] = [
-  { tecla: '1' },
-  { tecla: '2' },
-  { tecla: '3' },
-  { tecla: '4' },
-  { tecla: '5' },
-  { tecla: '6' },
-  { tecla: '7' },
-  { tecla: '8' },
-  { tecla: '9' },
-  { tecla: '00', rotulo: T.flow.doubleZero },
-  { tecla: '0' },
-  { tecla: 'apagar', rotulo: T.flow.deleteLastDigit },
+const KEYS: { key: Key; label?: string }[] = [
+  { key: '1' },
+  { key: '2' },
+  { key: '3' },
+  { key: '4' },
+  { key: '5' },
+  { key: '6' },
+  { key: '7' },
+  { key: '8' },
+  { key: '9' },
+  { key: '00', label: T.flow.doubleZero },
+  { key: '0' },
+  { key: 'apagar', label: T.flow.deleteLastDigit },
 ];
 
-/** Lançamento que está sendo editado. Sem isto, a tela lança um novo. */
-export interface Edicao {
+/** Entry being edited. Without this, the screen posts a new one. */
+export interface Edit {
   id: string;
-  valorCentavos: number;
-  data: string;
-  descricao: string | null;
-  /** Tipo e categoria salvos: trocar a categoria também é mudança. */
-  tipo?: EntryType;
-  categoria?: Category;
+  amountCents: number;
+  date: string;
+  description: string | null;
+  /** Saved type and category: changing the category is also a change. */
+  type?: EntryType;
+  category?: Category;
 }
 
-export interface PropsDoFormularioDeValor {
-  obraId: string;
-  tipo: EntryType;
-  categoria: Category;
-  rotuloDaCategoria: string;
-  hoje: string;
-  edicao?: Edicao;
+export interface AmountFormProps {
+  projectId: string;
+  type: EntryType;
+  category: Category;
+  categoryLabel: string;
+  today: string;
+  edit?: Edit;
   /** Campo Etapa (issue 105): só na despesa. */
-  etapa?: PropsDoCampoDaEtapa;
+  stage?: StageFieldProps;
 }
 
 /**
- * O valor de um lançamento (novo ou editado). Na página própria tem o
- * cabeçalho com voltar e ✕; dentro da folha do Lançar (issue 117) o título e o
- * ✕ são da folha, e o formulário avisa a folha quando a pessoa mudou algo.
+ * The amount of an entry (new or edited). On the own page it has the
+ * header with back and ✕; inside the Post sheet (issue 117) the title and the
+ * ✕ belong to the sheet, and the form tells the sheet when the person changed something.
  */
-export function FormularioDeValor({
-  obraId,
-  tipo,
-  categoria,
-  rotuloDaCategoria,
-  hoje,
-  edicao,
-  etapa,
-}: PropsDoFormularioDeValor) {
-  const folha = useFolhaDoLancar();
-  const [centavos, setCentavos] = useState(edicao?.valorCentavos ?? 0);
-  const [data, setData] = useState(edicao?.data ?? hoje);
-  const [descricao, setDescricao] = useState(edicao?.descricao ?? '');
+export function AmountForm({
+  projectId,
+  type,
+  category,
+  categoryLabel,
+  today,
+  edit,
+  stage,
+}: AmountFormProps) {
+  const sheet = usePostSheet();
+  const [cents, setCents] = useState(edit?.amountCents ?? 0);
+  const [date, setDate] = useState(edit?.date ?? today);
+  const [description, setDescription] = useState(edit?.description ?? '');
   const formRef = useRef<HTMLFormElement>(null);
 
-  const suja =
-    centavos !== (edicao?.valorCentavos ?? 0) ||
-    data !== (edicao?.data ?? hoje) ||
-    descricao !== (edicao?.descricao ?? '') ||
-    (edicao?.categoria !== undefined && (edicao.categoria !== categoria || edicao.tipo !== tipo));
-  const aviso = textoDoDescarte({ tipo, centavos, editando: Boolean(edicao) });
+  const dirty =
+    cents !== (edit?.amountCents ?? 0) ||
+    date !== (edit?.date ?? today) ||
+    description !== (edit?.description ?? '') ||
+    (edit?.category !== undefined && (edit.category !== category || edit.type !== type));
+  const notice = discardText({ type, cents, editing: Boolean(edit) });
   useEffect(() => {
-    folha?.informarMudanca({ suja, aviso });
-  }, [folha, suja, aviso]);
+    sheet?.reportChange({ dirty, notice });
+  }, [sheet, dirty, notice]);
 
-  const [estado, enviar, enviando] = useActionState(
-    async (anterior: Estado, form: FormData): Promise<Estado> => {
-      const tentativa = anterior.tentativa + 1;
+  const [state, send, sending] = useActionState(
+    async (previous: State, form: FormData): Promise<State> => {
+      const attempt = previous.attempt + 1;
       try {
-        const acao = edicao ? alterarLancamento : lancar;
-        await folha?.antesDeSalvar();
-        const resposta = { ...(await acao({}, form)), tentativa };
-        folha?.depoisDeSalvar();
-        return resposta;
-      } catch (erro) {
-        // O redirect depois de salvar chega como exceção do Next: deixa passar.
-        unstable_rethrow(erro);
-        folha?.depoisDeSalvar();
-        return { falha: true, tentativa };
+        const action = edit ? changeEntry : post;
+        await sheet?.beforeSave();
+        const response = { ...(await action({}, form)), attempt };
+        sheet?.afterSave();
+        return response;
+      } catch (error) {
+        //         // The redirect after saving arrives as a Next exception: let it through.
+        unstable_rethrow(error);
+        sheet?.afterSave();
+        return { failure: true, attempt };
       }
     },
-    { tentativa: 0 },
+    { attempt: 0 },
   );
 
-  // Na edição, "trocar" leva à escolha de categoria, que volta para esta tela;
-  // voltar e fechar levam ao detalhe, sem salvar.
-  const detalhe = edicao && `/obras/${obraId}/financeiro/${edicao.id}`;
-  const trocarCategoria = edicao
-    ? `/obras/${obraId}/lancar?editar=${edicao.id}&tipo=${tipo}`
-    : `/obras/${obraId}/lancar${tipo === 'receita' ? '?tipo=receita' : ''}`;
-  const voltarPara = detalhe ?? trocarCategoria;
-  const fecharPara = detalhe ?? `/obras/${obraId}/financeiro`;
-  const zerado = centavos === 0;
-  const sinal = tipo === 'receita' ? '+' : '−';
-  const nomeDoTipo = tipo === 'receita' ? T.kind.income.lower : T.kind.expense.lower;
+  //   // On edit, "trocar" leads to the category choice, which comes back to this screen;
+  //   // back and close lead to the detail, without saving.
+  const detail = edit && `/obras/${projectId}/financeiro/${edit.id}`;
+  const switchCategory = edit
+    ? `/obras/${projectId}/lancar?editar=${edit.id}&tipo=${type}`
+    : `/obras/${projectId}/lancar${type === 'receita' ? '?tipo=receita' : ''}`;
+  const backTo = detail ?? switchCategory;
+  const closeTo = detail ?? `/obras/${projectId}/financeiro`;
+  const zeroed = cents === 0;
+  const sign = type === 'receita' ? '+' : '−';
+  const typeName = type === 'receita' ? T.kind.income.lower : T.kind.expense.lower;
 
-  // Teclado físico: números, Backspace e Enter. Fora do campo de descrição.
+  //   // Physical keyboard: numbers, Backspace and Enter. Outside the description field.
   useEffect(() => {
-    function aoTeclar(evento: KeyboardEvent) {
-      const alvo = evento.target as HTMLElement | null;
-      // Dentro de outra folha (a escolha da etapa, o aviso de descarte), as
-      // teclas são dela. A folha do Lançar é a deste formulário.
+    function onPress(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      //       // Inside another sheet (the stage choice, the discard notice), the
+      //       // keys are its own. The Post sheet is this form's.
       if (
-        alvo?.closest('input, textarea, select, dialog:not(.folha--lancar)') ||
-        evento.ctrlKey ||
-        evento.metaKey ||
-        evento.altKey
+        target?.closest('input, textarea, select, dialog:not(.folha--lancar)') ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
       )
         return;
-      if (enviando) return;
-      if (evento.key === 'Backspace') {
-        evento.preventDefault();
-        setCentavos((c) => aplicarTecla(c, 'apagar'));
-      } else if (ehTecla(evento.key) && evento.key !== 'apagar') {
-        const tecla = evento.key;
-        setCentavos((c) => aplicarTecla(c, tecla));
-      } else if (evento.key === 'Enter' && !zerado) {
-        evento.preventDefault();
+      if (sending) return;
+      if (event.key === 'Backspace') {
+        event.preventDefault();
+        setCents((c) => applyKey(c, 'apagar'));
+      } else if (isKey(event.key) && event.key !== 'apagar') {
+        const key = event.key;
+        setCents((c) => applyKey(c, key));
+      } else if (event.key === 'Enter' && !zeroed) {
+        event.preventDefault();
         formRef.current?.requestSubmit();
       }
     }
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
-  }, [enviando, zerado]);
+    window.addEventListener('keydown', onPress);
+    return () => window.removeEventListener('keydown', onPress);
+  }, [sending, zeroed]);
 
-  const erro = estado.falha ? T.flow.saveFailed : estado.erro;
+  const error = state.failure ? T.flow.saveFailed : state.error;
 
-  // Na página própria, "trocar" é um link comum: com navegação do Next, a rota
-  // da categoria seria interceptada e abriria a folha por cima da página.
-  const linkDeTrocar = folha ? (
+  //   // On the own page, "trocar" is a plain link: with Next navigation, the category
+  //   // route would be intercepted and would open the sheet over the page.
+  const switchLink = sheet ? (
     <Link
-      href={trocarCategoria}
+      href={switchCategory}
       replace
-      aria-label={T.flow.changeCategoryAria(rotuloDaCategoria)}
+      aria-label={T.flow.changeCategoryAria(categoryLabel)}
       onClick={(e) => {
         e.preventDefault();
-        folha.trocarPasso(trocarCategoria);
+        sheet.switchStep(switchCategory);
       }}
     >
       {T.flow.change}
     </Link>
   ) : (
-    <a href={trocarCategoria} aria-label={T.flow.changeCategoryAria(rotuloDaCategoria)}>
+    <a href={switchCategory} aria-label={T.flow.changeCategoryAria(categoryLabel)}>
       {T.flow.change}
     </a>
   );
 
-  // Dentro da folha (bug do teste no iPhone de 20/12), só o meio rola e o
-  // Salvar fica num rodapé fixo, fora da rolagem: o teclado do valor nunca
-  // fica escondido atrás do botão, e o rodapé reserva a área segura.
-  const corpo = (
+  //   // Inside the sheet (bug from the 20/12 iPhone test), only the middle scrolls and
+  //   // Save sits in a fixed footer, outside the scroll: the amount keypad is never
+  //   // hidden behind the button, and the footer reserves the safe area.
+  const body = (
     <>
-      {erro && (
+      {error && (
         <div className="aviso aviso--erro" role="alert">
           <IconeErro />
-          <p>{erro}</p>
+          <p>{error}</p>
         </div>
       )}
 
-      {edicao ? (
-        <input type="hidden" name="id" value={edicao.id} />
+      {edit ? (
+        <input type="hidden" name="id" value={edit.id} />
       ) : (
-        <input type="hidden" name="obraId" value={obraId} />
+        <input type="hidden" name="obraId" value={projectId} />
       )}
-      <input type="hidden" name="tipo" value={tipo} />
-      <input type="hidden" name="categoria" value={categoria} />
-      <input type="hidden" name="valorCentavos" value={String(centavos)} />
+      <input type="hidden" name="tipo" value={type} />
+      <input type="hidden" name="categoria" value={category} />
+      <input type="hidden" name="valorCentavos" value={String(cents)} />
 
       <p className="chip-escolhido">
-        <IconeDaCategoria categoria={categoria} />
-        <span>{rotuloDaCategoria}</span>
-        {linkDeTrocar}
+        <CategoryIcon category={category} />
+        <span>{categoryLabel}</span>
+        {switchLink}
       </p>
 
       <div className="pilha pilha--estreita">
         <output
-          className={`valor-saida${tipo === 'receita' ? ' valor-saida--entrada' : ''}`}
+          className={`valor-saida${type === 'receita' ? ' valor-saida--entrada' : ''}`}
           aria-live="polite"
         >
-          <span aria-hidden="true">{sinal}</span>
-          <span className="so-leitor">{T.detail.amountOf(nomeDoTipo)} </span>
+          <span aria-hidden="true">{sign}</span>
+          <span className="so-leitor">{T.detail.amountOf(typeName)} </span>
           <span className="card__cifrao">{T.currency}</span>
-          {formatReais(centavos)}
+          {formatReais(cents)}
         </output>
-        <p className="campo__ajuda">{zerado ? T.flow.touchNumbers : T.flow.lastTwoAreCents}</p>
+        <p className="campo__ajuda">{zeroed ? T.flow.touchNumbers : T.flow.lastTwoAreCents}</p>
       </div>
 
-      <fieldset className="pilha" disabled={enviando}>
+      <fieldset className="pilha" disabled={sending}>
         <legend className="so-leitor">{T.flow.optional}</legend>
         <div className="opcionais">
-          <DataDoLancamento data={data} hoje={hoje} aoTrocar={setData} />
+          <EntryDate date={date} today={today} onSwitch={setDate} />
         </div>
-        {tipo === 'despesa' && etapa && <CampoDaEtapa {...etapa} />}
-        {estado.erros?.etapaId && (
+        {type === 'despesa' && stage && <StageField {...stage} />}
+        {state.errors?.etapaId && (
           <p className="campo__erro" role="alert">
-            {estado.erros.etapaId}
+            {state.errors.etapaId}
           </p>
         )}
         <div className="campo">
@@ -230,23 +230,23 @@ export function FormularioDeValor({
             name="descricao"
             className="campo__entrada"
             maxLength={120}
-            value={descricao}
-            onChange={(e) => setDescricao(e.currentTarget.value)}
+            value={description}
+            onChange={(e) => setDescription(e.currentTarget.value)}
             autoComplete="off"
             enterKeyHint="done"
           />
         </div>
 
         <div className="teclado-valor" role="group" aria-label={T.flow.keypadAria}>
-          {TECLAS.map(({ tecla, rotulo }) => (
+          {KEYS.map(({ key, label }) => (
             <button
-              key={tecla}
+              key={key}
               type="button"
               className="teclado-valor__tecla"
-              aria-label={rotulo}
-              onClick={() => setCentavos((c) => aplicarTecla(c, tecla))}
+              aria-label={label}
+              onClick={() => setCents((c) => applyKey(c, key))}
             >
-              {tecla === 'apagar' ? <IconeApagar /> : tecla}
+              {key === 'apagar' ? <IconeApagar /> : key}
             </button>
           ))}
         </div>
@@ -254,66 +254,66 @@ export function FormularioDeValor({
     </>
   );
 
-  const rodape = (
+  const footer = (
     <div className="barra-acoes">
-      <button type="submit" className="botao" disabled={zerado || enviando} aria-busy={enviando || undefined}>
-        {enviando
+      <button type="submit" className="botao" disabled={zeroed || sending} aria-busy={sending || undefined}>
+        {sending
           ? T.flow.saving
-          : zerado
+          : zeroed
             ? T.flow.typeAmount
-            : estado.falha
+            : state.failure
               ? T.retry
-              : edicao
+              : edit
                 ? T.flow.saveChange
-                : T.flow.save(nomeDoTipo)}
+                : T.flow.save(typeName)}
       </button>
     </div>
   );
 
-  const formulario = folha ? (
+  const formElement = sheet ? (
     <form
       ref={formRef}
-      action={enviar}
+      action={send}
       noValidate
-      aria-busy={enviando || undefined}
+      aria-busy={sending || undefined}
       className="folha__formulario"
     >
-      <div className="folha__rolagem pilha">{corpo}</div>
-      {rodape}
+      <div className="folha__rolagem pilha">{body}</div>
+      {footer}
     </form>
   ) : (
-    <form ref={formRef} action={enviar} noValidate aria-busy={enviando || undefined} className="pilha">
-      {corpo}
-      {rodape}
+    <form ref={formRef} action={send} noValidate aria-busy={sending || undefined} className="pilha">
+      {body}
+      {footer}
     </form>
   );
 
-  if (folha) return formulario;
+  if (sheet) return formElement;
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link
           className="botao-icone"
-          href={voltarPara}
-          aria-label={edicao ? T.flow.backWithoutSaving : T.flow.backToCategory}
+          href={backTo}
+          aria-label={edit ? T.flow.backWithoutSaving : T.flow.backToCategory}
         >
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>
-            {edicao
-              ? T.flow.editTitle(nomeDoTipo)
-              : tipo === 'receita'
+            {edit
+              ? T.flow.editTitle(typeName)
+              : type === 'receita'
                 ? T.kind.income.title
                 : T.kind.expense.title}
           </h1>
         </div>
-        <Link className="botao-icone" href={fecharPara} aria-label={T.flow.closeWithoutSaving}>
+        <Link className="botao-icone" href={closeTo} aria-label={T.flow.closeWithoutSaving}>
           <IconeFechar />
         </Link>
       </header>
-      {formulario}
+      {formElement}
     </main>
   );
 }

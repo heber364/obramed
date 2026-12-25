@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
-// O que a tela manda para a rota do PDF, pela URL. A data é conferida de novo
-// em resolverPeriodo (dia que não existe, início depois do fim).
+// What the screen sends to the PDF route, through the URL. The date is checked again
+// in resolvePeriod (a day that does not exist, start after end).
 
-const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-export const pedidoDoRelatorio = z.object({
+export const reportRequest = z.object({
   periodo: z.enum(['mes', 'mes-anterior', 'inicio', 'datas']),
-  de: data.optional(),
-  ate: data.optional(),
+  de: date.optional(),
+  ate: date.optional(),
 });
 
-export type PedidoDoRelatorio = z.infer<typeof pedidoDoRelatorio>;
+export type ReportRequest = z.infer<typeof reportRequest>;

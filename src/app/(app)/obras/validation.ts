@@ -6,57 +6,65 @@ import { projects } from '@/i18n/pt-BR/projects';
 const T = projects.form.errors;
 
 // Campo opcional: vazio vira null.
-const opcional = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
+const optional = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
-export const novaObraSchema = z.object({
+export const newProjectSchema = z.object({
   nome: z.string().trim().min(1, T.nameRequired).max(200, T.nameTooLong),
   inicio: z.string().trim().refine(isValidDate, T.invalidDate),
-  endereco: z.preprocess(opcional, z.string().trim().max(200, T.addressTooLong).nullable()),
+  endereco: z.preprocess(optional, z.string().trim().max(200, T.addressTooLong).nullable()),
   valorPrevisto: z.preprocess(
-    opcional,
+    optional,
     z
       .string()
-      .transform((texto, ctx) => {
-        const centavos = reaisToCents(texto);
-        if (centavos === undefined) {
+      .transform((text, ctx) => {
+        const cents = reaisToCents(text);
+        if (cents === undefined) {
           ctx.addIssue({ code: 'custom', message: T.valueFormat });
           return z.NEVER;
         }
-        if (centavos <= 0) {
+        if (cents <= 0) {
           ctx.addIssue({ code: 'custom', message: T.valuePositive });
           return z.NEVER;
         }
-        return centavos;
+        return cents;
       })
       .nullable(),
   ),
 });
 
-export type CampoDaObra = keyof z.input<typeof novaObraSchema>;
+export type ProjectField = keyof z.input<typeof newProjectSchema>;
 
-export type ErrosDeCampo = Partial<Record<CampoDaObra, string>>;
+export type FieldErrors = Partial<Record<ProjectField, string>>;
 
-/** Lê o formulário. Devolve os dados prontos para o repositório ou um erro por campo. */
-export function lerFormularioDeObra(form: FormData):
+/** Reads the form. Returns data ready for the repository or one error per field. */
+export function readProjectForm(form: FormData):
   | {
       ok: true;
-      obra: { nome: string; inicio: string; endereco: string | null; valorPrevistoCentavos: number | null };
+      project: {
+        name: string;
+        startDate: string;
+        address: string | null;
+        amountExpectedCents: number | null;
+      };
     }
-  | { ok: false; erros: ErrosDeCampo } {
-  const r = novaObraSchema.safeParse({
+  | { ok: false; errors: FieldErrors } {
+  const r = newProjectSchema.safeParse({
     nome: form.get('nome') ?? '',
     inicio: form.get('inicio') ?? '',
     endereco: form.get('endereco') ?? '',
     valorPrevisto: form.get('valorPrevisto') ?? '',
   });
   if (!r.success) {
-    const erros: ErrosDeCampo = {};
+    const errors: FieldErrors = {};
     for (const issue of r.error.issues) {
-      const campo = issue.path[0] as CampoDaObra | undefined;
-      if (campo && !erros[campo]) erros[campo] = issue.message;
+      const field = issue.path[0] as ProjectField | undefined;
+      if (field && !errors[field]) errors[field] = issue.message;
     }
-    return { ok: false, erros };
+    return { ok: false, errors };
   }
   const { nome, inicio, endereco, valorPrevisto } = r.data;
-  return { ok: true, obra: { nome, inicio, endereco, valorPrevistoCentavos: valorPrevisto } };
+  return {
+    ok: true,
+    project: { name: nome, startDate: inicio, address: endereco, amountExpectedCents: valorPrevisto },
+  };
 }

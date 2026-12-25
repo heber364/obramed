@@ -3,152 +3,146 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeAlerta, IconeCompartilhar, IconeErro, IconeFechar, IconeOk, IconeRelogio } from '@/app/icons';
 import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
-import { gerarLink, revogarLink } from './actions';
-import {
-  linkDoWhatsApp,
-  mensagemParaODono,
-  textoDaValidade,
-  textoDoVencido,
-  type LinkDaTela,
-} from './link-helpers';
+import { generateLink, revokeLink } from './actions';
+import { whatsAppLink, messageToOwner, validityText, expiredText, type ScreenLink } from './link-helpers';
 
-type Atual = LinkDaTela & { vencido: boolean };
+type Current = ScreenLink & { expired: boolean };
 
-type Estado =
-  | { fase: 'inicial'; erro?: 'gerar' | 'revogar' }
-  | { fase: 'pronto'; url: string; link: LinkDaTela; erro?: 'revogar' }
-  | { fase: 'revogado'; erro?: 'gerar' };
+type State =
+  | { phase: 'inicial'; error?: 'gerar' | 'revogar' }
+  | { phase: 'pronto'; url: string; link: ScreenLink; error?: 'revogar' }
+  | { phase: 'revogado'; error?: 'gerar' };
 
-const VALIDADES = [
-  { valor: '90_dias', rotulo: T.validities.days90 },
-  { valor: '30_dias', rotulo: T.validities.days30 },
-  { valor: 'ate_arquivar', rotulo: T.validities.untilArchived, detalhe: T.validities.untilArchivedDetail },
+const VALIDITIES = [
+  { value: '90_dias', label: T.validities.days90 },
+  { value: '30_dias', label: T.validities.days30 },
+  { value: 'ate_arquivar', label: T.validities.untilArchived, detail: T.validities.untilArchivedDetail },
 ] as const;
 
-export function LinkDoDono({
-  obraId,
-  nomeDaObra,
-  atual,
+export function OwnerLink({
+  projectId,
+  projectName,
+  current,
 }: {
-  obraId: string;
-  nomeDaObra: string;
-  atual: Atual | undefined;
+  projectId: string;
+  projectName: string;
+  current: Current | undefined;
 }) {
-  const dialogoRef = useRef<HTMLDialogElement>(null);
-  const cancelarRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
-  // Uma ação só para gerar e revogar: o token gerado vive só neste estado e
-  // some ao sair da tela. Não dá para mostrar de novo, porque o banco guarda
-  // só o hash.
-  const [estado, agir, ocupado] = useActionState(
-    async (anterior: Estado, form: FormData): Promise<Estado> => {
+  //   // One action to generate and revoke: the generated token lives only in this state and
+  //   // goes away on leaving the screen. It cannot be shown again, because the database keeps
+  //   // only the hash.
+  const [state, act, busy] = useActionState(
+    async (previous: State, form: FormData): Promise<State> => {
       if (form.get('acao') === 'revogar') {
         try {
-          const r = await revogarLink(obraId);
+          const r = await revokeLink(projectId);
           if (r.ok) {
-            dialogoRef.current?.close();
-            return { fase: 'revogado' };
+            dialogRef.current?.close();
+            return { phase: 'revogado' };
           }
         } catch {
           // cai na falha abaixo
         }
-        return anterior.fase === 'pronto'
-          ? { ...anterior, erro: 'revogar' }
-          : { fase: 'inicial', erro: 'revogar' };
+        return previous.phase === 'pronto'
+          ? { ...previous, error: 'revogar' }
+          : { phase: 'inicial', error: 'revogar' };
       }
       try {
-        const r = await gerarLink(form);
-        if (r.ok) return { fase: 'pronto', url: r.url, link: r.link };
+        const r = await generateLink(form);
+        if (r.ok) return { phase: 'pronto', url: r.url, link: r.link };
       } catch {
         // cai na falha abaixo
       }
-      return anterior.fase === 'revogado'
-        ? { fase: 'revogado', erro: 'gerar' }
-        : { fase: 'inicial', erro: 'gerar' };
+      return previous.phase === 'revogado'
+        ? { phase: 'revogado', error: 'gerar' }
+        : { phase: 'inicial', error: 'gerar' };
     },
-    { fase: 'inicial' },
+    { phase: 'inicial' },
   );
 
-  function abrirRevogar() {
-    dialogoRef.current?.showModal();
-    cancelarRef.current?.focus();
+  function openRevoke() {
+    dialogRef.current?.showModal();
+    cancelRef.current?.focus();
   }
 
-  const ativo = estado.fase === 'inicial' && atual && !atual.vencido ? atual : undefined;
-  const vencido = estado.fase === 'inicial' && atual?.vencido ? atual : undefined;
-  const temLinkParaRevogar = estado.fase === 'pronto' || ativo !== undefined;
+  const active = state.phase === 'inicial' && current && !current.expired ? current : undefined;
+  const expired = state.phase === 'inicial' && current?.expired ? current : undefined;
+  const hasLinkToRevoke = state.phase === 'pronto' || active !== undefined;
 
   return (
     <div className="pilha">
-      {estado.fase === 'pronto' ? (
-        <LinkPronto url={estado.url} link={estado.link} nomeDaObra={nomeDaObra} />
+      {state.phase === 'pronto' ? (
+        <ReadyLink url={state.url} link={state.link} projectName={projectName} />
       ) : (
         <>
-          {estado.fase === 'revogado' && (
+          {state.phase === 'revogado' && (
             <div className="aviso aviso--sucesso" role="status">
               <IconeOk />
               <p>{T.revoked}</p>
             </div>
           )}
 
-          {vencido && (
+          {expired && (
             <div className="aviso aviso--alerta">
               <IconeAlerta />
               <div>
                 <p>
-                  <strong>{textoDoVencido(vencido)}</strong>
+                  <strong>{expiredText(expired)}</strong>
                 </p>
                 <p>{T.expiredHint}</p>
               </div>
             </div>
           )}
 
-          {ativo ? (
+          {active ? (
             <section className="card" aria-labelledby="link-ativo-titulo">
               <p className="card__rotulo" id="link-ativo-titulo">
                 {T.active}
               </p>
               <p className="ajuda-com-icone">
                 <IconeRelogio />
-                {textoDaValidade(ativo)}
+                {validityText(active)}
               </p>
               <p className="card__legenda">{T.onlyOnce}</p>
             </section>
           ) : (
-            !vencido && <p>{T.invite}</p>
+            !expired && <p>{T.invite}</p>
           )}
 
-          <OQueODonoVe />
+          <OwnerView />
 
-          <form action={agir} className="pilha">
+          <form action={act} className="pilha">
             <input type="hidden" name="acao" value="gerar" />
-            <input type="hidden" name="obraId" value={obraId} />
+            <input type="hidden" name="obraId" value={projectId} />
             <fieldset className="pilha grupo-escolhas">
               <legend>{T.validFor}</legend>
-              {VALIDADES.map((v, i) => (
-                <label key={v.valor} className="escolha-radio">
-                  <input type="radio" name="validade" value={v.valor} defaultChecked={i === 0} />
+              {VALIDITIES.map((v, i) => (
+                <label key={v.value} className="escolha-radio">
+                  <input type="radio" name="validade" value={v.value} defaultChecked={i === 0} />
                   <span>
-                    {v.rotulo}
-                    {'detalhe' in v && <span className="escolha__detalhe"> · {v.detalhe}</span>}
+                    {v.label}
+                    {'detail' in v && <span className="escolha__detalhe"> · {v.detail}</span>}
                   </span>
                 </label>
               ))}
             </fieldset>
 
-            {estado.erro === 'gerar' && (
+            {state.error === 'gerar' && (
               <div className="aviso aviso--erro" role="alert">
                 <IconeErro />
                 <p>{T.generateFailed}</p>
               </div>
             )}
 
-            <button type="submit" className="botao" disabled={ocupado} aria-busy={ocupado || undefined}>
-              {ocupado
+            <button type="submit" className="botao" disabled={busy} aria-busy={busy || undefined}>
+              {busy
                 ? T.generating
-                : estado.erro === 'gerar'
+                : state.error === 'gerar'
                   ? T.retry
-                  : ativo || vencido || estado.fase === 'revogado'
+                  : active || expired || state.phase === 'revogado'
                     ? T.generateNew
                     : T.generate}
             </button>
@@ -156,42 +150,37 @@ export function LinkDoDono({
         </>
       )}
 
-      {temLinkParaRevogar && (
+      {hasLinkToRevoke && (
         <section className="zona-perigo" aria-labelledby="revogar-titulo">
           <h2 id="revogar-titulo">{T.revokeTitle}</h2>
           <p>{T.revokeHint}</p>
-          <button type="button" className="botao botao--perigo" onClick={abrirRevogar}>
+          <button type="button" className="botao botao--perigo" onClick={openRevoke}>
             {T.revokeButton}
           </button>
         </section>
       )}
 
-      <dialog ref={dialogoRef} className="dialogo" aria-labelledby="dialogo-revogar-titulo">
-        <form action={agir} className="pilha">
+      <dialog ref={dialogRef} className="dialogo" aria-labelledby="dialogo-revogar-titulo">
+        <form action={act} className="pilha">
           <input type="hidden" name="acao" value="revogar" />
           <h2 id="dialogo-revogar-titulo">{T.revokeDialogTitle}</h2>
           <p>{T.revokeDialogBody}</p>
           <p>{T.revokeDialogHint}</p>
-          {estado.erro === 'revogar' && (
+          {state.error === 'revogar' && (
             <div className="aviso aviso--erro" role="alert">
               <IconeErro />
               <p>{T.revokeFailed}</p>
             </div>
           )}
-          <button
-            type="submit"
-            className="botao botao--perigo"
-            disabled={ocupado}
-            aria-busy={ocupado || undefined}
-          >
-            {ocupado ? T.revoking : T.revokeButton}
+          <button type="submit" className="botao botao--perigo" disabled={busy} aria-busy={busy || undefined}>
+            {busy ? T.revoking : T.revokeButton}
           </button>
           <button
-            ref={cancelarRef}
+            ref={cancelRef}
             type="button"
             className="botao botao--secundario"
-            disabled={ocupado}
-            onClick={() => dialogoRef.current?.close()}
+            disabled={busy}
+            onClick={() => dialogRef.current?.close()}
           >
             {T.cancel}
           </button>
@@ -201,7 +190,7 @@ export function LinkDoDono({
   );
 }
 
-function OQueODonoVe() {
+function OwnerView() {
   return (
     <section className="card o-dono-ve" aria-label={T.sees.label}>
       <div>
@@ -233,34 +222,34 @@ function OQueODonoVe() {
   );
 }
 
-function LinkPronto({ url, link, nomeDaObra }: { url: string; link: LinkDaTela; nomeDaObra: string }) {
-  const [copiado, setCopiado] = useState(false);
-  const saidaRef = useRef<HTMLOutputElement>(null);
-  const mensagem = mensagemParaODono(nomeDaObra, url);
+function ReadyLink({ url, link, projectName }: { url: string; link: ScreenLink; projectName: string }) {
+  const [copied, setCopied] = useState(false);
+  const exitRef = useRef<HTMLOutputElement>(null);
+  const message = messageToOwner(projectName, url);
 
   useEffect(() => {
-    if (!copiado) return;
-    const t = setTimeout(() => setCopiado(false), 3000);
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 3000);
     return () => clearTimeout(t);
-  }, [copiado]);
+  }, [copied]);
 
-  async function copiar() {
+  async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      setCopiado(true);
+      setCopied(true);
     } catch {
-      // Sem permissão de área de transferência: seleciona o texto para a
-      // pessoa copiar na mão.
-      const saida = saidaRef.current;
-      if (saida) window.getSelection()?.selectAllChildren(saida);
+      //       // No clipboard permission: selects the text so the
+      //       // person copies it by hand.
+      const exit = exitRef.current;
+      if (exit) window.getSelection()?.selectAllChildren(exit);
     }
   }
 
-  async function compartilhar(evento: React.MouseEvent<HTMLAnchorElement>) {
+  async function share(event: React.MouseEvent<HTMLAnchorElement>) {
     if (typeof navigator.share !== 'function') return;
-    evento.preventDefault();
+    event.preventDefault();
     try {
-      await navigator.share({ text: mensagem });
+      await navigator.share({ text: message });
     } catch {
       // A pessoa fechou o compartilhamento: nada a fazer.
     }
@@ -278,15 +267,15 @@ function LinkPronto({ url, link, nomeDaObra }: { url: string; link: LinkDaTela; 
           {T.linkLabel}
         </span>
         <div className="campo-link">
-          <output ref={saidaRef} className="campo-link__saida" aria-labelledby="link-da-obra-rotulo">
+          <output ref={exitRef} className="campo-link__saida" aria-labelledby="link-da-obra-rotulo">
             {url}
           </output>
           <button
             type="button"
-            className={`botao campo-link__botao${copiado ? ' campo-link__botao--copiado' : ''}`}
-            onClick={copiar}
+            className={`botao campo-link__botao${copied ? ' campo-link__botao--copiado' : ''}`}
+            onClick={copy}
           >
-            {copiado ? (
+            {copied ? (
               <>
                 <IconeOk /> {T.copied}
               </>
@@ -297,10 +286,10 @@ function LinkPronto({ url, link, nomeDaObra }: { url: string; link: LinkDaTela; 
         </div>
         <p className="ajuda-com-icone">
           <IconeRelogio />
-          {textoDaValidade(link)}
+          {validityText(link)}
         </p>
         <p className="so-leitor" aria-live="polite">
-          {copiado ? T.copiedAnnouncement : ''}
+          {copied ? T.copiedAnnouncement : ''}
         </p>
       </div>
 
@@ -311,10 +300,10 @@ function LinkPronto({ url, link, nomeDaObra }: { url: string; link: LinkDaTela; 
       <div className="barra-acoes">
         <a
           className="botao"
-          href={linkDoWhatsApp(mensagem)}
+          href={whatsAppLink(message)}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={compartilhar}
+          onClick={share}
         >
           <IconeCompartilhar />
           {T.whatsapp}

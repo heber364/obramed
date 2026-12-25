@@ -8,168 +8,164 @@ import { SeloPro } from '@/app/plans/pro-badge';
 import { NO_STAGE } from '@/domain/rules/expense-by-stage';
 import { money as T } from '@/i18n/pt-BR/money';
 
-// Campo Etapa da despesa (issue 105, página 14 do canvas). Fica abaixo da Data,
-// acima da Descrição. Receita não tem o campo.
+// Expense Stage field (issue 105, canvas page 14). Below Data,
+// above Descrição. Income does not have the field.
 //
-// No Pro, manda etapaId: vazio é "Sem etapa". No Grátis não manda nada, e o
-// servidor mantém a etapa que a despesa já tinha (editar não apaga o vínculo).
+// On Pro, it sends etapaId: empty is "Sem etapa". On Free it sends nothing, and the
+// server keeps the stage the expense already had (editing does not erase the link).
 
-export interface EtapaDoCampo {
+export interface FieldStage {
   id: string;
-  nome: string;
+  name: string;
 }
 
-export type PropsDoCampoDaEtapa =
+export type StageFieldProps =
   | {
-      modo: 'pro';
-      /** Etapas ativas, na ordem do Avanço. */
-      etapas: EtapaDoCampo[];
-      /** A etapa que o campo mostra ao abrir; null é "Sem etapa". */
-      inicial: string | null;
-      /** O nome da etapa inicial, também quando ela foi arquivada (só na edição). */
-      nomeInicial: string | null;
-      /** A inicial veio da última despesa: mostra "a mesma da última despesa". */
-      daUltimaDespesa: boolean;
+      mode: 'pro';
+      /** Active stages, in the Progress order. */
+      stages: FieldStage[];
+      /** The stage the field shows on open; null is "Sem etapa". */
+      initial: string | null;
+      /** The initial stage name, also when it was archived (edit only). */
+      initialName: string | null;
+      /** The initial one came from the last expense: shows "a mesma da última despesa". */
+      lastExpenseStage: boolean;
     }
-  | { modo: 'sem-etapas'; avanco: string }
+  | { mode: 'sem-etapas'; progress: string }
   | {
-      modo: 'gratis';
-      /** A despesa já tem etapa (gravada no Pro): fica como está. */
-      nomeGuardado: string | null;
-      testeUsado: boolean;
-      podeAssinar: boolean;
+      mode: 'gratis';
+      /** The expense already has a stage (saved on Pro): stays as it is. */
+      savedName: string | null;
+      trialUsed: boolean;
+      canSubscribe: boolean;
     };
 
-export function CampoDaEtapa(props: PropsDoCampoDaEtapa) {
-  if (props.modo === 'sem-etapas') {
+export function StageField(props: StageFieldProps) {
+  if (props.mode === 'sem-etapas') {
     return (
       <div className="campo-da-etapa campo-da-etapa--aviso">
         <IconeAvanco />
         <span className="campo-da-etapa__texto">
           <span className="campo-da-etapa__nome">{T.stage.noStagesYet}</span>
-          <Link className="campo-da-etapa__link" href={props.avanco}>
+          <Link className="campo-da-etapa__link" href={props.progress}>
             {T.stage.buildStages}
           </Link>
         </span>
       </div>
     );
   }
-  if (props.modo === 'gratis') return <EtapaNoGratis {...props} />;
-  return <EtapaNoPro {...props} />;
+  if (props.mode === 'gratis') return <FreeStage {...props} />;
+  return <ProStage {...props} />;
 }
 
-function EtapaNoGratis({
-  nomeGuardado,
-  testeUsado,
-  podeAssinar,
-}: Extract<PropsDoCampoDaEtapa, { modo: 'gratis' }>) {
-  const [aberto, setAberto] = useState(false);
+function FreeStage({ savedName, trialUsed, canSubscribe }: Extract<StageFieldProps, { mode: 'gratis' }>) {
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
         className="campo-da-etapa campo-da-etapa--do-pro"
         aria-haspopup="dialog"
-        onClick={() => setAberto(true)}
+        onClick={() => setOpen(true)}
       >
         <IconeCadeado />
         <span className="campo-da-etapa__texto">
           <span className="campo-da-etapa__nome">
-            {nomeGuardado ? T.stage.label(nomeGuardado) : T.stage.linkToStage}
+            {savedName ? T.stage.label(savedName) : T.stage.linkToStage}
           </span>
-          {nomeGuardado && <span className="campo-da-etapa__detalhe">{T.stage.keepsAsIs}</span>}
+          {savedName && <span className="campo-da-etapa__detalhe">{T.stage.keepsAsIs}</span>}
         </span>
         <SeloPro />
       </button>
-      {aberto && (
+      {open && (
         <ConviteDoPro
           motivo="despesa-por-etapa"
-          testeUsado={testeUsado}
-          podeAssinar={podeAssinar}
-          onFechar={() => setAberto(false)}
+          testeUsado={trialUsed}
+          podeAssinar={canSubscribe}
+          onFechar={() => setOpen(false)}
         />
       )}
     </>
   );
 }
 
-function EtapaNoPro({
-  etapas,
-  inicial,
-  nomeInicial,
-  daUltimaDespesa,
-}: Extract<PropsDoCampoDaEtapa, { modo: 'pro' }>) {
-  const [escolhida, setEscolhida] = useState<string | null>(inicial);
-  const [aberta, setAberta] = useState(false);
-  const dialogo = useRef<HTMLDialogElement>(null);
-  const opcoes = useRef<(HTMLButtonElement | null)[]>([]);
+function ProStage({
+  stages,
+  initial,
+  initialName,
+  lastExpenseStage,
+}: Extract<StageFieldProps, { mode: 'pro' }>) {
+  const [chosen, setChosen] = useState<string | null>(initial);
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const options = useRef<(HTMLButtonElement | null)[]>([]);
 
-  // A etapa inicial pode estar arquivada (edição): aparece no campo, mas não na lista.
-  const arquivada = inicial !== null && !etapas.some((e) => e.id === inicial);
-  const nomeDe = (id: string | null) =>
+  //   // The initial stage may be archived (edit): it shows in the field, but not in the list.
+  const archived = initial !== null && !stages.some((e) => e.id === initial);
+  const nameOf = (id: string | null) =>
     id === null
       ? NO_STAGE
-      : (etapas.find((e) => e.id === id)?.nome ??
-        (id === inicial && nomeInicial ? T.stage.archived(nomeInicial) : NO_STAGE));
-  const lista: (EtapaDoCampo | { id: null; nome: string })[] = [{ id: null, nome: NO_STAGE }, ...etapas];
-  const marcada = lista.findIndex((o) => o.id === escolhida);
+      : (stages.find((e) => e.id === id)?.name ??
+        (id === initial && initialName ? T.stage.archived(initialName) : NO_STAGE));
+  const list: (FieldStage | { id: null; name: string })[] = [{ id: null, name: NO_STAGE }, ...stages];
+  const marked = list.findIndex((o) => o.id === chosen);
 
   useEffect(() => {
-    const d = dialogo.current;
-    if (aberta && d && !d.open) {
+    const d = dialog.current;
+    if (open && d && !d.open) {
       d.showModal();
-      opcoes.current[Math.max(marcada, 0)]?.focus();
+      options.current[Math.max(marked, 0)]?.focus();
     }
-  }, [aberta, marcada]);
+  }, [open, marked]);
 
-  function escolher(id: string | null) {
-    setEscolhida(id);
-    dialogo.current?.close();
+  function choose(id: string | null) {
+    setChosen(id);
+    dialog.current?.close();
   }
 
-  // Setas andam entre as opções, como num grupo de rádio.
-  function teclar(e: KeyboardEvent<HTMLDivElement>) {
-    const atual = opcoes.current.findIndex((b) => b === document.activeElement);
-    if (atual < 0) return;
-    const passo =
+  //   // Arrows move between options, as in a radio group.
+  function press(e: KeyboardEvent<HTMLDivElement>) {
+    const current = options.current.findIndex((b) => b === document.activeElement);
+    if (current < 0) return;
+    const step =
       e.key === 'ArrowDown' || e.key === 'ArrowRight'
         ? 1
         : e.key === 'ArrowUp' || e.key === 'ArrowLeft'
           ? -1
           : 0;
-    if (passo === 0) return;
+    if (step === 0) return;
     e.preventDefault();
-    opcoes.current[(atual + passo + lista.length) % lista.length]?.focus();
+    options.current[(current + step + list.length) % list.length]?.focus();
   }
 
-  const mostraUltima = daUltimaDespesa && escolhida === inicial && escolhida !== null;
+  const showLast = lastExpenseStage && chosen === initial && chosen !== null;
 
   return (
     <>
-      <input type="hidden" name="etapaId" value={escolhida ?? ''} />
+      <input type="hidden" name="etapaId" value={chosen ?? ''} />
       <button
         type="button"
         className="campo-da-etapa"
         aria-haspopup="dialog"
-        aria-label={T.stage.aria(nomeDe(escolhida))}
-        onClick={() => setAberta(true)}
+        aria-label={T.stage.aria(nameOf(chosen))}
+        onClick={() => setOpen(true)}
       >
         <IconeAvanco />
         <span className="campo-da-etapa__texto">
-          <span className="campo-da-etapa__nome">{T.stage.label(nomeDe(escolhida))}</span>
-          {mostraUltima && <span className="campo-da-etapa__detalhe">{T.stage.sameAsLast}</span>}
+          <span className="campo-da-etapa__nome">{T.stage.label(nameOf(chosen))}</span>
+          {showLast && <span className="campo-da-etapa__detalhe">{T.stage.sameAsLast}</span>}
         </span>
         <span className="campo-da-etapa__trocar" aria-hidden="true">
           {T.stage.changeLabel}
         </span>
       </button>
 
-      {aberta && (
+      {open && (
         <dialog
-          ref={dialogo}
+          ref={dialog}
           className="folha"
           aria-labelledby="etapa-da-despesa-titulo"
-          onClose={() => setAberta(false)}
+          onClose={() => setOpen(false)}
         >
           <div className="pilha">
             <div className="folha__topo">
@@ -180,7 +176,7 @@ function EtapaNoPro({
                 type="button"
                 className="botao-icone"
                 aria-label={T.close}
-                onClick={() => dialogo.current?.close()}
+                onClick={() => dialog.current?.close()}
               >
                 <IconeFechar />
               </button>
@@ -189,27 +185,27 @@ function EtapaNoPro({
               className="opcoes-da-etapa"
               role="radiogroup"
               aria-labelledby="etapa-da-despesa-titulo"
-              onKeyDown={teclar}
+              onKeyDown={press}
             >
-              {lista.map((o, i) => (
+              {list.map((o, i) => (
                 <button
                   key={o.id ?? 'sem-etapa'}
                   ref={(el) => {
-                    opcoes.current[i] = el;
+                    options.current[i] = el;
                   }}
                   type="button"
                   role="radio"
                   className={`opcao-da-etapa${o.id === null ? ' opcao-da-etapa--sem' : ''}`}
-                  aria-checked={o.id === escolhida}
-                  tabIndex={i === Math.max(marcada, 0) ? 0 : -1}
-                  onClick={() => escolher(o.id)}
+                  aria-checked={o.id === chosen}
+                  tabIndex={i === Math.max(marked, 0) ? 0 : -1}
+                  onClick={() => choose(o.id)}
                 >
                   <span className="opcao-da-etapa__marca" aria-hidden="true" />
-                  <span>{o.nome}</span>
+                  <span>{o.name}</span>
                 </button>
               ))}
             </div>
-            <p className="folha__sub">{arquivada ? T.stage.archivedNoteWithCurrent : T.stage.archivedNote}</p>
+            <p className="folha__sub">{archived ? T.stage.archivedNoteWithCurrent : T.stage.archivedNote}</p>
           </div>
         </dialog>
       )}

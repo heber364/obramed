@@ -9,63 +9,63 @@ import { dailyLog } from '@/i18n/pt-BR/daily-log';
 
 const T = dailyLog.share;
 
-export interface PropsDoCompartilhar {
-  obraId: string;
-  /** AAAA-MM-DD do dia aberto. */
-  data: string;
-  /** "15/12": onde o link abre. */
-  diaCurto: string;
-  /** Link do dono ativo e não vencido, com a data em que vence ("16/03/2027"); null quando não tem. */
-  linkValeAte: string | null;
+export interface ShareProps {
+  projectId: string;
+  /** YYYY-MM-DD of the open day. */
+  date: string;
+  /** "15/12": where the link opens. */
+  shortDay: string;
+  /** Active, unexpired owner link, with the date it expires ("16/03/2027"); null when there is none. */
+  linkValidUntil: string | null;
   pro: boolean;
-  testeUsado: boolean;
-  podeAssinar: boolean;
+  trialUsed: boolean;
+  canSubscribe: boolean;
 }
 
 /**
- * Botão "Compartilhar este dia" no cabeçalho do dia aberto e a folha que ele
- * abre (#74, boards D2-compartilhar, -free e -sem-link). O link do dono vale
- * no Grátis e no Pro. O PDF é do Pro: no Grátis a opção fica tracejada com o
- * selo e abre o convite. O servidor recusa o PDF a quem não é Pro.
+ * "Compartilhar este dia" button in the header of the open day and the sheet it
+ * opens (#74, boards D2-compartilhar, -free and -sem-link). The owner link works
+ * on Free and Pro. The PDF is Pro: on Free the option is dashed with the
+ * badge and opens the invitation. The server refuses the PDF to anyone who is not Pro.
  */
-export function CompartilharODiario(props: PropsDoCompartilhar) {
-  const [aberto, setAberto] = useState(false);
-  const [convite, setConvite] = useState(false);
-  const botao = useRef<HTMLButtonElement>(null);
+export function ShareDiary(props: ShareProps) {
+  const [open, setOpen] = useState(false);
+  const [invite, setInvite] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
 
   return (
     <>
       <button
-        ref={botao}
+        ref={button}
         type="button"
         className="botao-icone"
         aria-label={T.button}
         aria-haspopup="dialog"
-        onClick={() => setAberto(true)}
+        onClick={() => setOpen(true)}
       >
         <IconeCompartilhar />
       </button>
-      {aberto && (
-        <FolhaDeCompartilhar
+      {open && (
+        <ShareSheet
           {...props}
-          onFechar={() => {
-            setAberto(false);
-            botao.current?.focus();
+          onClose={() => {
+            setOpen(false);
+            button.current?.focus();
           }}
-          onConvite={() => {
-            setAberto(false);
-            setConvite(true);
+          onInvite={() => {
+            setOpen(false);
+            setInvite(true);
           }}
         />
       )}
-      {convite && (
+      {invite && (
         <ConviteDoPro
           motivo="pdf"
-          testeUsado={props.testeUsado}
-          podeAssinar={props.podeAssinar}
+          testeUsado={props.trialUsed}
+          podeAssinar={props.canSubscribe}
           onFechar={() => {
-            setConvite(false);
-            botao.current?.focus();
+            setInvite(false);
+            button.current?.focus();
           }}
         />
       )}
@@ -73,30 +73,30 @@ export function CompartilharODiario(props: PropsDoCompartilhar) {
   );
 }
 
-export function FolhaDeCompartilhar({
-  obraId,
-  data,
-  diaCurto,
-  linkValeAte,
+export function ShareSheet({
+  projectId,
+  date,
+  shortDay,
+  linkValidUntil,
   pro,
-  onFechar,
-  onConvite,
-}: PropsDoCompartilhar & { onFechar: () => void; onConvite: () => void }) {
-  const dialogo = useRef<HTMLDialogElement>(null);
+  onClose,
+  onInvite,
+}: ShareProps & { onClose: () => void; onInvite: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    const d = dialogo.current;
+    const d = dialog.current;
     if (d && !d.open) d.showModal();
   }, []);
 
-  const rotaDoLink = `/obras/${obraId}/link-do-dono`;
+  const linkRoute = `/obras/${projectId}/link-do-dono`;
 
   return (
     <dialog
-      ref={dialogo}
+      ref={dialog}
       className="folha compartilhar"
       aria-labelledby="compartilhar-titulo"
-      onClose={onFechar}
+      onClose={onClose}
     >
       <div className="pilha">
         <div className="folha__topo">
@@ -107,21 +107,21 @@ export function FolhaDeCompartilhar({
             type="button"
             className="botao-icone"
             aria-label={T.close}
-            onClick={() => dialogo.current?.close()}
+            onClick={() => dialog.current?.close()}
           >
             <IconeFechar />
           </button>
         </div>
 
-        {linkValeAte ? (
-          <Link className="opcao-de-compartilhar" href={rotaDoLink}>
+        {linkValidUntil ? (
+          <Link className="opcao-de-compartilhar" href={linkRoute}>
             <span className="opcao-de-compartilhar__icone">
               <IconeCompartilhar />
             </span>
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.link}</strong>
-              <span>{T.linkDescription(diaCurto)}</span>
-              <span className="opcao-de-compartilhar__nota">{T.linkUntil(linkValeAte)}</span>
+              <span>{T.linkDescription(shortDay)}</span>
+              <span className="opcao-de-compartilhar__nota">{T.linkUntil(linkValidUntil)}</span>
             </span>
             <IconeAvancar />
           </Link>
@@ -133,7 +133,7 @@ export function FolhaDeCompartilhar({
             <span className="opcao-de-compartilhar__texto">
               <strong>{T.link}</strong>
               <span>{T.noLink}</span>
-              <Link className="card__link" href={rotaDoLink}>
+              <Link className="card__link" href={linkRoute}>
                 {T.createLink}
               </Link>
             </span>
@@ -141,7 +141,7 @@ export function FolhaDeCompartilhar({
         )}
 
         {pro ? (
-          <Link className="opcao-de-compartilhar" href={`/obras/${obraId}/diario/pdf?dia=${data}`}>
+          <Link className="opcao-de-compartilhar" href={`/obras/${projectId}/diario/pdf?dia=${date}`}>
             <span className="opcao-de-compartilhar__icone">
               <IconeRelatorio />
             </span>
@@ -156,7 +156,7 @@ export function FolhaDeCompartilhar({
             type="button"
             className="opcao-de-compartilhar opcao-de-compartilhar--do-pro"
             aria-haspopup="dialog"
-            onClick={onConvite}
+            onClick={onInvite}
           >
             <span className="opcao-de-compartilhar__icone">
               <IconeRelatorio />

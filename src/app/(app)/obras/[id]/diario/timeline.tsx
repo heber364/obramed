@@ -6,104 +6,104 @@ import { IconeEquipe, IconeErro } from '@/app/icons';
 import { weatherLabel, crewText } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { shortDayLabel } from '@/lib/dates';
-import { maisDias } from './actions';
-import { IconeDoClima } from './weather-icon';
-import type { DiaDaLinha } from './diary-helpers';
+import { moreDays } from './actions';
+import { WeatherIcon } from './weather-icon';
+import type { RowDay } from './diary-helpers';
 
 /**
- * Linha do tempo do diário, do dia mais novo para o mais antigo. Carrega mais
- * 20 dias quando o fim da lista aparece na tela; o botão faz o mesmo para quem
- * não rola (teclado, leitor de tela).
+ * Diary timeline, from the newest day to the oldest. Loads 20 more
+ * days when the end of the list appears on screen; the button does the same for whoever
+ * does not scroll (keyboard, screen reader).
  */
-export function LinhaDoTempo({
-  obraId,
-  hoje,
-  inicio,
-  proximaInicial,
+export function Timeline({
+  projectId,
+  today,
+  initialDays,
+  nextInitial,
 }: {
-  obraId: string;
-  hoje: string;
-  inicio: DiaDaLinha[];
-  proximaInicial: string | undefined;
+  projectId: string;
+  today: string;
+  initialDays: RowDay[];
+  nextInitial: string | undefined;
 }) {
-  const [dias, setDias] = useState(inicio);
-  const [proxima, setProxima] = useState(proximaInicial);
-  const [carregando, setCarregando] = useState(false);
-  const [falhou, setFalhou] = useState(false);
-  const fim = useRef<HTMLDivElement>(null);
-  const ocupado = useRef(false);
+  const [days, setDays] = useState(initialDays);
+  const [next, setNext] = useState(nextInitial);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
 
-  async function carregar() {
-    if (!proxima || ocupado.current) return;
-    ocupado.current = true;
-    setCarregando(true);
-    setFalhou(false);
+  async function load() {
+    if (!next || busy.current) return;
+    busy.current = true;
+    setLoading(true);
+    setFailed(false);
     try {
-      const r = await maisDias(obraId, proxima);
+      const r = await moreDays(projectId, next);
       if (r.ok) {
-        setDias((atuais) => [...atuais, ...r.dias]);
-        setProxima(r.proximaAntesDe);
+        setDays((current) => [...current, ...r.days]);
+        setNext(r.nextBefore);
       } else {
-        setFalhou(true);
+        setFailed(true);
       }
     } catch {
-      setFalhou(true);
+      setFailed(true);
     } finally {
-      ocupado.current = false;
-      setCarregando(false);
+      busy.current = false;
+      setLoading(false);
     }
   }
 
-  // Carrega ao rolar. Depois de uma falha, espera o toque em "Tentar de novo".
-  const carregarAoVer = useRef(carregar);
+  // Loads on scroll. After a failure, waits for the tap on "Tentar de novo".
+  const loadOnView = useRef(load);
   useEffect(() => {
-    carregarAoVer.current = carregar;
+    loadOnView.current = load;
   });
   useEffect(() => {
-    const alvo = fim.current;
-    if (!alvo || !proxima || falhou || typeof IntersectionObserver === 'undefined') return;
-    const observador = new IntersectionObserver((entradas) => {
-      if (entradas.some((e) => e.isIntersecting)) void carregarAoVer.current();
+    const target = end.current;
+    if (!target || !next || failed || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((inputs) => {
+      if (inputs.some((e) => e.isIntersecting)) void loadOnView.current();
     });
-    observador.observe(alvo);
-    return () => observador.disconnect();
-  }, [proxima, falhou]);
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [next, failed]);
 
   return (
     <div className="pilha">
       <ol className="linha-tempo" aria-label={T.timeline.label}>
-        {dias.map((dia) => {
-          const ehHoje = dia.date === hoje;
+        {days.map((day) => {
+          const isToday = day.date === today;
           return (
-            <li key={dia.date} className="linha-tempo__item">
+            <li key={day.date} className="linha-tempo__item">
               <span
-                className={`linha-tempo__marcador${ehHoje ? ' linha-tempo__marcador--hoje' : ''}`}
+                className={`linha-tempo__marcador${isToday ? ' linha-tempo__marcador--hoje' : ''}`}
                 aria-hidden="true"
               />
-              <Link className="linha-tempo__dia" href={`/obras/${obraId}/diario/${dia.date}`}>
+              <Link className="linha-tempo__dia" href={`/obras/${projectId}/diario/${day.date}`}>
                 <span className="linha-tempo__topo">
-                  <span className="linha-tempo__data">{shortDayLabel(dia.date)}</span>
-                  {ehHoje && <span className="etiqueta etiqueta--hoje">{T.timeline.today}</span>}
+                  <span className="linha-tempo__data">{shortDayLabel(day.date)}</span>
+                  {isToday && <span className="etiqueta etiqueta--hoje">{T.timeline.today}</span>}
                 </span>
                 <span className="linha-tempo__fatos">
                   <span>
-                    <IconeDoClima clima={dia.weather} />
-                    {weatherLabel(dia.weather)}
+                    <WeatherIcon weather={day.weather} />
+                    {weatherLabel(day.weather)}
                   </span>
                   <span>
                     <IconeEquipe />
-                    {crewText(dia.crewSize)}
+                    {crewText(day.crewSize)}
                   </span>
                 </span>
-                <span className="linha-tempo__texto">{dia.services}</span>
+                <span className="linha-tempo__texto">{day.services}</span>
               </Link>
             </li>
           );
         })}
       </ol>
 
-      <div ref={fim}>
-        {falhou && (
+      <div ref={end}>
+        {failed && (
           <div className="aviso aviso--erro" role="alert">
             <IconeErro />
             <div>
@@ -112,15 +112,15 @@ export function LinhaDoTempo({
             </div>
           </div>
         )}
-        {proxima && (
+        {next && (
           <button
             type="button"
             className="botao botao--secundario"
-            onClick={() => void carregar()}
-            disabled={carregando}
-            aria-busy={carregando || undefined}
+            onClick={() => void load()}
+            disabled={loading}
+            aria-busy={loading || undefined}
           >
-            {carregando ? T.timeline.loading : falhou ? T.retry : T.timeline.showEarlier}
+            {loading ? T.timeline.loading : failed ? T.retry : T.timeline.showEarlier}
           </button>
         )}
       </div>

@@ -7,107 +7,107 @@ import { SeloPro } from '@/app/plans/pro-badge';
 import type { ExpensesSummary } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
 import { formatReais } from '@/lib/money';
-import { lancamentosDoResumo, nomeDaLinhaDeEtapa, percentualDoResumo } from './summary-format';
+import { summaryEntries, stageRowName, summaryPercent } from './summary-format';
 
-// Card "Despesas de [mês]" com as abas Por categoria e Por etapa (issue 105,
-// E-relatorio-cat, E-relatorio-etapa, E-relatorio-gratis e E-estados). Lê da
-// rota ./resumo a cada troca de período. A aba Por etapa é do Pro: no Grátis
-// ela tem o selo PRO e abre o convite, e o servidor nem manda a soma.
+// "Despesas de [mês]" card with the Por categoria and Por etapa tabs (issue 105,
+// E-relatorio-cat, E-relatorio-etapa, E-relatorio-gratis and E-estados). Reads from the
+// ./resumo route on each period change. The Por etapa tab is Pro: on Free
+// it has the PRO badge and opens the invitation, and the server does not even send the sum.
 
-export interface PlanoDoResumo {
+export interface SummaryPlan {
   pro: boolean;
-  testeUsado: boolean;
-  podeAssinar: boolean;
+  trialUsed: boolean;
+  canSubscribe: boolean;
 }
 
-type Resultado = { tipo: 'erro' } | { tipo: 'pronto'; resumo: ExpensesSummary };
-type Estado = { tipo: 'carregando' } | Resultado;
+type Result = { type: 'erro' } | { type: 'pronto'; summary: ExpensesSummary };
+type State = { type: 'carregando' } | Result;
 
-interface Linha {
-  chave: string;
-  nome: string;
-  quantidade: number;
-  totalCentavos: number;
-  decimosDePercentual: number;
-  semEtapa?: boolean;
+interface Row {
+  key: string;
+  name: string;
+  quantity: number;
+  totalCents: number;
+  percentTenths: number;
+  noStage?: boolean;
 }
 
-export function ResumoDoPeriodo({
-  obraId,
-  busca,
-  titulo,
-  plano,
+export function PeriodSummary({
+  projectId,
+  search,
+  title,
+  plan,
 }: {
-  obraId: string;
-  /** A busca do período ("periodo=mes"), ou null enquanto as datas não estão completas. */
-  busca: string | null;
+  projectId: string;
+  /** The period query ("periodo=mes"), or null while the dates are not complete. */
+  search: string | null;
   /** "Despesas de dezembro". */
-  titulo: string;
-  plano: PlanoDoResumo;
+  title: string;
+  plan: SummaryPlan;
 }) {
-  // O resultado guarda de qual pedido veio: outro período (ou "Tentar de novo")
-  // volta a "carregando" até a resposta nova chegar.
-  const [lido, setLido] = useState<{ pedido: string; resultado: Resultado }>();
-  const [aba, setAba] = useState<'categoria' | 'etapa'>('categoria');
-  const [convite, setConvite] = useState(false);
-  const [tentativa, setTentativa] = useState(0);
-  const pedido = busca === null ? null : `${busca}#${tentativa}`;
+  //   // The result keeps which request it came from: another period (or "Tentar de novo")
+  //   // goes back to "loading" until the new answer arrives.
+  const [read, setRead] = useState<{ request: string; result: Result }>();
+  const [tab, setTab] = useState<'categoria' | 'etapa'>('categoria');
+  const [invite, setInvite] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const request = search === null ? null : `${search}#${attempt}`;
 
   useEffect(() => {
-    if (busca === null || pedido === null) return;
-    const parar = new AbortController();
-    fetch(`/obras/${obraId}/relatorio/resumo?${busca}`, { cache: 'no-store', signal: parar.signal })
-      .then(async (resposta) => {
-        if (!resposta.ok) throw new Error('resumo');
-        const resumo = (await resposta.json()) as ExpensesSummary;
-        setLido({ pedido, resultado: { tipo: 'pronto', resumo } });
+    if (search === null || request === null) return;
+    const stop = new AbortController();
+    fetch(`/obras/${projectId}/relatorio/resumo?${search}`, { cache: 'no-store', signal: stop.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('resumo');
+        const summary = (await response.json()) as ExpensesSummary;
+        setRead({ request, result: { type: 'pronto', summary } });
       })
       .catch(() => {
-        if (!parar.signal.aborted) setLido({ pedido, resultado: { tipo: 'erro' } });
+        if (!stop.signal.aborted) setRead({ request, result: { type: 'erro' } });
       });
-    return () => parar.abort();
-  }, [obraId, busca, pedido]);
+    return () => stop.abort();
+  }, [projectId, search, request]);
 
-  const estado: Estado = lido && lido.pedido === pedido ? lido.resultado : { tipo: 'carregando' };
+  const state: State = read && read.request === request ? read.result : { type: 'carregando' };
 
-  if (busca === null) return null;
+  if (search === null) return null;
 
-  const resumo = estado.tipo === 'pronto' ? estado.resumo : undefined;
-  const mostraEtapa = aba === 'etapa' && plano.pro;
-  const linhas: Linha[] = !resumo
+  const summary = state.type === 'pronto' ? state.summary : undefined;
+  const showStage = tab === 'etapa' && plan.pro;
+  const rows: Row[] = !summary
     ? []
-    : mostraEtapa
-      ? (resumo.byStage ?? []).map((l) => ({
-          chave: l.stageId ?? 'sem-etapa',
-          nome: nomeDaLinhaDeEtapa(l),
-          quantidade: l.count,
-          totalCentavos: l.totalCents,
-          decimosDePercentual: l.tenthsOfPercent,
-          semEtapa: l.stageId === null,
+    : showStage
+      ? (summary.byStage ?? []).map((l) => ({
+          key: l.stageId ?? 'sem-etapa',
+          name: stageRowName(l),
+          quantity: l.count,
+          totalCents: l.totalCents,
+          percentTenths: l.tenthsOfPercent,
+          noStage: l.stageId === null,
         }))
-      : resumo.byCategory.map((l) => ({
-          chave: l.value,
-          nome: l.label,
-          quantidade: l.count,
-          totalCentavos: l.totalCents,
-          decimosDePercentual: l.tenthsOfPercent,
+      : summary.byCategory.map((l) => ({
+          key: l.value,
+          name: l.label,
+          quantity: l.count,
+          totalCents: l.totalCents,
+          percentTenths: l.tenthsOfPercent,
         }));
 
-  function tocarNaAba(qual: 'categoria' | 'etapa') {
-    if (qual === 'etapa' && !plano.pro) return setConvite(true);
-    setAba(qual);
+  function touchTab(which: 'categoria' | 'etapa') {
+    if (which === 'etapa' && !plan.pro) return setInvite(true);
+    setTab(which);
   }
 
   return (
     <section
       className="card resumo-do-periodo"
       aria-label={T.summary.label}
-      aria-busy={estado.tipo === 'carregando'}
+      aria-busy={state.type === 'carregando'}
     >
       <div className="resumo-do-periodo__topo">
-        <h2 className="resumo-do-periodo__titulo">{titulo}</h2>
-        {resumo && (
-          <b className="resumo-do-periodo__total">{T.summary.amount(formatReais(resumo.totalCents))}</b>
+        <h2 className="resumo-do-periodo__titulo">{title}</h2>
+        {summary && (
+          <b className="resumo-do-periodo__total">{T.summary.amount(formatReais(summary.totalCents))}</b>
         )}
       </div>
 
@@ -117,9 +117,9 @@ export function ResumoDoPeriodo({
           role="tab"
           id="aba-por-categoria"
           className="abas__aba"
-          aria-selected={!mostraEtapa}
+          aria-selected={!showStage}
           aria-controls="painel-do-resumo"
-          onClick={() => tocarNaAba('categoria')}
+          onClick={() => touchTab('categoria')}
         >
           {T.summary.byCategory}
         </button>
@@ -128,29 +128,29 @@ export function ResumoDoPeriodo({
           role="tab"
           id="aba-por-etapa"
           className="abas__aba"
-          aria-selected={mostraEtapa}
-          aria-controls={plano.pro ? 'painel-do-resumo' : undefined}
-          aria-haspopup={plano.pro ? undefined : 'dialog'}
-          onClick={() => tocarNaAba('etapa')}
+          aria-selected={showStage}
+          aria-controls={plan.pro ? 'painel-do-resumo' : undefined}
+          aria-haspopup={plan.pro ? undefined : 'dialog'}
+          onClick={() => touchTab('etapa')}
         >
           {T.summary.byStage}
-          {!plano.pro && <SeloPro />}
+          {!plan.pro && <SeloPro />}
         </button>
       </div>
 
       <div
         id="painel-do-resumo"
         role="tabpanel"
-        aria-labelledby={mostraEtapa ? 'aba-por-etapa' : 'aba-por-categoria'}
+        aria-labelledby={showStage ? 'aba-por-etapa' : 'aba-por-categoria'}
       >
-        {estado.tipo === 'carregando' && (
+        {state.type === 'carregando' && (
           <ul className="resumo-do-periodo__lista" aria-hidden="true">
             {[0, 1, 2].map((i) => (
               <li key={i} className="esqueleto resumo-do-periodo__esqueleto" />
             ))}
           </ul>
         )}
-        {estado.tipo === 'erro' && (
+        {state.type === 'erro' && (
           <div className="pilha pilha--estreita" role="alert">
             <div className="aviso aviso--erro">
               <IconeErro />
@@ -163,39 +163,34 @@ export function ResumoDoPeriodo({
             <button
               type="button"
               className="botao botao--secundario"
-              onClick={() => setTentativa((t) => t + 1)}
+              onClick={() => setAttempt((t) => t + 1)}
             >
               {T.summary.retry}
             </button>
           </div>
         )}
-        {resumo && resumo.count === 0 && <p className="resumo-do-periodo__vazio">{T.summary.empty}</p>}
-        {resumo && resumo.count > 0 && (
+        {summary && summary.count === 0 && <p className="resumo-do-periodo__vazio">{T.summary.empty}</p>}
+        {summary && summary.count > 0 && (
           <ul className="resumo-do-periodo__lista">
-            {linhas.map((l) => (
+            {rows.map((l) => (
               <li
-                key={l.chave}
-                className={`linha-do-resumo${l.semEtapa ? ' linha-do-resumo--sem-etapa' : ''}${
-                  l.quantidade === 0 ? ' linha-do-resumo--zerada' : ''
+                key={l.key}
+                className={`linha-do-resumo${l.noStage ? ' linha-do-resumo--sem-etapa' : ''}${
+                  l.quantity === 0 ? ' linha-do-resumo--zerada' : ''
                 }`}
               >
                 <div className="linha-do-resumo__texto">
                   <span>
-                    <b>{l.nome}</b>{' '}
-                    <span className="linha-do-resumo__detalhe">· {lancamentosDoResumo(l.quantidade)}</span>
+                    <b>{l.name}</b>{' '}
+                    <span className="linha-do-resumo__detalhe">· {summaryEntries(l.quantity)}</span>
                   </span>
                   <span className="linha-do-resumo__valor">
-                    {T.summary.amount(formatReais(l.totalCentavos))}{' '}
-                    <span className="linha-do-resumo__detalhe">
-                      {percentualDoResumo(l.decimosDePercentual)}
-                    </span>
+                    {T.summary.amount(formatReais(l.totalCents))}{' '}
+                    <span className="linha-do-resumo__detalhe">{summaryPercent(l.percentTenths)}</span>
                   </span>
                 </div>
                 <div className="linha-do-resumo__barra" aria-hidden="true">
-                  <div
-                    className="linha-do-resumo__parte"
-                    style={{ width: `${l.decimosDePercentual / 10}%` }}
-                  />
+                  <div className="linha-do-resumo__parte" style={{ width: `${l.percentTenths / 10}%` }} />
                 </div>
               </li>
             ))}
@@ -203,12 +198,12 @@ export function ResumoDoPeriodo({
         )}
       </div>
 
-      {convite && (
+      {invite && (
         <ConviteDoPro
           motivo="despesa-por-etapa"
-          testeUsado={plano.testeUsado}
-          podeAssinar={plano.podeAssinar}
-          onFechar={() => setConvite(false)}
+          testeUsado={plan.trialUsed}
+          podeAssinar={plan.canSubscribe}
+          onFechar={() => setInvite(false)}
         />
       )}
     </section>

@@ -4,36 +4,36 @@ import { formatReais } from '@/lib/money';
 
 const T = money.flow;
 
-// Aviso de descarte da folha do Lançar (página 16 do canvas, texto aprovado
-// pelo Héber em 20/12): aparece quando a pessoa mudou algo e fecha a folha
-// pelo ✕, arrastando, tocando no fundo, com Esc ou pelo voltar. As palavras
-// estão em src/i18n/pt-BR/money.ts.
+// Discard notice of the Post sheet (canvas page 16, text approved
+// by Héber on 20/12): shown when the person changed something and closes the sheet
+// with the ✕, by dragging, tapping the backdrop, with Esc or with back. The words
+// are in src/i18n/pt-BR/money.ts.
 
-export const TITULO_DO_DESCARTE = T.discard.title;
-export const CONTINUAR_LANCANDO = T.discard.keepGoing;
-export const DESCARTAR = T.discard.discard;
+export const DISCARD_TITLE = T.discard.title;
+export const CONTINUE_POSTING = T.discard.keepGoing;
+export const DISCARD = T.discard.discard;
 
-const nomeDoTipo = (tipo: EntryType) =>
-  tipo === 'receita' ? money.kind.income.lower : money.kind.expense.lower;
+const typeName = (type: EntryType) =>
+  type === 'receita' ? money.kind.income.lower : money.kind.expense.lower;
 
-export function textoDoDescarte({
-  tipo,
-  centavos,
-  editando,
+export function discardText({
+  type,
+  cents,
+  editing,
 }: {
-  tipo: EntryType;
-  centavos: number;
-  editando: boolean;
+  type: EntryType;
+  cents: number;
+  editing: boolean;
 }): string {
-  const nome = nomeDoTipo(tipo);
-  if (editando) return T.discard.editing(nome);
-  return T.discard.creating(nome, centavos > 0 ? formatReais(centavos) : null);
+  const name = typeName(type);
+  if (editing) return T.discard.editing(name);
+  return T.discard.creating(name, cents > 0 ? formatReais(cents) : null);
 }
 
-/** Título da folha: o mesmo da página própria de cada passo. */
-export function tituloDaFolha(passo: 'categoria' | 'trocar' | 'valor' | 'editar', tipo?: EntryType) {
-  if (passo === 'trocar') return T.changeCategoryTitle;
-  if (passo === 'editar')
-    return T.editTitle(tipo === 'receita' ? money.kind.income.lower : money.kind.expense.lower);
+/** Sheet title: the same as the own page of each step. */
+export function sheetTitle(step: 'categoria' | 'trocar' | 'valor' | 'editar', type?: EntryType) {
+  if (step === 'trocar') return T.changeCategoryTitle;
+  if (step === 'editar')
+    return T.editTitle(type === 'receita' ? money.kind.income.lower : money.kind.expense.lower);
   return T.title;
 }

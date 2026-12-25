@@ -8,27 +8,22 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  aoPedirFechar,
-  aoVoltar,
-  deveGuardar,
-  entradasParaSair,
-} from '@/app/(app)/obras/[id]/lancar/sheet-history';
-import { textoDoDescarte, tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/sheet-format';
-import { alturaDoTeclado } from '@/app/(app)/obras/[id]/keyboard-open';
+import { onAskClose, onBack, shouldSave, inputsToLeave } from '@/app/(app)/obras/[id]/lancar/sheet-history';
+import { discardText, sheetTitle } from '@/app/(app)/obras/[id]/lancar/sheet-format';
+import { keyboardHeight } from '@/app/(app)/obras/[id]/keyboard-open';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ back: () => {}, replace: () => {} }),
   unstable_rethrow: () => {},
 }));
 vi.mock('@/app/(app)/obras/[id]/financeiro/actions', () => ({
-  lancar: async () => ({}),
-  alterarLancamento: async () => ({}),
+  post: async () => ({}),
+  changeEntry: async () => ({}),
 }));
 
-const { FolhaDoLancar } = await import('@/app/(app)/obras/[id]/lancar/entry-sheet');
-const { FormularioDeValor } = await import('@/app/(app)/obras/[id]/lancar/valor/amount-form');
-const { EscolhaDeCategoria } = await import('@/app/(app)/obras/[id]/lancar/category-picker');
+const { PostSheet: FolhaDoLancar } = await import('@/app/(app)/obras/[id]/lancar/entry-sheet');
+const { AmountForm: FormularioDeValor } = await import('@/app/(app)/obras/[id]/lancar/valor/amount-form');
+const { CategoryChoice: EscolhaDeCategoria } = await import('@/app/(app)/obras/[id]/lancar/category-picker');
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 const LANCAMENTO = '22222222-2222-4222-8222-222222222222';
@@ -36,23 +31,23 @@ const PASTA = path.resolve(import.meta.dirname, '..', '..', 'src', 'app', '(app)
 const ler = (...partes: string[]) => readFileSync(path.join(PASTA, ...partes), 'utf8');
 
 const VALOR = {
-  obraId: OBRA,
-  tipo: 'despesa' as const,
-  categoria: 'material' as const,
-  rotuloDaCategoria: 'Material',
-  hoje: '2026-12-20',
+  projectId: OBRA,
+  type: 'despesa' as const,
+  category: 'material' as const,
+  categoryLabel: 'Material',
+  today: '2026-12-20',
 };
 
 function naFolha(filho: ReturnType<typeof createElement>, alta = false): string {
   return renderToStaticMarkup(
-    createElement(FolhaDoLancar, { titulo: 'Lançar', sub: 'Casa Rua das Acácias', alta }, filho),
+    createElement(FolhaDoLancar, { title: 'Lançar', sub: 'Casa Rua das Acácias', high: alta }, filho),
   );
 }
 
 describe('rotas da folha', () => {
   it('a folha abre por cima da tela da obra, num espaço @folha do layout', () => {
-    expect(ler('layout.tsx')).toMatch(/folha\s*\}/);
-    expect(ler('layout.tsx')).toContain('{folha}');
+    expect(ler('layout.tsx')).toMatch(/folha:\s*sheet/);
+    expect(ler('layout.tsx')).toContain('{sheet}');
   });
 
   it.each([
@@ -61,8 +56,8 @@ describe('rotas da folha', () => {
     ['(.)financeiro', '[lancamentoId]', 'editar', 'page.tsx'],
   ])('a rota %s é interceptada e abre na FolhaDoLancar', (...partes) => {
     const arquivo = ler('@folha', ...partes);
-    expect(arquivo).toContain('<FolhaDoLancar');
-    expect(arquivo).toContain('await exigirObraEditavel(obra.id)');
+    expect(arquivo).toContain('<PostSheet');
+    expect(arquivo).toContain('await exigirObraEditavel(project.id)');
   });
 
   it('sem folha, o espaço não mostra nada, e ir a outra tela fecha a folha', () => {
@@ -79,7 +74,7 @@ describe('rotas da folha', () => {
 
   it('salvar troca o Lançar pela tela salva (voltar não reabre a folha)', () => {
     const acoes = ler('financeiro', 'actions.ts');
-    expect(acoes).toMatch(/&lancado=\$\{lancamento\.id\}`,\s*RedirectType\.replace/);
+    expect(acoes).toMatch(/&lancado=\$\{entry\.id\}`,\s*RedirectType\.replace/);
     expect(acoes).toMatch(/\?salvo=1`, RedirectType\.replace/);
   });
 });
@@ -144,13 +139,13 @@ describe('a folha', () => {
     const html = naFolha(
       createElement(FormularioDeValor, {
         ...VALOR,
-        edicao: {
+        edit: {
           id: LANCAMENTO,
-          valorCentavos: 148000,
-          data: '2026-12-16',
-          descricao: '40 sacos de cimento',
-          tipo: 'despesa',
-          categoria: 'material',
+          amountCents: 148000,
+          date: '2026-12-16',
+          description: '40 sacos de cimento',
+          type: 'despesa',
+          category: 'material',
         },
       }),
       true,
@@ -165,73 +160,73 @@ describe('a folha', () => {
   it('a categoria leva ao valor na folha e na página própria', () => {
     const destino = `/obras/${OBRA}/lancar/valor`;
     const naPagina = renderToStaticMarkup(
-      createElement(EscolhaDeCategoria, { destino, tipoInicial: 'despesa' }),
+      createElement(EscolhaDeCategoria, { destination: destino, initialType: 'despesa' }),
     );
     expect(naPagina).toContain(
       `<a class="categoria-botao" href="${destino}?tipo=despesa&amp;categoria=material">`,
     );
-    expect(naFolha(createElement(EscolhaDeCategoria, { destino, tipoInicial: 'despesa' }))).toContain(
-      `href="${destino}?tipo=despesa&amp;categoria=material"`,
-    );
+    expect(
+      naFolha(createElement(EscolhaDeCategoria, { destination: destino, initialType: 'despesa' })),
+    ).toContain(`href="${destino}?tipo=despesa&amp;categoria=material"`);
   });
 });
 
 describe('histórico da folha', () => {
-  const base = { guardada: false, saindo: false, salvando: false };
+  const base = { saved: false, leaving: false, saving: false };
 
   it('sem mudança, fechar sai direto; com mudança, pergunta', () => {
-    expect(aoPedirFechar(false)).toBe('sair');
-    expect(aoPedirFechar(true)).toBe('perguntar');
+    expect(onAskClose(false)).toBe('sair');
+    expect(onAskClose(true)).toBe('perguntar');
   });
 
   it('sair volta uma entrada, ou duas com a entrada guardada', () => {
-    expect(entradasParaSair({ guardada: false })).toBe(1);
-    expect(entradasParaSair({ guardada: true })).toBe(2);
+    expect(inputsToLeave({ saved: false })).toBe(1);
+    expect(inputsToLeave({ saved: true })).toBe(2);
   });
 
   it('guarda a entrada a mais uma vez, só com mudança', () => {
-    expect(deveGuardar({ ...base, suja: true, perguntando: false })).toBe(true);
-    expect(deveGuardar({ ...base, suja: false, perguntando: false })).toBe(false);
-    expect(deveGuardar({ ...base, guardada: true, suja: true, perguntando: false })).toBe(false);
-    expect(deveGuardar({ ...base, suja: true, perguntando: true })).toBe(false);
-    expect(deveGuardar({ ...base, salvando: true, suja: true, perguntando: false })).toBe(false);
-    expect(deveGuardar({ ...base, saindo: true, suja: true, perguntando: false })).toBe(false);
+    expect(shouldSave({ ...base, dirty: true, asking: false })).toBe(true);
+    expect(shouldSave({ ...base, dirty: false, asking: false })).toBe(false);
+    expect(shouldSave({ ...base, saved: true, dirty: true, asking: false })).toBe(false);
+    expect(shouldSave({ ...base, dirty: true, asking: true })).toBe(false);
+    expect(shouldSave({ ...base, saving: true, dirty: true, asking: false })).toBe(false);
+    expect(shouldSave({ ...base, leaving: true, dirty: true, asking: false })).toBe(false);
   });
 
   it('o voltar com a entrada guardada pergunta em vez de fechar', () => {
-    expect(aoVoltar({ ...base, guardada: true })).toBe('perguntar');
-    expect(aoVoltar(base)).toBe('ignorar');
-    expect(aoVoltar({ ...base, guardada: true, saindo: true })).toBe('ignorar');
-    expect(aoVoltar({ ...base, guardada: true, salvando: true })).toBe('ignorar');
+    expect(onBack({ ...base, saved: true })).toBe('perguntar');
+    expect(onBack(base)).toBe('ignorar');
+    expect(onBack({ ...base, saved: true, leaving: true })).toBe('ignorar');
+    expect(onBack({ ...base, saved: true, saving: true })).toBe('ignorar');
   });
 });
 
 describe('textos da folha', () => {
   it('o aviso diz o valor que ainda não foi salvo', () => {
-    expect(textoDoDescarte({ tipo: 'despesa', centavos: 148000, editando: false })).toBe(
+    expect(discardText({ type: 'despesa', cents: 148000, editing: false })).toBe(
       'A despesa de R$ 1.480,00 ainda não foi salva. Se descartar, ela não entra na obra.',
     );
-    expect(textoDoDescarte({ tipo: 'receita', centavos: 0, editando: false })).toBe(
+    expect(discardText({ type: 'receita', cents: 0, editing: false })).toBe(
       'A receita ainda não foi salva. Se descartar, ela não entra na obra.',
     );
-    expect(textoDoDescarte({ tipo: 'despesa', centavos: 500, editando: true })).toBe(
+    expect(discardText({ type: 'despesa', cents: 500, editing: true })).toBe(
       'A alteração nesta despesa ainda não foi salva. Se descartar, ela continua como estava.',
     );
   });
 
   it('o título acompanha o passo', () => {
-    expect(tituloDaFolha('categoria')).toBe('Lançar');
-    expect(tituloDaFolha('valor')).toBe('Lançar');
-    expect(tituloDaFolha('trocar')).toBe('Trocar categoria');
-    expect(tituloDaFolha('editar', 'receita')).toBe('Editar receita');
+    expect(sheetTitle('categoria')).toBe('Lançar');
+    expect(sheetTitle('valor')).toBe('Lançar');
+    expect(sheetTitle('trocar')).toBe('Trocar categoria');
+    expect(sheetTitle('editar', 'receita')).toBe('Editar receita');
   });
 });
 
 describe('teclado do celular sobre a folha', () => {
   it('a folha sobe o quanto o teclado cobre do fim da tela', () => {
-    expect(alturaDoTeclado({ alturaDaJanela: 844, alturaVisivel: 508, deslocamento: 0 })).toBe(336);
-    expect(alturaDoTeclado({ alturaDaJanela: 844, alturaVisivel: 508, deslocamento: 100 })).toBe(236);
-    expect(alturaDoTeclado({ alturaDaJanela: 844, alturaVisivel: 900, deslocamento: 0 })).toBe(0);
+    expect(keyboardHeight({ windowHeight: 844, visibleHeight: 508, offset: 0 })).toBe(336);
+    expect(keyboardHeight({ windowHeight: 844, visibleHeight: 508, offset: 100 })).toBe(236);
+    expect(keyboardHeight({ windowHeight: 844, visibleHeight: 900, offset: 0 })).toBe(0);
   });
 
   it('a folha alta não rola inteira: o meio rola e o rodapé fica fixo, com a área segura', () => {

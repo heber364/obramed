@@ -1,11 +1,11 @@
-// Qual aba da barra fica marcada, lida do endereço (issue 128). A barra mora
-// no layout da obra e só aparece nas cinco telas que sempre a tiveram:
-// Início, Financeiro, Diário, Avanço e Fotos (que marca o Início). Nas outras
-// telas da obra (editar, equipe, relatório...) ela não aparece.
+// Which bar tab is marked, read from the address (issue 128). The bar lives
+// in the project layout and only shows on the five screens that always had it:
+// Início, Financeiro, Diário, Avanço and Fotos (which marks Início). On the other
+// project screens (edit, crew, report...) it does not show.
 
-export type TelaDaObra = 'inicio' | 'financeiro' | 'diario' | 'avanco';
+export type ProjectScreen = 'inicio' | 'financeiro' | 'diario' | 'avanco';
 
-const TELAS: Record<string, TelaDaObra> = {
+const SCREENS: Record<string, ProjectScreen> = {
   financeiro: 'financeiro',
   diario: 'diario',
   avanco: 'avanco',
@@ -13,16 +13,16 @@ const TELAS: Record<string, TelaDaObra> = {
 };
 
 /**
- * Recebe os segmentos abaixo de /obras/[id] (useSelectedLayoutSegments) e
- * devolve a aba marcada, ou null quando a barra não aparece. Os segmentos
- * internos do Next (__PAGE__, __DEFAULT__) e os grupos entre parênteses não
- * contam.
+ * Receives the segments below /obras/[id] (useSelectedLayoutSegments) and
+ * returns the marked tab, or null when the bar does not show. Next's internal
+ * segments (__PAGE__, __DEFAULT__) and the groups in parentheses do not
+ * count.
  */
-export function telaDaObra(segmentos: readonly string[] | null): TelaDaObra | null {
-  if (!segmentos) return null;
-  const caminho = segmentos.filter((s) => !s.startsWith('__') && !(s.startsWith('(') && s.endsWith(')')));
-  if (caminho.length === 0) return 'inicio';
-  if (caminho.length > 1) return null;
-  const [tela] = caminho;
-  return tela && Object.hasOwn(TELAS, tela) ? TELAS[tela]! : null;
+export function projectScreen(segments: readonly string[] | null): ProjectScreen | null {
+  if (!segments) return null;
+  const path = segments.filter((s) => !s.startsWith('__') && !(s.startsWith('(') && s.endsWith(')')));
+  if (path.length === 0) return 'inicio';
+  if (path.length > 1) return null;
+  const [screen] = path;
+  return screen && Object.hasOwn(SCREENS, screen) ? SCREENS[screen]! : null;
 }

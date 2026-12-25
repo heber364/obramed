@@ -6,11 +6,11 @@ import path from 'node:path';
 import { createElement, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import CarregandoAvanco from '@/app/(app)/obras/[id]/avanco/loading';
-import CarregandoDiario from '@/app/(app)/obras/[id]/diario/loading';
-import CarregandoFinanceiro from '@/app/(app)/obras/[id]/financeiro/loading';
-import CarregandoFotos from '@/app/(app)/obras/[id]/fotos/loading';
-import CarregandoObra from '@/app/(app)/obras/[id]/loading';
+import LoadingProgress from '@/app/(app)/obras/[id]/avanco/loading';
+import LoadingDiary from '@/app/(app)/obras/[id]/diario/loading';
+import LoadingFinance from '@/app/(app)/obras/[id]/financeiro/loading';
+import LoadingPhotos from '@/app/(app)/obras/[id]/fotos/loading';
+import LoadingProject from '@/app/(app)/obras/[id]/loading';
 
 const PASTA = path.resolve(__dirname, '../../src/app/(app)/obras/[id]');
 
@@ -24,11 +24,11 @@ const TELAS = [
 ];
 
 const ESQUELETOS: Record<string, ComponentType> = {
-  '': CarregandoObra,
-  financeiro: CarregandoFinanceiro,
-  diario: CarregandoDiario,
-  avanco: CarregandoAvanco,
-  fotos: CarregandoFotos,
+  '': LoadingProject,
+  financeiro: LoadingFinance,
+  diario: LoadingDiary,
+  avanco: LoadingProgress,
+  fotos: LoadingPhotos,
 };
 
 async function esqueleto(pasta: string): Promise<string> {
@@ -80,7 +80,7 @@ describe('esqueleto do Financeiro', () => {
   it('mostra os mesmos chips da tela', async () => {
     const { CHIPS } = await import('@/app/(app)/obras/[id]/financeiro/chips');
     const html = await esqueleto('financeiro');
-    for (const c of CHIPS) expect(html).toContain(`>${c.rotulo}</span>`);
+    for (const c of CHIPS) expect(html).toContain(`>${c.label}</span>`);
     expect(html).toContain('Todas</span>');
     expect(html).toContain('class="seletor-mes"');
   });

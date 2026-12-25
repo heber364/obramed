@@ -4,47 +4,39 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { IconeOk } from '@/app/icons';
 import { money } from '@/i18n/pt-BR/money';
-import { desfazerLancamento } from './actions';
+import { undoEntry } from './actions';
 
-// "Despesa de R$ 1.480,00 lançada." com Desfazer. Some em 10 s ou no próximo
-// toque fora dele, e tira o ?lancado= da URL para não voltar ao recarregar.
+// "Despesa de R$ 1.480,00 lançada." with Undo. Goes away after 10 s or on the next
+// tap outside it, and removes ?lancado= from the URL so it does not come back on reload.
 
-export function AvisoDeLancado({
-  id,
-  texto,
-  urlSemAviso,
-}: {
-  id: string;
-  texto: string;
-  urlSemAviso: string;
-}) {
+export function PostedNotice({ id, text, urlNoNotice }: { id: string; text: string; urlNoNotice: string }) {
   const router = useRouter();
-  const [visivel, setVisivel] = useState(true);
-  const avisoRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(true);
+  const noticeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!visivel) return;
-    const esconder = () => {
-      setVisivel(false);
-      router.replace(urlSemAviso, { scroll: false });
+    if (!visible) return;
+    const hide = () => {
+      setVisible(false);
+      router.replace(urlNoNotice, { scroll: false });
     };
-    const tempo = window.setTimeout(esconder, 10_000);
-    const aoTocar = (e: PointerEvent) => {
-      if (!avisoRef.current?.contains(e.target as Node)) esconder();
+    const time = window.setTimeout(hide, 10_000);
+    const onTouch = (e: PointerEvent) => {
+      if (!noticeRef.current?.contains(e.target as Node)) hide();
     };
-    document.addEventListener('pointerdown', aoTocar);
+    document.addEventListener('pointerdown', onTouch);
     return () => {
-      window.clearTimeout(tempo);
-      document.removeEventListener('pointerdown', aoTocar);
+      window.clearTimeout(time);
+      document.removeEventListener('pointerdown', onTouch);
     };
-  }, [visivel, router, urlSemAviso]);
+  }, [visible, router, urlNoNotice]);
 
-  if (!visivel) return null;
+  if (!visible) return null;
   return (
-    <div ref={avisoRef} className="aviso aviso--sucesso" role="status">
+    <div ref={noticeRef} className="aviso aviso--sucesso" role="status">
       <IconeOk />
-      <p className="aviso__texto">{texto}</p>
-      <form action={desfazerLancamento}>
+      <p className="aviso__texto">{text}</p>
+      <form action={undoEntry}>
         <input type="hidden" name="id" value={id} />
         <button type="submit" className="aviso__acao">
           {money.list.undo}

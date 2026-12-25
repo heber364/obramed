@@ -1,34 +1,34 @@
-// Regras da folha do Lançar com o histórico do navegador (issue 117), sem DOM,
-// para dar para testar. A folha é uma entrada no histórico (abrir empurra,
-// voltar fecha). Com mudança, ela guarda uma entrada a mais com o mesmo
-// endereço: o voltar tira só essa entrada (a tela não muda) e a folha pergunta.
+// Rules of the Post sheet with the browser history (issue 117), without DOM,
+// so they can be tested. The sheet is a history entry (opening pushes,
+// back closes). With a change, it keeps one extra entry with the same
+// address: back removes only that entry (the screen does not change) and the sheet asks.
 
-export interface EstadoDoHistorico {
-  /** A folha empurrou a entrada a mais e ela ainda está lá. */
-  guardada: boolean;
-  /** A folha já está saindo (descartar, trocar de passo). */
-  saindo: boolean;
-  /** Salvando: a entrada a mais sai antes, e salvar troca a folha pela tela salva. */
-  salvando: boolean;
+export interface HistoryState {
+  /** The sheet pushed the extra entry and it is still there. */
+  saved: boolean;
+  /** The sheet is already leaving (discard, change of step). */
+  leaving: boolean;
+  /** Saving: the extra entry leaves first, and saving swaps the sheet for the saved screen. */
+  saving: boolean;
 }
 
-/** Fechar pelo ✕, Esc, fundo ou arraste: com mudança, pergunta antes. */
-export function aoPedirFechar(suja: boolean): 'perguntar' | 'sair' {
-  return suja ? 'perguntar' : 'sair';
+/** Close by ✕, Esc, backdrop or drag: with a change, ask first. */
+export function onAskClose(dirty: boolean): 'perguntar' | 'sair' {
+  return dirty ? 'perguntar' : 'sair';
 }
 
-/** Quantas entradas voltar para sair da folha: a dela e, se houver, a guardada. */
-export function entradasParaSair(estado: Pick<EstadoDoHistorico, 'guardada'>): number {
-  return estado.guardada ? 2 : 1;
+/** How many entries to go back to leave the sheet: its own and, if any, the kept one. */
+export function inputsToLeave(state: Pick<HistoryState, 'saved'>): number {
+  return state.saved ? 2 : 1;
 }
 
-/** Guardar a entrada a mais agora? Só com mudança, uma vez, e fora de pergunta, salvamento ou saída. */
-export function deveGuardar(estado: EstadoDoHistorico & { suja: boolean; perguntando: boolean }): boolean {
-  return estado.suja && !estado.guardada && !estado.perguntando && !estado.salvando && !estado.saindo;
+/** Keep the extra entry now? Only with a change, once, and outside asking, saving or leaving. */
+export function shouldSave(state: HistoryState & { dirty: boolean; asking: boolean }): boolean {
+  return state.dirty && !state.saved && !state.asking && !state.saving && !state.leaving;
 }
 
-/** O voltar tirou uma entrada: se era a guardada, a folha fica e pergunta. */
-export function aoVoltar(estado: EstadoDoHistorico): 'perguntar' | 'ignorar' {
-  if (estado.saindo || estado.salvando || !estado.guardada) return 'ignorar';
+/** Back removed an entry: if it was the kept one, the sheet stays and asks. */
+export function onBack(state: HistoryState): 'perguntar' | 'ignorar' {
+  if (state.leaving || state.saving || !state.saved) return 'ignorar';
   return 'perguntar';
 }

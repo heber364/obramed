@@ -1,15 +1,15 @@
 import { progress as T } from '@/i18n/pt-BR/progress';
-import { SubDaObra } from '../project-skeleton';
+import { ProjectSubtitle } from '../project-skeleton';
 
-// Mesmo cabeçalho do Avanço (issue 129).
+// Same header as Progress (issue 129).
 
-export default function CarregandoAvanco() {
+export default function LoadingProgress() {
   return (
     <main aria-busy="true">
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <SubDaObra classe="cabecalho-tela__titulo-curto" />
+          <ProjectSubtitle className="cabecalho-tela__titulo-curto" />
         </div>
       </header>
       <div className="pilha">

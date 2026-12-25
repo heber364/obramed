@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lerQuemVeio } from '@/app/(app)/obras/[id]/diario/validation';
+import { readWhoCame } from '@/app/(app)/obras/[id]/diario/validation';
 import { funcaoNaTela, lerFormularioDaPessoa, MENSAGENS_DA_PESSOA } from '@/app/(app)/equipe/validation';
 
 // Formulários da equipe (#73): "Nova pessoa" e "Quem veio hoje".
@@ -54,16 +54,16 @@ describe('formulário da pessoa', () => {
 
 describe('formulário de quem veio', () => {
   it('lê as caixas marcadas, sem repetir, e os avulsos', () => {
-    expect(lerQuemVeio(formulario({ veio: [ID_A, ID_B, ID_A], avulsos: '2' }))).toEqual({
+    expect(readWhoCame(formulario({ veio: [ID_A, ID_B, ID_A], avulsos: '2' }))).toEqual({
       ok: true,
-      quem: { pessoaIds: [ID_A, ID_B], avulsos: 2 },
+      who: { memberIds: [ID_A, ID_B], oneOff: 2 },
     });
-    expect(lerQuemVeio(formulario({}))).toEqual({ ok: true, quem: { pessoaIds: [], avulsos: 0 } });
+    expect(readWhoCame(formulario({}))).toEqual({ ok: true, who: { memberIds: [], oneOff: 0 } });
   });
 
   it('recusa id que não é id, avulsos negativos e total acima de 999', () => {
-    expect(lerQuemVeio(formulario({ veio: '1 or 1=1' })).ok).toBe(false);
-    expect(lerQuemVeio(formulario({ avulsos: '-1' })).ok).toBe(false);
-    expect(lerQuemVeio(formulario({ veio: ID_A, avulsos: '999' })).ok).toBe(false);
+    expect(readWhoCame(formulario({ veio: '1 or 1=1' })).ok).toBe(false);
+    expect(readWhoCame(formulario({ avulsos: '-1' })).ok).toBe(false);
+    expect(readWhoCame(formulario({ veio: ID_A, avulsos: '999' })).ok).toBe(false);
   });
 });

@@ -1,25 +1,25 @@
-// Barra flutuante e teclado. No iPhone, o position: fixed não acompanha o
-// teclado: a barra ficaria por cima do campo ou do botão de salvar. A área
-// visível da tela (window.visualViewport) encolhe quando o teclado abre; com um
-// campo de texto em foco e a área bem menor que a maior já vista, o teclado
-// está aberto e a barra some.
+// Floating bar and keyboard. On iPhone, position: fixed does not follow the
+// keyboard: the bar would sit over the field or the save button. The visible
+// screen area (window.visualViewport) shrinks when the keyboard opens; with a
+// text field focused and the area much smaller than the largest ever seen, the keyboard
+// is open and the bar goes away.
 
-/** Quanto a área visível precisa encolher para contar como teclado (px). */
-export const ENCOLHIMENTO_DO_TECLADO = 150;
+/** How much the visible area must shrink to count as a keyboard (px). */
+export const KEYBOARD_SHRINK = 150;
 
-export function tecladoAberto({
-  alturaVisivel,
-  alturaSemTeclado,
-  editando,
+export function keyboardOpen({
+  visibleHeight,
+  heightNoKeyboard,
+  editing,
 }: {
-  alturaVisivel: number;
-  alturaSemTeclado: number;
-  editando: boolean;
+  visibleHeight: number;
+  heightNoKeyboard: number;
+  editing: boolean;
 }): boolean {
-  return editando && alturaSemTeclado - alturaVisivel > ENCOLHIMENTO_DO_TECLADO;
+  return editing && heightNoKeyboard - visibleHeight > KEYBOARD_SHRINK;
 }
 
-const ENTRADAS_SEM_TECLADO = new Set([
+const NO_KEYBOARD_INPUTS = new Set([
   'button',
   'checkbox',
   'color',
@@ -32,31 +32,31 @@ const ENTRADAS_SEM_TECLADO = new Set([
   'submit',
 ]);
 
-/** O elemento em foco abre o teclado? (campo de texto, número, data digitada, área de texto). */
-export function abreTeclado(
-  elemento: { tagName: string; type?: string; isContentEditable?: boolean } | null,
+/** Does the focused element open the keyboard? (text field, number, typed date, text area). */
+export function opensKeyboard(
+  element: { tagName: string; type?: string; isContentEditable?: boolean } | null,
 ): boolean {
-  if (!elemento) return false;
-  if (elemento.isContentEditable) return true;
-  const tag = elemento.tagName.toLowerCase();
+  if (!element) return false;
+  if (element.isContentEditable) return true;
+  const tag = element.tagName.toLowerCase();
   if (tag === 'textarea') return true;
   if (tag !== 'input') return false;
-  return !ENTRADAS_SEM_TECLADO.has((elemento.type ?? 'text').toLowerCase());
+  return !NO_KEYBOARD_INPUTS.has((element.type ?? 'text').toLowerCase());
 }
 
 /**
- * Quanto o teclado cobre do fim da tela (px). No iPhone a janela (layout) não
- * encolhe com o teclado: o que está fixo no fim da tela fica atrás dele.
+ * How much the keyboard covers at the bottom of the screen (px). On iPhone the window (layout)
+ * does not shrink with the keyboard: what is fixed at the bottom of the screen stays behind it.
  */
-export function alturaDoTeclado({
-  alturaDaJanela,
-  alturaVisivel,
-  deslocamento,
+export function keyboardHeight({
+  windowHeight,
+  visibleHeight,
+  offset,
 }: {
-  alturaDaJanela: number;
-  alturaVisivel: number;
-  /** Quanto a área visível rolou para baixo dentro da janela (visualViewport.offsetTop). */
-  deslocamento: number;
+  windowHeight: number;
+  visibleHeight: number;
+  /** How much the visible area scrolled down inside the window (visualViewport.offsetTop). */
+  offset: number;
 }): number {
-  return Math.max(0, Math.round(alturaDaJanela - alturaVisivel - deslocamento));
+  return Math.max(0, Math.round(windowHeight - visibleHeight - offset));
 }

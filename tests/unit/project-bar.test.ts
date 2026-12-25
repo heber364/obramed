@@ -6,17 +6,20 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { abreTeclado, ENCOLHIMENTO_DO_TECLADO, tecladoAberto } from '@/app/(app)/obras/[id]/keyboard-open';
+import { opensKeyboard, KEYBOARD_SHRINK, keyboardOpen } from '@/app/(app)/obras/[id]/keyboard-open';
 
-const navegacao = vi.hoisted(() => ({ segmentos: [] as string[] | null }));
-vi.mock('next/navigation', () => ({ useSelectedLayoutSegments: () => navegacao.segmentos }));
+const navegacao = vi.hoisted(() => ({ segments: [] as string[] | null }));
+vi.mock('next/navigation', () => ({ useSelectedLayoutSegments: () => navegacao.segments }));
 
-const { AbasDaObra, BarraDaObra } = await import('@/app/(app)/obras/[id]/project-bar');
+const { ProjectTabs: AbasDaObra, ProjectBar: BarraDaObra } =
+  await import('@/app/(app)/obras/[id]/project-bar');
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 
 function abas(atual: 'inicio' | 'financeiro' | 'diario' | 'avanco', soConsulta = false): string {
-  return renderToStaticMarkup(createElement(AbasDaObra, { obraId: OBRA, atual, soConsulta }));
+  return renderToStaticMarkup(
+    createElement(AbasDaObra, { projectId: OBRA, current: atual, readOnly: soConsulta }),
+  );
 }
 
 describe('barra da obra', () => {
@@ -63,8 +66,8 @@ describe('barra da obra', () => {
 
 describe('barra no layout da obra (issue 128)', () => {
   function barra(segmentos: string[] | null, soConsulta = false): string {
-    navegacao.segmentos = segmentos;
-    return renderToStaticMarkup(createElement(BarraDaObra, { obraId: OBRA, soConsulta }));
+    navegacao.segments = segmentos;
+    return renderToStaticMarkup(createElement(BarraDaObra, { projectId: OBRA, readOnly: soConsulta }));
   }
 
   it.each([
@@ -114,7 +117,7 @@ describe('a barra fica parada ao trocar de aba (issue 128)', () => {
   it('nenhuma tela da obra desenha a barra: só o layout', () => {
     const comBarra = arquivos(PASTA)
       .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('project-bar.tsx'))
-      .filter((f) => /<BarraDaObra|AbasDaObra|from '\.{1,2}\/barra-da-obra'/.test(readFileSync(f, 'utf8')))
+      .filter((f) => /<ProjectBar|ProjectTabs|from '\.{1,2}\/project-bar'/.test(readFileSync(f, 'utf8')))
       .map((f) => path.relative(PASTA, f));
     expect(comBarra).toEqual(['layout.tsx']);
   });
@@ -122,8 +125,8 @@ describe('a barra fica parada ao trocar de aba (issue 128)', () => {
   it('o layout desenha a barra entre a tela e a folha do Lançar', () => {
     const layout = readFileSync(path.join(PASTA, 'layout.tsx'), 'utf8');
     const tela = layout.indexOf('{children}');
-    const aBarra = layout.indexOf('<BarraDaObra');
-    const folha = layout.indexOf('{folha}');
+    const aBarra = layout.indexOf('<ProjectBar');
+    const folha = layout.indexOf('{sheet}');
     expect(tela).toBeGreaterThan(-1);
     expect(aBarra).toBeGreaterThan(tela);
     expect(folha).toBeGreaterThan(aBarra);
@@ -152,18 +155,18 @@ describe('a barra fica parada ao trocar de aba (issue 128)', () => {
 });
 
 describe('teclado aberto', () => {
-  const base = { alturaSemTeclado: 800, editando: true };
+  const base = { heightNoKeyboard: 800, editing: true };
 
   it('abre quando a área visível encolhe com um campo de texto em foco', () => {
-    expect(tecladoAberto({ ...base, alturaVisivel: 450 })).toBe(true);
+    expect(keyboardOpen({ ...base, visibleHeight: 450 })).toBe(true);
   });
 
   it('não abre com encolhimento pequeno (barra do navegador sumindo)', () => {
-    expect(tecladoAberto({ ...base, alturaVisivel: 800 - ENCOLHIMENTO_DO_TECLADO })).toBe(false);
+    expect(keyboardOpen({ ...base, visibleHeight: 800 - KEYBOARD_SHRINK })).toBe(false);
   });
 
   it('não abre sem campo de texto em foco', () => {
-    expect(tecladoAberto({ ...base, editando: false, alturaVisivel: 450 })).toBe(false);
+    expect(keyboardOpen({ ...base, editing: false, visibleHeight: 450 })).toBe(false);
   });
 
   it.each([
@@ -178,10 +181,10 @@ describe('teclado aberto', () => {
     [{ tagName: 'BUTTON' }, false],
     [{ tagName: 'A' }, false],
   ])('%o abre teclado: %s', (elemento, esperado) => {
-    expect(abreTeclado(elemento)).toBe(esperado);
+    expect(opensKeyboard(elemento)).toBe(esperado);
   });
 
   it('nada em foco não abre teclado', () => {
-    expect(abreTeclado(null)).toBe(false);
+    expect(opensKeyboard(null)).toBe(false);
   });
 });

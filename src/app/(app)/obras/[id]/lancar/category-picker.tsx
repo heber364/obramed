@@ -6,38 +6,42 @@ import { IconeOk } from '@/app/icons';
 import type { EntryType } from '@/domain/entities';
 import { CATEGORIES } from '@/domain/rules/entries';
 import { money as T } from '@/i18n/pt-BR/money';
-import { IconeDaCategoria } from '../category-icon';
-import { useFolhaDoLancar } from './entry-sheet';
+import { CategoryIcon } from '../category-icon';
+import { usePostSheet } from './entry-sheet';
 
-export function EscolhaDeCategoria({
-  destino,
-  tipoInicial,
+export function CategoryChoice({
+  destination,
+  initialType,
 }: {
-  /** Tela que recebe ?tipo=&categoria= (o valor de um novo lançamento, ou a edição). */
-  destino: string;
-  tipoInicial: EntryType;
+  /** Screen that receives ?tipo=&categoria= (the amount of a new entry, or the edit). */
+  destination: string;
+  initialType: EntryType;
 }) {
-  const [tipo, setTipo] = useState<EntryType>(tipoInicial);
-  // Na folha (issue 117), o próximo passo troca a folha no lugar (o voltar
-  // fecha a folha inteira). Na página própria, link comum: a navegação do Next
-  // abriria a folha por cima da página.
-  const naFolha = useFolhaDoLancar() !== null;
+  const [type, setType] = useState<EntryType>(initialType);
+  // In the sheet (issue 117), the next step swaps the sheet in place (back
+  // closes the whole sheet). On the own page, a plain link: Next's navigation
+  // would open the sheet over the page.
+  const inSheet = usePostSheet() !== null;
 
   return (
     <div className="pilha">
-      <SeletorDeTipo tipo={tipo} aoTrocar={setTipo} />
-      <h2 className="card__rotulo">{tipo === 'despesa' ? T.flow.expenseOf : T.flow.incomeFrom}</h2>
+      <TypeSelector type={type} onSwitch={setType} />
+      <h2 className="card__rotulo">{type === 'despesa' ? T.flow.expenseOf : T.flow.incomeFrom}</h2>
       <ul className="grade-categorias">
-        {CATEGORIES[tipo].map((c) => (
+        {CATEGORIES[type].map((c) => (
           <li key={c.value}>
-            {naFolha ? (
-              <Link className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.value}`} replace>
-                <IconeDaCategoria categoria={c.value} />
+            {inSheet ? (
+              <Link
+                className="categoria-botao"
+                href={`${destination}?tipo=${type}&categoria=${c.value}`}
+                replace
+              >
+                <CategoryIcon category={c.value} />
                 {c.label}
               </Link>
             ) : (
-              <a className="categoria-botao" href={`${destino}?tipo=${tipo}&categoria=${c.value}`}>
-                <IconeDaCategoria categoria={c.value} />
+              <a className="categoria-botao" href={`${destination}?tipo=${type}&categoria=${c.value}`}>
+                <CategoryIcon category={c.value} />
                 {c.label}
               </a>
             )}
@@ -48,23 +52,23 @@ export function EscolhaDeCategoria({
   );
 }
 
-export function SeletorDeTipo({ tipo, aoTrocar }: { tipo: EntryType; aoTrocar: (tipo: EntryType) => void }) {
-  const opcoes: [EntryType, string][] = [
+export function TypeSelector({ type, onSwitch }: { type: EntryType; onSwitch: (type: EntryType) => void }) {
+  const options: [EntryType, string][] = [
     ['despesa', T.kind.expense.title],
     ['receita', T.kind.income.title],
   ];
   return (
     <div className="seletor-tipo" role="group" aria-label={T.flow.kindAria}>
-      {opcoes.map(([valor, rotulo]) => (
+      {options.map(([amount, label]) => (
         <button
-          key={valor}
+          key={amount}
           type="button"
           className="seletor-tipo__opcao"
-          aria-pressed={tipo === valor}
-          onClick={() => aoTrocar(valor)}
+          aria-pressed={type === amount}
+          onClick={() => onSwitch(amount)}
         >
-          {tipo === valor && <IconeOk />}
-          {rotulo}
+          {type === amount && <IconeOk />}
+          {label}
         </button>
       ))}
     </div>

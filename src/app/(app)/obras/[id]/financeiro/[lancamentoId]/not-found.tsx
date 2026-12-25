@@ -7,7 +7,7 @@ import { money } from '@/i18n/pt-BR/money';
 
 const T = money.detail.notFound;
 
-export default function LancamentoNaoEncontrado() {
+export default function EntryNotFound() {
   const { id } = useParams<{ id: string }>();
   return (
     <main>

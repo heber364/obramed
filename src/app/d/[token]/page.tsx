@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { IconeEquipe } from '@/app/icons';
-import { IconeDoClima } from '@/app/(app)/obras/[id]/diario/weather-icon';
+import { WeatherIcon } from '@/app/(app)/obras/[id]/diario/weather-icon';
 import type { OwnerLinkDay } from '@/domain/entities';
 import { jobTitlesText } from '@/domain/rules/day-roles';
 import { weatherLabel, crewText } from '@/domain/rules/diary';
@@ -126,7 +126,7 @@ function DiaPublico({ dia, hoje, base }: { dia: OwnerLinkDay; hoje: string; base
       </h3>
       <p className="dia-publico__linha">
         <span>
-          <IconeDoClima clima={dia.weather} />
+          <WeatherIcon weather={dia.weather} />
           {weatherLabel(dia.weather)}
         </span>
         <span>

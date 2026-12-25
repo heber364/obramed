@@ -5,10 +5,10 @@ import { MENSAGEM_DE_FOTOS_DO_PLANO } from '@/app/plans/helpers';
 import { photos as T } from '@/i18n/pt-BR/photos';
 import { cleanImage, type CleanImage, type RejectionReason } from '@/lib/images';
 
-/** Corpo inteiro do envio: a Vercel recusa acima de 4,5 MB. */
-export const CORPO_MAXIMO = 4_500_000;
+/** Whole upload body: Vercel refuses above 4.5 MB. */
+export const MAX_BODY = 4_500_000;
 
-export const MENSAGENS_DAS_FOTOS = {
+export const PHOTOS_MESSAGES = {
   origem: T.serverErrors.origin,
   grande: T.serverErrors.tooBig,
   formato: T.serverErrors.format,
@@ -24,44 +24,44 @@ export const MENSAGENS_DAS_FOTOS = {
   planoDasFotos: MENSAGEM_DE_FOTOS_DO_PLANO,
 } as const;
 
-const arquivo = z
+const file = z
   .instanceof(File)
-  .refine((f) => f.size > 0, MENSAGENS_DAS_FOTOS.estrutura)
-  .refine((f) => f.size <= MAX_SIZE, MENSAGENS_DAS_FOTOS.grande);
+  .refine((f) => f.size > 0, PHOTOS_MESSAGES.estrutura)
+  .refine((f) => f.size <= MAX_SIZE, PHOTOS_MESSAGES.grande);
 
-/** Dia do diário (#72). Sem o campo, a foto vai para hoje, como antes. */
-export const diaDaFotoSchema = z.preprocess(
+/** Diary day (#72). Without the field, the photo goes to today, as before. */
+export const photoDaySchema = z.preprocess(
   (v) => (v === null || v === '' ? undefined : v),
-  z.string().trim().refine(isValidDate, MENSAGENS_DAS_FOTOS.dia).optional(),
+  z.string().trim().refine(isValidDate, PHOTOS_MESSAGES.dia).optional(),
 );
 
-export const envioSchema = z.object({ foto: arquivo, miniatura: arquivo, dia: diaDaFotoSchema });
+export const uploadSchema = z.object({ foto: file, miniatura: file, dia: photoDaySchema });
 
-const MENSAGEM_DO_MOTIVO: Record<RejectionReason, string> = {
-  type: MENSAGENS_DAS_FOTOS.formato,
-  structure: MENSAGENS_DAS_FOTOS.estrutura,
-  animation: MENSAGENS_DAS_FOTOS.animacao,
-  too_large: MENSAGENS_DAS_FOTOS.dimensoes,
+const REASON_MESSAGE: Record<RejectionReason, string> = {
+  type: PHOTOS_MESSAGES.formato,
+  structure: PHOTOS_MESSAGES.estrutura,
+  animation: PHOTOS_MESSAGES.animacao,
+  too_large: PHOTOS_MESSAGES.dimensoes,
 };
 
-/** Confere e limpa um arquivo. O tamanho já foi conferido antes de ler os bytes. */
-export async function conferirArquivo(
+/** Checks and cleans a file. The size was already checked before reading the bytes. */
+export async function checkFile(
   f: File,
-): Promise<{ ok: true; image: CleanImage } | { ok: false; erro: string }> {
+): Promise<{ ok: true; image: CleanImage } | { ok: false; error: string }> {
   const r = cleanImage(new Uint8Array(await f.arrayBuffer()));
-  return r.ok ? r : { ok: false, erro: MENSAGEM_DO_MOTIVO[r.reason] };
+  return r.ok ? r : { ok: false, error: REASON_MESSAGE[r.reason] };
 }
 
 /**
- * O pedido veio da própria app? Confere o Origin contra o host do pedido.
- * Sem Origin, recusa: todo navegador atual manda Origin num POST.
+ * Did the request come from the app itself? Checks the Origin against the request host.
+ * Without Origin, refuses: every current browser sends Origin on a POST.
  */
-export function origemDaPropriaApp(headers: Headers): boolean {
-  const origem = headers.get('origin');
+export function ownAppOrigin(headers: Headers): boolean {
+  const origin = headers.get('origin');
   const host = headers.get('x-forwarded-host') ?? headers.get('host');
-  if (!origem || !host) return false;
+  if (!origin || !host) return false;
   try {
-    return new URL(origem).host === host;
+    return new URL(origin).host === host;
   } catch {
     return false;
   }

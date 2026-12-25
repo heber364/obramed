@@ -5,89 +5,83 @@ import { countPhotoUpload, uploadPhoto, canUploadPhoto } from '@/domain/rules/ph
 import { storage } from '@/infra/storage';
 import { data } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
-import {
-  CORPO_MAXIMO,
-  MENSAGENS_DAS_FOTOS,
-  conferirArquivo,
-  envioSchema,
-  origemDaPropriaApp,
-} from '../validation';
+import { MAX_BODY, PHOTOS_MESSAGES, checkFile, uploadSchema, ownAppOrigin } from '../validation';
 
-// POST /obras/[id]/fotos/enviar (multipart: foto e miniatura, já reduzidas no
-// celular). Route handler e não Server Action: o limite padrão de Server
-// Action é 1 MB. A foto só é gravada depois de conferir sessão, origem,
-// tamanho, limite de envios, tipo pelos bytes, obra ativa e cota.
+// POST /obras/[id]/fotos/enviar (multipart: photo and thumbnail, already shrunk on the
+// phone). Route handler and not Server Action: the default Server Action limit is
+// 1 MB. The photo is only saved after checking session, origin, size, upload rate limit,
+// type by the bytes, active project and quota.
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function resposta(corpo: object, status: number): Response {
-  return Response.json(corpo, { status, headers: { 'Cache-Control': 'no-store' } });
+function response(body: object, status: number): Response {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
-const erro = (mensagem: string, status: number) => resposta({ erro: mensagem }, status);
+const error = (message: string, status: number) => response({ erro: message }, status);
 
-/** Chave só aleatória, sem empresa nem nome do arquivo. */
-const novaChave = () => `f/${randomBytes(32).toString('base64url')}`;
+/** Random-only key, with no company or file name. */
+const newKey = () => `f/${randomBytes(32).toString('base64url')}`;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await requireSession();
-  if (!origemDaPropriaApp(request.headers)) return erro(MENSAGENS_DAS_FOTOS.origem, 403);
-  const tamanho = Number(request.headers.get('content-length') ?? NaN);
-  if (!Number.isFinite(tamanho) || tamanho > CORPO_MAXIMO) return erro(MENSAGENS_DAS_FOTOS.grande, 413);
+  const session = await requireSession();
+  if (!ownAppOrigin(request.headers)) return error(PHOTOS_MESSAGES.origem, 403);
+  const size = Number(request.headers.get('content-length') ?? NaN);
+  if (!Number.isFinite(size) || size > MAX_BODY) return error(PHOTOS_MESSAGES.grande, 413);
 
-  const loja = storage();
-  if (!loja) return erro(MENSAGENS_DAS_FOTOS.desligado, 503);
+  const store = storage();
+  if (!store) return error(PHOTOS_MESSAGES.desligado, 503);
 
-  const tentativas = data().loginAttempts;
-  if (!(await canUploadPhoto(tentativas, sessao.userId))) return erro(MENSAGENS_DAS_FOTOS.limite, 429);
+  const attempts = data().loginAttempts;
+  if (!(await canUploadPhoto(attempts, session.userId))) return error(PHOTOS_MESSAGES.limite, 429);
 
-  let formulario: FormData;
+  let form: FormData;
   try {
-    formulario = await request.formData();
+    form = await request.formData();
   } catch {
-    return erro(MENSAGENS_DAS_FOTOS.estrutura, 400);
+    return error(PHOTOS_MESSAGES.estrutura, 400);
   }
-  const campos = envioSchema.safeParse({
-    foto: formulario.get('foto'),
-    miniatura: formulario.get('miniatura'),
-    dia: formulario.get('dia'),
+  const fields = uploadSchema.safeParse({
+    foto: form.get('foto'),
+    miniatura: form.get('miniatura'),
+    dia: form.get('dia'),
   });
-  if (!campos.success) return erro(campos.error.issues[0]?.message ?? MENSAGENS_DAS_FOTOS.estrutura, 400);
+  if (!fields.success) return error(fields.error.issues[0]?.message ?? PHOTOS_MESSAGES.estrutura, 400);
 
-  // Conta o envio antes de ler os bytes: quem manda lixo também gasta o limite.
-  await countPhotoUpload(tentativas, sessao.userId);
-  const foto = await conferirArquivo(campos.data.foto);
-  if (!foto.ok) return erro(foto.erro, 400);
-  const miniatura = await conferirArquivo(campos.data.miniatura);
-  if (!miniatura.ok) return erro(MENSAGENS_DAS_FOTOS.miniatura, 400);
+  // Counts the upload before reading the bytes: whoever sends junk also spends the limit.
+  await countPhotoUpload(attempts, session.userId);
+  const photo = await checkFile(fields.data.foto);
+  if (!photo.ok) return error(photo.error, 400);
+  const thumbnail = await checkFile(fields.data.miniatura);
+  if (!thumbnail.ok) return error(PHOTOS_MESSAGES.miniatura, 400);
 
   const { id } = await params;
-  const hoje = todayInSaoPaulo();
-  const envio = {
+  const today = todayInSaoPaulo();
+  const upload = {
     projectId: id,
-    diaryDate: campos.data.dia ?? hoje,
-    today: hoje,
-    photo: foto.image,
-    thumbnail: miniatura.image,
+    diaryDate: fields.data.dia ?? today,
+    today,
+    photo: photo.image,
+    thumbnail: thumbnail.image,
   };
-  const r = await data().forCompany(sessao, (repos) =>
-    uploadPhoto(repos, loja, envio, novaChave, (m) => console.warn(m)),
+  const r = await data().forCompany(session, (repos) =>
+    uploadPhoto(repos, store, upload, newKey, (m) => console.warn(m)),
   );
   switch (r.status) {
     case 'enviada':
-      return resposta({ id: r.photoRecord.id }, 201);
+      return response({ id: r.photoRecord.id }, 201);
     case 'sem_obra':
-      return erro(MENSAGENS_DAS_FOTOS.semObra, 404);
+      return error(PHOTOS_MESSAGES.semObra, 404);
     case 'dia_invalido':
-      return erro(MENSAGENS_DAS_FOTOS.dia, 400);
+      return error(PHOTOS_MESSAGES.dia, 400);
     case 'cota_cheia':
-      return erro(MENSAGENS_DAS_FOTOS.cota, 507);
+      return error(PHOTOS_MESSAGES.cota, 507);
     case 'grande_demais':
-      return erro(MENSAGENS_DAS_FOTOS.grande, 413);
+      return error(PHOTOS_MESSAGES.grande, 413);
     case 'miniatura_invalida':
-      return erro(MENSAGENS_DAS_FOTOS.miniatura, 400);
-    // 400: tentar de novo não adianta; a tela mostra a mensagem e não repete.
+      return error(PHOTOS_MESSAGES.miniatura, 400);
+    // 400: trying again does not help; the screen shows the message and does not repeat.
     case 'limite_do_plano':
-      return erro(MENSAGENS_DAS_FOTOS.planoDasFotos, 400);
+      return error(PHOTOS_MESSAGES.planoDasFotos, 400);
   }
 }

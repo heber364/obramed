@@ -3,143 +3,143 @@
 import { useImperativeHandle, useRef, useState, useTransition, type PointerEvent, type Ref } from 'react';
 import { IconeAvancar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
 import { photos as T } from '@/i18n/pt-BR/photos';
-import { apagarFoto } from './actions';
-import { descricaoParaApagar, quandoFoiEnviada, type FotoDaTela } from './photo-helpers';
+import { removePhoto } from './actions';
+import { descriptionToDelete, sentAt, type ScreenPhoto } from './photo-helpers';
 
-export interface ControleDoVisor {
-  abrir(indice: number): void;
+export interface ViewerControl {
+  openAt(index: number): void;
 }
 
 /**
- * Visualizador em tela cheia das fotos (#13): setas, arrastar para os lados,
- * tentar de novo a imagem e apagar com confirmação. A galeria, o formulário
- * do dia e o dia aberto do diário (#72) usam o mesmo.
+ * Full-screen photo viewer (#13): arrows, drag sideways,
+ * retry the image and delete with confirmation. The gallery, the day form
+ * and the open diary day (#72) use the same one.
  */
-export function VisorDeFotos({
+export function PhotosViewer({
   ref,
-  obraId,
-  fotos,
-  aoFechar,
-  aoApagar,
-  podeApagar = true,
+  projectId,
+  photos,
+  onClose,
+  onDelete,
+  canDelete = true,
 }: {
-  ref: Ref<ControleDoVisor>;
-  obraId: string;
-  fotos: FotoDaTela[];
-  /** O visor fechou com esta foto aberta: devolva o foco à miniatura dela. */
-  aoFechar?: (foto: FotoDaTela | undefined) => void;
-  /** A foto foi apagada no servidor e o visor já fechou. */
-  aoApagar?: (foto: FotoDaTela) => void;
-  /** Obra só para consulta (#75): vê a foto, sem o botão de apagar. */
-  podeApagar?: boolean;
+  ref: Ref<ViewerControl>;
+  projectId: string;
+  photos: ScreenPhoto[];
+  /** The viewer closed with this photo open: give focus back to its thumbnail. */
+  onClose?: (photo: ScreenPhoto | undefined) => void;
+  /** The photo was deleted on the server and the viewer already closed. */
+  onDelete?: (photo: ScreenPhoto) => void;
+  /** Read-only project (#75): sees the photo, without the delete button. */
+  canDelete?: boolean;
 }) {
-  const visor = useRef<HTMLDialogElement>(null);
-  const confirmar = useRef<HTMLDialogElement>(null);
-  const cancelar = useRef<HTMLButtonElement>(null);
-  const fecharVisor = useRef<HTMLButtonElement>(null);
-  const toqueInicial = useRef<number | undefined>(undefined);
+  const viewer = useRef<HTMLDialogElement>(null);
+  const confirm = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const closeViewer = useRef<HTMLButtonElement>(null);
+  const initialTouch = useRef<number | undefined>(undefined);
 
-  const [aberta, setAberta] = useState<number>();
-  const [tentativaDaImagem, setTentativaDaImagem] = useState(0);
-  const [imagemFalhou, setImagemFalhou] = useState(false);
-  const [apagando, iniciarApagar] = useTransition();
-  const [falhaAoApagar, setFalhaAoApagar] = useState(false);
+  const [openIndex, setOpenIndex] = useState<number>();
+  const [imageAttempt, setImageAttempt] = useState(0);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [deleting, startDelete] = useTransition();
+  const [deleteFailure, setFailureOnDelete] = useState(false);
 
   useImperativeHandle(ref, () => ({
-    abrir(indice: number) {
-      setAberta(indice);
-      setTentativaDaImagem(0);
-      setImagemFalhou(false);
-      visor.current?.showModal();
-      fecharVisor.current?.focus();
+    openAt(index: number) {
+      setOpenIndex(index);
+      setImageAttempt(0);
+      setImageFailed(false);
+      viewer.current?.showModal();
+      closeViewer.current?.focus();
     },
   }));
 
-  const atual = aberta === undefined ? undefined : fotos[aberta];
+  const current = openIndex === undefined ? undefined : photos[openIndex];
 
-  function trocar(passo: 1 | -1) {
-    if (aberta === undefined || fotos.length === 0) return;
-    setAberta((aberta + passo + fotos.length) % fotos.length);
-    setTentativaDaImagem(0);
-    setImagemFalhou(false);
+  function swap(step: 1 | -1) {
+    if (openIndex === undefined || photos.length === 0) return;
+    setOpenIndex((openIndex + step + photos.length) % photos.length);
+    setImageAttempt(0);
+    setImageFailed(false);
   }
 
-  function aoFecharVisor() {
-    setAberta(undefined);
-    aoFechar?.(atual);
+  function onCloseViewer() {
+    setOpenIndex(undefined);
+    onClose?.(current);
   }
 
-  function aoSoltar(e: PointerEvent) {
-    const inicio = toqueInicial.current;
-    toqueInicial.current = undefined;
-    if (inicio === undefined) return;
-    const dx = e.clientX - inicio;
-    if (Math.abs(dx) > 50) trocar(dx < 0 ? 1 : -1);
+  function onDrop(e: PointerEvent) {
+    const startX = initialTouch.current;
+    initialTouch.current = undefined;
+    if (startX === undefined) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 50) swap(dx < 0 ? 1 : -1);
   }
 
-  function confirmarApagar() {
-    const foto = atual;
-    if (!foto) return;
-    setFalhaAoApagar(false);
-    iniciarApagar(async () => {
+  function confirmDelete() {
+    const photo = current;
+    if (!photo) return;
+    setFailureOnDelete(false);
+    startDelete(async () => {
       try {
-        const r = await apagarFoto(obraId, foto.id);
-        if (!r.ok) return setFalhaAoApagar(true);
-        confirmar.current?.close();
-        visor.current?.close();
-        aoApagar?.(foto);
+        const r = await removePhoto(projectId, photo.id);
+        if (!r.ok) return setFailureOnDelete(true);
+        confirm.current?.close();
+        viewer.current?.close();
+        onDelete?.(photo);
       } catch {
-        setFalhaAoApagar(true);
+        setFailureOnDelete(true);
       }
     });
   }
 
   return (
     <dialog
-      ref={visor}
+      ref={viewer}
       className="visor"
-      aria-label={atual ? T.viewer.label((aberta ?? 0) + 1, fotos.length) : T.viewer.fallbackLabel}
-      onClose={aoFecharVisor}
+      aria-label={current ? T.viewer.label((openIndex ?? 0) + 1, photos.length) : T.viewer.fallbackLabel}
+      onClose={onCloseViewer}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') trocar(1);
-        else if (e.key === 'ArrowLeft') trocar(-1);
+        if (e.key === 'ArrowRight') swap(1);
+        else if (e.key === 'ArrowLeft') swap(-1);
       }}
     >
       <div className="visor__topo">
         <button
-          ref={fecharVisor}
+          ref={closeViewer}
           type="button"
           className="botao-icone"
           aria-label={T.viewer.close}
-          onClick={() => visor.current?.close()}
+          onClick={() => viewer.current?.close()}
         >
           <IconeFechar />
         </button>
-        <p className="visor__contador">{T.viewer.counter((aberta ?? 0) + 1, fotos.length)}</p>
+        <p className="visor__contador">{T.viewer.counter((openIndex ?? 0) + 1, photos.length)}</p>
       </div>
 
       <div
         className="visor__palco"
         onPointerDown={(e) => {
-          toqueInicial.current = e.clientX;
+          initialTouch.current = e.clientX;
         }}
-        onPointerUp={aoSoltar}
+        onPointerUp={onDrop}
         onPointerCancel={() => {
-          toqueInicial.current = undefined;
+          initialTouch.current = undefined;
         }}
       >
-        {fotos.length > 1 && (
+        {photos.length > 1 && (
           <button
             type="button"
             className="botao-icone visor__seta"
             aria-label={T.viewer.previous}
-            onClick={() => trocar(-1)}
+            onClick={() => swap(-1)}
           >
             <IconeVoltar />
           </button>
         )}
-        {atual &&
-          (imagemFalhou ? (
+        {current &&
+          (imageFailed ? (
             <div className="visor__falhou">
               <p className="aviso__titulo">{T.viewer.openFailed}</p>
               <p>{T.viewer.openFailedHint}</p>
@@ -147,51 +147,51 @@ export function VisorDeFotos({
                 type="button"
                 className="botao botao--secundario"
                 onClick={() => {
-                  setImagemFalhou(false);
-                  setTentativaDaImagem((t) => t + 1);
+                  setImageFailed(false);
+                  setImageAttempt((t) => t + 1);
                 }}
               >
                 {T.viewer.openAgain}
               </button>
             </div>
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- rota da app com sessão, sem otimização
+            // eslint-disable-next-line @next/next/no-img-element -- app route with a session, no optimization
             <img
-              key={`${atual.id}-${tentativaDaImagem}`}
+              key={`${current.id}-${imageAttempt}`}
               className="visor__foto"
-              src={`/fotos/${atual.id}${tentativaDaImagem > 0 ? `?de-novo=${tentativaDaImagem}` : ''}`}
-              alt={quandoFoiEnviada(atual)}
+              src={`/fotos/${current.id}${imageAttempt > 0 ? `?de-novo=${imageAttempt}` : ''}`}
+              alt={sentAt(current)}
               onError={() => {
-                // Tenta de novo uma vez sozinho antes de mostrar a falha.
-                if (tentativaDaImagem === 0) setTentativaDaImagem(1);
-                else setImagemFalhou(true);
+                // Retries once on its own before showing the failure.
+                if (imageAttempt === 0) setImageAttempt(1);
+                else setImageFailed(true);
               }}
             />
           ))}
-        {fotos.length > 1 && (
+        {photos.length > 1 && (
           <button
             type="button"
             className="botao-icone visor__seta"
             aria-label={T.viewer.next}
-            onClick={() => trocar(1)}
+            onClick={() => swap(1)}
           >
             <IconeAvancar />
           </button>
         )}
       </div>
 
-      {atual && (
+      {current && (
         <div className="visor__rodape">
-          <p>{quandoFoiEnviada(atual)}</p>
-          {atual.criadoPorNome && <p>{T.viewer.sentBy(atual.criadoPorNome)}</p>}
-          {podeApagar && (
+          <p>{sentAt(current)}</p>
+          {current.createdByName && <p>{T.viewer.sentBy(current.createdByName)}</p>}
+          {canDelete && (
             <button
               type="button"
               className="botao visor__apagar"
               onClick={() => {
-                setFalhaAoApagar(false);
-                confirmar.current?.showModal();
-                cancelar.current?.focus();
+                setFailureOnDelete(false);
+                confirm.current?.showModal();
+                cancel.current?.focus();
               }}
             >
               {T.viewer.delete}
@@ -200,12 +200,12 @@ export function VisorDeFotos({
         </div>
       )}
 
-      <dialog ref={confirmar} className="dialogo" aria-labelledby="apagar-foto-titulo">
+      <dialog ref={confirm} className="dialogo" aria-labelledby="apagar-foto-titulo">
         <div className="pilha">
           <h2 id="apagar-foto-titulo">{T.viewer.deleteTitle}</h2>
-          {atual && <p>{descricaoParaApagar(atual)}</p>}
+          {current && <p>{descriptionToDelete(current)}</p>}
           <p>{T.viewer.deleteWarning}</p>
-          {falhaAoApagar && (
+          {deleteFailure && (
             <div className="aviso aviso--erro" role="alert">
               <IconeErro />
               <p>{T.viewer.deleteFailed}</p>
@@ -214,18 +214,18 @@ export function VisorDeFotos({
           <button
             type="button"
             className="botao botao--perigo"
-            disabled={apagando}
-            aria-busy={apagando || undefined}
-            onClick={confirmarApagar}
+            disabled={deleting}
+            aria-busy={deleting || undefined}
+            onClick={confirmDelete}
           >
-            {apagando ? T.viewer.deleting : T.viewer.delete}
+            {deleting ? T.viewer.deleting : T.viewer.delete}
           </button>
           <button
-            ref={cancelar}
+            ref={cancel}
             type="button"
             className="botao botao--secundario"
-            disabled={apagando}
-            onClick={() => confirmar.current?.close()}
+            disabled={deleting}
+            onClick={() => confirm.current?.close()}
           >
             {T.viewer.cancel}
           </button>

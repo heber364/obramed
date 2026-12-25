@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { caminhoNoFinanceiro } from '@/app/(app)/obras/[id]/dinheiro/finance-path';
+import { financePath } from '@/app/(app)/obras/[id]/dinheiro/finance-path';
 
 const redirecionou = vi.fn((destino: string) => {
   throw new Error(`redirect:${destino}`);
@@ -47,12 +47,12 @@ describe('/dinheiro redireciona para /financeiro', () => {
   });
 
   it('não deixa o caminho sair da obra', () => {
-    expect(caminhoNoFinanceiro(OBRA, ['..', '..', 'entrar'], {})).toBe(`/obras/${OBRA}/financeiro/entrar`);
-    expect(caminhoNoFinanceiro(OBRA, ['a/b'], {})).toBe(`/obras/${OBRA}/financeiro/a%2Fb`);
+    expect(financePath(OBRA, ['..', '..', 'entrar'], {})).toBe(`/obras/${OBRA}/financeiro/entrar`);
+    expect(financePath(OBRA, ['a/b'], {})).toBe(`/obras/${OBRA}/financeiro/a%2Fb`);
   });
 
   it('repete parâmetro que vem mais de uma vez', () => {
-    expect(caminhoNoFinanceiro(OBRA, undefined, { a: ['1', '2'] })).toBe(`/obras/${OBRA}/financeiro?a=1&a=2`);
+    expect(financePath(OBRA, undefined, { a: ['1', '2'] })).toBe(`/obras/${OBRA}/financeiro?a=1&a=2`);
   });
 });
 

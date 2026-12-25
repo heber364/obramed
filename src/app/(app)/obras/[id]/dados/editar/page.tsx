@@ -1,22 +1,22 @@
 import { exigirObraEditavel } from '@/app/plans/read-only';
 import { formatReais } from '@/lib/money';
-import { FormularioDeObra } from '../../../project-form';
-import { buscarObraAtiva } from '../../find-project';
+import { ProjectForm } from '../../../project-form';
+import { findActiveProject } from '../../find-project';
 
-export default async function EditarObra({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditProject({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const obra = await buscarObraAtiva(id);
-  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
-  await exigirObraEditavel(obra.id);
+  const project = await findActiveProject(id);
+  // Read-only project on Free (#75): this screen only serves to change.
+  await exigirObraEditavel(project.id);
   return (
-    <FormularioDeObra
-      modo="editar"
-      obraId={obra.id}
-      valoresIniciais={{
-        nome: obra.name,
-        inicio: obra.startDate ?? '',
-        endereco: obra.address ?? '',
-        valorPrevisto: obra.plannedValueCents ? formatReais(obra.plannedValueCents) : '',
+    <ProjectForm
+      mode="editar"
+      projectId={project.id}
+      initialAmounts={{
+        nome: project.name,
+        inicio: project.startDate ?? '',
+        endereco: project.address ?? '',
+        valorPrevisto: project.plannedValueCents ? formatReais(project.plannedValueCents) : '',
       }}
     />
   );

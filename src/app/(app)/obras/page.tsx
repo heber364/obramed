@@ -8,39 +8,39 @@ import { lerVolta } from '@/app/plans/billing-banner';
 import { ListaDePrimeirosPassos } from '../primeiros-passos/list';
 import { rotasDosPassos } from '../primeiros-passos/routes';
 import { SairDaConta } from '../sign-out-button';
-import { FormularioDeObra } from './project-form';
+import { ProjectForm } from './project-form';
 import { projects as T } from '@/i18n/pt-BR/projects';
 
-// /obras: com obra ativa, vai direto para ela. Sem nenhuma obra ainda (o
-// primeiro login), abre as boas-vindas com os primeiros passos (#77, board
-// P-boas-vindas); o "Criar obra" delas abre o formulário. Com obras só
-// arquivadas, abre direto "Nova obra".
-export default async function PaginaObras({
+// /obras: with an active project, goes straight to it. With no project yet (the
+// first login), opens the welcome with the first steps (#77, board
+// P-boas-vindas); its "Criar obra" opens the form. With only archived
+// projects, opens "Nova obra" directly.
+export default async function ProjectsPage({
   searchParams,
 }: {
   searchParams: Promise<{ arquivada?: string; nova?: string; plano?: string }>;
 }) {
-  const sessao = await requireSession();
-  const { arquivada, nova, plano: volta } = await searchParams;
-  // A página só conhece a interface. Quem garante que vêm só obras da empresa
-  // ativa é o adaptador de dados (no Postgres, com RLS e filtro).
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const [ativa] = await repos.projects.listActive();
-    if (ativa) return { tipo: 'ativa' as const, obraId: ativa.id };
-    const boasVindas = nova !== '1' && arquivada !== '1' && (await repos.projects.list()).length === 0;
+  const session = await requireSession();
+  const { arquivada: archived, nova: isNew, plano: back } = await searchParams;
+  //   // The page only knows the interface. What guarantees that only projects of the active
+  //   // company come is the data adapter (in Postgres, with RLS and a filter).
+  const found = await data().forCompany(session, async (repos) => {
+    const [active] = await repos.projects.listActive();
+    if (active) return { tipo: 'ativa' as const, obraId: active.id };
+    const welcome = isNew !== '1' && archived !== '1' && (await repos.projects.list()).length === 0;
     return {
       tipo: 'nova' as const,
-      boasVindas: boasVindas ? await readFirstSteps(repos) : undefined,
+      boasVindas: welcome ? await readFirstSteps(repos) : undefined,
       plano: await planoDaTela(repos),
     };
   });
-  // A volta do Asaas (#79) segue para o Início da obra, que mostra o aviso.
-  const voltaDoAsaas = lerVolta(volta);
-  if (achado.tipo === 'ativa') {
-    redirect(`/obras/${achado.obraId}${voltaDoAsaas ? `?plano=${voltaDoAsaas}` : ''}`);
+  //   // The return from Asaas (#79) goes on to the project Home, which shows the notice.
+  const backFromAsaas = lerVolta(back);
+  if (found.tipo === 'ativa') {
+    redirect(`/obras/${found.obraId}${backFromAsaas ? `?plano=${backFromAsaas}` : ''}`);
   }
 
-  if (achado.boasVindas) {
+  if (found.boasVindas) {
     return (
       <main>
         <header className="cabecalho-tela cabecalho-tela--com-acao">
@@ -50,18 +50,18 @@ export default async function PaginaObras({
           <SairDaConta formato="cabecalho" />
         </header>
         <div className="pilha">
-          <ListaDePrimeirosPassos passos={achado.boasVindas} rotas={rotasDosPassos(null)} />
+          <ListaDePrimeirosPassos passos={found.boasVindas} rotas={rotasDosPassos(null)} />
         </div>
       </main>
     );
   }
 
   return (
-    <FormularioDeObra
-      modo="criar"
-      avisoArquivada={arquivada === '1'}
-      plano={{ testeUsado: achado.plano.testeUsado, podeAssinar: achado.plano.podeAssinar }}
-      valoresIniciais={{ nome: '', inicio: todayInSaoPaulo(), endereco: '', valorPrevisto: '' }}
+    <ProjectForm
+      mode="criar"
+      noticeArchived={archived === '1'}
+      plan={{ trialUsed: found.plano.testeUsado, canSubscribe: found.plano.podeAssinar }}
+      initialAmounts={{ nome: '', inicio: todayInSaoPaulo(), endereco: '', valorPrevisto: '' }}
     />
   );
 }

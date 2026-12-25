@@ -5,42 +5,42 @@ import { linkExpired } from '@/domain/rules/owner-link';
 import { data } from '@/infra/data';
 import { notFound } from 'next/navigation';
 import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
-import { LinkDoDono } from './owner-link';
+import { OwnerLink } from './owner-link';
 
 export const metadata = { title: T.metaTitle };
 
-export default async function TelaDoLinkDoDono({ params }: { params: Promise<{ id: string }> }) {
+export default async function OwnerLinkScreen({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sessao = await requireSession();
-  const achado = await data().forCompany(sessao, async (repos) => {
-    const obra = await repos.projects.find(id);
-    if (!obra || obra.archivedAt) return undefined;
-    return { obra, link: await repos.ownerLinks.current(obra.id) };
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(id);
+    if (!project || project.archivedAt) return undefined;
+    return { project, link: await repos.ownerLinks.current(project.id) };
   });
-  if (!achado) notFound();
-  const { obra, link } = achado;
+  if (!found) notFound();
+  const { project, link } = found;
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label={T.backHome}>
+        <Link className="botao-icone" href={`/obras/${project.id}`} aria-label={T.backHome}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.name}</p>
+          <p className="cabecalho-tela__sub">{project.name}</p>
         </div>
       </header>
 
-      <LinkDoDono
-        obraId={obra.id}
-        nomeDaObra={obra.name}
-        atual={
+      <OwnerLink
+        projectId={project.id}
+        projectName={project.name}
+        current={
           link && {
-            valeAte: link.validUntil.toISOString(),
-            criadoEm: link.createdAt.toISOString(),
-            criadoPorNome: link.createdByName,
-            vencido: linkExpired(link),
+            validUntil: link.validUntil.toISOString(),
+            createdAt: link.createdAt.toISOString(),
+            createdByName: link.createdByName,
+            expired: linkExpired(link),
           }
         }
       />

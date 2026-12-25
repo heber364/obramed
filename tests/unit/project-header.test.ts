@@ -25,12 +25,14 @@ function cabecalho(): string {
 describe('topo do Início da obra', () => {
   it('Compartilhar com o dono leva ao link do dono', () => {
     expect(cabecalho()).toMatch(
-      /href=\{`\/obras\/\$\{obra\.id\}\/link-do-dono`\}\s*aria-label=\{T\.shareWithOwner\}/,
+      /href=\{`\/obras\/\$\{project\.id\}\/link-do-dono`\}\s*aria-label=\{T\.shareWithOwner\}/,
     );
   });
 
   it('o ícone de ajustes abre a ficha da obra', () => {
-    expect(cabecalho()).toMatch(/href=\{`\/obras\/\$\{obra\.id\}\/dados`\} aria-label=\{T\.projectSheet\}/);
+    expect(cabecalho()).toMatch(
+      /href=\{`\/obras\/\$\{project\.id\}\/dados`\} aria-label=\{T\.projectSheet\}/,
+    );
     expect(cabecalho()).toContain('<IconeAjustes />');
   });
 

@@ -4,16 +4,16 @@ import { ROTA_DO_PLANO } from '@/app/plans/helpers';
 import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icons';
 import { formatDate, todayInSaoPaulo } from '@/lib/dates';
 import { formatReais } from '@/lib/money';
-import { buscarObraAtiva } from '../find-project';
+import { findActiveProject } from '../find-project';
 import { SairDaConta } from '../../../sign-out-button';
-import { ArquivarObra } from './archive-project';
+import { ArchiveProject } from './archive-project';
 import { reabrirPrimeirosPassos } from '../../../primeiros-passos/actions';
 import { firstSteps } from '@/i18n/pt-BR/first-steps';
 import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.data;
 
-export default async function DadosDaObra({
+export default async function ProjectData({
   params,
   searchParams,
 }: {
@@ -21,26 +21,26 @@ export default async function DadosDaObra({
   searchParams: Promise<{ salvos?: string }>;
 }) {
   const { id } = await params;
-  const obra = await buscarObraAtiva(id);
-  const { salvos } = await searchParams;
-  // criadoEm é um instante em UTC; a data mostrada é a de São Paulo.
-  const soConsulta = await obraEstaSoConsulta(obra.id);
-  const criadaEm = formatDate(todayInSaoPaulo(obra.createdAt));
+  const project = await findActiveProject(id);
+  const { salvos: saved } = await searchParams;
+  // createdAt is an instant in UTC; the date shown is the São Paulo one.
+  const readOnly = await obraEstaSoConsulta(project.id);
+  const createdAt = formatDate(todayInSaoPaulo(project.createdAt));
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label={T.backToHome}>
+        <Link className="botao-icone" href={`/obras/${project.id}`} aria-label={T.backToHome}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
         </div>
       </header>
-      {soConsulta && <FaixaSoConsulta />}
+      {readOnly && <FaixaSoConsulta />}
 
       <div className="pilha">
-        {salvos === '1' && (
+        {saved === '1' && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
             <p>{T.saved}</p>
@@ -50,44 +50,48 @@ export default async function DadosDaObra({
         <dl className="dados">
           <div>
             <dt>{T.name}</dt>
-            <dd>{obra.name}</dd>
+            <dd>{project.name}</dd>
           </div>
           <div>
             <dt>{T.address}</dt>
-            <dd>{obra.address ?? T.notInformed}</dd>
+            <dd>{project.address ?? T.notInformed}</dd>
           </div>
           <div>
             <dt>{T.start}</dt>
-            <dd>{obra.startDate ? formatDate(obra.startDate) : T.notInformed}</dd>
+            <dd>{project.startDate ? formatDate(project.startDate) : T.notInformed}</dd>
           </div>
           <div>
             <dt>{T.expectedValue}</dt>
-            <dd>{obra.plannedValueCents ? `R$ ${formatReais(obra.plannedValueCents)}` : T.notInformed}</dd>
+            <dd>
+              {project.plannedValueCents ? `R$ ${formatReais(project.plannedValueCents)}` : T.notInformed}
+            </dd>
           </div>
           <div>
             <dt>{T.createdBy}</dt>
             <dd>
-              {obra.createdByName ? T.createdByOn(obra.createdByName, criadaEm) : T.createdOn(criadaEm)}
+              {project.createdByName
+                ? T.createdByOn(project.createdByName, createdAt)
+                : T.createdOn(createdAt)}
             </dd>
           </div>
         </dl>
 
-        <Link className="card__link" href={`/obras/${obra.id}/link-do-dono`}>
+        <Link className="card__link" href={`/obras/${project.id}/link-do-dono`}>
           <IconeCompartilhar />
           {T.ownerLink}
         </Link>
 
         <form action={reabrirPrimeirosPassos}>
-          <input type="hidden" name="obraId" value={obra.id} />
+          <input type="hidden" name="obraId" value={project.id} />
           <button type="submit" className="card__link botao-texto">
             {firstSteps.title}
           </button>
         </form>
 
         <LinkDeEditar
-          soConsulta={soConsulta}
+          soConsulta={readOnly}
           className="botao botao--secundario"
-          href={`/obras/${obra.id}/dados/editar`}
+          href={`/obras/${project.id}/dados/editar`}
         >
           {T.editData}
         </LinkDeEditar>
@@ -104,7 +108,7 @@ export default async function DadosDaObra({
         <section className="zona-perigo" aria-labelledby="arquivar-titulo">
           <h2 id="arquivar-titulo">{T.archiveTitle}</h2>
           <p>{T.archiveHelp}</p>
-          <ArquivarObra obraId={obra.id} nome={obra.name} />
+          <ArchiveProject projectId={project.id} name={project.name} />
         </section>
       </div>
     </main>

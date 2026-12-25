@@ -10,19 +10,19 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/app/(app)/obras/[id]/equipe/actions', () => ({
-  salvarPessoa: async () => ({}),
-  tirarPessoa: async () => ({}),
-  porDeVolta: async () => ({}),
+  saveMember: async () => ({}),
+  removeMember: async () => ({}),
+  bringBack: async () => ({}),
 }));
 
-const { FormularioDaPessoa } = await import('@/app/(app)/obras/[id]/equipe/person-form');
+const { MemberForm: FormularioDaPessoa } = await import('@/app/(app)/obras/[id]/equipe/person-form');
 
 const COMPONENTES = readFileSync(
   path.resolve(import.meta.dirname, '..', '..', 'src', 'app', 'components.css'),
   'utf8',
 );
 const OBRA = '11111111-1111-4111-8111-111111111111';
-const PESSOA = { id: '22222222-2222-4222-8222-222222222222', nome: 'Tião', funcao: 'Pedreiro' };
+const PESSOA = { id: '22222222-2222-4222-8222-222222222222', name: 'Tião', jobTitle: 'Pedreiro' };
 
 function regra(seletor: string): string {
   const inicio = COMPONENTES.indexOf(`\n${seletor} {\n`);
@@ -50,7 +50,12 @@ describe('barra de ações com algo depois dela (bug #101)', () => {
 
   it('Editar pessoa: a barra perde a margem e "Tirar da equipe" vem afastado', () => {
     const html = renderToStaticMarkup(
-      createElement(FormularioDaPessoa, { obraId: OBRA, obraNome: 'Casa', de: undefined, pessoa: PESSOA }),
+      createElement(FormularioDaPessoa, {
+        projectId: OBRA,
+        projectName: 'Casa',
+        from: undefined,
+        member: PESSOA,
+      }),
     );
     expect(classesDaBarra(html)).toContain('barra-acoes--antes-do-fim');
     const tirar = html.indexOf('Tirar da equipe');
@@ -60,7 +65,7 @@ describe('barra de ações com algo depois dela (bug #101)', () => {
 
   it('Nova pessoa: a barra é a última coisa e continua encostando no fim da tela', () => {
     const html = renderToStaticMarkup(
-      createElement(FormularioDaPessoa, { obraId: OBRA, obraNome: 'Casa', de: 'hoje' }),
+      createElement(FormularioDaPessoa, { projectId: OBRA, projectName: 'Casa', from: 'hoje' }),
     );
     expect(classesDaBarra(html)).not.toContain('barra-acoes--antes-do-fim');
   });

@@ -4,152 +4,152 @@ import { useState } from 'react';
 import { IconeErro, IconeOk } from '@/app/icons';
 import type { PeriodChoice } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
-import { ResumoDoPeriodo, type PlanoDoResumo } from './period-summary';
-import { textoDoPdf } from './summary-format';
+import { PeriodSummary, type SummaryPlan } from './period-summary';
+import { pdfText } from './summary-format';
 
-// Escolha do período e o PDF pronto para compartilhar ou baixar (issue #12).
-// O PDF vem da rota ./pdf; aqui o navegador só recebe o arquivo.
+// Period choice and the PDF ready to share or download (issue #12).
+// The PDF comes from the ./pdf route; here the browser only receives the file.
 
-export interface OpcaoDePeriodo {
-  valor: PeriodChoice;
-  rotulo: string;
-  detalhe?: string;
-  /** Pedaço do aviso: "PDF de dezembro pronto". */
-  noAviso: string;
+export interface PeriodOption {
+  amount: PeriodChoice;
+  label: string;
+  detail?: string;
+  /** Piece of the notice: "PDF de dezembro pronto". */
+  inNotice: string;
 }
 
-type Estado =
-  | { tipo: 'parado' }
-  | { tipo: 'gerando' }
-  | { tipo: 'erro'; mensagem: string }
-  | { tipo: 'pronto'; arquivo: File; paginas: number; noAviso: string };
+type State =
+  | { type: 'parado' }
+  | { type: 'gerando' }
+  | { type: 'erro'; message: string }
+  | { type: 'pronto'; file: File; pages: number; inNotice: string };
 
-function nomeDoArquivo(resposta: Response): string {
-  const cabecalho = resposta.headers.get('Content-Disposition') ?? '';
-  return /filename="([^"]+)"/.exec(cabecalho)?.[1] ?? 'obramed-relatorio.pdf';
+function fileName(response: Response): string {
+  const header = response.headers.get('Content-Disposition') ?? '';
+  return /filename="([^"]+)"/.exec(header)?.[1] ?? 'obramed-relatorio.pdf';
 }
 
-function baixar(arquivo: File): void {
-  const url = URL.createObjectURL(arquivo);
+function download(file: File): void {
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
-  link.download = arquivo.name;
+  link.download = file.name;
   document.body.append(link);
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export function GerarRelatorio({
-  obraId,
-  opcoes,
-  hoje,
-  plano,
+export function GenerateReport({
+  projectId,
+  options,
+  today,
+  plan,
 }: {
-  obraId: string;
-  opcoes: OpcaoDePeriodo[];
-  hoje: string;
-  /** Issue 105: a aba Por etapa e o texto do PDF dependem do plano. */
-  plano: PlanoDoResumo;
+  projectId: string;
+  options: PeriodOption[];
+  today: string;
+  /** Issue 105: the Por etapa tab and the PDF text depend on the plan. */
+  plan: SummaryPlan;
 }) {
-  const [escolha, setEscolha] = useState<PeriodChoice>('mes');
-  const [de, setDe] = useState('');
-  const [ate, setAte] = useState(hoje);
-  const [erroDasDatas, setErroDasDatas] = useState<string>();
-  const [estado, setEstado] = useState<Estado>({ tipo: 'parado' });
-  const gerando = estado.tipo === 'gerando';
-  const noAvisoDaEscolha = opcoes.find((o) => o.valor === escolha)?.noAviso ?? T.options.thePeriod;
-  // O resumo só carrega com as duas datas certas; enquanto isso, fica escondido.
-  const buscaDoResumo =
-    escolha !== 'datas'
-      ? new URLSearchParams({ periodo: escolha }).toString()
-      : de && ate && de <= ate
-        ? new URLSearchParams({ periodo: escolha, de, ate }).toString()
+  const [choice, setChoice] = useState<PeriodChoice>('mes');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState(today);
+  const [datesError, setDatesError] = useState<string>();
+  const [state, setState] = useState<State>({ type: 'parado' });
+  const generating = state.type === 'gerando';
+  const inChoiceNotice = options.find((o) => o.amount === choice)?.inNotice ?? T.options.thePeriod;
+  //   // The summary only loads with both dates right; until then, it stays hidden.
+  const summarySearch =
+    choice !== 'datas'
+      ? new URLSearchParams({ periodo: choice }).toString()
+      : from && to && from <= to
+        ? new URLSearchParams({ periodo: choice, de: from, ate: to }).toString()
         : null;
 
-  function escolher(valor: PeriodChoice) {
-    setEscolha(valor);
-    setErroDasDatas(undefined);
-    setEstado({ tipo: 'parado' });
+  function choose(amount: PeriodChoice) {
+    setChoice(amount);
+    setDatesError(undefined);
+    setState({ type: 'parado' });
   }
 
-  async function gerar() {
-    const busca = new URLSearchParams({ periodo: escolha });
-    if (escolha === 'datas') {
-      if (!de || !ate) return setErroDasDatas(T.errors.pickBothDates);
-      if (de > ate) return setErroDasDatas(T.errors.endBeforeStart);
-      busca.set('de', de);
-      busca.set('ate', ate);
+  async function generate() {
+    const search = new URLSearchParams({ periodo: choice });
+    if (choice === 'datas') {
+      if (!from || !to) return setDatesError(T.errors.pickBothDates);
+      if (from > to) return setDatesError(T.errors.endBeforeStart);
+      search.set('de', from);
+      search.set('ate', to);
     }
-    setErroDasDatas(undefined);
-    setEstado({ tipo: 'gerando' });
+    setDatesError(undefined);
+    setState({ type: 'gerando' });
     try {
-      const resposta = await fetch(`/obras/${obraId}/relatorio/pdf?${busca}`, { cache: 'no-store' });
-      if (!resposta.ok || resposta.headers.get('Content-Type') !== 'application/pdf') {
-        return setEstado({ tipo: 'erro', mensagem: T.errors.network });
+      const response = await fetch(`/obras/${projectId}/relatorio/pdf?${search}`, { cache: 'no-store' });
+      if (!response.ok || response.headers.get('Content-Type') !== 'application/pdf') {
+        return setState({ type: 'erro', message: T.errors.network });
       }
-      const arquivo = new File([await resposta.blob()], nomeDoArquivo(resposta), { type: 'application/pdf' });
-      const paginas = Number(resposta.headers.get('X-Paginas')) || 1;
-      const noAviso = opcoes.find((o) => o.valor === escolha)?.noAviso ?? T.options.thePeriod;
-      setEstado({ tipo: 'pronto', arquivo, paginas, noAviso });
+      const file = new File([await response.blob()], fileName(response), { type: 'application/pdf' });
+      const pages = Number(response.headers.get('X-Paginas')) || 1;
+      const inNotice = options.find((o) => o.amount === choice)?.inNotice ?? T.options.thePeriod;
+      setState({ type: 'pronto', file, pages, inNotice });
     } catch {
-      setEstado({ tipo: 'erro', mensagem: T.errors.network });
+      setState({ type: 'erro', message: T.errors.network });
     }
   }
 
-  async function compartilhar(arquivo: File) {
-    const dados = { files: [arquivo], title: T.shareTitle };
-    if (typeof navigator.canShare === 'function' && navigator.canShare(dados)) {
+  async function share(file: File) {
+    const input = { files: [file], title: T.shareTitle };
+    if (typeof navigator.canShare === 'function' && navigator.canShare(input)) {
       try {
-        await navigator.share(dados);
+        await navigator.share(input);
       } catch (e) {
-        // Fechar a folha de compartilhar não é erro.
+        //         // Closing the share sheet is not an error.
         if (e instanceof DOMException && e.name === 'AbortError') return;
-        baixar(arquivo);
+        download(file);
       }
       return;
     }
-    baixar(arquivo);
+    download(file);
   }
 
   return (
     <div className="pilha">
-      {estado.tipo === 'erro' && (
+      {state.type === 'erro' && (
         <div className="aviso aviso--erro" role="alert">
           <IconeErro />
-          <p>{estado.mensagem}</p>
+          <p>{state.message}</p>
         </div>
       )}
 
-      <fieldset className="pilha" disabled={gerando}>
+      <fieldset className="pilha" disabled={generating}>
         <legend className="campo__rotulo">{T.period}</legend>
         <div className="pilha pilha--estreita" role="group" aria-label={T.periodGroup}>
-          {opcoes.map((o) => (
+          {options.map((o) => (
             <button
-              key={o.valor}
+              key={o.amount}
               type="button"
               className="escolha"
-              aria-pressed={escolha === o.valor}
-              onClick={() => escolher(o.valor)}
+              aria-pressed={choice === o.amount}
+              onClick={() => choose(o.amount)}
             >
-              {o.rotulo}
-              {o.detalhe && <span className="escolha__detalhe"> ({o.detalhe})</span>}
+              {o.label}
+              {o.detail && <span className="escolha__detalhe"> ({o.detail})</span>}
             </button>
           ))}
         </div>
 
-        {escolha === 'datas' && (
+        {choice === 'datas' && (
           <div className="datas-do-relatorio">
             <label className="campo">
               <span className="campo__rotulo">{T.from}</span>
               <input
                 className="campo__entrada"
                 type="date"
-                value={de}
-                max={hoje}
-                onChange={(e) => setDe(e.target.value)}
-                aria-invalid={erroDasDatas !== undefined}
-                aria-describedby={erroDasDatas ? 'erro-das-datas' : undefined}
+                value={from}
+                max={today}
+                onChange={(e) => setFrom(e.target.value)}
+                aria-invalid={datesError !== undefined}
+                aria-describedby={datesError ? 'erro-das-datas' : undefined}
               />
             </label>
             <label className="campo">
@@ -157,46 +157,52 @@ export function GerarRelatorio({
               <input
                 className="campo__entrada"
                 type="date"
-                value={ate}
-                onChange={(e) => setAte(e.target.value)}
-                aria-invalid={erroDasDatas !== undefined}
-                aria-describedby={erroDasDatas ? 'erro-das-datas' : undefined}
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                aria-invalid={datesError !== undefined}
+                aria-describedby={datesError ? 'erro-das-datas' : undefined}
               />
             </label>
-            {erroDasDatas && (
+            {datesError && (
               <p id="erro-das-datas" className="campo__erro" role="alert">
-                {erroDasDatas}
+                {datesError}
               </p>
             )}
           </div>
         )}
       </fieldset>
 
-      <ResumoDoPeriodo
-        obraId={obraId}
-        busca={buscaDoResumo}
-        titulo={T.spendingTitle(noAvisoDaEscolha)}
-        plano={plano}
+      <PeriodSummary
+        projectId={projectId}
+        search={summarySearch}
+        title={T.spendingTitle(inChoiceNotice)}
+        plan={plan}
       />
 
-      <p className="campo__ajuda">{textoDoPdf(plano.pro)}</p>
+      <p className="campo__ajuda">{pdfText(plan.pro)}</p>
 
-      {estado.tipo === 'pronto' ? (
+      {state.type === 'pronto' ? (
         <>
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>{T.pdfReady(estado.noAviso, estado.paginas)}</p>
+            <p>{T.pdfReady(state.inNotice, state.pages)}</p>
           </div>
-          <button type="button" className="botao" onClick={() => compartilhar(estado.arquivo)}>
+          <button type="button" className="botao" onClick={() => share(state.file)}>
             {T.share}
           </button>
-          <button type="button" className="botao botao--secundario" onClick={() => baixar(estado.arquivo)}>
+          <button type="button" className="botao botao--secundario" onClick={() => download(state.file)}>
             {T.download}
           </button>
         </>
       ) : (
-        <button type="button" className="botao" onClick={gerar} aria-busy={gerando} disabled={gerando}>
-          {gerando ? T.generating : estado.tipo === 'erro' ? T.retry : T.generate}
+        <button
+          type="button"
+          className="botao"
+          onClick={generate}
+          aria-busy={generating}
+          disabled={generating}
+        >
+          {generating ? T.generating : state.type === 'erro' ? T.retry : T.generate}
         </button>
       )}
     </div>

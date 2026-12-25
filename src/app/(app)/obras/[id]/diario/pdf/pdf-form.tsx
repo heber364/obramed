@@ -4,136 +4,136 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { IconeErro, IconeOk, IconeRelatorio } from '@/app/icons';
 import { dailyLog } from '@/i18n/pt-BR/daily-log';
 import { monthOf } from '@/lib/dates';
-import { detalheDasFotos, resumoDoArquivo } from './pdf-helpers';
+import { photosDetail, fileSummary } from './pdf-helpers';
 
 const T = dailyLog.pdf.screen;
 
-type Escolha = 'dia' | 'semana' | 'mes' | 'datas';
+type Choice = 'dia' | 'semana' | 'mes' | 'datas';
 
-export interface OpcaoPronta {
-  escolha: 'dia' | 'semana' | 'mes';
+export interface ReadyOption {
+  choice: 'dia' | 'semana' | 'mes';
   /** "Terça, 15/12 · 1 dia registrado". */
-  detalhe: string;
-  /** Fotos que entram no PDF nesse período. */
-  fotos: number;
+  detail: string;
+  /** Photos that go into the PDF for this period. */
+  photos: number;
 }
 
-const ROTULOS: Record<OpcaoPronta['escolha'], string> = {
+const LABELS: Record<ReadyOption['choice'], string> = {
   dia: T.onlyThisDay,
   semana: T.thisWeek,
   mes: T.thisMonth,
 };
 
-interface PdfPronto {
+interface ReadyPdf {
   url: string;
-  nome: string;
-  arquivo: File;
-  resumo: string;
+  name: string;
+  file: File;
+  summary: string;
 }
 
-type Fase =
-  | { fase: 'escolhendo' }
-  | { fase: 'gerando' }
-  | { fase: 'pronto'; pdf: PdfPronto }
-  | { fase: 'erro'; mensagem: string };
+type Phase =
+  | { phase: 'escolhendo' }
+  | { phase: 'gerando' }
+  | { phase: 'pronto'; pdf: ReadyPdf }
+  | { phase: 'erro'; message: string };
 
-/** O nome que o servidor deu ao arquivo, no Content-Disposition. */
-export function nomeDaResposta(cabecalho: string | null, reserva: string): string {
-  const achado = cabecalho?.match(/filename="([^"]+)"/);
-  return achado?.[1] ?? reserva;
+/** The name the server gave the file, in Content-Disposition. */
+export function responseName(header: string | null, reserve: string): string {
+  const found = header?.match(/filename="([^"]+)"/);
+  return found?.[1] ?? reserve;
 }
 
-/** O endereço da rota do arquivo para o que a pessoa escolheu. */
-export function enderecoDoPdf(
-  obraId: string,
-  pedido: { escolha: Escolha; dia: string; de: string; ate: string; fotos: boolean; nomes: boolean },
+/** The file route address for what the person chose. */
+export function pdfAddress(
+  projectId: string,
+  request: { choice: Choice; day: string; from: string; to: string; photos: boolean; names: boolean },
 ): string {
-  const busca = new URLSearchParams({ periodo: pedido.escolha, dia: pedido.dia });
-  if (pedido.escolha === 'datas') {
-    busca.set('de', pedido.de);
-    busca.set('ate', pedido.ate);
+  const search = new URLSearchParams({ periodo: request.choice, dia: request.day });
+  if (request.choice === 'datas') {
+    search.set('de', request.from);
+    search.set('ate', request.to);
   }
-  busca.set('fotos', pedido.fotos ? '1' : '0');
-  busca.set('nomes', pedido.nomes ? '1' : '0');
-  return `/obras/${obraId}/diario/pdf/arquivo?${busca.toString()}`;
+  search.set('fotos', request.photos ? '1' : '0');
+  search.set('nomes', request.names ? '1' : '0');
+  return `/obras/${projectId}/diario/pdf/arquivo?${search.toString()}`;
 }
 
-/** Só o servidor do OBRAMED escreve esses textos (400, 403, 404); o resto vira a mensagem padrão. */
-async function mensagemDoErro(resposta: Response): Promise<string> {
-  if (![400, 403, 404].includes(resposta.status)) return T.failed;
-  const tipo = resposta.headers.get('Content-Type') ?? '';
-  if (!tipo.startsWith('text/plain')) return T.failed;
-  const texto = (await resposta.text()).trim();
-  return texto.length > 0 && texto.length <= 200 ? texto : T.failed;
+/** Only the OBRAMED server writes these texts (400, 403, 404); anything else becomes the default message. */
+async function errorMessage(response: Response): Promise<string> {
+  if (![400, 403, 404].includes(response.status)) return T.failed;
+  const type = response.headers.get('Content-Type') ?? '';
+  if (!type.startsWith('text/plain')) return T.failed;
+  const text = (await response.text()).trim();
+  return text.length > 0 && text.length <= 200 ? text : T.failed;
 }
 
-export function FormularioDoPdf({
-  obraId,
-  dia,
-  opcoes,
-  fotosPorDia,
+export function PdfForm({
+  projectId,
+  day,
+  options,
+  photosByDay,
 }: {
-  obraId: string;
-  dia: string;
-  opcoes: readonly OpcaoPronta[];
-  fotosPorDia: number;
+  projectId: string;
+  day: string;
+  options: readonly ReadyOption[];
+  photosByDay: number;
 }) {
-  const [escolha, setEscolha] = useState<Escolha>('mes');
-  const [de, setDe] = useState(`${monthOf(dia)}-01`);
-  const [ate, setAte] = useState(dia);
-  const [fotos, setFotos] = useState(true);
-  const [nomes, setNomes] = useState(false);
-  const [estado, setEstado] = useState<Fase>({ fase: 'escolhendo' });
-  const [podeMandar, setPodeMandar] = useState(false);
+  const [choice, setChoice] = useState<Choice>('mes');
+  const [from, setFrom] = useState(`${monthOf(day)}-01`);
+  const [to, setTo] = useState(day);
+  const [photos, setPhotos] = useState(true);
+  const [names, setNames] = useState(false);
+  const [state, setState] = useState<Phase>({ phase: 'escolhendo' });
+  const [canSend, setCanSend] = useState(false);
 
-  const urlPronta = estado.fase === 'pronto' ? estado.pdf.url : null;
-  // O arquivo fica na memória do navegador: some quando a pessoa sai ou gera outro.
+  const readyUrl = state.phase === 'pronto' ? state.pdf.url : null;
+  // The file stays in the browser's memory: it goes away when the person leaves or generates another.
   useEffect(() => {
     return () => {
-      if (urlPronta) URL.revokeObjectURL(urlPronta);
+      if (readyUrl) URL.revokeObjectURL(readyUrl);
     };
-  }, [urlPronta]);
+  }, [readyUrl]);
 
-  const fotosDaEscolha = escolha === 'datas' ? null : (opcoes.find((o) => o.escolha === escolha)?.fotos ?? 0);
-  const gerando = estado.fase === 'gerando';
+  const choicePhotos = choice === 'datas' ? null : (options.find((o) => o.choice === choice)?.photos ?? 0);
+  const generating = state.phase === 'gerando';
 
-  async function gerar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    setEstado({ fase: 'gerando' });
+  async function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setState({ phase: 'gerando' });
     try {
-      const resposta = await fetch(enderecoDoPdf(obraId, { escolha, dia, de, ate, fotos, nomes }), {
+      const response = await fetch(pdfAddress(projectId, { choice, day, from, to, photos, names }), {
         credentials: 'same-origin',
         cache: 'no-store',
       });
-      if (!resposta.ok) {
-        setEstado({ fase: 'erro', mensagem: await mensagemDoErro(resposta) });
+      if (!response.ok) {
+        setState({ phase: 'erro', message: await errorMessage(response) });
         return;
       }
-      const blob = await resposta.blob();
-      const nome = nomeDaResposta(resposta.headers.get('Content-Disposition'), 'diario.pdf');
-      const arquivo = new File([blob], nome, { type: 'application/pdf' });
-      const resumo = resumoDoArquivo(
-        Number(resposta.headers.get('X-Dias') ?? 0),
-        Number(resposta.headers.get('X-Fotos') ?? 0),
+      const blob = await response.blob();
+      const name = responseName(response.headers.get('Content-Disposition'), 'diario.pdf');
+      const file = new File([blob], name, { type: 'application/pdf' });
+      const summary = fileSummary(
+        Number(response.headers.get('X-Dias') ?? 0),
+        Number(response.headers.get('X-Fotos') ?? 0),
         blob.size,
       );
-      setPodeMandar(typeof navigator.canShare === 'function' && navigator.canShare({ files: [arquivo] }));
-      setEstado({ fase: 'pronto', pdf: { url: URL.createObjectURL(blob), nome, arquivo, resumo } });
+      setCanSend(typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }));
+      setState({ phase: 'pronto', pdf: { url: URL.createObjectURL(blob), name, file, summary } });
     } catch {
-      setEstado({ fase: 'erro', mensagem: T.failed });
+      setState({ phase: 'erro', message: T.failed });
     }
   }
 
-  async function mandar(pdf: PdfPronto) {
+  async function send(pdf: ReadyPdf) {
     try {
-      await navigator.share({ files: [pdf.arquivo], title: pdf.nome });
+      await navigator.share({ files: [pdf.file], title: pdf.name });
     } catch {
-      // A pessoa fechou a folha do celular: nada a fazer.
+      // The person closed the phone sheet: nothing to do.
     }
   }
 
-  if (estado.fase === 'pronto') {
-    const { pdf } = estado;
+  if (state.phase === 'pronto') {
+    const { pdf } = state;
     return (
       <div className="pilha">
         <div className="aviso aviso--sucesso" role="status">
@@ -150,22 +150,22 @@ export function FormularioDoPdf({
             <IconeRelatorio />
           </span>
           <span className="arquivo-pronto__texto">
-            <span className="arquivo-pronto__nome">{pdf.nome}</span>
-            <span className="campo__ajuda">{pdf.resumo}</span>
+            <span className="arquivo-pronto__nome">{pdf.name}</span>
+            <span className="campo__ajuda">{pdf.summary}</span>
           </span>
         </div>
-        {podeMandar && (
-          <button type="button" className="botao" onClick={() => void mandar(pdf)}>
+        {canSend && (
+          <button type="button" className="botao" onClick={() => void send(pdf)}>
             {T.sendOnWhatsapp}
           </button>
         )}
-        <a className={podeMandar ? 'botao botao--secundario' : 'botao'} href={pdf.url} download={pdf.nome}>
+        <a className={canSend ? 'botao botao--secundario' : 'botao'} href={pdf.url} download={pdf.name}>
           {T.download}
         </a>
         <button
           type="button"
           className="botao botao--secundario"
-          onClick={() => setEstado({ fase: 'escolhendo' })}
+          onClick={() => setState({ phase: 'escolhendo' })}
         >
           {T.another}
         </button>
@@ -174,21 +174,21 @@ export function FormularioDoPdf({
   }
 
   return (
-    <form className="pilha" onSubmit={gerar} aria-busy={gerando || undefined}>
-      <fieldset className="pilha grupo-escolhas" disabled={gerando}>
+    <form className="pilha" onSubmit={generate} aria-busy={generating || undefined}>
+      <fieldset className="pilha grupo-escolhas" disabled={generating}>
         <legend>{T.period}</legend>
-        {opcoes.map((o) => (
-          <label key={o.escolha} className="escolha-radio">
+        {options.map((o) => (
+          <label key={o.choice} className="escolha-radio">
             <input
               type="radio"
               name="periodo"
-              value={o.escolha}
-              checked={escolha === o.escolha}
-              onChange={() => setEscolha(o.escolha)}
+              value={o.choice}
+              checked={choice === o.choice}
+              onChange={() => setChoice(o.choice)}
             />
             <span className="escolha-radio__texto">
-              {ROTULOS[o.escolha]}
-              <span className="escolha-radio__detalhe">{o.detalhe}</span>
+              {LABELS[o.choice]}
+              <span className="escolha-radio__detalhe">{o.detail}</span>
             </span>
           </label>
         ))}
@@ -197,15 +197,15 @@ export function FormularioDoPdf({
             type="radio"
             name="periodo"
             value="datas"
-            checked={escolha === 'datas'}
-            onChange={() => setEscolha('datas')}
+            checked={choice === 'datas'}
+            onChange={() => setChoice('datas')}
           />
           <span className="escolha-radio__texto">
             {T.pickDates}
             <span className="escolha-radio__detalhe">{T.fromDayToDay}</span>
           </span>
         </label>
-        {escolha === 'datas' && (
+        {choice === 'datas' && (
           <div className="datas-do-pdf">
             <div className="campo">
               <label className="campo__rotulo" htmlFor="pdf-de">
@@ -216,9 +216,9 @@ export function FormularioDoPdf({
                 className="campo__entrada"
                 type="date"
                 required
-                value={de}
-                max={ate || undefined}
-                onChange={(e) => setDe(e.currentTarget.value)}
+                value={from}
+                max={to || undefined}
+                onChange={(e) => setFrom(e.currentTarget.value)}
               />
             </div>
             <div className="campo">
@@ -230,35 +230,35 @@ export function FormularioDoPdf({
                 className="campo__entrada"
                 type="date"
                 required
-                value={ate}
-                min={de || undefined}
-                onChange={(e) => setAte(e.currentTarget.value)}
+                value={to}
+                min={from || undefined}
+                onChange={(e) => setTo(e.currentTarget.value)}
               />
             </div>
           </div>
         )}
       </fieldset>
 
-      <fieldset className="pilha grupo-escolhas" disabled={gerando}>
+      <fieldset className="pilha grupo-escolhas" disabled={generating}>
         <legend>{T.whatsIncluded}</legend>
         <label className="escolha-radio">
           <input
             type="checkbox"
             name="fotos"
-            checked={fotos}
-            onChange={(e) => setFotos(e.currentTarget.checked)}
+            checked={photos}
+            onChange={(e) => setPhotos(e.currentTarget.checked)}
           />
           <span className="escolha-radio__texto">
             {T.photos}
-            <span className="escolha-radio__detalhe">{detalheDasFotos(fotosPorDia, fotosDaEscolha)}</span>
+            <span className="escolha-radio__detalhe">{photosDetail(photosByDay, choicePhotos)}</span>
           </span>
         </label>
         <label className="escolha-radio">
           <input
             type="checkbox"
             name="nomes"
-            checked={nomes}
-            onChange={(e) => setNomes(e.currentTarget.checked)}
+            checked={names}
+            onChange={(e) => setNames(e.currentTarget.checked)}
           />
           <span className="escolha-radio__texto">
             {T.crewNames}
@@ -267,17 +267,17 @@ export function FormularioDoPdf({
         </label>
       </fieldset>
 
-      {estado.fase === 'erro' && (
+      {state.phase === 'erro' && (
         <div className="aviso aviso--erro" role="alert">
           <IconeErro />
-          <p>{estado.mensagem}</p>
+          <p>{state.message}</p>
         </div>
       )}
 
-      <button type="submit" className="botao" disabled={gerando} aria-busy={gerando || undefined}>
-        {gerando ? T.generating : T.generate}
+      <button type="submit" className="botao" disabled={generating} aria-busy={generating || undefined}>
+        {generating ? T.generating : T.generate}
       </button>
-      {gerando && (
+      {generating && (
         <p className="campo__ajuda" role="status">
           {T.takesAWhile}
         </p>

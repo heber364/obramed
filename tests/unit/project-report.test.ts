@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { pedidoDoRelatorio } from '@/app/(app)/obras/[id]/relatorio/validation';
+import { reportRequest } from '@/app/(app)/obras/[id]/relatorio/validation';
 import type { NewEntry } from '@/domain/entities';
 import { projectReport } from '@/domain/rules/report';
 import { createMemoryData } from '@/infra/memory/memory-data';
@@ -12,8 +12,8 @@ async function criarEmpresa(d: ReturnType<typeof createMemoryData>, nome: string
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
-    userId: userId,
-    companyId: companyId,
+    userId,
+    companyId,
     email: `${userId}@teste.invalid`,
     name: `Pessoa da ${nome}`,
     passwordHash: 'hash-de-teste',
@@ -92,12 +92,12 @@ describe('relatório da obra', () => {
 
 describe('pedido do relatório (URL)', () => {
   it('aceita os quatro períodos e recusa o resto', () => {
-    expect(pedidoDoRelatorio.safeParse({ periodo: 'mes' }).success).toBe(true);
-    expect(
-      pedidoDoRelatorio.safeParse({ periodo: 'datas', de: '2026-12-01', ate: '2026-12-16' }).success,
-    ).toBe(true);
-    expect(pedidoDoRelatorio.safeParse({ periodo: 'ano' }).success).toBe(false);
-    expect(pedidoDoRelatorio.safeParse({}).success).toBe(false);
-    expect(pedidoDoRelatorio.safeParse({ periodo: 'datas', de: "2026-12-01' or 1=1" }).success).toBe(false);
+    expect(reportRequest.safeParse({ periodo: 'mes' }).success).toBe(true);
+    expect(reportRequest.safeParse({ periodo: 'datas', de: '2026-12-01', ate: '2026-12-16' }).success).toBe(
+      true,
+    );
+    expect(reportRequest.safeParse({ periodo: 'ano' }).success).toBe(false);
+    expect(reportRequest.safeParse({}).success).toBe(false);
+    expect(reportRequest.safeParse({ periodo: 'datas', de: "2026-12-01' or 1=1" }).success).toBe(false);
   });
 });

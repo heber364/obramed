@@ -1,193 +1,193 @@
 import { photos as T } from '@/i18n/pt-BR/photos';
-import { ENVIOS_AO_MESMO_TEMPO, MOTIVOS_DA_RECUSA } from './photo-helpers';
+import { CONCURRENT_UPLOADS, REJECTION_REASONS } from './photo-helpers';
 
-// Fila de envio das fotos (#13), sem React: a tela assina e redesenha a cada
-// mudança (useSyncExternalStore). Até 3 envios ao mesmo tempo; uma falha não
-// para as outras; "Tentar" põe de volta na fila só as que falharam.
+// Photo upload queue (#13), without React: the screen subscribes and redraws on each
+// change (useSyncExternalStore). Up to 3 uploads at once; one failure does not
+// stop the others; "Tentar" puts back in the queue only the ones that failed.
 
-export type EstadoDoItem = 'fila' | 'preparando' | 'enviando' | 'falhou';
+export type ItemState = 'fila' | 'preparando' | 'enviando' | 'falhou';
 
-export interface ItemDaFila {
+export interface QueueItem {
   uid: number;
-  nome: string;
-  /** URL local (blob:) da foto escolhida, para mostrar na grade na hora. */
-  previa: string;
-  estado: EstadoDoItem;
-  /** 0 a 100 enquanto envia. */
-  progresso: number;
-  /** Por que não enviou, quando estado é falhou. */
-  erro: string | undefined;
+  name: string;
+  /** Local URL (blob:) of the chosen photo, to show in the grid right away. */
+  preview: string;
+  state: ItemState;
+  /** 0 to 100 while uploading. */
+  progress: number;
+  /** Why it did not upload, when the state is falhou. */
+  error: string | undefined;
 }
 
-export interface Recusa {
-  nome: string;
-  motivo: string;
+export interface Rejection {
+  name: string;
+  reason: string;
 }
 
-export interface RetratoDaFila {
-  itens: readonly ItemDaFila[];
-  recusadas: readonly Recusa[];
-  /** Fotos desta leva (desde que a fila ficou vazia) e quantas já subiram. */
+export interface QueueSnapshot {
+  items: readonly QueueItem[];
+  rejected: readonly Rejection[];
+  /** Photos of this batch (since the queue was last empty) and how many already went up. */
   total: number;
-  feitas: number;
+  done: number;
 }
 
-/** O servidor recusou a foto pelo conteúdo: vai para a lista de recusadas. */
-export class FotoRecusada extends Error {}
+/** The server refused the photo because of its content: it goes to the rejected list. */
+export class RejectedPhoto extends Error {}
 
-export interface Preparada {
-  foto: Blob;
-  miniatura: Blob;
+export interface Prepared {
+  photo: Blob;
+  thumbnail: Blob;
 }
 
-export interface DependenciasDaFila<P = Preparada> {
-  preparar(arquivo: Blob): Promise<P>;
-  subir(preparada: P, aoProgredir: (percentual: number) => void): Promise<void>;
-  aoEnviar(): void;
-  soltarPrevia(url: string): void;
+export interface QueueDependencies<P = Prepared> {
+  prepare(file: Blob): Promise<P>;
+  upload(prepared: P, onProgress: (percent: number) => void): Promise<void>;
+  onSent(): void;
+  releasePreview(url: string): void;
 }
 
-interface Interno<P> {
-  visivel: ItemDaFila;
-  arquivo: Blob;
-  /** Já reduzida: "Tentar" não reduz de novo. */
-  preparada: P | undefined;
+interface Internal<P> {
+  visible: QueueItem;
+  file: Blob;
+  /** Already shrunk: "Tentar" does not shrink again. */
+  prepared: P | undefined;
 }
 
-export interface FilaDeEnvio {
-  adicionar(arquivos: { nome: string; arquivo: Blob; previa: string }[], recusadas?: Recusa[]): void;
-  tentarDeNovo(): void;
-  esquecerRecusadas(): void;
-  retrato(): RetratoDaFila;
-  assinar(aoMudar: () => void): () => void;
+export interface UploadQueue {
+  add(files: { name: string; file: Blob; preview: string }[], rejected?: Rejection[]): void;
+  tryAgain(): void;
+  forgetRejected(): void;
+  retrato(): QueueSnapshot;
+  subscribe(onChange: () => void): () => void;
 }
 
-export function criarFilaDeEnvio<P = Preparada>(deps: DependenciasDaFila<P>): FilaDeEnvio {
-  let itens: Interno<P>[] = [];
-  let recusadas: Recusa[] = [];
+export function createUploadQueue<P = Prepared>(deps: QueueDependencies<P>): UploadQueue {
+  let items: Internal<P>[] = [];
+  let rejected: Rejection[] = [];
   let total = 0;
-  let feitas = 0;
-  let ativos = 0;
-  let proximoUid = 1;
-  let retratoAtual: RetratoDaFila = { itens: [], recusadas: [], total: 0, feitas: 0 };
-  const ouvintes = new Set<() => void>();
+  let done = 0;
+  let active = 0;
+  let nextUid = 1;
+  let currentSnapshot: QueueSnapshot = { items: [], rejected: [], total: 0, done: 0 };
+  const listeners = new Set<() => void>();
 
-  function publicar() {
-    if (itens.length === 0) {
+  function publish() {
+    if (items.length === 0) {
       total = 0;
-      feitas = 0;
+      done = 0;
     }
-    retratoAtual = {
-      itens: itens.map((i) => i.visivel),
-      recusadas: [...recusadas],
+    currentSnapshot = {
+      items: items.map((i) => i.visible),
+      rejected: [...rejected],
       total,
-      feitas,
+      done,
     };
-    for (const ouvir of ouvintes) ouvir();
+    for (const listen of listeners) listen();
   }
 
-  function mudar(uid: number, mudanca: Partial<ItemDaFila>, preparada?: P) {
-    itens = itens.map((i) =>
-      i.visivel.uid === uid
-        ? { ...i, visivel: { ...i.visivel, ...mudanca }, preparada: preparada ?? i.preparada }
+  function update(uid: number, patch: Partial<QueueItem>, prepared?: P) {
+    items = items.map((i) =>
+      i.visible.uid === uid
+        ? { ...i, visible: { ...i.visible, ...patch }, prepared: prepared ?? i.prepared }
         : i,
     );
-    publicar();
+    publish();
   }
 
-  function tirar(uid: number) {
-    const item = itens.find((i) => i.visivel.uid === uid);
-    if (item) deps.soltarPrevia(item.visivel.previa);
-    itens = itens.filter((i) => i.visivel.uid !== uid);
+  function remove(uid: number) {
+    const item = items.find((i) => i.visible.uid === uid);
+    if (item) deps.releasePreview(item.visible.preview);
+    items = items.filter((i) => i.visible.uid !== uid);
   }
 
-  async function enviar(item: Interno<P>) {
-    const { uid, nome } = item.visivel;
-    ativos += 1;
+  async function send(item: Internal<P>) {
+    const { uid, name } = item.visible;
+    active += 1;
     try {
-      let preparada = item.preparada;
-      if (preparada === undefined) {
-        mudar(uid, { estado: 'preparando', progresso: 0 });
+      let prepared = item.prepared;
+      if (prepared === undefined) {
+        update(uid, { state: 'preparando', progress: 0 });
         try {
-          preparada = await deps.preparar(item.arquivo);
+          prepared = await deps.prepare(item.file);
         } catch {
-          // O navegador não abriu: não é uma foto que dê para usar.
-          recusadas = [...recusadas, { nome: nome, motivo: MOTIVOS_DA_RECUSA.tipo }];
+          // The browser could not open it: it is not a usable photo.
+          rejected = [...rejected, { name, reason: REJECTION_REASONS.tipo }];
           total -= 1;
-          tirar(uid);
-          publicar();
+          remove(uid);
+          publish();
           return;
         }
       }
-      mudar(uid, { estado: 'enviando', progresso: 0 }, preparada);
+      update(uid, { state: 'enviando', progress: 0 }, prepared);
       try {
-        await deps.subir(preparada, (p) => mudar(uid, { progresso: p }));
-      } catch (erro) {
-        if (erro instanceof FotoRecusada) {
-          recusadas = [...recusadas, { nome: nome, motivo: erro.message }];
+        await deps.upload(prepared, (p) => update(uid, { progress: p }));
+      } catch (error) {
+        if (error instanceof RejectedPhoto) {
+          rejected = [...rejected, { name, reason: error.message }];
           total -= 1;
-          tirar(uid);
-          publicar();
+          remove(uid);
+          publish();
         } else {
-          mudar(uid, {
-            estado: 'falhou',
-            erro: erro instanceof Error && erro.message ? erro.message : T.uploadErrors.offline,
+          update(uid, {
+            state: 'falhou',
+            error: error instanceof Error && error.message ? error.message : T.uploadErrors.offline,
           });
         }
         return;
       }
-      feitas += 1;
-      tirar(uid);
-      publicar();
-      deps.aoEnviar();
+      done += 1;
+      remove(uid);
+      publish();
+      deps.onSent();
     } finally {
-      ativos -= 1;
-      bombear();
+      active -= 1;
+      pump();
     }
   }
 
-  function bombear() {
-    for (const item of itens) {
-      if (ativos >= ENVIOS_AO_MESMO_TEMPO) return;
-      if (item.visivel.estado === 'fila') void enviar(item);
+  function pump() {
+    for (const item of items) {
+      if (active >= CONCURRENT_UPLOADS) return;
+      if (item.visible.state === 'fila') void send(item);
     }
   }
 
   return {
-    adicionar(arquivos, novasRecusadas = []) {
-      for (const a of arquivos) {
-        const visivel: ItemDaFila = {
-          uid: proximoUid++,
-          nome: a.nome,
-          previa: a.previa,
-          estado: 'fila',
-          progresso: 0,
-          erro: undefined,
+    add(files, newRejected = []) {
+      for (const a of files) {
+        const visible: QueueItem = {
+          uid: nextUid++,
+          name: a.name,
+          preview: a.preview,
+          state: 'fila',
+          progress: 0,
+          error: undefined,
         };
-        itens = [...itens, { visivel, arquivo: a.arquivo, preparada: undefined }];
+        items = [...items, { visible, file: a.file, prepared: undefined }];
         total += 1;
       }
-      recusadas = [...recusadas, ...novasRecusadas];
-      publicar();
-      bombear();
+      rejected = [...rejected, ...newRejected];
+      publish();
+      pump();
     },
-    tentarDeNovo() {
-      itens = itens.map((i) =>
-        i.visivel.estado === 'falhou'
-          ? { ...i, visivel: { ...i.visivel, estado: 'fila', progresso: 0, erro: undefined } }
+    tryAgain() {
+      items = items.map((i) =>
+        i.visible.state === 'falhou'
+          ? { ...i, visible: { ...i.visible, state: 'fila', progress: 0, error: undefined } }
           : i,
       );
-      publicar();
-      bombear();
+      publish();
+      pump();
     },
-    esquecerRecusadas() {
-      recusadas = [];
-      publicar();
+    forgetRejected() {
+      rejected = [];
+      publish();
     },
-    retrato: () => retratoAtual,
-    assinar(aoMudar) {
-      ouvintes.add(aoMudar);
-      return () => ouvintes.delete(aoMudar);
+    retrato: () => currentSnapshot,
+    subscribe(onChange) {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
     },
   };
 }

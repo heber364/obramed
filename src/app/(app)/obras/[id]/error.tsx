@@ -5,7 +5,7 @@ import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.error;
 
-export default function ErroNaObra({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ProjectError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main>
       <h1 className="so-leitor">{T.heading}</h1>

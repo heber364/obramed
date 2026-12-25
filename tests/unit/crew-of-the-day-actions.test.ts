@@ -29,8 +29,8 @@ vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('@/auth/require-session', () => ({ requireSession: async () => estado.sessao }));
 vi.mock('@/infra/data', () => ({ data: () => estado.dados }));
 
-const { salvarDia } = await import('@/app/(app)/obras/[id]/diario/actions');
-const { salvarPessoa } = await import('@/app/(app)/obras/[id]/equipe/actions');
+const { saveDay: salvarDia } = await import('@/app/(app)/obras/[id]/diario/actions');
+const { saveMember: salvarPessoa } = await import('@/app/(app)/obras/[id]/equipe/actions');
 
 async function destinoDe(acao: Promise<unknown>): Promise<string> {
   const erro = await acao.then(
@@ -114,7 +114,7 @@ describe('salvar o dia com "Quem veio hoje" (#73)', () => {
         avulsos: '0',
       }),
     );
-    expect(resposta.erros?.equipe).toMatch(/equipe mudou/);
+    expect(resposta.errors?.crew).toMatch(/equipe mudou/);
   });
 
   it('sem o "Quem veio hoje", o número digitado continua valendo', async () => {
@@ -152,8 +152,8 @@ describe('cadastrar pessoa na equipe (#73)', () => {
 
   it('sem nome, avisa "Falta o nome." e não salva', async () => {
     expect(await salvarPessoa({}, formulario({ obraId, nome: '  ', funcao: 'Pedreiro' }))).toEqual({
-      erro: 'Falta o nome.',
-      erros: { nome: 'Escreva o nome.' },
+      error: 'Falta o nome.',
+      errors: { nome: 'Escreva o nome.' },
     });
     expect(await estado.dados.forCompany(estado.sessao, (r) => r.crew.list())).toEqual([]);
   });

@@ -4,7 +4,7 @@ import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.notFound;
 
-export default function ObraNaoEncontrada() {
+export default function ProjectNotFound() {
   return (
     <main>
       <h1 className="so-leitor">{T.heading}</h1>

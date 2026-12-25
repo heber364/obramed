@@ -5,44 +5,44 @@ import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeAlerta, IconeErro, IconeOk, IconeVoltar } from '@/app/icons';
 import { formatReais, reaisToCents } from '@/lib/money';
-import { alterarObra, criarObra, type EstadoDaObra } from './actions';
-import type { CampoDaObra } from './validation';
+import { changeProject, createProject, type ProjectState } from './actions';
+import type { ProjectField } from './validation';
 import { SairDaConta } from '../sign-out-button';
 import { ConviteDoPro } from '@/app/plans/pro-invite';
 import { CONVITES } from '@/app/plans/helpers';
 import { projects as T } from '@/i18n/pt-BR/projects';
 
-type Valores = Record<CampoDaObra, string>;
+type Amounts = Record<ProjectField, string>;
 
-interface Estado extends EstadoDaObra {
-  /** Não chegou ao servidor ou o servidor falhou: os campos guardam o que foi digitado. */
-  falha?: boolean;
-  valores?: Valores;
-  /** Muda a cada envio, para o formulário voltar com os valores digitados. */
-  tentativa: number;
+interface State extends ProjectState {
+  /** It did not reach the server or the server failed: the fields keep what was typed. */
+  failure?: boolean;
+  amounts?: Amounts;
+  /** Changes on each submit, so the form comes back with the typed values. */
+  attempt: number;
 }
 
-function valoresDoFormulario(form: FormData): Valores {
-  const texto = (nome: string) => String(form.get(nome) ?? '');
+function formAmounts(form: FormData): Amounts {
+  const text = (name: string) => String(form.get(name) ?? '');
   return {
-    nome: texto('nome'),
-    inicio: texto('inicio'),
-    endereco: texto('endereco'),
-    valorPrevisto: texto('valorPrevisto'),
+    nome: text('nome'),
+    inicio: text('inicio'),
+    endereco: text('endereco'),
+    valorPrevisto: text('valorPrevisto'),
   };
 }
 
-/** Para o convite do Pro, quando o plano não deixa criar mais uma obra. */
-export interface PlanoDoFormulario {
-  testeUsado: boolean;
-  podeAssinar: boolean;
+/** For the Pro invitation, when the plan does not allow creating another project. */
+export interface FormPlan {
+  trialUsed: boolean;
+  canSubscribe: boolean;
 }
 
-export type PropsDoFormulario =
-  | { modo: 'criar'; valoresIniciais: Valores; avisoArquivada?: boolean; plano: PlanoDoFormulario }
-  | { modo: 'editar'; valoresIniciais: Valores; obraId: string };
+export type FormProps =
+  | { mode: 'criar'; initialAmounts: Amounts; noticeArchived?: boolean; plan: FormPlan }
+  | { mode: 'editar'; initialAmounts: Amounts; projectId: string };
 
-const TEXTOS = {
+const TEXTS = {
   criar: {
     titulo: T.form.create.title,
     sub: T.form.create.sub,
@@ -59,116 +59,117 @@ const TEXTOS = {
   },
 } as const;
 
-export function FormularioDeObra(props: PropsDoFormulario) {
-  const textos = TEXTOS[props.modo];
+export function ProjectForm(props: FormProps) {
+  const texts = TEXTS[props.mode];
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const descartarRef = useRef<HTMLDialogElement>(null);
-  const continuarRef = useRef<HTMLButtonElement>(null);
-  const [alterado, setAlterado] = useState(false);
+  const discardRef = useRef<HTMLDialogElement>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const [changed, setChanged] = useState(false);
 
-  const [estado, enviar, enviando] = useActionState(
-    async (anterior: Estado, form: FormData): Promise<Estado> => {
-      const valores = valoresDoFormulario(form);
-      const tentativa = anterior.tentativa + 1;
+  const [state, send, sending] = useActionState(
+    async (previous: State, form: FormData): Promise<State> => {
+      const amounts = formAmounts(form);
+      const attempt = previous.attempt + 1;
       try {
-        const resposta = props.modo === 'criar' ? await criarObra({}, form) : await alterarObra({}, form);
-        return { ...resposta, valores, tentativa };
-      } catch (erro) {
-        // O redirect depois de salvar chega como exceção do Next: deixa passar.
-        unstable_rethrow(erro);
-        return { falha: true, valores, tentativa };
+        const response =
+          props.mode === 'criar' ? await createProject({}, form) : await changeProject({}, form);
+        return { ...response, amounts, attempt };
+      } catch (error) {
+        //         // The redirect after saving arrives as a Next exception: let it through.
+        unstable_rethrow(error);
+        return { failure: true, amounts, attempt };
       }
     },
-    { tentativa: 0 },
+    { attempt: 0 },
   );
 
-  const valores = estado.valores ?? props.valoresIniciais;
-  const erros = estado.erros ?? {};
-  const limite = estado.limite;
-  // O convite abre a cada envio recusado pelo limite; fechar vale só para esse envio.
-  const [conviteFechadoNa, setConviteFechadoNa] = useState(0);
-  const conviteAberto = props.modo === 'criar' && !!limite && conviteFechadoNa !== estado.tentativa;
+  const amounts = state.amounts ?? props.initialAmounts;
+  const errors = state.errors ?? {};
+  const limit = state.limit;
+  //   // The invitation opens on each submit refused by the limit; closing only counts for that submit.
+  const [inviteClosedAt, setInviteClosedAt] = useState(0);
+  const inviteOpen = props.mode === 'criar' && !!limit && inviteClosedAt !== state.attempt;
 
-  // Foco no primeiro campo com erro, ou no aviso de falha.
+  //   // Focus on the first field with an error, or on the failure notice.
   useEffect(() => {
-    if (estado.tentativa === 0) return;
-    const alvo = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-    alvo?.focus();
-  }, [estado]);
+    if (state.attempt === 0) return;
+    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    target?.focus();
+  }, [state]);
 
-  function formatarValorAoSair(evento: React.FocusEvent<HTMLInputElement>) {
-    const centavos = reaisToCents(evento.currentTarget.value);
-    if (centavos !== undefined && centavos > 0) evento.currentTarget.value = formatReais(centavos);
+  function formatAmountOnLeave(event: React.FocusEvent<HTMLInputElement>) {
+    const cents = reaisToCents(event.currentTarget.value);
+    if (cents !== undefined && cents > 0) event.currentTarget.value = formatReais(cents);
   }
 
-  function voltar() {
-    if (props.modo !== 'editar') return;
-    if (alterado) {
-      descartarRef.current?.showModal();
-      // O foco começa na opção que não perde nada.
-      continuarRef.current?.focus();
-    } else router.push(`/obras/${props.obraId}/dados`);
+  function back() {
+    if (props.mode !== 'editar') return;
+    if (changed) {
+      discardRef.current?.showModal();
+      //       // Focus starts on the option that loses nothing.
+      continueRef.current?.focus();
+    } else router.push(`/obras/${props.projectId}/dados`);
   }
 
-  const COM_AJUDA: CampoDaObra[] = ['nome', 'inicio', 'valorPrevisto'];
-  const campo = (nome: CampoDaObra) => ({
-    id: `obra-${nome}`,
-    name: nome,
-    defaultValue: valores[nome],
-    'aria-invalid': erros[nome] ? true : undefined,
+  const WITH_HELP: ProjectField[] = ['nome', 'inicio', 'valorPrevisto'];
+  const field = (name: ProjectField) => ({
+    id: `obra-${name}`,
+    name,
+    defaultValue: amounts[name],
+    'aria-invalid': errors[name] ? true : undefined,
     'aria-describedby':
-      [erros[nome] ? `obra-${nome}-erro` : null, COM_AJUDA.includes(nome) ? `obra-${nome}-ajuda` : null]
+      [errors[name] ? `obra-${name}-erro` : null, WITH_HELP.includes(name) ? `obra-${name}-ajuda` : null]
         .filter(Boolean)
         .join(' ') || undefined,
   });
 
-  const erroDoCampo = (nome: CampoDaObra) =>
-    erros[nome] ? (
-      <span id={`obra-${nome}-erro`} className="campo__erro">
+  const fieldError = (name: ProjectField) =>
+    errors[name] ? (
+      <span id={`obra-${name}-erro`} className="campo__erro">
         <IconeErro />
-        {erros[nome]}
+        {errors[name]}
       </span>
     ) : null;
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        {props.modo === 'editar' && (
-          <button type="button" className="botao-icone" aria-label={T.form.backToData} onClick={voltar}>
+        {props.mode === 'editar' && (
+          <button type="button" className="botao-icone" aria-label={T.form.backToData} onClick={back}>
             <IconeVoltar />
           </button>
         )}
         <div className="cabecalho-tela__texto">
-          <h1>{textos.titulo}</h1>
-          {textos.sub && <p className="cabecalho-tela__sub">{textos.sub}</p>}
+          <h1>{texts.titulo}</h1>
+          {texts.sub && <p className="cabecalho-tela__sub">{texts.sub}</p>}
         </div>
-        {props.modo === 'criar' && <SairDaConta formato="cabecalho" />}
+        {props.mode === 'criar' && <SairDaConta formato="cabecalho" />}
       </header>
 
       <div className="pilha">
-        {props.modo === 'criar' && props.avisoArquivada && !estado.tentativa && (
+        {props.mode === 'criar' && props.noticeArchived && !state.attempt && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
             <p>{T.form.archivedNotice}</p>
           </div>
         )}
-        {estado.erro && !limite && (
+        {state.error && !limit && (
           <div className="aviso aviso--erro" role="alert">
             <IconeErro />
-            <p>{estado.erro}</p>
+            <p>{state.error}</p>
           </div>
         )}
-        {estado.falha && (
+        {state.failure && (
           <div className="aviso aviso--erro" role="alert">
             <IconeErro />
             <div>
-              <p className="aviso__titulo">{textos.falha}</p>
+              <p className="aviso__titulo">{texts.falha}</p>
               <p>{T.form.failureBody}</p>
             </div>
           </div>
         )}
-        {limite && (
+        {limit && (
           <div className="aviso aviso--alerta" role="alert">
             <IconeAlerta />
             <div>
@@ -179,21 +180,21 @@ export function FormularioDeObra(props: PropsDoFormulario) {
         )}
 
         <form
-          key={estado.tentativa}
+          key={state.attempt}
           ref={formRef}
-          action={enviar}
+          action={send}
           noValidate
-          onChange={() => setAlterado(true)}
-          aria-busy={enviando || undefined}
+          onChange={() => setChanged(true)}
+          aria-busy={sending || undefined}
         >
-          {props.modo === 'editar' && <input type="hidden" name="id" value={props.obraId} />}
-          <fieldset className="pilha" disabled={enviando}>
+          {props.mode === 'editar' && <input type="hidden" name="id" value={props.projectId} />}
+          <fieldset className="pilha" disabled={sending}>
             <div className="campo">
               <label className="campo__rotulo" htmlFor="obra-nome">
                 {T.form.nameLabel}
               </label>
               <input
-                {...campo('nome')}
+                {...field('nome')}
                 className="campo__entrada"
                 maxLength={200}
                 placeholder={T.form.namePlaceholder}
@@ -202,18 +203,18 @@ export function FormularioDeObra(props: PropsDoFormulario) {
               <span id="obra-nome-ajuda" className="campo__ajuda">
                 {T.form.nameHelp}
               </span>
-              {erroDoCampo('nome')}
+              {fieldError('nome')}
             </div>
 
             <div className="campo">
               <label className="campo__rotulo" htmlFor="obra-inicio">
                 {T.form.startLabel}
               </label>
-              <input {...campo('inicio')} className="campo__entrada" type="date" />
+              <input {...field('inicio')} className="campo__entrada" type="date" />
               <span id="obra-inicio-ajuda" className="campo__ajuda">
                 {T.form.startHelp}
               </span>
-              {erroDoCampo('inicio')}
+              {fieldError('inicio')}
             </div>
 
             <div className="separador">
@@ -225,12 +226,12 @@ export function FormularioDeObra(props: PropsDoFormulario) {
                 {T.form.addressLabel}
               </label>
               <input
-                {...campo('endereco')}
+                {...field('endereco')}
                 className="campo__entrada"
                 maxLength={200}
                 autoComplete="street-address"
               />
-              {erroDoCampo('endereco')}
+              {fieldError('endereco')}
             </div>
 
             <div className="campo">
@@ -238,60 +239,60 @@ export function FormularioDeObra(props: PropsDoFormulario) {
                 {T.form.expectedValueLabel}
               </label>
               <input
-                {...campo('valorPrevisto')}
+                {...field('valorPrevisto')}
                 className="campo__entrada campo__entrada--valor"
                 inputMode="decimal"
                 autoComplete="off"
-                onBlur={formatarValorAoSair}
+                onBlur={formatAmountOnLeave}
               />
               <span id="obra-valorPrevisto-ajuda" className="campo__ajuda">
                 {T.form.expectedValueHelp}
               </span>
-              {erroDoCampo('valorPrevisto')}
+              {fieldError('valorPrevisto')}
             </div>
           </fieldset>
 
           <div className="barra-acoes">
-            {limite ? (
+            {limit ? (
               <Link className="botao botao--secundario" href="/obras">
                 {T.form.seeProjects}
               </Link>
             ) : (
-              <button type="submit" className="botao" disabled={enviando} aria-busy={enviando || undefined}>
-                {enviando ? textos.enviando : textos.botao}
+              <button type="submit" className="botao" disabled={sending} aria-busy={sending || undefined}>
+                {sending ? texts.enviando : texts.botao}
               </button>
             )}
           </div>
         </form>
       </div>
 
-      {conviteAberto && (
+      {inviteOpen && (
         <ConviteDoPro
           motivo="obras"
-          testeUsado={props.plano.testeUsado}
-          podeAssinar={props.plano.podeAssinar}
+          testeUsado={props.plan.trialUsed}
+          podeAssinar={props.plan.canSubscribe}
           secundario={{ rotulo: T.form.archiveOne, href: '/obras' }}
-          onFechar={() => setConviteFechadoNa(estado.tentativa)}
+          onFechar={() => setInviteClosedAt(state.attempt)}
         />
       )}
 
-      {props.modo === 'editar' && (
-        <dialog ref={descartarRef} className="dialogo" aria-labelledby="descartar-titulo">
+      {props.mode === 'editar' && (
+        <dialog ref={discardRef} className="dialogo" aria-labelledby="descartar-titulo">
           <div className="pilha">
             <h2 id="descartar-titulo">{T.form.discardTitle}</h2>
             <p>{T.form.discardBody}</p>
             <button
               type="button"
               className="botao botao--perigo"
-              onClick={() => router.push(`/obras/${props.obraId}/dados`)}
+              onClick={() => router.push(`/obras/${props.projectId}/dados`)}
             >
               {T.form.discard}
             </button>
             <button
               type="button"
-              ref={continuarRef}
+              ref={continueRef}
               className="botao botao--secundario"
-              onClick={() => descartarRef.current?.close()}
+              onClick={() => discardRef.current?.close()}
             >
               {T.form.keepEditing}
             </button>

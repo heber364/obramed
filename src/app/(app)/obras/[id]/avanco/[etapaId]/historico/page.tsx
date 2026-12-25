@@ -2,45 +2,41 @@ import Link from 'next/link';
 import { IconeVoltar } from '@/app/icons';
 import { dayAndTime } from '@/lib/dates';
 import { progress as T } from '@/i18n/pt-BR/progress';
-import { carregarHistorico } from '../../load';
+import { loadHistory } from '../../load';
 
-// Histórico de uma etapa (issue #16). Só leitura: o banco não deixa editar nem
-// apagar uma mudança.
+// History of a stage (issue #16). Read only: the database does not allow editing or
+// deleting a change.
 
-export default async function HistoricoDaEtapa({
-  params,
-}: {
-  params: Promise<{ id: string; etapaId: string }>;
-}) {
-  const { id, etapaId } = await params;
-  const { obra, etapa, mudancas } = await carregarHistorico(id, etapaId);
+export default async function StageHistory({ params }: { params: Promise<{ id: string; etapaId: string }> }) {
+  const { id, etapaId: stageId } = await params;
+  const { project, stage, changes } = await loadHistory(id, stageId);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link
           className="botao-icone"
-          href={`/obras/${obra.id}/avanco?etapa=${etapa.id}`}
-          aria-label={T.backTo(etapa.name)}
+          href={`/obras/${project.id}/avanco?etapa=${stage.id}`}
+          aria-label={T.backTo(stage.name)}
         >
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1 className="cabecalho-tela__titulo-curto">{etapa.name}</h1>
-          <p className="cabecalho-tela__sub">{T.history.subtitle(etapa.weight)}</p>
+          <h1 className="cabecalho-tela__titulo-curto">{stage.name}</h1>
+          <p className="cabecalho-tela__sub">{T.history.subtitle(stage.weight)}</p>
         </div>
       </header>
 
       <div className="pilha">
         <p>{T.history.note}</p>
-        {mudancas.length === 0 ? (
+        {changes.length === 0 ? (
           <div className="vazio">
             <p className="vazio__titulo">{T.history.empty}</p>
-            <p>{T.history.stageIsAt(etapa.percentComplete)}</p>
+            <p>{T.history.stageIsAt(stage.percentComplete)}</p>
           </div>
         ) : (
           <ol className="historico">
-            {mudancas.map((m) => (
+            {changes.map((m) => (
               <li key={m.id} className="historico__item">
                 <time className="historico__quando" dateTime={m.createdAt.toISOString()}>
                   {dayAndTime(m.createdAt)}

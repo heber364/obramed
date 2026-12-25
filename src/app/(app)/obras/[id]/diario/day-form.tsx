@@ -8,169 +8,169 @@ import type { Weather } from '@/domain/entities';
 import { WEATHERS, MAX_SERVICES_LENGTH } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { dayAndMonth } from '@/lib/dates';
-import { diaTemRegistro, photosOfDate, salvarDia, type EstadoDoDia } from './actions';
-import { CampoDaData } from './date-field';
-import type { FotoDaTela } from '../fotos/photo-helpers';
-import type { EquipeDoFormulario } from './load';
-import { FotosDoDia, serverPhotosForDate } from './day-photos';
-import { IconeDoClima } from './weather-icon';
-import { QuemVeioHoje } from './who-came-today';
-import { avisoDeLetras, climaPelaTecla, contagemDeLetras, type DiaDaLinha } from './diary-helpers';
+import { dayHasEntry, photosOfDate, saveDay, type DayState } from './actions';
+import { DateField } from './date-field';
+import type { ScreenPhoto } from '../fotos/photo-helpers';
+import type { FormCrew } from './load';
+import { DayPhotos, serverPhotosForDate } from './day-photos';
+import { WeatherIcon } from './weather-icon';
+import { WhoCameToday } from './who-came-today';
+import { lettersNotice, weatherByKey, lettersCount, type RowDay } from './diary-helpers';
 
-interface Estado extends EstadoDoDia {
-  /** Não chegou ao servidor ou o servidor falhou. O que foi digitado continua. */
-  falha?: boolean;
-  tentativa: number;
+interface State extends DayState {
+  /** It did not reach the server or the server failed. What was typed stays. */
+  failure?: boolean;
+  attempt: number;
 }
 
 /**
- * Formulário do dia (#14). Sem `edicao`, registra um dia novo; com ela, edita
- * o registro daquele dia. A equipe do dia é o "Quem veio hoje" (#73) e as
- * fotos sobem na hora pelo "Fotos do dia" (#72). Todos os campos guardam o
- * valor no estado, para nada se perder se o envio falhar.
+ * Day form (#14). Without `edit`, it records a new day; with it, it edits the entry
+ * of that day. The crew of the day is "Quem veio hoje" (#73) and the photos are
+ * uploaded right away by "Fotos do dia" (#72). Every field keeps its value in state,
+ * so nothing is lost if the submit fails.
  */
-export function FormularioDoDia({
-  obraId,
-  obraNome,
-  hoje,
-  edicao,
-  equipe,
-  fotos,
+export function DayForm({
+  projectId,
+  projectName,
+  today,
+  edit,
+  crew,
+  photos,
 }: {
-  obraId: string;
-  obraNome: string;
-  hoje: string;
-  edicao?: DiaDaLinha;
-  /** Quem está na equipe e quem veio, para o "Quem veio hoje" (#73). */
-  equipe: EquipeDoFormulario;
-  /** Fotos que o dia já tem (#72). */
-  fotos: FotoDaTela[];
+  projectId: string;
+  projectName: string;
+  today: string;
+  edit?: RowDay;
+  /** Who is in the crew and who came, for "Quem veio hoje" (#73). */
+  crew: FormCrew;
+  /** Photos the day already has (#72). */
+  photos: ScreenPhoto[];
 }) {
-  const [data, setData] = useState(edicao?.date ?? hoje);
-  const [clima, setClima] = useState<Weather | undefined>(edicao?.weather);
-  const [servicos, setServicos] = useState(edicao?.services ?? '');
-  const [ocupado, setOcupado] = useState<string>();
-  const [fotoSubindo, setFotoSubindo] = useState(false);
+  const [date, setDate] = useState(edit?.date ?? today);
+  const [weather, setWeather] = useState<Weather | undefined>(edit?.weather);
+  const [services, setServices] = useState(edit?.services ?? '');
+  const [busy, setBusy] = useState<string>();
+  const [uploadingPhoto, setPhotoUploading] = useState(false);
   // Photos of the date picked after opening (new day only, issue 145).
-  const [fotosDaData, setFotosDaData] = useState<{ date: string; photos: FotoDaTela[] }>({
-    date: hoje,
-    photos: fotos,
+  const [fetchedPhotos, setFetchedPhotos] = useState<{ date: string; photos: ScreenPhoto[] }>({
+    date: today,
+    photos,
   });
 
-  const dataRef = useRef<HTMLInputElement>(null);
-  const climaRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const equipeRef = useRef<HTMLInputElement>(null);
-  const servicosRef = useRef<HTMLTextAreaElement>(null);
-  const ultimaConsulta = useRef<string>(undefined);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const weatherRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const crewRef = useRef<HTMLInputElement>(null);
+  const servicesRef = useRef<HTMLTextAreaElement>(null);
+  const lastQuery = useRef<string>(undefined);
 
-  const [estado, enviar, enviando] = useActionState(
-    async (anterior: Estado, form: FormData): Promise<Estado> => {
-      const tentativa = anterior.tentativa + 1;
+  const [state, send, sending] = useActionState(
+    async (previous: State, form: FormData): Promise<State> => {
+      const attempt = previous.attempt + 1;
       try {
-        return { ...(await salvarDia({}, form)), tentativa };
-      } catch (erro) {
-        // O redirect depois de salvar chega como exceção do Next: deixa passar.
-        unstable_rethrow(erro);
-        return { falha: true, tentativa };
+        return { ...(await saveDay({}, form)), attempt };
+      } catch (error) {
+        // The redirect after saving arrives as a Next exception: let it through.
+        unstable_rethrow(error);
+        return { failure: true, attempt };
       }
     },
-    { tentativa: 0 },
+    { attempt: 0 },
   );
 
-  // Depois de um envio com erro de campo, o foco vai para o primeiro campo errado.
+  // After a submit with a field error, focus goes to the first wrong field.
   useEffect(() => {
-    const erros = estado.erros;
-    if (!erros) return;
-    if (erros.data) dataRef.current?.focus();
-    else if (erros.clima) climaRefs.current[0]?.focus();
-    else if (erros.equipe) equipeRef.current?.focus();
-    else if (erros.servicos) servicosRef.current?.focus();
-  }, [estado]);
+    const errors = state.errors;
+    if (!errors) return;
+    if (errors.date) dateRef.current?.focus();
+    else if (errors.weather) weatherRefs.current[0]?.focus();
+    else if (errors.crew) crewRef.current?.focus();
+    else if (errors.services) servicesRef.current?.focus();
+  }, [state]);
 
-  async function trocarData(nova: string) {
-    setData(nova);
-    setOcupado(undefined);
-    ultimaConsulta.current = nova;
+  async function switchDate(isNew: string) {
+    setDate(isNew);
+    setBusy(undefined);
+    lastQuery.current = isNew;
     // New day: the photos shown belong to the picked date, so load that date's own.
-    if (!edicao && nova !== fotosDaData.date) {
-      void photosOfDate(obraId, nova).then(
+    if (!edit && isNew !== fetchedPhotos.date) {
+      void photosOfDate(projectId, isNew).then(
         (photos) => {
-          if (ultimaConsulta.current === nova) setFotosDaData({ date: nova, photos });
+          if (lastQuery.current === isNew) setFetchedPhotos({ date: isNew, photos });
         },
         () => {
           // No answer: the date shows no photos and the server still links only what is sent.
         },
       );
     }
-    if (nova === edicao?.date) return;
+    if (isNew === edit?.date) return;
     try {
-      const tem = await diaTemRegistro(obraId, nova);
-      // Só vale a resposta da última data escolhida.
-      if (ultimaConsulta.current === nova && tem) setOcupado(nova);
+      const has = await dayHasEntry(projectId, isNew);
+      // Only the answer for the last chosen date counts.
+      if (lastQuery.current === isNew && has) setBusy(isNew);
     } catch {
-      // Sem resposta, o servidor confere de novo ao salvar.
+      // Without an answer, the server checks again when saving.
     }
   }
 
-  function teclaNoClima(evento: KeyboardEvent<HTMLDivElement>) {
-    const proximo = climaPelaTecla(clima, evento.key);
-    if (!proximo) return;
-    evento.preventDefault();
-    setClima(proximo);
-    climaRefs.current[WEATHERS.findIndex((c) => c.value === proximo)]?.focus();
+  function keyOnWeather(event: KeyboardEvent<HTMLDivElement>) {
+    const next = weatherByKey(weather, event.key);
+    if (!next) return;
+    event.preventDefault();
+    setWeather(next);
+    weatherRefs.current[WEATHERS.findIndex((c) => c.value === next)]?.focus();
   }
 
-  const diaOcupado = (ocupado ?? estado.diaJaRegistrado) === data && data !== edicao?.date ? data : undefined;
-  const erros = estado.erros ?? {};
-  const erroGeral = estado.falha ? T.saveFailedTryAgain : diaOcupado ? undefined : estado.erro;
-  const voltarPara = edicao ? `/obras/${obraId}/diario/${edicao.date}` : `/obras/${obraId}/diario`;
-  const climaEscolhido = WEATHERS.findIndex((c) => c.value === clima);
+  const busyDay = (busy ?? state.dayAlreadyRecorded) === date && date !== edit?.date ? date : undefined;
+  const errors = state.errors ?? {};
+  const generalError = state.failure ? T.saveFailedTryAgain : busyDay ? undefined : state.error;
+  const backTo = edit ? `/obras/${projectId}/diario/${edit.date}` : `/obras/${projectId}/diario`;
+  const weatherChosen = WEATHERS.findIndex((c) => c.value === weather);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={voltarPara} aria-label={T.form.backWithoutSaving}>
+        <Link className="botao-icone" href={backTo} aria-label={T.form.backWithoutSaving}>
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{edicao ? T.form.editTitle : T.title}</h1>
-          <p className="cabecalho-tela__sub">{obraNome}</p>
+          <h1>{edit ? T.form.editTitle : T.title}</h1>
+          <p className="cabecalho-tela__sub">{projectName}</p>
         </div>
-        <Link className="botao-icone" href={voltarPara} aria-label={T.form.closeWithoutSaving}>
+        <Link className="botao-icone" href={backTo} aria-label={T.form.closeWithoutSaving}>
           <IconeFechar />
         </Link>
       </header>
 
-      <form action={enviar} noValidate aria-busy={enviando || undefined} className="pilha">
-        {erroGeral && (
+      <form action={send} noValidate aria-busy={sending || undefined} className="pilha">
+        {generalError && (
           <div className="aviso aviso--erro" role="alert">
             <IconeErro />
-            <p>{erroGeral}</p>
+            <p>{generalError}</p>
           </div>
         )}
 
-        <input type="hidden" name="obraId" value={obraId} />
-        {edicao && <input type="hidden" name="dataOriginal" value={edicao.date} />}
-        <input type="hidden" name="clima" value={clima ?? ''} />
+        <input type="hidden" name="obraId" value={projectId} />
+        {edit && <input type="hidden" name="dataOriginal" value={edit.date} />}
+        <input type="hidden" name="clima" value={weather ?? ''} />
 
-        <fieldset className="pilha" disabled={enviando}>
+        <fieldset className="pilha" disabled={sending}>
           <legend className="so-leitor">{T.form.legend}</legend>
 
-          <CampoDaData
-            data={data}
-            hoje={hoje}
-            erro={erros.data}
-            aoTrocar={(nova) => void trocarData(nova)}
-            entradaRef={dataRef}
+          <DateField
+            date={date}
+            today={today}
+            error={errors.date}
+            onSwitch={(isNew) => void switchDate(isNew)}
+            inputRef={dateRef}
           />
 
-          {diaOcupado && (
+          {busyDay && (
             <div className="aviso aviso--alerta" role="alert">
               <IconeAlerta />
               <div className="pilha pilha--estreita">
-                <p>{T.dayTaken(dayAndMonth(diaOcupado))}</p>
-                <Link className="botao botao--secundario" href={`/obras/${obraId}/diario/${diaOcupado}`}>
-                  {T.form.openDay(dayAndMonth(diaOcupado))}
+                <p>{T.dayTaken(dayAndMonth(busyDay))}</p>
+                <Link className="botao botao--secundario" href={`/obras/${projectId}/diario/${busyDay}`}>
+                  {T.form.openDay(dayAndMonth(busyDay))}
                 </Link>
               </div>
             </div>
@@ -181,49 +181,49 @@ export function FormularioDoDia({
               {T.weather}
             </p>
             <div
-              className={`clima${erros.clima ? ' clima--erro' : ''}`}
+              className={`clima${errors.weather ? ' clima--erro' : ''}`}
               role="radiogroup"
               aria-labelledby="dia-clima-rotulo"
               aria-required="true"
-              aria-invalid={erros.clima ? true : undefined}
-              aria-describedby={erros.clima ? 'dia-erro-clima' : undefined}
-              onKeyDown={teclaNoClima}
+              aria-invalid={errors.weather ? true : undefined}
+              aria-describedby={errors.weather ? 'dia-erro-clima' : undefined}
+              onKeyDown={keyOnWeather}
             >
-              {WEATHERS.map((opcao, i) => {
-                const escolhido = opcao.value === clima;
-                const focavel = escolhido || (climaEscolhido < 0 && i === 0);
+              {WEATHERS.map((option, i) => {
+                const chosen = option.value === weather;
+                const focusable = chosen || (weatherChosen < 0 && i === 0);
                 return (
                   <button
-                    key={opcao.value}
+                    key={option.value}
                     ref={(el) => {
-                      climaRefs.current[i] = el;
+                      weatherRefs.current[i] = el;
                     }}
                     type="button"
                     role="radio"
-                    aria-checked={escolhido}
-                    tabIndex={focavel ? 0 : -1}
+                    aria-checked={chosen}
+                    tabIndex={focusable ? 0 : -1}
                     className="clima__opcao"
-                    onClick={() => setClima(opcao.value)}
+                    onClick={() => setWeather(option.value)}
                   >
-                    <IconeDoClima clima={opcao.value} />
-                    {opcao.label}
+                    <WeatherIcon weather={option.value} />
+                    {option.label}
                   </button>
                 );
               })}
             </div>
-            {erros.clima && (
+            {errors.weather && (
               <p id="dia-erro-clima" className="campo__erro">
-                {erros.clima}
+                {errors.weather}
               </p>
             )}
           </div>
 
-          <QuemVeioHoje
-            obraId={obraId}
-            origem={edicao?.date ?? 'hoje'}
-            equipe={equipe}
-            avulsosRef={equipeRef}
-            {...(erros.equipe && { erro: erros.equipe })}
+          <WhoCameToday
+            projectId={projectId}
+            origin={edit?.date ?? 'hoje'}
+            crew={crew}
+            oneOffRef={crewRef}
+            {...(errors.crew && { error: errors.crew })}
           />
 
           <div className="campo">
@@ -232,59 +232,59 @@ export function FormularioDoDia({
                 {T.whatWasDone}
               </label>
               <span className="campo__ajuda" aria-hidden="true">
-                {contagemDeLetras(servicos)}
+                {lettersCount(services)}
               </span>
             </div>
             <textarea
-              ref={servicosRef}
+              ref={servicesRef}
               id="dia-servicos"
               name="servicos"
               className="campo__entrada"
               rows={3}
               maxLength={MAX_SERVICES_LENGTH}
               placeholder={T.form.servicesPlaceholder}
-              value={servicos}
+              value={services}
               aria-required="true"
-              aria-invalid={erros.servicos ? true : undefined}
-              aria-describedby={erros.servicos ? 'dia-erro-servicos' : undefined}
-              onChange={(e) => setServicos(e.currentTarget.value)}
+              aria-invalid={errors.services ? true : undefined}
+              aria-describedby={errors.services ? 'dia-erro-servicos' : undefined}
+              onChange={(e) => setServices(e.currentTarget.value)}
             />
             <p className="so-leitor" aria-live="polite">
-              {avisoDeLetras(servicos)}
+              {lettersNotice(services)}
             </p>
-            {erros.servicos && (
+            {errors.services && (
               <p id="dia-erro-servicos" className="campo__erro">
-                {erros.servicos}
+                {errors.services}
               </p>
             )}
           </div>
         </fieldset>
 
         {/* Fora do fieldset: a foto que está subindo continua enquanto o dia salva. */}
-        <FotosDoDia
-          obraId={obraId}
-          data={data}
-          fotos={serverPhotosForDate({
-            followsTheDay: edicao !== undefined,
-            loaded: fotos,
-            fetched: fotosDaData,
-            date: data,
+        <DayPhotos
+          projectId={projectId}
+          date={date}
+          photos={serverPhotosForDate({
+            followsTheDay: edit !== undefined,
+            loaded: photos,
+            fetched: fetchedPhotos,
+            date,
           })}
-          aoMudarEnvio={setFotoSubindo}
+          onChangeUpload={setPhotoUploading}
         />
 
         <div className="barra-acoes">
           <button
             type="submit"
             className="botao"
-            disabled={enviando || fotoSubindo || diaOcupado !== undefined}
-            aria-busy={enviando || undefined}
+            disabled={sending || uploadingPhoto || busyDay !== undefined}
+            aria-busy={sending || undefined}
           >
-            {enviando
+            {sending
               ? T.form.saving
-              : fotoSubindo
+              : uploadingPhoto
                 ? T.form.uploadingPhotos
-                : estado.falha
+                : state.failure
                   ? T.retry
                   : T.form.save}
           </button>

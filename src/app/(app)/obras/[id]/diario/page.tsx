@@ -2,11 +2,11 @@ import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/r
 import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { todayInSaoPaulo } from '@/lib/dates';
-import { carregarDiario } from './load';
-import { LinhaDoTempo } from './timeline';
-import { avisoDeSalvo, diaDaLinha } from './diary-helpers';
+import { loadDiary } from './load';
+import { Timeline } from './timeline';
+import { savedNotice, rowDay } from './diary-helpers';
 
-export default async function Diario({
+export default async function Diary({
   params,
   searchParams,
 }: {
@@ -14,64 +14,64 @@ export default async function Diario({
   searchParams: Promise<{ registrado?: string; atualizado?: string }>;
 }) {
   const { id } = await params;
-  const { obra, pagina } = await carregarDiario(id);
-  const aviso = avisoDeSalvo(await searchParams);
-  const hoje = todayInSaoPaulo();
-  const vazio = pagina.entries.length === 0;
-  const hojeRegistrado = pagina.entries[0]?.date === hoje;
-  const hojeHref = `/obras/${obra.id}/diario/hoje`;
-  const soConsulta = await obraEstaSoConsulta(obra.id);
+  const { project, page: diaryPage } = await loadDiary(id);
+  const notice = savedNotice(await searchParams);
+  const today = todayInSaoPaulo();
+  const empty = diaryPage.entries.length === 0;
+  const todayRecorded = diaryPage.entries[0]?.date === today;
+  const todayHref = `/obras/${project.id}/diario/hoje`;
+  const readOnly = await obraEstaSoConsulta(project.id);
 
   return (
     <main>
       <header className="cabecalho-tela">
         <h1>{T.title}</h1>
-        <p className="cabecalho-tela__sub">{obra.name}</p>
+        <p className="cabecalho-tela__sub">{project.name}</p>
       </header>
-      {soConsulta && <FaixaSoConsulta />}
+      {readOnly && <FaixaSoConsulta />}
 
       <div className="pilha">
-        {aviso && (
+        {notice && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>{aviso}</p>
+            <p>{notice}</p>
           </div>
         )}
 
-        {vazio ? (
+        {empty ? (
           <div className="vazio">
             <span className="vazio__icone">
               <IconeDiario />
             </span>
             <p className="vazio__titulo">{T.empty.title}</p>
             <p>{T.empty.hint}</p>
-            <LinkDeEditar soConsulta={soConsulta} className="botao" href={hojeHref}>
+            <LinkDeEditar soConsulta={readOnly} className="botao" href={todayHref}>
               <IconeMais />
               {T.registerToday}
             </LinkDeEditar>
           </div>
         ) : (
           <>
-            {!hojeRegistrado && (
+            {!todayRecorded && (
               <div className="aviso aviso--hoje">
                 <IconeDiario />
                 <p>{T.noEntryToday}</p>
               </div>
             )}
-            <LinhaDoTempo
-              obraId={obra.id}
-              hoje={hoje}
-              inicio={pagina.entries.map(diaDaLinha)}
-              proximaInicial={pagina.nextBefore}
+            <Timeline
+              projectId={project.id}
+              today={today}
+              initialDays={diaryPage.entries.map(rowDay)}
+              nextInitial={diaryPage.nextBefore}
             />
             <div className="barra-acoes barra-acoes--sobre-barra-inferior">
-              {hojeRegistrado ? (
-                <LinkDeEditar soConsulta={soConsulta} className="botao botao--secundario" href={hojeHref}>
+              {todayRecorded ? (
+                <LinkDeEditar soConsulta={readOnly} className="botao botao--secundario" href={todayHref}>
                   <IconeEditar />
                   {T.editToday}
                 </LinkDeEditar>
               ) : (
-                <LinkDeEditar soConsulta={soConsulta} className="botao botao--secundario" href={hojeHref}>
+                <LinkDeEditar soConsulta={readOnly} className="botao botao--secundario" href={todayHref}>
                   <IconeMais />
                   {T.registerToday}
                 </LinkDeEditar>

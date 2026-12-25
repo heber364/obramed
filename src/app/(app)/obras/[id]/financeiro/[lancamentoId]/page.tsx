@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { IconeOk, IconeVoltar } from '@/app/icons';
 import { rotuloDaCategoria } from '@/domain/rules/entries';
-import { formatarData, mesDe } from '@/lib/dates';
-import { formatarReais } from '@/lib/money';
+import { formatDate, monthOf } from '@/lib/dates';
+import { formatReais } from '@/lib/money';
 import { money as T } from '@/i18n/pt-BR/money';
 import { IconeDaCategoria } from '../../category-icon';
 import { carregarLancamento } from '../load';
@@ -31,7 +31,7 @@ export default async function DetalheDoLancamento({
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link
           className="botao-icone"
-          href={`/obras/${obra.id}/financeiro?mes=${mesDe(l.data)}`}
+          href={`/obras/${obra.id}/financeiro?mes=${monthOf(l.data)}`}
           aria-label={T.detail.backAria}
         >
           <IconeVoltar />
@@ -56,7 +56,7 @@ export default async function DetalheDoLancamento({
             <span aria-hidden="true">{l.tipo === 'receita' ? '+' : '−'}</span>
             <span className="so-leitor">{T.detail.amountOf(tipo)} </span>
             <span className="card__cifrao">{T.currency}</span>
-            {formatarReais(l.valorCentavos)}
+            {formatReais(l.valorCentavos)}
           </p>
           <p className="chip-escolhido">
             <IconeDaCategoria categoria={l.categoria} />
@@ -67,7 +67,7 @@ export default async function DetalheDoLancamento({
         <dl className="dados">
           <div>
             <dt>{T.detail.date}</dt>
-            <dd>{formatarData(l.data)}</dd>
+            <dd>{formatDate(l.data)}</dd>
           </div>
           <div>
             <dt>{T.detail.description}</dt>

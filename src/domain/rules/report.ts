@@ -1,6 +1,6 @@
 import type { Lancamento, Obra, TotalPorCategoria } from '../entities';
 import type { RepositoriosDaEmpresa } from '../repositories';
-import { deslocarMes, ehDataValida, formatarData, FUSO, limitesDoMes, mesDe, nomeDoMes } from '@/lib/dates';
+import { shiftMonth, isValidDate, formatDate, TIME_ZONE, monthBounds, monthOf, monthName } from '@/lib/dates';
 import {
   resumirTotais,
   rotuloDaCategoria,
@@ -37,7 +37,7 @@ export interface Periodo {
 export type ErroDePeriodo = 'datas-invalidas' | 'datas-invertidas';
 
 /**
- * Transforma a escolha da tela em datas. `hoje` vem de `hojeEmSaoPaulo()`.
+ * Transforma a escolha da tela em datas. `hoje` comes from `todayInSaoPaulo()`.
  * "Desde o início" usa a data de início da obra; sem ela, pega tudo até hoje.
  */
 export function resolverPeriodo(
@@ -48,26 +48,26 @@ export function resolverPeriodo(
   switch (pedido.escolha) {
     case 'mes':
     case 'mes-anterior': {
-      const mes = pedido.escolha === 'mes' ? mesDe(hoje) : deslocarMes(mesDe(hoje), -1);
-      return { ...limitesDoMes(mes), rotulo: nomeDoMes(mes), sufixoDoArquivo: mes };
+      const mes = pedido.escolha === 'mes' ? monthOf(hoje) : shiftMonth(monthOf(hoje), -1);
+      return { ...monthBounds(mes), rotulo: monthName(mes), sufixoDoArquivo: mes };
     }
     case 'inicio': {
       const inicio = obra.inicio ?? undefined;
       return {
         de: inicio,
         ate: hoje,
-        rotulo: inicio ? labels.period.since(formatarData(inicio)) : labels.period.sinceStart,
+        rotulo: inicio ? labels.period.since(formatDate(inicio)) : labels.period.sinceStart,
         sufixoDoArquivo: 'inicio',
       };
     }
     case 'datas': {
       const { de, ate } = pedido;
-      if (!de || !ate || !ehDataValida(de) || !ehDataValida(ate)) return { erro: 'datas-invalidas' };
+      if (!de || !ate || !isValidDate(de) || !isValidDate(ate)) return { erro: 'datas-invalidas' };
       if (de > ate) return { erro: 'datas-invertidas' };
       return {
         de,
         ate,
-        rotulo: labels.period.range(formatarData(de), formatarData(ate)),
+        rotulo: labels.period.range(formatDate(de), formatDate(ate)),
         sufixoDoArquivo: `${de}-a-${ate}`,
       };
     }
@@ -112,7 +112,7 @@ export interface Relatorio {
 }
 
 const horaEmSaoPaulo = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: FUSO,
+  timeZone: TIME_ZONE,
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
@@ -177,7 +177,7 @@ export function montarRelatorio(entrada: {
     totalReceitas: receitas.total,
     despesasPorEtapa: porEtapa,
     lancamentos: [...entrada.lancamentos].reverse().map((l) => ({
-      data: formatarData(l.data),
+      data: formatDate(l.data),
       tipo: l.tipo === 'despesa' ? 'Despesa' : 'Receita',
       categoria: rotuloDaCategoria(l.tipo, l.categoria),
       descricao: l.descricao ?? '',

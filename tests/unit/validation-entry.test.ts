@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerFormularioDeLancamento } from '@/app/(app)/obras/[id]/lancar/validation';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 
 function formulario(campos: Record<string, string>): FormData {
   const form = new FormData();
@@ -18,7 +18,7 @@ describe('formulário de lançamento', () => {
         tipo: 'despesa',
         categoria: 'material',
         valorCentavos: 148_000,
-        data: hojeEmSaoPaulo(),
+        data: todayInSaoPaulo(),
         descricao: null,
       },
     });

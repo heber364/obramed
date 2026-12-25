@@ -1,5 +1,5 @@
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { diaEMes, nomeDoMesMinusculo, semanaEDia } from '@/lib/dates';
+import { dayAndMonth, lowercaseMonthName, weekdayAndDate } from '@/lib/dates';
 import type { PeriodoDoPdf } from '@/domain/rules/diary-pdf';
 
 // Contas da tela "PDF do diário" e da folha "Compartilhar o diário" (#74,
@@ -17,8 +17,8 @@ export function textoDasFotos(n: number): string {
 /** "13 a 19/12"; se a semana passa de um mês para outro, "29/11 a 05/12". */
 export function rotuloDaSemana(de: string, ate: string): string {
   return de.slice(5, 7) === ate.slice(5, 7)
-    ? T.pdf.dateRange(de.slice(8, 10), diaEMes(ate))
-    : T.pdf.dateRange(diaEMes(de), diaEMes(ate));
+    ? T.pdf.dateRange(de.slice(8, 10), dayAndMonth(ate))
+    : T.pdf.dateRange(dayAndMonth(de), dayAndMonth(ate));
 }
 
 /** A linha de baixo de cada opção pronta: "Terça, 15/12 · 1 dia registrado". */
@@ -29,10 +29,10 @@ export function detalheDaOpcao(
 ): string {
   const quando =
     escolha === 'dia'
-      ? semanaEDia(periodo.de)
+      ? weekdayAndDate(periodo.de)
       : escolha === 'semana'
         ? rotuloDaSemana(periodo.de, periodo.ate)
-        : nomeDoMesMinusculo(periodo.de.slice(0, 7));
+        : lowercaseMonthName(periodo.de.slice(0, 7));
   return T.pdf.join(quando, diasRegistrados(dias));
 }
 

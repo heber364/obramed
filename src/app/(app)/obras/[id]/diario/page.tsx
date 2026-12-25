@@ -1,7 +1,7 @@
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { carregarDiario } from './load';
 import { LinhaDoTempo } from './timeline';
 import { avisoDeSalvo, diaDaLinha } from './diary-helpers';
@@ -16,7 +16,7 @@ export default async function Diario({
   const { id } = await params;
   const { obra, pagina } = await carregarDiario(id);
   const aviso = avisoDeSalvo(await searchParams);
-  const hoje = hojeEmSaoPaulo();
+  const hoje = todayInSaoPaulo();
   const vazio = pagina.registros.length === 0;
   const hojeRegistrado = pagina.registros[0]?.data === hoje;
   const hojeHref = `/obras/${obra.id}/diario/hoje`;

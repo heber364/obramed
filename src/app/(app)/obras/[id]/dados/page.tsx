@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { ROTA_DO_PLANO } from '@/app/plans/helpers';
 import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icons';
-import { formatarData, hojeEmSaoPaulo } from '@/lib/dates';
-import { formatarReais } from '@/lib/money';
+import { formatDate, todayInSaoPaulo } from '@/lib/dates';
+import { formatReais } from '@/lib/money';
 import { buscarObraAtiva } from '../find-project';
 import { SairDaConta } from '../../../sign-out-button';
 import { ArquivarObra } from './archive-project';
@@ -25,7 +25,7 @@ export default async function DadosDaObra({
   const { salvos } = await searchParams;
   // criadoEm é um instante em UTC; a data mostrada é a de São Paulo.
   const soConsulta = await obraEstaSoConsulta(obra.id);
-  const criadaEm = formatarData(hojeEmSaoPaulo(obra.criadoEm));
+  const criadaEm = formatDate(todayInSaoPaulo(obra.criadoEm));
 
   return (
     <main>
@@ -58,12 +58,12 @@ export default async function DadosDaObra({
           </div>
           <div>
             <dt>{T.start}</dt>
-            <dd>{obra.inicio ? formatarData(obra.inicio) : T.notInformed}</dd>
+            <dd>{obra.inicio ? formatDate(obra.inicio) : T.notInformed}</dd>
           </div>
           <div>
             <dt>{T.expectedValue}</dt>
             <dd>
-              {obra.valorPrevistoCentavos ? `R$ ${formatarReais(obra.valorPrevistoCentavos)}` : T.notInformed}
+              {obra.valorPrevistoCentavos ? `R$ ${formatReais(obra.valorPrevistoCentavos)}` : T.notInformed}
             </dd>
           </div>
           <div>

@@ -11,7 +11,7 @@ import {
   type ResultadoDoLancamento,
 } from '@/domain/rules/entries';
 import { dados } from '@/infra/data';
-import { mesDe } from '@/lib/dates';
+import { monthOf } from '@/lib/dates';
 import { lerFormularioDeLancamento, type ErrosDoLancamento } from '../lancar/validation';
 import { money as T } from '@/i18n/pt-BR/money';
 
@@ -70,7 +70,7 @@ export async function lancar(_anterior: EstadoDoLancamento, form: FormData): Pro
   // replace: a tela salva entra no lugar do Lançar (página ou folha). Voltar
   // não reabre um lançamento já salvo.
   redirect(
-    `/obras/${lancamento.obraId}/financeiro?mes=${mesDe(lancamento.data)}&lancado=${lancamento.id}`,
+    `/obras/${lancamento.obraId}/financeiro?mes=${monthOf(lancamento.data)}&lancado=${lancamento.id}`,
     RedirectType.replace,
   );
 }
@@ -117,7 +117,7 @@ export async function excluirLancamento(
 
   atualizarTelas(excluido.obraId);
   const aviso = desfazer ? 'desfeito=1' : 'excluido=1';
-  redirect(`/obras/${excluido.obraId}/financeiro?mes=${mesDe(excluido.data)}&${aviso}`);
+  redirect(`/obras/${excluido.obraId}/financeiro?mes=${monthOf(excluido.data)}&${aviso}`);
 }
 
 /** O Desfazer do aviso de sucesso: a mesma exclusão, chamada direto do formulário. */

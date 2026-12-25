@@ -1,14 +1,14 @@
 import 'server-only';
 import { z } from 'zod';
 
-// Lê e valida as variáveis de ambiente uma vez, na primeira leitura. Se faltar
-// algo, para com a mensagem clara do zod. Nada aqui é exposto ao navegador
-// (sem prefixo NEXT_PUBLIC_).
-const esquema = z.object({
+// Reads and validates the environment variables once, on first read. If
+// something is missing, it stops with zod's clear message. Nothing here is
+// exposed to the browser (no NEXT_PUBLIC_ prefix).
+const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().startsWith('postgres'),
-  // Vercel Blob privado das fotos (#13). Opcionais: sem nenhum dos dois, em
-  // produção o envio de fotos responde que ainda não está ligado.
+  // Private Vercel Blob for photos (issue 13). Optional: with neither set, in
+  // production the photo upload answers that it is not turned on yet.
   BLOB_READ_WRITE_TOKEN: z
     .string()
     .optional()
@@ -17,9 +17,9 @@ const esquema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
-  // Cobrança do Pro pelo Asaas sandbox (#79). Opcionais: sem a chave, as telas
-  // dizem que a assinatura ainda não está ligada; sem o token, o webhook
-  // responde 503. O Héber cadastra as duas na Vercel como Sensitive.
+  // Pro billing through the Asaas sandbox (issue 79). Optional: without the
+  // key, the screens say the subscription is not turned on yet; without the
+  // token, the webhook answers 503. Héber sets both on Vercel as Sensitive.
   ASAAS_API_KEY: z
     .string()
     .optional()
@@ -30,21 +30,20 @@ const esquema = z.object({
     .transform((v) => v || undefined),
 });
 
-type Env = z.infer<typeof esquema>;
+type Env = z.infer<typeof schema>;
 
-let carregado: Env | undefined;
+let loaded: Env | undefined;
 
 /**
- * As variáveis são validadas na primeira leitura, não quando o módulo carrega.
- * O `next build` carrega as rotas para coletar a configuração delas, e o build
- * de preview da Vercel não tem a DATABASE_URL (ela só existe em Production).
- * Validar no carregamento derrubava todo build de preview. Na primeira
- * requisição que usar `env`, a falta de uma variável continua parando com a
- * mensagem do zod.
+ * The variables are validated on first read, not when the module loads.
+ * `next build` loads the routes to collect their configuration, and the
+ * Vercel preview build has no DATABASE_URL (it only exists in Production).
+ * Validating on load broke every preview build. On the first request that
+ * uses `env`, a missing variable still stops with zod's message.
  */
 export const env: Readonly<Env> = new Proxy({} as Env, {
-  get(_alvo, chave) {
-    carregado ??= esquema.parse(process.env);
-    return carregado[chave as keyof Env];
+  get(_target, key) {
+    loaded ??= schema.parse(process.env);
+    return loaded[key as keyof Env];
   },
 });

@@ -3,7 +3,7 @@ import { exigirSessao } from '@/auth/require-session';
 import { relatorioDaObra } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
 import { dados } from '@/infra/data';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { gerarPdfFinanceiro } from '../financial-pdf';
 import { pedidoDoRelatorio } from '../validation';
 
@@ -30,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const { periodo: escolha, de, ate } = pedido.data;
   const achado = await dados().naEmpresa(sessao, (repos) =>
-    relatorioDaObra(repos, id, { escolha, de, ate }, hojeEmSaoPaulo(), new Date()),
+    relatorioDaObra(repos, id, { escolha, de, ate }, todayInSaoPaulo(), new Date()),
   );
   if (!achado) return texto(T.errors.noProject, 404);
   if ('erro' in achado) return texto(T.errors.invalidPeriod, 400);

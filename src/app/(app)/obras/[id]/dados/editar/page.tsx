@@ -1,5 +1,5 @@
 import { exigirObraEditavel } from '@/app/plans/read-only';
-import { formatarReais } from '@/lib/money';
+import { formatReais } from '@/lib/money';
 import { FormularioDeObra } from '../../../project-form';
 import { buscarObraAtiva } from '../../find-project';
 
@@ -16,7 +16,7 @@ export default async function EditarObra({ params }: { params: Promise<{ id: str
         nome: obra.nome,
         inicio: obra.inicio ?? '',
         endereco: obra.endereco ?? '',
-        valorPrevisto: obra.valorPrevistoCentavos ? formatarReais(obra.valorPrevistoCentavos) : '',
+        valorPrevisto: obra.valorPrevistoCentavos ? formatReais(obra.valorPrevistoCentavos) : '',
       }}
     />
   );

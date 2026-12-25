@@ -10,7 +10,7 @@ import { dados } from '@/infra/data';
 import { planoDaTela } from '@/app/plans/load';
 import { fotoDaTela } from '../fotos/load';
 import type { FotoDaTela } from '../fotos/photo-helpers';
-import { ehDataValida, formatarData, hojeEmSaoPaulo } from '@/lib/dates';
+import { isValidDate, formatDate, todayInSaoPaulo } from '@/lib/dates';
 
 // Leituras das telas do diário (#14). Obra arquivada, de outra empresa ou que
 // não existe dá a mesma tela "Essa obra não está mais aqui".
@@ -33,7 +33,7 @@ export async function carregarDia(
   obraId: string,
   data: string,
 ): Promise<{ obra: Obra; registro: RegistroDoDiario | undefined }> {
-  if (!ehDataValida(data)) notFound();
+  if (!isValidDate(data)) notFound();
   const sessao = await exigirSessao();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
@@ -107,7 +107,7 @@ export async function carregarFormularioDoDia(
   equipe: EquipeDoFormulario;
   fotos: FotoDaTela[];
 }> {
-  if (!ehDataValida(data)) notFound();
+  if (!isValidDate(data)) notFound();
   const sessao = await exigirSessao();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
@@ -145,7 +145,7 @@ export async function carregarDiaAberto(
   compartilhar: CompartilharDoDia;
   fotos: FotoDaTela[];
 }> {
-  if (!ehDataValida(data)) notFound();
+  if (!isValidDate(data)) notFound();
   const sessao = await exigirSessao();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
@@ -158,7 +158,7 @@ export async function carregarDiaAberto(
     const link = await repos.linksDoDono.atual(obra.id);
     const plano = await planoDaTela(repos, obra.id);
     const compartilhar: CompartilharDoDia = {
-      linkValeAte: link && !linkVenceu(link) ? formatarData(hojeEmSaoPaulo(link.valeAte)) : null,
+      linkValeAte: link && !linkVenceu(link) ? formatDate(todayInSaoPaulo(link.valeAte)) : null,
       pro: plano.plano === 'pro',
       testeUsado: plano.testeUsado,
       podeAssinar: plano.podeAssinar,

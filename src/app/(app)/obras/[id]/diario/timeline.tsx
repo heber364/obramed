@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { IconeEquipe, IconeErro } from '@/app/icons';
 import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { rotuloCurtoDoDia } from '@/lib/dates';
+import { shortDayLabel } from '@/lib/dates';
 import { maisDias } from './actions';
 import { IconeDoClima } from './weather-icon';
 import type { DiaDaLinha } from './diary-helpers';
@@ -82,7 +82,7 @@ export function LinhaDoTempo({
               />
               <Link className="linha-tempo__dia" href={`/obras/${obraId}/diario/${dia.data}`}>
                 <span className="linha-tempo__topo">
-                  <span className="linha-tempo__data">{rotuloCurtoDoDia(dia.data)}</span>
+                  <span className="linha-tempo__data">{shortDayLabel(dia.data)}</span>
                   {ehHoje && <span className="etiqueta etiqueta--hoje">{T.timeline.today}</span>}
                 </span>
                 <span className="linha-tempo__fatos">

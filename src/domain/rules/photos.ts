@@ -15,10 +15,10 @@ export const JANELA_DE_ENVIOS_MS = 10 * 60 * 1000;
 
 /** Imagem já conferida e limpa (src/lib/images.ts). */
 export interface ImagemConferida {
-  tipo: TipoDeImagem;
+  type: TipoDeImagem;
   bytes: Uint8Array;
-  largura: number;
-  altura: number;
+  width: number;
+  height: number;
 }
 
 /** O diário não vai antes disto (o mesmo piso do banco e do link do dono). */
@@ -67,10 +67,10 @@ export async function enviarFoto(
 ): Promise<ResultadoDoEnvio> {
   const { foto, miniatura } = envio;
   if (
-    miniatura.largura > LADO_MAXIMO_DA_MINIATURA ||
-    miniatura.altura > LADO_MAXIMO_DA_MINIATURA ||
-    miniatura.largura > foto.largura ||
-    miniatura.altura > foto.altura
+    miniatura.width > LADO_MAXIMO_DA_MINIATURA ||
+    miniatura.height > LADO_MAXIMO_DA_MINIATURA ||
+    miniatura.width > foto.width ||
+    miniatura.height > foto.height
   )
     return { situacao: 'miniatura_invalida' };
   if (foto.bytes.length > TAMANHO_MAXIMO || miniatura.bytes.length > TAMANHO_MAXIMO)
@@ -87,19 +87,19 @@ export async function enviarFoto(
 
   const chave = novaChave();
   const chaveMiniatura = `${chave}-m`;
-  await armazenamento.gravar(chave, foto.bytes, foto.tipo);
+  await armazenamento.gravar(chave, foto.bytes, foto.type);
   try {
-    await armazenamento.gravar(chaveMiniatura, miniatura.bytes, miniatura.tipo);
+    await armazenamento.gravar(chaveMiniatura, miniatura.bytes, miniatura.type);
     const arquivo = await repos.arquivos.criar({
       obraId: envio.obraId,
       chave,
       chaveMiniatura,
-      tipo: foto.tipo,
-      tipoMiniatura: miniatura.tipo,
+      tipo: foto.type,
+      tipoMiniatura: miniatura.type,
       tamanho: foto.bytes.length,
       tamanhoMiniatura: miniatura.bytes.length,
-      largura: foto.largura,
-      altura: foto.altura,
+      largura: foto.width,
+      altura: foto.height,
       dataDoDiario: envio.dataDoDiario,
     });
     if (!arquivo) throw new Error('obra sumiu durante o envio');

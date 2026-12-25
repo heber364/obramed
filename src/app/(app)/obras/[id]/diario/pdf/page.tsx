@@ -8,7 +8,7 @@ import { FOTOS_POR_DIA_NO_PDF } from '@/domain/rules/diary-pdf';
 import { contarOpcoesDoPdf } from '@/domain/rules/pdf-options';
 import { dados } from '@/infra/data';
 import { dailyLog } from '@/i18n/pt-BR/daily-log';
-import { ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
+import { isValidDate, todayInSaoPaulo } from '@/lib/dates';
 import { FormularioDoPdf, type OpcaoPronta } from './pdf-form';
 import { detalheDaOpcao } from './pdf-helpers';
 
@@ -28,7 +28,7 @@ export default async function TelaDoPdfDoDiario({
 }) {
   const { id } = await params;
   const { dia: diaPedido } = await searchParams;
-  const dia = diaPedido && ehDataValida(diaPedido) ? diaPedido : hojeEmSaoPaulo();
+  const dia = diaPedido && isValidDate(diaPedido) ? diaPedido : todayInSaoPaulo();
   const sessao = await exigirSessao();
   const achado = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(id);

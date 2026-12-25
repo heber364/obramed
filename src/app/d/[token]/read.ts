@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { hashDoTokenDoLink, FORMATO_DO_TOKEN_DO_LINK } from '@/auth/token';
 import type { ObraDoLink } from '@/domain/entities';
 import { dados } from '@/infra/data';
-import { ehDataValida } from '@/lib/dates';
+import { isValidDate } from '@/lib/dates';
 
 // Leitura da página do dono (#15): sem sessão. O formato do token é conferido
 // com zod antes de ir ao banco, e o banco só recebe o hash. Link vencido,
@@ -18,7 +18,7 @@ export function hashDoToken(token: string): Buffer | undefined {
 }
 
 export function diaAntesValido(antes: unknown): string | undefined {
-  return typeof antes === 'string' && ehDataValida(antes) ? antes : undefined;
+  return typeof antes === 'string' && isValidDate(antes) ? antes : undefined;
 }
 
 /** Uma ida ao banco por requisição, dividida entre a página e os metadados. */

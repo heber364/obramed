@@ -3,7 +3,7 @@ import { coresDoPdf as cor } from '@/app/theme';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import type { DiaNoPdf, DiarioEmPdf, FotoParaOPdf } from '@/domain/rules/diary-pdf';
 import { rotuloDoClima } from '@/domain/rules/diary';
-import { rotuloCurtoDoDia } from '@/lib/dates';
+import { shortDayLabel } from '@/lib/dates';
 import { paraWinAnsi, type PdfGerado } from '../../relatorio/financial-pdf';
 import { diasRegistrados } from './pdf-helpers';
 
@@ -96,7 +96,7 @@ function blocoDoDia(doc: Doc, dia: DiaNoPdf, fotos: ReadonlyMap<string, FotoPara
     .fillColor(cor.textoSobreTinta)
     .font(NEGRITO)
     .fontSize(11)
-    .text(rotuloCurtoDoDia(dia.data).toUpperCase(), MARGEM + FOLGA, y + 6, { lineBreak: false });
+    .text(shortDayLabel(dia.data).toUpperCase(), MARGEM + FOLGA, y + 6, { lineBreak: false });
   doc.fillColor(cor.destaque).text(resumoDoDia(dia).toUpperCase(), MARGEM + FOLGA, y + 6, {
     width: largura,
     align: 'right',

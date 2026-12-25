@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { IconeVoltar } from '@/app/icons';
 import { photos as T } from '@/i18n/pt-BR/photos';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { FaixaSoConsulta } from '@/app/plans/read-only';
 import { carregarFotos } from './load';
 import { FotosDaObra } from './project-photos';
@@ -23,7 +23,7 @@ export default async function Fotos({ params }: { params: Promise<{ id: string }
       </header>
       {plano.soConsulta && <FaixaSoConsulta />}
 
-      <FotosDaObra obraId={obra.id} hoje={hojeEmSaoPaulo()} fotos={fotos} plano={plano} />
+      <FotosDaObra obraId={obra.id} hoje={todayInSaoPaulo()} fotos={fotos} plano={plano} />
     </main>
   );
 }

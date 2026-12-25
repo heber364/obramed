@@ -21,13 +21,13 @@ import {
   SoODonoMudaOPlano,
   TesteJaUsado,
 } from '@/domain/rules/plans';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
 import { criarGatewayEmMemoria, type GatewayEmMemoria } from '@/infra/memory/memory-gateway';
 
 const ORIGEM = 'https://obramed.teste';
 const DIA = 24 * 60 * 60 * 1000;
-const hoje = hojeEmSaoPaulo();
+const hoje = todayInSaoPaulo();
 
 async function cenario() {
   const d = criarDadosEmMemoria();

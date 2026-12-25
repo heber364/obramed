@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Clima } from '@/domain/entities';
 import { EQUIPE_MAXIMA, SERVICOS_MAXIMO } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { ehDataValida } from '@/lib/dates';
+import { isValidDate } from '@/lib/dates';
 
 // Formulário do dia do diário (#14). O banco confere de novo clima, equipe e
 // tamanho do texto; aqui ficam as mensagens da tela. A data futura é conferida
@@ -18,7 +18,7 @@ export const MENSAGENS_DO_DIARIO = {
 } as const;
 
 export const diaSchema = z.object({
-  data: z.string().trim().refine(ehDataValida, MENSAGENS_DO_DIARIO.data),
+  data: z.string().trim().refine(isValidDate, MENSAGENS_DO_DIARIO.data),
   clima: z.enum(['sol', 'nublado', 'chuva', 'chuva_forte'], { message: MENSAGENS_DO_DIARIO.clima }),
   equipe: z
     .string()

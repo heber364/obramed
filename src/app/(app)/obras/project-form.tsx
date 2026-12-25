@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeAlerta, IconeErro, IconeOk, IconeVoltar } from '@/app/icons';
-import { formatarReais, reaisParaCentavos } from '@/lib/money';
+import { formatReais, reaisToCents } from '@/lib/money';
 import { alterarObra, criarObra, type EstadoDaObra } from './actions';
 import type { CampoDaObra } from './validation';
 import { SairDaConta } from '../sign-out-button';
@@ -98,8 +98,8 @@ export function FormularioDeObra(props: PropsDoFormulario) {
   }, [estado]);
 
   function formatarValorAoSair(evento: React.FocusEvent<HTMLInputElement>) {
-    const centavos = reaisParaCentavos(evento.currentTarget.value);
-    if (centavos !== undefined && centavos > 0) evento.currentTarget.value = formatarReais(centavos);
+    const centavos = reaisToCents(evento.currentTarget.value);
+    if (centavos !== undefined && centavos > 0) evento.currentTarget.value = formatReais(centavos);
   }
 
   function voltar() {

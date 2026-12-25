@@ -2,13 +2,13 @@ import type { ArmazenamentoDeArquivos } from '../storage';
 import type { Arquivo, Clima, FuncaoDoDia, PresencaDoDia } from '../entities';
 import type { RepositoriosDaEmpresa } from '../repositories';
 import {
-  ehDataValida,
-  formatarData,
-  horaEmSaoPaulo,
-  hojeEmSaoPaulo,
-  limitesDoMes,
-  mesDe,
-  nomeDoMes,
+  isValidDate,
+  formatDate,
+  timeInSaoPaulo,
+  todayInSaoPaulo,
+  monthBounds,
+  monthOf,
+  monthName,
 } from '@/lib/dates';
 import { textoDasFuncoes } from './day-roles';
 import { planoVigente } from './plans';
@@ -68,9 +68,9 @@ export function diasNoPeriodo(de: string, ate: string): number {
 
 /** "01/12 a 15/12/2026"; com anos diferentes, as duas datas inteiras. */
 export function rotuloDeDuasDatas(de: string, ate: string): string {
-  if (de === ate) return formatarData(de);
-  const inicio = de.slice(0, 4) === ate.slice(0, 4) ? formatarData(de).slice(0, 5) : formatarData(de);
-  return `${inicio} a ${formatarData(ate)}`;
+  if (de === ate) return formatDate(de);
+  const inicio = de.slice(0, 4) === ate.slice(0, 4) ? formatDate(de).slice(0, 5) : formatDate(de);
+  return `${inicio} a ${formatDate(ate)}`;
 }
 
 /** A semana vai de domingo a sábado, como no board ("14 a 20/12" para a segunda 15/12). */
@@ -82,13 +82,13 @@ export function semanaDe(dia: string): { de: string; ate: string } {
 export function resolverPeriodoDoPdf(
   pedido: PedidoDoPeriodoDoPdf,
 ): PeriodoDoPdf | { erro: ErroDoPeriodoDoPdf } {
-  if (!ehDataValida(pedido.dia)) return { erro: 'datas-invalidas' };
+  if (!isValidDate(pedido.dia)) return { erro: 'datas-invalidas' };
   switch (pedido.escolha) {
     case 'dia':
       return {
         de: pedido.dia,
         ate: pedido.dia,
-        rotulo: formatarData(pedido.dia),
+        rotulo: formatDate(pedido.dia),
         sufixoDoArquivo: pedido.dia,
       };
     case 'semana': {
@@ -96,12 +96,12 @@ export function resolverPeriodoDoPdf(
       return { de, ate, rotulo: rotuloDeDuasDatas(de, ate), sufixoDoArquivo: `${de}-a-${ate}` };
     }
     case 'mes': {
-      const mes = mesDe(pedido.dia);
-      return { ...limitesDoMes(mes), rotulo: nomeDoMes(mes), sufixoDoArquivo: mes };
+      const mes = monthOf(pedido.dia);
+      return { ...monthBounds(mes), rotulo: monthName(mes), sufixoDoArquivo: mes };
     }
     case 'datas': {
       const { de, ate } = pedido;
-      if (!de || !ate || !ehDataValida(de) || !ehDataValida(ate)) return { erro: 'datas-invalidas' };
+      if (!de || !ate || !isValidDate(de) || !isValidDate(ate)) return { erro: 'datas-invalidas' };
       if (de > ate) return { erro: 'datas-invertidas' };
       if (diasNoPeriodo(de, ate) > DIAS_NO_PDF_MAXIMO) return { erro: 'periodo-longo' };
       return { de, ate, rotulo: rotuloDeDuasDatas(de, ate), sufixoDoArquivo: `${de}-a-${ate}` };
@@ -176,7 +176,7 @@ export function linhaComNomes(
 
 /** "16/12/2026, 18h10". */
 export function momentoDeGeracao(agora: Date): string {
-  return `${formatarData(hojeEmSaoPaulo(agora))}, ${horaEmSaoPaulo(agora)}`;
+  return `${formatDate(todayInSaoPaulo(agora))}, ${timeInSaoPaulo(agora)}`;
 }
 
 /**

@@ -4,15 +4,15 @@ import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icons'
 import type { Lancamento } from '@/domain/entities';
 import { rotuloDaCategoria } from '@/domain/rules/entries';
 import {
-  deslocarMes,
-  ehMesValido,
-  hojeEmSaoPaulo,
-  mesDe,
-  nomeDoMes,
-  nomeDoMesMinusculo,
-  rotuloDoDia,
+  shiftMonth,
+  isValidMonth,
+  todayInSaoPaulo,
+  monthOf,
+  monthName,
+  lowercaseMonthName,
+  dayGroupLabel,
 } from '@/lib/dates';
-import { formatarReais } from '@/lib/money';
+import { formatReais } from '@/lib/money';
 import { AvisoDeLancado } from './entry-saved-notice';
 import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './load';
 import { money as T } from '@/i18n/pt-BR/money';
@@ -48,9 +48,9 @@ export default async function Financeiro({
 }) {
   const { id } = await params;
   const busca = await searchParams;
-  const hoje = hojeEmSaoPaulo();
-  const mesAtual = mesDe(hoje);
-  const mes = busca.mes && ehMesValido(busca.mes) && busca.mes <= mesAtual ? busca.mes : mesAtual;
+  const hoje = todayInSaoPaulo();
+  const mesAtual = monthOf(hoje);
+  const mes = busca.mes && isValidMonth(busca.mes) && busca.mes <= mesAtual ? busca.mes : mesAtual;
   const filtro = lerFiltro(busca.categoria);
   const tela = await carregarDinheiro(id, mes, filtro, busca.lancado);
   const soConsulta = await obraEstaSoConsulta(id);
@@ -63,7 +63,7 @@ export default async function Financeiro({
     return `${base}?${p}`;
   };
   const saldoNegativo = resumo.saldoCentavos < 0;
-  const nomeMes = nomeDoMesMinusculo(mes);
+  const nomeMes = lowercaseMonthName(mes);
 
   return (
     <main>
@@ -96,18 +96,18 @@ export default async function Financeiro({
         <nav className="seletor-mes" aria-label={T.list.month}>
           <Link
             className="seletor-mes__seta"
-            href={url(deslocarMes(mes, -1), filtro)}
+            href={url(shiftMonth(mes, -1), filtro)}
             aria-label={T.list.previousMonth}
           >
             <IconeVoltar />
           </Link>
           <p className="seletor-mes__nome" aria-live="polite">
-            {nomeDoMes(mes)}
+            {monthName(mes)}
           </p>
           {mes < mesAtual ? (
             <Link
               className="seletor-mes__seta"
-              href={url(deslocarMes(mes, 1), filtro)}
+              href={url(shiftMonth(mes, 1), filtro)}
               aria-label={T.list.nextMonth}
             >
               <IconeAvancar />
@@ -128,20 +128,20 @@ export default async function Financeiro({
           <div className="totais-mes__item">
             <p className="card__rotulo">{T.list.entered}</p>
             <p className="totais-mes__numero lancamento__valor--entrada">
-              {T.signedAmount(true, formatarReais(resumo.entrouCentavos))}
+              {T.signedAmount(true, formatReais(resumo.entrouCentavos))}
             </p>
           </div>
           <div className="totais-mes__item">
             <p className="card__rotulo">{T.list.left}</p>
-            <p className="totais-mes__numero">{T.signedAmount(false, formatarReais(resumo.saiuCentavos))}</p>
+            <p className="totais-mes__numero">{T.signedAmount(false, formatReais(resumo.saiuCentavos))}</p>
           </div>
           <div className="totais-mes__item totais-mes__item--saldo">
             <p className="card__rotulo">{T.list.balance}</p>
             <p
               className="totais-mes__numero"
-              aria-label={T.list.balanceAria(saldoNegativo, formatarReais(resumo.saldoCentavos))}
+              aria-label={T.list.balanceAria(saldoNegativo, formatReais(resumo.saldoCentavos))}
             >
-              {T.list.balanceText(saldoNegativo, formatarReais(resumo.saldoCentavos))}
+              {T.list.balanceText(saldoNegativo, formatReais(resumo.saldoCentavos))}
             </p>
           </div>
         </section>
@@ -172,7 +172,7 @@ export default async function Financeiro({
             {T.list.filterSummary(
               rotuloDoFiltro(filtro),
               nomeMes,
-              formatarReais(tela.totalDoFiltroCentavos),
+              formatReais(tela.totalDoFiltroCentavos),
               lancamentos.length,
             )}
           </p>
@@ -196,7 +196,7 @@ export default async function Financeiro({
           agruparPorDia(lancamentos).map(([dia, doDia]) => (
             <section key={dia} className="grupo-dia" aria-labelledby={`dia-${dia}`}>
               <h2 id={`dia-${dia}`} className="grupo-dia__titulo">
-                {rotuloDoDia(dia, hoje)}
+                {dayGroupLabel(dia, hoje)}
               </h2>
               <ul className="lista lista--colada">
                 {doDia.map((l) => (

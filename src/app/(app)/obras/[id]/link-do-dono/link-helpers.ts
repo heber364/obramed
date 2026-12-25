@@ -1,5 +1,5 @@
 import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
-import { diaEMes, formatarData, hojeEmSaoPaulo } from '@/lib/dates';
+import { dayAndMonth, formatDate, todayInSaoPaulo } from '@/lib/dates';
 
 // Small pure helpers for the owner link screen (issue 15). The words are in
 // src/i18n/pt-BR/owner-link.ts. No React, to test.
@@ -14,15 +14,15 @@ export interface LinkDaTela {
 
 /** "Vale até 16/03/2027 · gerado hoje por Paulo Lima." */
 export function textoDaValidade(link: LinkDaTela, agora: Date = new Date()): string {
-  const valeAte = formatarData(hojeEmSaoPaulo(new Date(link.valeAte)));
-  const criado = hojeEmSaoPaulo(new Date(link.criadoEm));
-  const quando = criado === hojeEmSaoPaulo(agora) ? T.today : T.onDay(diaEMes(criado));
+  const valeAte = formatDate(todayInSaoPaulo(new Date(link.valeAte)));
+  const criado = todayInSaoPaulo(new Date(link.criadoEm));
+  const quando = criado === todayInSaoPaulo(agora) ? T.today : T.onDay(dayAndMonth(criado));
   return T.validity(valeAte, quando, link.criadoPorNome);
 }
 
 /** "O link venceu em 15/12". */
 export function textoDoVencido(link: Pick<LinkDaTela, 'valeAte'>): string {
-  return T.expired(diaEMes(hojeEmSaoPaulo(new Date(link.valeAte))));
+  return T.expired(dayAndMonth(todayInSaoPaulo(new Date(link.valeAte))));
 }
 
 /** Mensagem que vai para o WhatsApp. A pessoa pode mudar antes de enviar. */

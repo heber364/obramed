@@ -8,7 +8,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { percentualDaObra } from '@/domain/rules/stages';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { criarBanco } from '@/infra/postgres/client';
 import { comEmpresa, type Trx } from '@/infra/postgres/context';
 import { ligarPro } from './test-plan';
@@ -89,7 +89,7 @@ async function criarFoto(
   trx: Trx,
   obraId: string,
   criadoEm: Date,
-  dataDoDiario = hojeEmSaoPaulo(criadoEm),
+  dataDoDiario = todayInSaoPaulo(criadoEm),
 ): Promise<string> {
   const chave = chaveNova();
   const foto = await trx

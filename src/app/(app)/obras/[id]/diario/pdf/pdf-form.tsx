@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { IconeErro, IconeOk, IconeRelatorio } from '@/app/icons';
 import { dailyLog } from '@/i18n/pt-BR/daily-log';
-import { mesDe } from '@/lib/dates';
+import { monthOf } from '@/lib/dates';
 import { detalheDasFotos, resumoDoArquivo } from './pdf-helpers';
 
 const T = dailyLog.pdf.screen;
@@ -79,7 +79,7 @@ export function FormularioDoPdf({
   fotosPorDia: number;
 }) {
   const [escolha, setEscolha] = useState<Escolha>('mes');
-  const [de, setDe] = useState(`${mesDe(dia)}-01`);
+  const [de, setDe] = useState(`${monthOf(dia)}-01`);
   const [ate, setAte] = useState(dia);
   const [fotos, setFotos] = useState(true);
   const [nomes, setNomes] = useState(false);

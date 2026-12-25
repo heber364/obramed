@@ -2,7 +2,7 @@ import 'server-only';
 import { exigirSessao } from '@/auth/require-session';
 import { resumoDasDespesas } from '@/domain/rules/report';
 import { dados } from '@/infra/data';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { pedidoDoRelatorio } from '../validation';
 
 // GET /obras/[id]/relatorio/resumo?periodo=mes|mes-anterior|inicio|datas&de=&ate=
@@ -22,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const { periodo: escolha, de, ate } = pedido.data;
   const resumo = await dados().naEmpresa(sessao, (repos) =>
-    resumoDasDespesas(repos, id, { escolha, de, ate }, hojeEmSaoPaulo(), new Date()),
+    resumoDasDespesas(repos, id, { escolha, de, ate }, todayInSaoPaulo(), new Date()),
   );
   if (!resumo) return Response.json({ erro: 'obra' }, { status: 404, headers: SEM_CACHE });
   if ('erro' in resumo) return Response.json({ erro: 'periodo' }, { status: 400, headers: SEM_CACHE });

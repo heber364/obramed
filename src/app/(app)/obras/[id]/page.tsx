@@ -3,7 +3,7 @@ import { IconeAjustes, IconeCamera, IconeCompartilhar, IconeOk } from '@/app/ico
 import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/plans/billing-banner';
 import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { percentualDaObra, textoDasProntas } from '@/domain/rules/stages';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../summary';
 import { buscarObraAtivaComResumo } from './find-project';
 import { carregarPrimeirosPassos } from '../../primeiros-passos/load';
@@ -28,7 +28,7 @@ export default async function InicioDaObra({
   const soConsulta = await obraEstaSoConsulta(obra.id);
   const passos = await carregarPrimeirosPassos();
 
-  const subtitulo = subtituloDaObra(obra.inicio, hojeEmSaoPaulo());
+  const subtitulo = subtituloDaObra(obra.inicio, todayInSaoPaulo());
   const gasto = totalGasto(resumo.saiuCentavos, obra.valorPrevistoCentavos);
   const caixa = saldo(resumo.entrouCentavos, resumo.saiuCentavos);
   const avanco = percentualDaObra(etapas);

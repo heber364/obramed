@@ -4,7 +4,7 @@ import { planoDaTela } from '@/app/plans/load';
 import { exigirSessao } from '@/auth/require-session';
 import { dados } from '@/infra/data';
 import { report as T } from '@/i18n/pt-BR/report';
-import { deslocarMes, hojeEmSaoPaulo, mesDe, nomeDoMes, nomeDoMesMinusculo } from '@/lib/dates';
+import { shiftMonth, todayInSaoPaulo, monthOf, monthName, lowercaseMonthName } from '@/lib/dates';
 import { buscarObraAtiva } from '../find-project';
 import { GerarRelatorio, type OpcaoDePeriodo } from './generate-report';
 
@@ -16,20 +16,20 @@ export default async function Relatorio({ params }: { params: Promise<{ id: stri
   const obra = await buscarObraAtiva(id);
   const sessao = await exigirSessao();
   const plano = await dados().naEmpresa(sessao, (repos) => planoDaTela(repos, obra.id));
-  const hoje = hojeEmSaoPaulo();
-  const mes = mesDe(hoje);
-  const anterior = deslocarMes(mes, -1);
+  const hoje = todayInSaoPaulo();
+  const mes = monthOf(hoje);
+  const anterior = shiftMonth(mes, -1);
   const opcoes: OpcaoDePeriodo[] = [
     {
       valor: 'mes',
-      rotulo: nomeDoMes(mes),
+      rotulo: monthName(mes),
       detalhe: T.options.thisMonthDetail,
-      noAviso: T.options.ofMonth(nomeDoMesMinusculo(mes)),
+      noAviso: T.options.ofMonth(lowercaseMonthName(mes)),
     },
     {
       valor: 'mes-anterior',
-      rotulo: nomeDoMes(anterior),
-      noAviso: T.options.ofMonth(nomeDoMesMinusculo(anterior)),
+      rotulo: monthName(anterior),
+      noAviso: T.options.ofMonth(lowercaseMonthName(anterior)),
     },
     { valor: 'inicio', rotulo: T.options.sinceStart, noAviso: T.options.wholeProject },
     { valor: 'datas', rotulo: T.options.pickDates, noAviso: T.options.thePeriod },

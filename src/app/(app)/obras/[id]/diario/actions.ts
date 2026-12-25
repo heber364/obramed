@@ -9,7 +9,7 @@ import { salvarQuemVeio } from '@/domain/rules/crew';
 import { ligarFotosAoDia } from '@/domain/rules/photos';
 import { dados } from '@/infra/data';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { diaEMes, ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
+import { dayAndMonth, isValidDate, todayInSaoPaulo } from '@/lib/dates';
 import { fotoDaTela } from '../fotos/load';
 import type { FotoDaTela } from '../fotos/photo-helpers';
 import { diaDaLinha, type DiaDaLinha } from './diary-helpers';
@@ -45,7 +45,7 @@ const QUEM_VEIO_MUDOU = T.crewChanged;
 const SEM_OBRA = T.projectGone;
 
 function avisoDeDiaRegistrado(data: string): EstadoDoDia {
-  return { erro: T.dayTaken(diaEMes(data)), diaJaRegistrado: data };
+  return { erro: T.dayTaken(dayAndMonth(data)), diaJaRegistrado: data };
 }
 
 /**
@@ -58,7 +58,7 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
   if (!obraId.success) return { erro: SEM_OBRA };
   const original = form.get('dataOriginal');
   const dataOriginal = typeof original === 'string' && original !== '' ? original : undefined;
-  if (dataOriginal !== undefined && !ehDataValida(dataOriginal)) return { erro: SEM_OBRA };
+  if (dataOriginal !== undefined && !isValidDate(dataOriginal)) return { erro: SEM_OBRA };
   const lido = lerFormularioDoDia(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
   // Com o "Quem veio hoje" (#73), o número da equipe é marcados + avulsos.
@@ -67,7 +67,7 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
   const dia = quem ? { ...lido.dia, equipe: quem.quem.pessoaIds.length + quem.quem.avulsos } : lido.dia;
   const fotos = lerFotosDoDia(form);
 
-  const hoje = hojeEmSaoPaulo();
+  const hoje = todayInSaoPaulo();
   let resultado;
   try {
     resultado = await dados().naEmpresa(sessao, async (repos) => {
@@ -112,7 +112,7 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
 export async function diaTemRegistro(obraId: string, data: string): Promise<boolean> {
   const sessao = await exigirSessao();
   const id = idSchema.safeParse(obraId);
-  if (!id.success || !ehDataValida(data)) return false;
+  if (!id.success || !isValidDate(data)) return false;
   const registro = await dados().naEmpresa(sessao, (repos) => registroDaObraAtiva(repos, id.data, data));
   return registro !== undefined;
 }
@@ -124,7 +124,7 @@ export async function diaTemRegistro(obraId: string, data: string): Promise<bool
 export async function photosOfDate(obraId: string, data: string): Promise<FotoDaTela[]> {
   const sessao = await exigirSessao();
   const id = idSchema.safeParse(obraId);
-  if (!id.success || !ehDataValida(data)) return [];
+  if (!id.success || !isValidDate(data)) return [];
   return dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(id.data);
     if (!obra || obra.arquivadaEm) return [];
@@ -138,7 +138,7 @@ export type MaisDias = { ok: true; dias: DiaDaLinha[]; proximaAntesDe: string | 
 export async function maisDias(obraId: string, antesDe: string): Promise<MaisDias> {
   const sessao = await exigirSessao();
   const id = idSchema.safeParse(obraId);
-  if (!id.success || !ehDataValida(antesDe)) return { ok: false };
+  if (!id.success || !isValidDate(antesDe)) return { ok: false };
   const pagina = await dados().naEmpresa(sessao, (repos) => linhaDoTempo(repos, id.data, antesDe));
   if (!pagina) return { ok: false };
   return { ok: true, dias: pagina.registros.map(diaDaLinha), proximaAntesDe: pagina.proximaAntesDe };

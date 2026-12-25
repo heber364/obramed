@@ -1,5 +1,5 @@
 import type { Assinatura, CicloDoPro, DadosDaCobranca } from '../entities';
-import { formatarData, hojeEmSaoPaulo } from '@/lib/dates';
+import { formatDate, todayInSaoPaulo } from '@/lib/dates';
 import { billing as T } from '@/i18n/pt-BR/billing';
 import { fimDoDia, somarDias } from './billing';
 import { DIAS_DE_CARENCIA, DIAS_DE_TESTE, planoVigente } from './plans';
@@ -17,12 +17,12 @@ export function precoNoTexto(ciclo: CicloDoPro | null): string {
 
 /** DD/MM/AAAA no fuso de São Paulo. */
 export function dataNoTexto(instante: Date): string {
-  return formatarData(hojeEmSaoPaulo(instante));
+  return formatDate(todayInSaoPaulo(instante));
 }
 
 /** A data do fim do teste se ele começar agora. */
 export function fimDoTesteQueComecaAgora(agora: Date): Date {
-  return fimDoDia(somarDias(hojeEmSaoPaulo(agora), DIAS_DE_TESTE));
+  return fimDoDia(somarDias(todayInSaoPaulo(agora), DIAS_DE_TESTE));
 }
 
 /** Até quando dá para pagar sem sair do Pro: o fim do período pago mais a carência. */
@@ -134,8 +134,8 @@ export function faixaDoPlano(
 
   if (noTeste && a.testeAte) {
     const dias = Math.round(
-      (Date.parse(`${hojeEmSaoPaulo(a.testeAte)}T00:00:00Z`) -
-        Date.parse(`${hojeEmSaoPaulo(agora)}T00:00:00Z`)) /
+      (Date.parse(`${todayInSaoPaulo(a.testeAte)}T00:00:00Z`) -
+        Date.parse(`${todayInSaoPaulo(agora)}T00:00:00Z`)) /
         UM_DIA_MS,
     );
     if (dias > 3) return null;

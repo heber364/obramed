@@ -6,7 +6,7 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { IconeApagar, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
 import type { Categoria, TipoDeLancamento } from '@/domain/entities';
 import { money as T } from '@/i18n/pt-BR/money';
-import { formatarReais } from '@/lib/money';
+import { formatReais } from '@/lib/money';
 import { alterarLancamento, lancar, type EstadoDoLancamento } from '../../financeiro/actions';
 import { IconeDaCategoria } from '../../category-icon';
 import { useFolhaDoLancar } from '../entry-sheet';
@@ -205,7 +205,7 @@ export function FormularioDeValor({
           <span aria-hidden="true">{sinal}</span>
           <span className="so-leitor">{T.detail.amountOf(nomeDoTipo)} </span>
           <span className="card__cifrao">{T.currency}</span>
-          {formatarReais(centavos)}
+          {formatReais(centavos)}
         </output>
         <p className="campo__ajuda">{zerado ? T.flow.touchNumbers : T.flow.lastTwoAreCents}</p>
       </div>

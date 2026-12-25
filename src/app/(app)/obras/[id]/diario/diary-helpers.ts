@@ -1,7 +1,7 @@
 import type { Clima, RegistroDoDiario } from '@/domain/entities';
 import { CLIMAS, EQUIPE_MAXIMA, SERVICOS_MAXIMO } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { diaEHora, diaEMes, ehDataValida, hojeEmSaoPaulo, horaEmSaoPaulo } from '@/lib/dates';
+import { dayAndTime, dayAndMonth, isValidDate, todayInSaoPaulo, timeInSaoPaulo } from '@/lib/dates';
 
 // Contas pequenas das telas do diário (#14). Sem React, para testar. O texto
 // fica em `@/i18n/pt-BR/daily-log`.
@@ -15,16 +15,16 @@ export function diaDaLinha(r: RegistroDoDiario): DiaDaLinha {
 
 /** Aviso depois de salvar: "Dia 16/12 registrado." Data inválida não mostra nada. */
 export function avisoDeSalvo(busca: { registrado?: string; atualizado?: string }): string | undefined {
-  if (busca.registrado && ehDataValida(busca.registrado)) return T.registered(diaEMes(busca.registrado));
-  if (busca.atualizado && ehDataValida(busca.atualizado)) return T.updated(diaEMes(busca.atualizado));
+  if (busca.registrado && isValidDate(busca.registrado)) return T.registered(dayAndMonth(busca.registrado));
+  if (busca.atualizado && isValidDate(busca.atualizado)) return T.updated(dayAndMonth(busca.atualizado));
   return undefined;
 }
 
 /** "às 17h40" no mesmo dia do registro; "em 16/12, 08h10" em outro dia. */
 function quando(instante: Date, data: string): string {
-  return hojeEmSaoPaulo(instante) === data
-    ? T.footer.atTime(horaEmSaoPaulo(instante))
-    : T.footer.onDate(diaEHora(instante));
+  return todayInSaoPaulo(instante) === data
+    ? T.footer.atTime(timeInSaoPaulo(instante))
+    : T.footer.onDate(dayAndTime(instante));
 }
 
 /** "Registrado por Paulo Lima às 17h40. Editado às 18h02." */

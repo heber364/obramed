@@ -40,10 +40,10 @@ async function cenario() {
 }
 
 const imagem = (tamanho: number, largura = 2048, altura = 1536): ImagemConferida => ({
-  tipo: 'image/jpeg',
+  type: 'image/jpeg',
   bytes: new Uint8Array(tamanho).fill(7),
-  largura,
-  altura,
+  width: largura,
+  height: altura,
 });
 const HOJE = '2026-12-11';
 const DIA = { dataDoDiario: HOJE, hoje: HOJE };
@@ -170,7 +170,7 @@ describe('enviar foto', () => {
     const { d, loja, ctx, obra } = await cenario();
     const lojaQueFalhaNaMiniatura = {
       ...loja,
-      gravar: async (chave: string, bytes: Uint8Array, tipo: ImagemConferida['tipo']) => {
+      gravar: async (chave: string, bytes: Uint8Array, tipo: ImagemConferida['type']) => {
         if (chave.endsWith('-m')) throw new Error('fora do ar');
         await loja.gravar(chave, bytes, tipo);
       },
@@ -195,7 +195,7 @@ describe('enviar foto', () => {
     const avisos: string[] = [];
     const lojaQuebrada = {
       ...loja,
-      gravar: async (c: string, bytes: Uint8Array, tipo: ImagemConferida['tipo']) => {
+      gravar: async (c: string, bytes: Uint8Array, tipo: ImagemConferida['type']) => {
         if (c.endsWith('-m')) throw new Error('fora do ar');
         await loja.gravar(c, bytes, tipo);
       },

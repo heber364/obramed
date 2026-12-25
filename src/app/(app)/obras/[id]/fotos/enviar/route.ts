@@ -4,7 +4,7 @@ import { exigirSessao } from '@/auth/require-session';
 import { contarEnvioDeFoto, enviarFoto, podeEnviarFoto } from '@/domain/rules/photos';
 import { armazenamento } from '@/infra/storage';
 import { dados } from '@/infra/data';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import {
   CORPO_MAXIMO,
   MENSAGENS_DAS_FOTOS,
@@ -62,13 +62,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!miniatura.ok) return erro(MENSAGENS_DAS_FOTOS.miniatura, 400);
 
   const { id } = await params;
-  const hoje = hojeEmSaoPaulo();
+  const hoje = todayInSaoPaulo();
   const envio = {
     obraId: id,
     dataDoDiario: campos.data.dia ?? hoje,
     hoje,
-    foto: foto.imagem,
-    miniatura: miniatura.imagem,
+    foto: foto.image,
+    miniatura: miniatura.image,
   };
   const r = await dados().naEmpresa(sessao, (repos) =>
     enviarFoto(repos, loja, envio, novaChave, (m) => console.warn(m)),

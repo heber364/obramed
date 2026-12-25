@@ -2,7 +2,7 @@ import PDFDocument from 'pdfkit';
 import { coresDoPdf as cor } from '@/app/theme';
 import type { LinhaPorEtapa } from '@/domain/rules/expense-by-stage';
 import type { LinhaDoRelatorio, Relatorio } from '@/domain/rules/report';
-import { formatarReais } from '@/lib/money';
+import { formatReais } from '@/lib/money';
 
 // Desenha o relatório financeiro em PDF, no servidor (issue #12, board "PDF do
 // relatório (A4)"). Recebe só o que `montarRelatorio` já juntou da empresa da
@@ -52,7 +52,7 @@ export function paraWinAnsi(texto: string): string {
 /** "R$ 1.480,00"; com sinal: "+R$ 50.000,00" ou "–R$ 1.480,00". */
 export function reais(centavos: number, comSinal = false): string {
   const sinal = !comSinal ? (centavos < 0 ? MENOS : '') : centavos < 0 ? MENOS : '+';
-  return `${sinal}R$ ${formatarReais(centavos)}`;
+  return `${sinal}R$ ${formatReais(centavos)}`;
 }
 
 /** 382 → "38,2%". */

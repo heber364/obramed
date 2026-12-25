@@ -21,7 +21,7 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.stages.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
         </div>
       </header>
 
@@ -30,9 +30,9 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
           obraId={obra.id}
           etapas={etapas.map((e) => ({
             id: e.id,
-            nome: e.nome,
-            peso: e.peso,
-            percentualConcluido: e.percentualConcluido,
+            nome: e.name,
+            peso: e.weight,
+            percentualConcluido: e.percentComplete,
           }))}
         />
       ) : (
@@ -48,8 +48,8 @@ export default async function EditarEtapas({ params }: { params: Promise<{ id: s
             {etapas.map((e) => (
               <li key={e.id} className="etapas__item">
                 <span className="etapas__linha">
-                  <span className="etapas__nome">{e.nome}</span>
-                  <span className="etapas__peso">{T.weight(e.peso)}</span>
+                  <span className="etapas__nome">{e.name}</span>
+                  <span className="etapas__peso">{T.weight(e.weight)}</span>
                 </span>
               </li>
             ))}

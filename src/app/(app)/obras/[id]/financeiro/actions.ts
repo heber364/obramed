@@ -5,14 +5,14 @@ import { redirect, RedirectType } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
 import {
-  alterarLancamentoDeObraAtiva,
-  lancamentoDeObraAtiva,
-  lancarNaObraAtiva,
-  type ResultadoDoLancamento,
+  updateEntryOfActiveProject,
+  entryOfActiveProject,
+  postToActiveProject,
+  type EntryResult,
 } from '@/domain/rules/entries';
 import { dados } from '@/infra/data';
 import { monthOf } from '@/lib/dates';
-import { lerFormularioDeLancamento, type ErrosDoLancamento } from '../lancar/validation';
+import { lerFormularioDeLancamento, type ErrosDoLancamento, type LancamentoLido } from '../lancar/validation';
 import { money as T } from '@/i18n/pt-BR/money';
 
 // Ações de receitas e despesas (issue #12). Mesmo padrão das obras:
@@ -34,17 +34,26 @@ const ETAPA_SO_NO_PRO = T.errors.stageProOnly;
 const ETAPA_INVALIDA = T.errors.stageInvalid;
 
 /** O estado de erro de um lançamento recusado pela regra (issue 105: etapa). */
-function estadoDaRecusa(
-  r: Exclude<ResultadoDoLancamento, { ok: true }>,
-  semNada: string,
-): EstadoDoLancamento {
-  if (r.motivo === 'etapa_so_no_pro') return { erro: ETAPA_SO_NO_PRO, erros: { etapaId: ETAPA_SO_NO_PRO } };
-  if (r.motivo === 'etapa_invalida') return { erro: ETAPA_INVALIDA, erros: { etapaId: ETAPA_INVALIDA } };
+function estadoDaRecusa(r: Exclude<EntryResult, { ok: true }>, semNada: string): EstadoDoLancamento {
+  if (r.reason === 'etapa_so_no_pro') return { erro: ETAPA_SO_NO_PRO, erros: { etapaId: ETAPA_SO_NO_PRO } };
+  if (r.reason === 'etapa_invalida') return { erro: ETAPA_INVALIDA, erros: { etapaId: ETAPA_INVALIDA } };
   return { erro: semNada };
 }
 
 function resumoDosErros(erros: ErrosDoLancamento): string {
   return Object.values(erros)[0] ?? T.errors.checkData;
+}
+
+/** Os campos do formulário (em português) viram os campos do domínio. */
+function paraODominio(l: LancamentoLido) {
+  return {
+    type: l.tipo,
+    category: l.categoria,
+    amountCents: l.valorCentavos,
+    date: l.data,
+    description: l.descricao,
+    ...(l.etapaId !== undefined && { stageId: l.etapaId }),
+  };
 }
 
 function atualizarTelas(obraId: string) {
@@ -58,19 +67,19 @@ export async function lancar(_anterior: EstadoDoLancamento, form: FormData): Pro
   const lido = lerFormularioDeLancamento(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const resultado = await dados().naEmpresa(sessao, (repos) =>
-    lancarNaObraAtiva(repos, { obraId: obraId.data, ...lido.lancamento }),
+  const resultado = await dados().forCompany(sessao, (repos) =>
+    postToActiveProject(repos, { projectId: obraId.data, ...paraODominio(lido.lancamento) }),
   );
   if (!resultado.ok) return estadoDaRecusa(resultado, SEM_OBRA);
-  const { lancamento } = resultado;
+  const { entry: lancamento } = resultado;
 
-  atualizarTelas(lancamento.obraId);
+  atualizarTelas(lancamento.projectId);
   // O aviso "Despesa de R$ … lançada." lê o valor do banco pelo id; a URL
   // não carrega valor nenhum.
   // replace: a tela salva entra no lugar do Lançar (página ou folha). Voltar
   // não reabre um lançamento já salvo.
   redirect(
-    `/obras/${lancamento.obraId}/financeiro?mes=${monthOf(lancamento.data)}&lancado=${lancamento.id}`,
+    `/obras/${lancamento.projectId}/financeiro?mes=${monthOf(lancamento.date)}&lancado=${lancamento.id}`,
     RedirectType.replace,
   );
 }
@@ -85,14 +94,14 @@ export async function alterarLancamento(
   const lido = lerFormularioDeLancamento(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const resultado = await dados().naEmpresa(sessao, (repos) =>
-    alterarLancamentoDeObraAtiva(repos, id.data, lido.lancamento),
+  const resultado = await dados().forCompany(sessao, (repos) =>
+    updateEntryOfActiveProject(repos, id.data, paraODominio(lido.lancamento)),
   );
   if (!resultado.ok) return estadoDaRecusa(resultado, SUMIU);
-  const alterado = resultado.lancamento;
+  const alterado = resultado.entry;
 
-  atualizarTelas(alterado.obraId);
-  redirect(`/obras/${alterado.obraId}/financeiro/${alterado.id}?salvo=1`, RedirectType.replace);
+  atualizarTelas(alterado.projectId);
+  redirect(`/obras/${alterado.projectId}/financeiro/${alterado.id}?salvo=1`, RedirectType.replace);
 }
 
 /**
@@ -108,16 +117,16 @@ export async function excluirLancamento(
   if (!id.success) return { erro: SUMIU };
   const desfazer = form.get('desfazer') === '1';
 
-  const excluido = await dados().naEmpresa(sessao, async (repos) => {
-    const lancamento = await lancamentoDeObraAtiva(repos, id.data);
-    if (!lancamento || !(await repos.lancamentos.excluir(lancamento.id))) return undefined;
+  const excluido = await dados().forCompany(sessao, async (repos) => {
+    const lancamento = await entryOfActiveProject(repos, id.data);
+    if (!lancamento || !(await repos.entries.delete(lancamento.id))) return undefined;
     return lancamento;
   });
   if (!excluido) return { erro: SUMIU };
 
-  atualizarTelas(excluido.obraId);
+  atualizarTelas(excluido.projectId);
   const aviso = desfazer ? 'desfeito=1' : 'excluido=1';
-  redirect(`/obras/${excluido.obraId}/financeiro?mes=${monthOf(excluido.data)}&${aviso}`);
+  redirect(`/obras/${excluido.projectId}/financeiro?mes=${monthOf(excluido.date)}&${aviso}`);
 }
 
 /** O Desfazer do aviso de sucesso: a mesma exclusão, chamada direto do formulário. */

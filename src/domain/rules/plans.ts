@@ -1,119 +1,119 @@
-import type { Assinatura, Papel } from '../entities';
+import type { Subscription, Role } from '../entities';
 
-// Planos Grátis e Pro (#75). Os números ficam aqui, num lugar só, e o banco
-// espelha os que ele também confere (migração 0010: limite_de_obras e a
-// carência em plano_vigente). Um teste de integração confere os dois lados.
+// Free and Pro plans (#75). The numbers live here, in one place, and the database
+// mirrors the ones it also checks (migration 0010: limite_de_obras and the grace
+// in plano_vigente). An integration test checks both sides.
 
-export type Plano = 'free' | 'pro';
+export type Plan = 'free' | 'pro';
 
-/** Obras ativas no Grátis. No Pro, sem limite. Decidido pelo Héber em 18/12. */
-export const OBRAS_ATIVAS_NO_FREE = 3;
+/** Active projects on Free. On Pro, no limit. Decided by Héber on 18/12. */
+export const ACTIVE_PROJECTS_ON_FREE = 3;
 
-/** Fotos por obra no Grátis (design da #75, 18/12). No Pro, só a cota de espaço. */
-export const FOTOS_POR_OBRA_NO_FREE = 30;
+/** Photos per project on Free (design of #75, 18/12). On Pro, only the space quota. */
+export const PHOTOS_PER_PROJECT_ON_FREE = 30;
 
-/** Dias de teste do Pro (proposta do marketing, 18/12). Quem liga é a cobrança. */
-export const DIAS_DE_TESTE = 14;
+/** Pro trial days (marketing proposal, 18/12). Billing turns it on. */
+export const TRIAL_DAYS = 14;
 
-/** Dias depois de pago_ate em que o Pro ainda vale (atraso do pagamento). */
-export const DIAS_DE_CARENCIA = 3;
+/** Days after pago_ate during which Pro still holds (payment delay). */
+export const GRACE_DAYS = 3;
 
-const UM_DIA_MS = 24 * 60 * 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * O plano que vale agora. Pro só com teste em dia, ou com pagamento em dia
- * mais a carência. O mesmo cálculo de plano_vigente no banco.
+ * The plan in force now. Pro only with a trial that is up to date, or with an
+ * up-to-date payment plus the grace. The same calculation as plano_vigente in the database.
  */
-export function planoVigente(a: Assinatura, agora: Date): Plano {
-  if (a.plano !== 'pro') return 'free';
-  const t = agora.getTime();
-  if (a.situacao === 'teste' && a.testeAte !== null && a.testeAte.getTime() > t) return 'pro';
-  // Cancelado vale até o fim do período pago, sem carência (#79).
-  const carencia = a.situacao === 'cancelada' ? 0 : DIAS_DE_CARENCIA * UM_DIA_MS;
-  if (a.pagoAte !== null && a.pagoAte.getTime() + carencia > t) return 'pro';
+export function currentPlan(a: Subscription, now: Date): Plan {
+  if (a.plan !== 'pro') return 'free';
+  const t = now.getTime();
+  if (a.status === 'teste' && a.trialEndsAt !== null && a.trialEndsAt.getTime() > t) return 'pro';
+  // Canceled holds until the end of the paid period, with no grace (#79).
+  const grace = a.status === 'cancelada' ? 0 : GRACE_DAYS * ONE_DAY_MS;
+  if (a.paidUntil !== null && a.paidUntil.getTime() + grace > t) return 'pro';
   return 'free';
 }
 
 /**
- * Só o dono da conta testa, assina, paga ou cancela o Pro (#76). Quem não é
- * da empresa (undefined) também não.
+ * Only the account owner tries, subscribes, pays or cancels Pro (#76). Someone
+ * who is not in the company (undefined) cannot either.
  */
-export function podeMudarOPlano(papel: Papel | undefined): boolean {
-  return papel === 'dono';
+export function canChangePlan(role: Role | undefined): boolean {
+  return role === 'dono';
 }
 
-/** Obras ativas que o plano permite; `null` é sem limite. */
-export function limiteDeObras(plano: Plano): number | null {
-  return plano === 'pro' ? null : OBRAS_ATIVAS_NO_FREE;
+/** Active projects the plan allows; `null` means no limit. */
+export function projectLimit(plan: Plan): number | null {
+  return plan === 'pro' ? null : ACTIVE_PROJECTS_ON_FREE;
 }
 
 /**
- * Ligar a despesa a uma etapa e ver o total por etapa é do Pro (decisão do
- * Héber em 18/12, issue 105). A volta ao Grátis mantém os vínculos já gravados.
+ * Tying an expense to a stage and seeing the total per stage is Pro only (decision
+ * by Héber on 18/12, issue 105). Going back to Free keeps the links already saved.
  */
-export function temDespesaPorEtapa(plano: Plano): boolean {
-  return plano === 'pro';
+export function hasExpenseByStage(plan: Plan): boolean {
+  return plan === 'pro';
 }
 
-/** Fotos por obra que o plano permite; `null` é sem limite (só a cota). */
-export function limiteDeFotosPorObra(plano: Plano): number | null {
-  return plano === 'pro' ? null : FOTOS_POR_OBRA_NO_FREE;
+/** Photos per project the plan allows; `null` means no limit (only the quota). */
+export function photoLimitPerProject(plan: Plan): number | null {
+  return plan === 'pro' ? null : PHOTOS_PER_PROJECT_ON_FREE;
 }
 
 /**
- * Obras que ficam só para consulta: as ativas além do limite, pela ordem de
- * criação (a mais antiga continua editável). Só acontece quando o Pro acaba,
- * e nada é apagado. O mesmo cálculo de obra_so_consulta no banco.
+ * Projects that become read-only: the active ones beyond the limit, in order of
+ * creation (the oldest stays editable). It only happens when Pro ends, and
+ * nothing is deleted. The same calculation as obra_so_consulta in the database.
  */
-export function obrasSoConsulta(
-  ativas: readonly { id: string; criadoEm: Date }[],
-  limite: number | null,
+export function readOnlyProjects(
+  active: readonly { id: string; createdAt: Date }[],
+  limit: number | null,
 ): Set<string> {
-  if (limite === null) return new Set();
-  const emOrdem = [...ativas].sort(
-    (a, b) => a.criadoEm.getTime() - b.criadoEm.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  if (limit === null) return new Set();
+  const inOrder = [...active].sort(
+    (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
-  return new Set(emOrdem.slice(limite).map((o) => o.id));
+  return new Set(inOrder.slice(limit).map((o) => o.id));
 }
 
 /**
- * O banco recusou criar ou desarquivar uma obra além do limite do plano
- * (erro OB001). Acontece quando dois pedidos correm juntos: a conta do
- * servidor deixou os dois passarem, a trava do banco deixou só um.
+ * The database refused to create or unarchive a project beyond the plan limit
+ * (error OB001). It happens when two requests run together: the server count let
+ * both through, the database lock let only one.
  */
-export class LimiteDoPlano extends Error {
+export class PlanLimit extends Error {
   constructor() {
     super('limite de obras do plano');
     this.name = 'LimiteDoPlano';
   }
 }
 
-/** O banco recusou mudar uma obra que está só para consulta (erro OB002). */
-export class ObraSoConsulta extends Error {
+/** The database refused to change a project that is read-only (error OB002). */
+export class ReadOnlyProject extends Error {
   constructor() {
     super('obra só para consulta');
     this.name = 'ObraSoConsulta';
   }
 }
 
-/** Quem mudou o plano não é o dono da conta (erro OB003 do banco). */
-export class SoODonoMudaOPlano extends Error {
+/** Whoever changed the plan is not the account owner (database error OB003). */
+export class OnlyOwnerChangesPlan extends Error {
   constructor() {
     super('só o dono da conta muda o plano');
     this.name = 'SoODonoMudaOPlano';
   }
 }
 
-/** A conta já usou o teste do Pro (erro OB004). */
-export class TesteJaUsado extends Error {
+/** The account already used the Pro trial (error OB004). */
+export class TrialAlreadyUsed extends Error {
   constructor() {
     super('o teste do Pro já foi usado');
     this.name = 'TesteJaUsado';
   }
 }
 
-/** A assinatura não está numa situação que permita o pedido (erro OB005). */
-export class AssinaturaEmOutraSituacao extends Error {
+/** The subscription is not in a status that allows the request (error OB005). */
+export class SubscriptionInOtherStatus extends Error {
   constructor() {
     super('a assinatura não permite este pedido agora');
     this.name = 'AssinaturaEmOutraSituacao';

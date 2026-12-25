@@ -1,7 +1,7 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
-import type { Obra, PessoaDaEquipe } from '@/domain/entities';
+import type { Project, CrewMember } from '@/domain/entities';
 import { dados } from '@/infra/data';
 
 // Leituras das telas da equipe (#73). A equipe é da empresa da sessão; a obra
@@ -10,16 +10,16 @@ import { dados } from '@/infra/data';
 
 export async function carregarEquipe(
   obraId: string,
-): Promise<{ obra: Obra; naEquipe: PessoaDaEquipe[]; fora: PessoaDaEquipe[] }> {
+): Promise<{ obra: Project; naEquipe: CrewMember[]; fora: CrewMember[] }> {
   const sessao = await requireSession();
-  const achado = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(obraId);
-    if (!obra || obra.arquivadaEm) return undefined;
-    const todas = await repos.equipe.listar({ comArquivadas: true });
+  const achado = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(obraId);
+    if (!obra || obra.archivedAt) return undefined;
+    const todas = await repos.crew.list({ withArchived: true });
     return {
       obra,
-      naEquipe: todas.filter((p) => p.arquivadaEm === null),
-      fora: todas.filter((p) => p.arquivadaEm !== null),
+      naEquipe: todas.filter((p) => p.archivedAt === null),
+      fora: todas.filter((p) => p.archivedAt !== null),
     };
   });
   if (!achado) notFound();
@@ -30,13 +30,13 @@ export async function carregarEquipe(
 export async function carregarPessoa(
   obraId: string,
   pessoaId: string,
-): Promise<{ obra: Obra; pessoa: PessoaDaEquipe }> {
+): Promise<{ obra: Project; pessoa: CrewMember }> {
   const sessao = await requireSession();
-  const achado = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(obraId);
-    if (!obra || obra.arquivadaEm) return undefined;
-    const pessoa = await repos.equipe.buscar(pessoaId);
-    return pessoa && pessoa.arquivadaEm === null ? { obra, pessoa } : undefined;
+  const achado = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(obraId);
+    if (!obra || obra.archivedAt) return undefined;
+    const pessoa = await repos.crew.find(pessoaId);
+    return pessoa && pessoa.archivedAt === null ? { obra, pessoa } : undefined;
   });
   if (!achado) notFound();
   return achado;

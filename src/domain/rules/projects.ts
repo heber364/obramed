@@ -1,59 +1,69 @@
-import type { NovaObra, Obra } from '../entities';
-import type { RepositoriosDaEmpresa } from '../repositories';
-import { limiteDeObras, obrasSoConsulta, planoVigente, type Plano } from './plans';
+import type { NewProject, Project } from '../entities';
+import type { CompanyRepositories } from '../repositories';
+import { projectLimit, readOnlyProjects, currentPlan, type Plan } from './plans';
 
-// Regras de negócio das obras. O limite de obras ativas vem do plano
-// (src/domain/rules/plans.ts). O banco confere de novo, com trava
-// (migração 0010), para dois pedidos ao mesmo tempo não passarem do limite.
+// Business rules for projects. The active project limit comes from the plan
+// (src/domain/rules/plans.ts). The database checks again, with a lock
+// (migration 0010), so two simultaneous requests do not exceed the limit.
 
-/** Pode criar mais uma obra com `ativas` obras não arquivadas? */
-export function podeCriarObra(ativas: number, plano: Plano): boolean {
-  const limite = limiteDeObras(plano);
-  return limite === null || ativas < limite;
+/** Can one more project be created with `activeCount` non-archived projects? */
+export function canCreateProject(activeCount: number, plan: Plan): boolean {
+  const limit = projectLimit(plan);
+  return limit === null || activeCount < limit;
 }
 
-export type ResultadoDaCriacao =
-  | { ok: true; obra: Obra }
-  | { ok: false; motivo: 'limite_do_plano'; obraAtiva: Pick<Obra, 'id' | 'nome'> | undefined };
+export type CreationResult =
+  | { ok: true; project: Project }
+  | { ok: false; reason: 'limite_do_plano'; activeProject: Pick<Project, 'id' | 'name'> | undefined };
 
 /**
- * Cria a obra se o plano ainda permitir. Roda dentro de `naEmpresa`, então a
- * contagem e a gravação são da mesma empresa e da mesma transação. Se outro
- * pedido criou uma obra entre a conta e a gravação, o banco recusa e
- * `naEmpresa` lança LimiteDoPlano: quem chama trata como limite também.
+ * Creates the project if the plan still allows it. Runs inside `forCompany`, so
+ * the count and the write belong to the same company and the same transaction.
+ * If another request created a project between the count and the write, the
+ * database refuses and `forCompany` throws PlanLimit: callers treat that as the
+ * limit too.
  */
-export async function criarObraDentroDoLimite(
-  repos: Pick<RepositoriosDaEmpresa, 'obras' | 'assinatura'>,
-  nova: NovaObra,
-  agora: Date = new Date(),
-): Promise<ResultadoDaCriacao> {
-  const plano = planoVigente(await repos.assinatura.daEmpresa(), agora);
-  if (!podeCriarObra(await repos.obras.contarAtivas(), plano)) {
-    const [ativa] = await repos.obras.listarAtivas();
-    return { ok: false, motivo: 'limite_do_plano', obraAtiva: ativa && { id: ativa.id, nome: ativa.nome } };
+export async function createProjectWithinLimit(
+  repos: Pick<CompanyRepositories, 'projects' | 'subscription'>,
+  created: NewProject,
+  now: Date = new Date(),
+): Promise<CreationResult> {
+  const plan = currentPlan(await repos.subscription.forCompany(), now);
+  if (!canCreateProject(await repos.projects.countActive(), plan)) {
+    const [firstActive] = await repos.projects.listActive();
+    return {
+      ok: false,
+      reason: 'limite_do_plano',
+      activeProject: firstActive && { id: firstActive.id, name: firstActive.name },
+    };
   }
-  return { ok: true, obra: await repos.obras.criar(nova) };
+  return { ok: true, project: await repos.projects.create(created) };
 }
 
-export interface PlanoDaEmpresa {
-  plano: Plano;
-  /** Obras ativas que o plano permite; `null` é sem limite. */
-  limiteDeObras: number | null;
-  /** Obras ativas além do limite: só consulta, até assinar ou arquivar outra. */
-  soConsulta: Set<string>;
-  /** A empresa já teve o teste do Pro: o convite oferece assinar, não testar. */
-  testeUsado: boolean;
+export interface CompanyPlan {
+  plan: Plan;
+  /** Active projects the plan allows; `null` means no limit. */
+  projectLimit: number | null;
+  /** Active projects beyond the limit: read-only, until subscribing or archiving another. */
+  readOnly: Set<string>;
+  /** The company already had the Pro trial: the invitation offers subscribing, not trying. */
+  trialUsed: boolean;
 }
 
-/** O plano que vale agora e quais obras estão só para consulta, para as telas. */
-export async function planoDaEmpresa(
-  repos: Pick<RepositoriosDaEmpresa, 'obras' | 'assinatura'>,
-  agora: Date = new Date(),
-): Promise<PlanoDaEmpresa> {
-  const assinatura = await repos.assinatura.daEmpresa();
-  const plano = planoVigente(assinatura, agora);
-  const limite = limiteDeObras(plano);
-  const soConsulta =
-    limite === null ? new Set<string>() : obrasSoConsulta(await repos.obras.listarAtivas(), limite);
-  return { plano, limiteDeObras: limite, soConsulta, testeUsado: assinatura.testeAte !== null };
+/** The plan in force now and which projects are read-only, for the screens. */
+export async function companyPlan(
+  repos: Pick<CompanyRepositories, 'projects' | 'subscription'>,
+  now: Date = new Date(),
+): Promise<CompanyPlan> {
+  const subscription = await repos.subscription.forCompany();
+  const plan = currentPlan(subscription, now);
+  const limit = projectLimit(plan);
+  const readOnly =
+    limit === null ? new Set<string>() : readOnlyProjects(await repos.projects.listActive(), limit);
+  return {
+    plan: plan,
+    projectLimit: limit,
+    readOnly: readOnly,
+    trialUsed: subscription.trialEndsAt !== null,
+  };
 }

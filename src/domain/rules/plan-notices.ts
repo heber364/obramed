@@ -1,197 +1,194 @@
-import type { Assinatura, CicloDoPro, DadosDaCobranca } from '../entities';
+import type { Subscription, ProBillingCycle, BillingData } from '../entities';
 import { formatDate, todayInSaoPaulo } from '@/lib/dates';
 import { billing as T } from '@/i18n/pt-BR/billing';
-import { fimDoDia, somarDias } from './billing';
-import { DIAS_DE_CARENCIA, DIAS_DE_TESTE, planoVigente } from './plans';
+import { endOfDay, addDays } from './billing';
+import { GRACE_DAYS, TRIAL_DAYS, currentPlan } from './plans';
 
-// Textos das telas e faixas da cobrança do Pro (#79). São os do marketing na
-// issue #79 (Héber, 18/12). Onde o texto diz R$ 79,90, quem escolheu o anual
-// vê R$ 799.
+// Texts of the Pro billing screens and bands (#79). They are the marketing ones
+// in issue #79 (Héber, 18/12). Where the text says R$ 79,90, whoever chose the
+// yearly plan sees R$ 799.
 
-const UM_DIA_MS = 24 * 60 * 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-/** "R$ 79,90" ou "R$ 799", como o marketing escreve. */
-export function precoNoTexto(ciclo: CicloDoPro | null): string {
-  return ciclo === 'anual' ? 'R$ 799' : 'R$ 79,90';
+/** "R$ 79,90" or "R$ 799", as marketing writes it. */
+export function priceInText(cycle: ProBillingCycle | null): string {
+  return cycle === 'anual' ? 'R$ 799' : 'R$ 79,90';
 }
 
-/** DD/MM/AAAA no fuso de São Paulo. */
-export function dataNoTexto(instante: Date): string {
-  return formatDate(todayInSaoPaulo(instante));
+/** DD/MM/YYYY in the São Paulo time zone. */
+export function dateInText(instant: Date): string {
+  return formatDate(todayInSaoPaulo(instant));
 }
 
-/** A data do fim do teste se ele começar agora. */
-export function fimDoTesteQueComecaAgora(agora: Date): Date {
-  return fimDoDia(somarDias(todayInSaoPaulo(agora), DIAS_DE_TESTE));
+/** The trial end date if it starts now. */
+export function trialEndStartingNow(now: Date): Date {
+  return endOfDay(addDays(todayInSaoPaulo(now), TRIAL_DAYS));
 }
 
-/** Até quando dá para pagar sem sair do Pro: o fim do período pago mais a carência. */
-export function pagueAte(pagoAte: Date): Date {
-  return new Date(pagoAte.getTime() + DIAS_DE_CARENCIA * UM_DIA_MS);
+/** Until when it is possible to pay without leaving Pro: the end of the paid period plus the grace. */
+export function payBy(paidUntil: Date): Date {
+  return new Date(paidUntil.getTime() + GRACE_DAYS * ONE_DAY_MS);
 }
 
-export const ESCOLHA = {
-  titulo: T.choice.title,
-  anual: { rotulo: T.choice.annual.label, texto: T.choice.annual.text },
-  mensal: { rotulo: T.choice.monthly.label, texto: T.choice.monthly.text },
-  botao: T.choice.button,
+export const CHOICE = {
+  title: T.choice.title,
+  anual: { label: T.choice.annual.label, text: T.choice.annual.text },
+  mensal: { label: T.choice.monthly.label, text: T.choice.monthly.text },
+  button: T.choice.button,
 } as const;
 
-export function textoDoTesteComCartao(ciclo: CicloDoPro, fim: Date): string {
-  return T.trial.withCard(precoNoTexto(ciclo), dataNoTexto(fim));
+export function cardTrialText(cycle: ProBillingCycle, end: Date): string {
+  return T.trial.withCard(priceInText(cycle), dateInText(end));
 }
 
-export function textoDoTesteComPix(ciclo: CicloDoPro, fim: Date): string {
-  return T.trial.withPix(precoNoTexto(ciclo), dataNoTexto(fim));
+export function pixTrialText(cycle: ProBillingCycle, end: Date): string {
+  return T.trial.withPix(priceInText(cycle), dateInText(end));
 }
 
-export function textoDoCancelar(noTeste: boolean, ate: Date): { titulo: string; texto: string } {
-  return noTeste
+export function cancelText(onTrial: boolean, until: Date): { title: string; text: string } {
+  return onTrial
     ? {
-        titulo: T.cancel.trialTitle,
-        texto: T.cancel.trialText(dataNoTexto(ate), DIAS_DE_TESTE),
+        title: T.cancel.trialTitle,
+        text: T.cancel.trialText(dateInText(until), TRIAL_DAYS),
       }
     : {
-        titulo: T.cancel.subscriptionTitle,
-        texto: T.cancel.subscriptionText(dataNoTexto(ate)),
+        title: T.cancel.subscriptionTitle,
+        text: T.cancel.subscriptionText(dateInText(until)),
       };
 }
 
-/** A tela de cancelar: se ainda é o teste e até quando o Pro vale depois de cancelar. */
-export function telaDoCancelar(
-  a: Assinatura,
-  agora: Date,
-): { noTeste: boolean; titulo: string; texto: string } {
-  const noTeste = a.situacao === 'teste' && a.testeAte !== null && a.testeAte.getTime() > agora.getTime();
-  const ate = (noTeste ? a.testeAte : a.pagoAte) ?? a.testeAte ?? agora;
-  return { noTeste, ...textoDoCancelar(noTeste, ate) };
+/** The cancel screen: whether it is still the trial and until when Pro lasts after canceling. */
+export function cancelScreen(a: Subscription, now: Date): { onTrial: boolean; title: string; text: string } {
+  const onTrial = a.status === 'teste' && a.trialEndsAt !== null && a.trialEndsAt.getTime() > now.getTime();
+  const until = (onTrial ? a.trialEndsAt : a.paidUntil) ?? a.trialEndsAt ?? now;
+  return { onTrial: onTrial, ...cancelText(onTrial, until) };
 }
 
-export function confirmacaoDoCancelar(ate: Date): string {
-  return T.cancel.confirmation(dataNoTexto(ate));
+export function cancelConfirmation(until: Date): string {
+  return T.cancel.confirmation(dateInText(until));
 }
 
 export const PIX = {
-  titulo: T.pix.title,
-  texto: T.pix.text,
-  copiar: T.pix.copy,
-  copiado: T.pix.copied,
+  title: T.pix.title,
+  text: T.pix.text,
+  copy: T.pix.copy,
+  copied: T.pix.copied,
 } as const;
 
-export type TipoDaFaixa = 'fim-do-teste' | 'pix-pronto' | 'atrasado' | 'voltou-ao-gratis';
+export type BandType = 'fim-do-teste' | 'pix-pronto' | 'atrasado' | 'voltou-ao-gratis';
 
-export interface FaixaDoPlano {
-  tipo: TipoDaFaixa;
-  texto: string;
-  /** 'pagar' mostra o botão Pagar agora; 'ver' o link Ver meu plano. */
-  acao: 'pagar' | 'ver' | null;
+export interface PlanBand {
+  type: BandType;
+  text: string;
+  /** 'pagar' shows the Pagar agora button; 'ver' the Ver meu plano link. */
+  action: 'pagar' | 'ver' | null;
 }
 
-type Cobranca = Pick<DadosDaCobranca, 'ciclo' | 'formaDePagamento' | 'cobrancaPendenteId'>;
+type Billing = Pick<BillingData, 'cycle' | 'paymentMethod' | 'pendingChargeId'>;
 
 /**
- * A faixa do topo do Início da obra, se houver. As que pedem pagamento só
- * aparecem para quem pode pagar (o dono); a volta ao Grátis, para todos.
+ * The band at the top of the project Home, if any. The ones asking for payment
+ * only appear for whoever can pay (the owner); the return to Free, for everyone.
  */
-export function faixaDoPlano(
-  a: Assinatura,
-  c: Cobranca,
-  podeAssinar: boolean,
-  agora: Date,
-): FaixaDoPlano | null {
-  const vigente = planoVigente(a, agora);
-  if (vigente === 'free') {
-    if (a.plano !== 'pro') return null;
+export function planBand(a: Subscription, c: Billing, canSubscribe: boolean, now: Date): PlanBand | null {
+  const current = currentPlan(a, now);
+  if (current === 'free') {
+    if (a.plan !== 'pro') return null;
     return {
-      tipo: 'voltou-ao-gratis',
-      texto: T.banner.backToFree,
-      acao: null,
+      type: 'voltou-ao-gratis',
+      text: T.banner.backToFree,
+      action: null,
     };
   }
-  if (!podeAssinar || a.situacao === 'cancelada') return null;
-  const preco = precoNoTexto(c.ciclo);
-  const t = agora.getTime();
-  const noTeste = a.situacao === 'teste' && a.testeAte !== null && a.testeAte.getTime() > t;
+  if (!canSubscribe || a.status === 'cancelada') return null;
+  const price = priceInText(c.cycle);
+  const t = now.getTime();
+  const onTrial = a.status === 'teste' && a.trialEndsAt !== null && a.trialEndsAt.getTime() > t;
 
-  if (a.situacao === 'atrasada' && c.formaDePagamento !== 'pix' && a.pagoAte) {
+  if (a.status === 'atrasada' && c.paymentMethod !== 'pix' && a.paidUntil) {
     return {
-      tipo: 'atrasado',
-      texto: T.banner.overdue(dataNoTexto(pagueAte(a.pagoAte))),
-      acao: 'pagar',
+      type: 'atrasado',
+      text: T.banner.overdue(dateInText(payBy(a.paidUntil))),
+      action: 'pagar',
     };
   }
 
-  // Pix: no fim do teste (o teste acabou e a carência corre) ou quando o
-  // gateway abriu o Pix do mês.
-  const pixDoFimDoTeste = a.situacao === 'teste' && !noTeste;
-  if (c.formaDePagamento === 'pix' && a.pagoAte && (pixDoFimDoTeste || c.cobrancaPendenteId)) {
+  // Pix: at the end of the trial (the trial ended and the grace is running) or when
+  // the gateway opened the month's Pix.
+  const pixAtTrialEnd = a.status === 'teste' && !onTrial;
+  if (c.paymentMethod === 'pix' && a.paidUntil && (pixAtTrialEnd || c.pendingChargeId)) {
     return {
-      tipo: 'pix-pronto',
-      texto: T.banner.pixReady(preco, dataNoTexto(pagueAte(a.pagoAte))),
-      acao: 'pagar',
+      type: 'pix-pronto',
+      text: T.banner.pixReady(price, dateInText(payBy(a.paidUntil))),
+      action: 'pagar',
     };
   }
 
-  if (noTeste && a.testeAte) {
-    const dias = Math.round(
-      (Date.parse(`${todayInSaoPaulo(a.testeAte)}T00:00:00Z`) -
-        Date.parse(`${todayInSaoPaulo(agora)}T00:00:00Z`)) /
-        UM_DIA_MS,
+  if (onTrial && a.trialEndsAt) {
+    const days = Math.round(
+      (Date.parse(`${todayInSaoPaulo(a.trialEndsAt)}T00:00:00Z`) -
+        Date.parse(`${todayInSaoPaulo(now)}T00:00:00Z`)) /
+        ONE_DAY_MS,
     );
-    if (dias > 3) return null;
-    const fim = dataNoTexto(a.testeAte);
+    if (days > 3) return null;
+    const end = dateInText(a.trialEndsAt);
     return {
-      tipo: 'fim-do-teste',
-      texto:
-        c.formaDePagamento === 'pix' ? T.banner.trialEndsPix(fim, preco) : T.banner.trialEndsCard(fim, preco),
-      acao: 'ver',
+      type: 'fim-do-teste',
+      text:
+        c.paymentMethod === 'pix' ? T.banner.trialEndsPix(end, price) : T.banner.trialEndsCard(end, price),
+      action: 'ver',
     };
   }
   return null;
 }
 
-export type VoltaDoGateway = 'feito' | 'sem-concluir' | 'teste-pix';
+export type GatewayReturn = 'feito' | 'sem-concluir' | 'teste-pix';
 
-export interface AvisoDaVolta {
-  tom: 'sucesso' | 'alerta';
-  texto: string;
-  /** Tentar de novo, quando a pessoa saiu do Asaas sem concluir. */
-  tentarDeNovo: boolean;
+export interface ReturnNotice {
+  tone: 'sucesso' | 'alerta';
+  text: string;
+  /** Try again, when the person left Asaas without finishing. */
+  tryAgain: boolean;
 }
 
-/** O aviso do Início quando a pessoa volta do Asaas ou começa o teste com Pix. */
-export function avisoDaVolta(volta: VoltaDoGateway, a: Assinatura, c: Cobranca, agora: Date): AvisoDaVolta {
-  if (volta === 'sem-concluir') {
-    return planoVigente(a, agora) === 'pro'
+/** The Home notice when the person returns from Asaas or starts the trial with Pix. */
+export function returnNotice(
+  returnState: GatewayReturn,
+  a: Subscription,
+  c: Billing,
+  now: Date,
+): ReturnNotice {
+  if (returnState === 'sem-concluir') {
+    return currentPlan(a, now) === 'pro'
       ? {
-          tom: 'alerta',
-          texto: T.comeBack.unfinishedPro,
-          tentarDeNovo: false,
+          tone: 'alerta',
+          text: T.comeBack.unfinishedPro,
+          tryAgain: false,
         }
       : {
-          tom: 'alerta',
-          texto: T.comeBack.unfinishedFree,
-          tentarDeNovo: true,
+          tone: 'alerta',
+          text: T.comeBack.unfinishedFree,
+          tryAgain: true,
         };
   }
-  if (a.situacao === 'teste' && a.testeAte && a.testeAte.getTime() > agora.getTime()) {
+  if (a.status === 'teste' && a.trialEndsAt && a.trialEndsAt.getTime() > now.getTime()) {
     return {
-      tom: 'sucesso',
-      texto: T.comeBack.trialStarted(dataNoTexto(a.testeAte)),
-      tentarDeNovo: false,
+      tone: 'sucesso',
+      text: T.comeBack.trialStarted(dateInText(a.trialEndsAt)),
+      tryAgain: false,
     };
   }
-  if (a.situacao === 'ativa' && a.pagoAte) {
-    const texto =
-      c.formaDePagamento === 'pix'
-        ? T.comeBack.paidPix(dataNoTexto(a.pagoAte))
-        : T.comeBack.activeCard(precoNoTexto(c.ciclo), dataNoTexto(a.pagoAte));
-    return { tom: 'sucesso', texto, tentarDeNovo: false };
+  if (a.status === 'ativa' && a.paidUntil) {
+    const text =
+      c.paymentMethod === 'pix'
+        ? T.comeBack.paidPix(dateInText(a.paidUntil))
+        : T.comeBack.activeCard(priceInText(c.cycle), dateInText(a.paidUntil));
+    return { tone: 'sucesso', text: text, tryAgain: false };
   }
-  // O aviso do Asaas ainda não chegou: o Pro aparece assim que ele confirmar.
+  // The Asaas notice has not arrived yet: Pro shows up as soon as it confirms.
   return {
-    tom: 'sucesso',
-    texto: T.comeBack.waiting,
-    tentarDeNovo: false,
+    tone: 'sucesso',
+    text: T.comeBack.waiting,
+    tryAgain: false,
   };
 }

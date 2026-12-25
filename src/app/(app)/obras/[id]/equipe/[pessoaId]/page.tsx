@@ -14,9 +14,9 @@ export default async function EditarPessoa({
   return (
     <FormularioDaPessoa
       obraId={obra.id}
-      obraNome={obra.nome}
+      obraNome={obra.name}
       de={lerOrigem((await searchParams).de)}
-      pessoa={{ id: pessoa.id, nome: pessoa.nome, funcao: pessoa.funcao }}
+      pessoa={{ id: pessoa.id, nome: pessoa.name, funcao: pessoa.jobTitle }}
     />
   );
 }

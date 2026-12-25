@@ -1,4 +1,4 @@
-import { VALOR_MAXIMO_CENTAVOS } from '@/domain/rules/entries';
+import { MAX_AMOUNT_CENTS } from '@/domain/rules/entries';
 
 // Teclado do valor: a pessoa digita pelos centavos. 1, 4, 8, 0, 0 dá
 // R$ 148,00; mais um 0 dá R$ 1.480,00. Função pura, igual no teclado da tela
@@ -14,5 +14,5 @@ export function ehTecla(texto: string): texto is Tecla {
 export function aplicarTecla(centavos: number, tecla: Tecla): number {
   if (tecla === 'apagar') return Math.floor(centavos / 10);
   const novo = tecla === '00' ? centavos * 100 : centavos * 10 + Number(tecla);
-  return novo <= VALOR_MAXIMO_CENTAVOS ? novo : centavos;
+  return novo <= MAX_AMOUNT_CENTS ? novo : centavos;
 }

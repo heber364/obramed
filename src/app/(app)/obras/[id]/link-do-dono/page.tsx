@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireSession } from '@/auth/require-session';
 import { IconeVoltar } from '@/app/icons';
-import { linkVenceu } from '@/domain/rules/owner-link';
+import { linkExpired } from '@/domain/rules/owner-link';
 import { dados } from '@/infra/data';
 import { notFound } from 'next/navigation';
 import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
@@ -12,10 +12,10 @@ export const metadata = { title: T.metaTitle };
 export default async function TelaDoLinkDoDono({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const sessao = await requireSession();
-  const achado = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(id);
-    if (!obra || obra.arquivadaEm) return undefined;
-    return { obra, link: await repos.linksDoDono.atual(obra.id) };
+  const achado = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(id);
+    if (!obra || obra.archivedAt) return undefined;
+    return { obra, link: await repos.ownerLinks.current(obra.id) };
   });
   if (!achado) notFound();
   const { obra, link } = achado;
@@ -28,19 +28,19 @@ export default async function TelaDoLinkDoDono({ params }: { params: Promise<{ i
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <p className="cabecalho-tela__sub">{obra.name}</p>
         </div>
       </header>
 
       <LinkDoDono
         obraId={obra.id}
-        nomeDaObra={obra.nome}
+        nomeDaObra={obra.name}
         atual={
           link && {
-            valeAte: link.valeAte.toISOString(),
-            criadoEm: link.criadoEm.toISOString(),
-            criadoPorNome: link.criadoPorNome,
-            vencido: linkVenceu(link),
+            valeAte: link.validUntil.toISOString(),
+            criadoEm: link.createdAt.toISOString(),
+            criadoPorNome: link.createdByName,
+            vencido: linkExpired(link),
           }
         }
       />

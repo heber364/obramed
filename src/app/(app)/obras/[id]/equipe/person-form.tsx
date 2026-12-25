@@ -5,7 +5,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { IconeErro, IconeFechar, IconeOk } from '@/app/icons';
 import { FUNCAO_OUTRA, funcaoNaTela } from '@/app/(app)/equipe/validation';
-import { FUNCAO_MAXIMO, FUNCOES_SUGERIDAS, NOME_MAXIMO } from '@/domain/rules/crew';
+import { JOB_TITLE_MAX, SUGGESTED_JOB_TITLES, NAME_MAX } from '@/domain/rules/crew';
 import { team as T } from '@/i18n/pt-BR/team';
 import { salvarPessoa, type EstadoDaPessoa } from './actions';
 import { naEquipe, type Origem } from './crew-helpers';
@@ -16,7 +16,7 @@ interface Estado extends EstadoDaPessoa {
   tentativa: number;
 }
 
-const OPCOES = [...FUNCOES_SUGERIDAS, FUNCAO_OUTRA] as const;
+const OPCOES = [...SUGGESTED_JOB_TITLES, FUNCAO_OUTRA] as const;
 
 function rotuloDaOpcao(opcao: string): string {
   return opcao === FUNCAO_OUTRA ? T.form.other : opcao;
@@ -129,7 +129,7 @@ export function FormularioDaPessoa({
               autoComplete="off"
               autoCapitalize="words"
               enterKeyHint="next"
-              maxLength={NOME_MAXIMO}
+              maxLength={NAME_MAX}
               placeholder={T.form.namePlaceholder}
               value={nome}
               aria-required="true"
@@ -195,7 +195,7 @@ export function FormularioDaPessoa({
                 name="funcao_outra"
                 className="campo__entrada"
                 autoComplete="off"
-                maxLength={FUNCAO_MAXIMO}
+                maxLength={JOB_TITLE_MAX}
                 placeholder={T.form.rolePlaceholder}
                 value={funcaoOutra}
                 aria-required="true"

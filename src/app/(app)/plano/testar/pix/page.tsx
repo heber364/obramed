@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
-  dataNoTexto,
-  fimDoTesteQueComecaAgora,
-  pagueAte,
-  precoNoTexto,
-  textoDoTesteComPix,
+  dateInText,
+  trialEndStartingNow,
+  payBy,
+  priceInText,
+  pixTrialText,
 } from '@/domain/rules/plan-notices';
 import { plans } from '@/i18n/pt-BR/plans';
 import { comecarOTesteComPix } from '../../actions';
@@ -27,23 +27,23 @@ export default async function PaginaTesteComPix({
   searchParams: Promise<{ ciclo?: string }>;
 }) {
   const { assinatura } = await carregarParaODono();
-  if (assinatura.testeAte !== null || assinatura.plano === 'pro') redirect('/plano/assinar');
+  if (assinatura.trialEndsAt !== null || assinatura.plan === 'pro') redirect('/plano/assinar');
   const ciclo = lerCiclo((await searchParams).ciclo);
-  const fim = fimDoTesteQueComecaAgora(new Date());
+  const fim = trialEndStartingNow(new Date());
 
   return (
     <main>
       <CabecalhoDaCobranca titulo={T.pixTitle} voltar={`/plano/testar/cartao?ciclo=${ciclo}`} />
       <form className="pilha" action={comecarOTesteComPix}>
         <input type="hidden" name="ciclo" value={ciclo} />
-        <p>{textoDoTesteComPix(ciclo, fim)}</p>
+        <p>{pixTrialText(ciclo, fim)}</p>
         <ResumoDoTeste
           ciclo={ciclo}
           linhas={[
             [T.today, T.todayAmount],
-            [T.trialUntil, dataNoTexto(fim)],
-            [T.firstPix, T.priceOn(precoNoTexto(ciclo), dataNoTexto(fim))],
-            [T.payUntil, dataNoTexto(pagueAte(fim))],
+            [T.trialUntil, dateInText(fim)],
+            [T.firstPix, T.priceOn(priceInText(ciclo), dateInText(fim))],
+            [T.payUntil, dateInText(payBy(fim))],
           ]}
         />
         <Link className="link-forte" href={`/plano/testar/cartao?ciclo=${ciclo}`}>

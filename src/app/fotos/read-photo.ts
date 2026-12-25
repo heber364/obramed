@@ -1,6 +1,6 @@
 import 'server-only';
 import { requireSession } from '@/auth/require-session';
-import { fotoParaLer } from '@/domain/rules/photos';
+import { photoToRead } from '@/domain/rules/photos';
 import { armazenamento } from '@/infra/storage';
 import { dados } from '@/infra/data';
 
@@ -22,15 +22,15 @@ export async function lerFoto(id: string, versao: 'foto' | 'miniatura'): Promise
   if (!UUID.test(id)) return naoAchou();
   const loja = armazenamento();
   if (!loja) return naoAchou();
-  const arquivo = await dados().naEmpresa(sessao, (repos) => fotoParaLer(repos, id));
+  const arquivo = await dados().forCompany(sessao, (repos) => photoToRead(repos, id));
   if (!arquivo) return naoAchou();
-  const objeto = await loja.ler(versao === 'foto' ? arquivo.chave : arquivo.chaveMiniatura);
+  const objeto = await loja.read(versao === 'foto' ? arquivo.key : arquivo.thumbnailKey);
   if (!objeto) return naoAchou();
   return new Response(objeto.bytes, {
     headers: {
       // O tipo é o conferido pelos bytes no envio, guardado no banco.
-      'Content-Type': versao === 'foto' ? arquivo.tipo : arquivo.tipoMiniatura,
-      'Content-Length': String(objeto.tamanho),
+      'Content-Type': versao === 'foto' ? arquivo.type : arquivo.thumbnailType,
+      'Content-Length': String(objeto.size),
       'X-Content-Type-Options': 'nosniff',
       // Nunca cache compartilhado: a resposta é de uma empresa só.
       'Cache-Control': 'private, no-store',

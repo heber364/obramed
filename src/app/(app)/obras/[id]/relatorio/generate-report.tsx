@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { IconeErro, IconeOk } from '@/app/icons';
-import type { EscolhaDePeriodo } from '@/domain/rules/report';
+import type { PeriodChoice } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
 import { ResumoDoPeriodo, type PlanoDoResumo } from './period-summary';
 import { textoDoPdf } from './summary-format';
@@ -11,7 +11,7 @@ import { textoDoPdf } from './summary-format';
 // O PDF vem da rota ./pdf; aqui o navegador só recebe o arquivo.
 
 export interface OpcaoDePeriodo {
-  valor: EscolhaDePeriodo;
+  valor: PeriodChoice;
   rotulo: string;
   detalhe?: string;
   /** Pedaço do aviso: "PDF de dezembro pronto". */
@@ -52,7 +52,7 @@ export function GerarRelatorio({
   /** Issue 105: a aba Por etapa e o texto do PDF dependem do plano. */
   plano: PlanoDoResumo;
 }) {
-  const [escolha, setEscolha] = useState<EscolhaDePeriodo>('mes');
+  const [escolha, setEscolha] = useState<PeriodChoice>('mes');
   const [de, setDe] = useState('');
   const [ate, setAte] = useState(hoje);
   const [erroDasDatas, setErroDasDatas] = useState<string>();
@@ -67,7 +67,7 @@ export function GerarRelatorio({
         ? new URLSearchParams({ periodo: escolha, de, ate }).toString()
         : null;
 
-  function escolher(valor: EscolhaDePeriodo) {
+  function escolher(valor: PeriodChoice) {
     setEscolha(valor);
     setErroDasDatas(undefined);
     setEstado({ tipo: 'parado' });

@@ -1,41 +1,41 @@
-import type { FuncaoDoDia } from '../entities';
+import type { JobTitleCount } from '../entities';
 
 // "1 mestre de obras, 2 pedreiros, 1 servente e 1 ajudante" (#73, D2-dono-dia).
-// O dono da obra vê só função e quantidade, nunca o nome. Quem veio sem
-// cadastro aparece como ajudante.
+// The project owner sees only job title and count, never the name. People who
+// came without being registered show up as helpers.
 
-/** Plural da primeira palavra: "mestre de obras" → "mestres de obras". */
-export function pluralDaFuncao(funcao: string): string {
-  const [primeira = '', ...resto] = funcao.split(' ');
+/** Plural of the first word: "mestre de obras" → "mestres de obras". */
+export function pluralOfJobTitle(jobTitle: string): string {
+  const [first = '', ...rest] = jobTitle.split(' ');
   let plural: string;
-  if (/[aeiouáéíóúâêôãõ]$/i.test(primeira)) plural = `${primeira}s`;
-  else if (/[rz]$/i.test(primeira)) plural = `${primeira}es`;
-  else if (/al$|el$|ol$|ul$/i.test(primeira)) plural = `${primeira.slice(0, -1)}is`;
-  else if (/m$/i.test(primeira)) plural = `${primeira.slice(0, -1)}ns`;
-  else plural = primeira;
-  return [plural, ...resto].join(' ');
+  if (/[aeiouáéíóúâêôãõ]$/i.test(first)) plural = `${first}s`;
+  else if (/[rz]$/i.test(first)) plural = `${first}es`;
+  else if (/al$|el$|ol$|ul$/i.test(first)) plural = `${first.slice(0, -1)}is`;
+  else if (/m$/i.test(first)) plural = `${first.slice(0, -1)}ns`;
+  else plural = first;
+  return [plural, ...rest].join(' ');
 }
 
-function parte(quantidade: number, funcao: string): string {
-  const texto = funcao.trim().toLocaleLowerCase('pt-BR');
-  return `${quantidade} ${quantidade === 1 ? texto : pluralDaFuncao(texto)}`;
+function part(count: number, jobTitle: string): string {
+  const text = jobTitle.trim().toLocaleLowerCase('pt-BR');
+  return `${count} ${count === 1 ? text : pluralOfJobTitle(text)}`;
 }
 
-function juntar(partes: string[]): string {
-  if (partes.length <= 1) return partes.join('');
-  return `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}`;
+function join(parts: string[]): string {
+  if (parts.length <= 1) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}`;
 }
 
 /**
- * Linha das funções do dia. `equipe` é o total do dia; o que passa das
- * funções marcadas são os ajudantes sem cadastro. Vazio quando ninguém foi
- * marcado: aí a tela mostra só o total, como antes.
+ * Line of the day's job titles. `crewSize` is the day's total; whatever exceeds
+ * the marked job titles are unregistered helpers. Empty when nobody was
+ * marked: then the screen shows only the total, as before.
  */
-export function textoDasFuncoes(funcoes: readonly FuncaoDoDia[], equipe: number): string {
-  if (funcoes.length === 0) return '';
-  const marcados = funcoes.reduce((soma, f) => soma + f.quantidade, 0);
-  const partes = funcoes.map((f) => parte(f.quantidade, f.funcao));
-  const avulsos = equipe - marcados;
-  if (avulsos > 0) partes.push(parte(avulsos, 'ajudante'));
-  return juntar(partes);
+export function jobTitlesText(jobTitles: readonly JobTitleCount[], crewSize: number): string {
+  if (jobTitles.length === 0) return '';
+  const marked = jobTitles.reduce((sum, f) => sum + f.count, 0);
+  const parts = jobTitles.map((f) => part(f.count, f.jobTitle));
+  const unregistered = crewSize - marked;
+  if (unregistered > 0) parts.push(part(unregistered, 'ajudante'));
+  return join(parts);
 }

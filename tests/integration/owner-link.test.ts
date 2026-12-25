@@ -7,7 +7,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { percentualDaObra } from '@/domain/rules/stages';
+import { projectPercent } from '@/domain/rules/stages';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { criarBanco } from '@/infra/postgres/client';
 import { comEmpresa, type Trx } from '@/infra/postgres/context';
@@ -19,8 +19,8 @@ const empresaA = randomUUID();
 const empresaB = randomUUID();
 const usuarioA = randomUUID();
 const usuarioB = randomUUID();
-const ctxA = { empresaId: empresaA, usuarioId: usuarioA };
-const ctxB = { empresaId: empresaB, usuarioId: usuarioB };
+const ctxA = { companyId: empresaA, userId: usuarioA };
+const ctxB = { companyId: empresaB, userId: usuarioB };
 
 let obraA = '';
 let outraObraA = '';
@@ -46,29 +46,29 @@ const DESPESAS = [123_457, 678_913, 111_119];
 const DESPESA_EXCLUIDA = 999_997;
 const RECEITA = 5_555_551;
 
-async function criarEmpresa(empresaId: string, usuarioId: string, nome: string): Promise<void> {
+async function criarEmpresa(companyId: string, userId: string, nome: string): Promise<void> {
   await comEmpresa(
-    { empresaId, usuarioId },
+    { companyId, userId },
     async (trx) => {
       await trx
         .insertInto('usuarios')
         .values({
-          id: usuarioId,
-          email: `${usuarioId}@teste.invalid`,
+          id: userId,
+          email: `${userId}@teste.invalid`,
           nome: `Pessoa ${nome}`,
           senha_hash: 'x',
         })
         .execute();
-      await trx.insertInto('empresas').values({ id: empresaId, nome }).execute();
+      await trx.insertInto('empresas').values({ id: companyId, nome }).execute();
       await trx
         .insertInto('membros')
-        .values({ empresa_id: empresaId, usuario_id: usuarioId, papel: 'dono' })
+        .values({ empresa_id: companyId, usuario_id: userId, papel: 'dono' })
         .execute();
     },
     db,
   );
   // Os testes criam várias obras na mesma empresa: mais que as 3 do free (#75).
-  await ligarPro(empresaId);
+  await ligarPro(companyId);
 }
 
 async function criarObra(trx: Trx, nome: string): Promise<string> {
@@ -430,9 +430,9 @@ describe('obra_do_link: o que o dono vê', () => {
   it('o % da obra segue a mesma regra da tela do engenheiro', async () => {
     const r = await obraDoLink(tokenA);
     expect(r?.percentual).toBe(
-      percentualDaObra([
-        { peso: 60, percentualConcluido: 100 },
-        { peso: 40, percentualConcluido: 55 },
+      projectPercent([
+        { weight: 60, percentComplete: 100 },
+        { weight: 40, percentComplete: 55 },
       ]),
     );
     expect(r?.percentual).toBe(82);

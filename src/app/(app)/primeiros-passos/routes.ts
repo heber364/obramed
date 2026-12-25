@@ -1,10 +1,10 @@
-import type { Passo } from '@/domain/rules/first-steps';
+import type { Step } from '@/domain/rules/first-steps';
 
 // Where each "Primeiros passos" button leads. The copy is in
 // src/i18n/pt-BR/first-steps.ts.
 
 /** Without a project yet, every step starts by creating one. */
-export function rotasDosPassos(obraId: string | null): Record<Passo, string> {
+export function rotasDosPassos(obraId: string | null): Record<Step, string> {
   if (!obraId) {
     const criar = '/obras?nova=1';
     return { obra: criar, dia: criar, foto: criar, link: criar };

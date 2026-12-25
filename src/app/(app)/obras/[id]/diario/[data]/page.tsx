@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icons';
-import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
+import { weatherLabel, crewText } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { dayAndMonth, shortDayLabel } from '@/lib/dates';
 import { carregarDiaAberto } from '../load';
@@ -13,7 +13,7 @@ import { rodapeDoDia, semCadastro } from '../diary-helpers';
 export default async function DiaDoDiario({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;
   const { obra, registro, quem, fotos, compartilhar } = await carregarDiaAberto(id, data);
-  const avulsos = Math.max(0, registro.equipe - quem.length);
+  const avulsos = Math.max(0, registro.crewSize - quem.length);
   const soConsulta = await obraEstaSoConsulta(obra.id);
 
   return (
@@ -23,13 +23,13 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{shortDayLabel(registro.data)}</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <h1>{shortDayLabel(registro.date)}</h1>
+          <p className="cabecalho-tela__sub">{obra.name}</p>
         </div>
         <CompartilharODiario
           obraId={obra.id}
-          data={registro.data}
-          diaCurto={dayAndMonth(registro.data)}
+          data={registro.date}
+          diaCurto={dayAndMonth(registro.date)}
           {...compartilhar}
         />
       </header>
@@ -40,15 +40,15 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
           <section className="card" aria-label={T.weather}>
             <p className="card__rotulo">{T.weather}</p>
             <p className="dia-resumo__valor">
-              <IconeDoClima clima={registro.clima} />
-              {rotuloDoClima(registro.clima)}
+              <IconeDoClima clima={registro.weather} />
+              {weatherLabel(registro.weather)}
             </p>
           </section>
           <section className="card" aria-label={T.crew}>
             <p className="card__rotulo">{T.crew}</p>
             <p className="dia-resumo__valor">
               <IconeEquipe />
-              {textoDaEquipe(registro.equipe)}
+              {crewText(registro.crewSize)}
             </p>
           </section>
         </div>
@@ -81,7 +81,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
           <h2 id="dia-feito" className="grupo-dia__titulo">
             {T.whatWasDone}
           </h2>
-          <p className="texto-do-dia">{registro.servicos}</p>
+          <p className="texto-do-dia">{registro.services}</p>
         </section>
 
         <p className="campo__ajuda">{rodapeDoDia(registro)}</p>
@@ -90,7 +90,7 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
           <LinkDeEditar
             soConsulta={soConsulta}
             className="botao botao--secundario"
-            href={`/obras/${obra.id}/diario/${registro.data}/editar`}
+            href={`/obras/${obra.id}/diario/${registro.date}/editar`}
           >
             <IconeEditar />
             {T.day.edit}

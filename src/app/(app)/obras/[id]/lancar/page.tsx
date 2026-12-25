@@ -28,7 +28,7 @@ export default async function Lancar({
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
           <h1>{lancamento ? T.flow.changeCategoryTitle : T.flow.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
         </div>
         <Link
           className="botao-icone"

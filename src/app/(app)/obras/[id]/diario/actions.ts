@@ -4,9 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
-import { editarNoDiario, linhaDoTempo, registrarNoDiario, registroDaObraAtiva } from '@/domain/rules/diary';
-import { salvarQuemVeio } from '@/domain/rules/crew';
-import { ligarFotosAoDia } from '@/domain/rules/photos';
+import { editDiaryEntry, timeline, createDiaryEntry, entryOfActiveProject } from '@/domain/rules/diary';
+import { saveAttendance } from '@/domain/rules/crew';
+import { attachPhotosToDay } from '@/domain/rules/photos';
 import { dados } from '@/infra/data';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { dayAndMonth, isValidDate, todayInSaoPaulo } from '@/lib/dates';
@@ -64,24 +64,32 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
   // Com o "Quem veio hoje" (#73), o número da equipe é marcados + avulsos.
   const quem = form.get('quem_veio') === '1' ? lerQuemVeio(form) : undefined;
   if (quem && !quem.ok) return { erro: quem.erro, erros: { equipe: quem.erro } };
-  const dia = quem ? { ...lido.dia, equipe: quem.quem.pessoaIds.length + quem.quem.avulsos } : lido.dia;
+  const dia = {
+    date: lido.dia.data,
+    weather: lido.dia.clima,
+    crewSize: quem ? quem.quem.pessoaIds.length + quem.quem.avulsos : lido.dia.equipe,
+    services: lido.dia.servicos,
+  };
   const fotos = lerFotosDoDia(form);
 
   const hoje = todayInSaoPaulo();
   let resultado;
   try {
-    resultado = await dados().naEmpresa(sessao, async (repos) => {
+    resultado = await dados().forCompany(sessao, async (repos) => {
       const salvo =
         dataOriginal === undefined
-          ? await registrarNoDiario(repos, { obraId: obraId.data, ...dia }, hoje)
-          : await editarNoDiario(repos, obraId.data, dataOriginal, dia, hoje);
-      if (salvo.situacao === 'salvo' && quem) {
-        const r = await salvarQuemVeio(repos, obraId.data, salvo.registro.data, quem.quem);
+          ? await createDiaryEntry(repos, { projectId: obraId.data, ...dia }, hoje)
+          : await editDiaryEntry(repos, obraId.data, dataOriginal, dia, hoje);
+      if (salvo.status === 'salvo' && quem) {
+        const r = await saveAttendance(repos, obraId.data, salvo.entry.date, {
+          memberIds: quem.quem.pessoaIds,
+          unregistered: quem.quem.avulsos,
+        });
         if (r !== 'salva') throw new QuemVeioMudou();
       }
       // As fotos mostradas no formulário vão com o dia, também se a data mudou (#72).
-      if (salvo.situacao === 'salvo' && fotos.length > 0)
-        await ligarFotosAoDia(repos, obraId.data, fotos, salvo.registro.data, hoje);
+      if (salvo.status === 'salvo' && fotos.length > 0)
+        await attachPhotosToDay(repos, obraId.data, fotos, salvo.entry.date, hoje);
       return salvo;
     });
   } catch (erro) {
@@ -89,7 +97,7 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
     throw erro;
   }
 
-  switch (resultado.situacao) {
+  switch (resultado.status) {
     case 'sem_obra':
       return { erro: SEM_OBRA };
     case 'data_futura':
@@ -97,7 +105,7 @@ export async function salvarDia(_anterior: EstadoDoDia, form: FormData): Promise
     case 'dia_ja_registrado':
       return avisoDeDiaRegistrado(lido.dia.data);
     case 'salvo': {
-      const { obraId: id, data } = resultado.registro;
+      const { projectId: id, date: data } = resultado.entry;
       revalidatePath(`/obras/${id}`, 'layout');
       const aviso = dataOriginal === undefined ? 'registrado' : 'atualizado';
       redirect(`/obras/${id}/diario?${aviso}=${data}`);
@@ -113,7 +121,7 @@ export async function diaTemRegistro(obraId: string, data: string): Promise<bool
   const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
   if (!id.success || !isValidDate(data)) return false;
-  const registro = await dados().naEmpresa(sessao, (repos) => registroDaObraAtiva(repos, id.data, data));
+  const registro = await dados().forCompany(sessao, (repos) => entryOfActiveProject(repos, id.data, data));
   return registro !== undefined;
 }
 
@@ -125,10 +133,10 @@ export async function photosOfDate(obraId: string, data: string): Promise<FotoDa
   const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
   if (!id.success || !isValidDate(data)) return [];
-  return dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(id.data);
-    if (!obra || obra.arquivadaEm) return [];
-    return (await repos.arquivos.listarDoDia(obra.id, data)).map(fotoDaTela);
+  return dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(id.data);
+    if (!obra || obra.archivedAt) return [];
+    return (await repos.photos.listForDay(obra.id, data)).map(fotoDaTela);
   });
 }
 
@@ -139,7 +147,7 @@ export async function maisDias(obraId: string, antesDe: string): Promise<MaisDia
   const sessao = await requireSession();
   const id = idSchema.safeParse(obraId);
   if (!id.success || !isValidDate(antesDe)) return { ok: false };
-  const pagina = await dados().naEmpresa(sessao, (repos) => linhaDoTempo(repos, id.data, antesDe));
+  const pagina = await dados().forCompany(sessao, (repos) => timeline(repos, id.data, antesDe));
   if (!pagina) return { ok: false };
-  return { ok: true, dias: pagina.registros.map(diaDaLinha), proximaAntesDe: pagina.proximaAntesDe };
+  return { ok: true, dias: pagina.entries.map(diaDaLinha), proximaAntesDe: pagina.nextBefore };
 }

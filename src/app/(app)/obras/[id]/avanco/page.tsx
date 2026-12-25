@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icons';
 import { BotaoDoPro } from '@/app/plans/pro-button';
 import { FaixaSoConsulta } from '@/app/plans/read-only';
-import { textoDasProntas } from '@/domain/rules/stages';
+import { readyStagesText } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { carregarAvanco, idDaUrl } from './load';
 import { FolhaDaEtapa } from './stage-sheet';
@@ -32,7 +32,7 @@ export default async function Avanco({
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
         </div>
         {etapas.length > 0 && !plano.soConsulta && (
           <Link
@@ -62,7 +62,7 @@ export default async function Avanco({
         {atualizada && (
           <div className="aviso aviso--sucesso" role="status">
             <IconeOk />
-            <p>{avisoDeAtualizada(atualizada.nome, atualizada.percentualConcluido, percentual)}</p>
+            <p>{avisoDeAtualizada(atualizada.name, atualizada.percentComplete, percentual)}</p>
           </div>
         )}
 
@@ -97,7 +97,7 @@ export default async function Avanco({
             <section className="card" aria-label={T.card.label}>
               <div className="card__topo">
                 <p className="card__rotulo">{T.card.ready}</p>
-                <p className="card__legenda">{textoDasProntas(etapas)}</p>
+                <p className="card__legenda">{readyStagesText(etapas)}</p>
               </div>
               <p className="card__numero card__numero--avanco">{percentual ?? 0}%</p>
               <div
@@ -115,7 +115,7 @@ export default async function Avanco({
 
             <ul className="etapas">
               {etapas.map((e) => {
-                const pronta = e.percentualConcluido === 100;
+                const pronta = e.percentComplete === 100;
                 const classes = ['etapas__item', e.id === atualizada?.id ? 'etapas__item--destaque' : '']
                   .filter(Boolean)
                   .join(' ');
@@ -123,8 +123,8 @@ export default async function Avanco({
                   <>
                     <span className="etapas__linha">
                       <span className="etapas__texto">
-                        <span className="etapas__nome">{e.nome}</span>
-                        <span className="etapas__peso">{T.weight(e.peso)}</span>
+                        <span className="etapas__nome">{e.name}</span>
+                        <span className="etapas__peso">{T.weight(e.weight)}</span>
                       </span>
                       {pronta ? (
                         <span className="etiqueta etiqueta--sucesso">
@@ -132,12 +132,12 @@ export default async function Avanco({
                           {T.card.stageReady}
                         </span>
                       ) : (
-                        <span className="etapas__valor">{e.percentualConcluido}%</span>
+                        <span className="etapas__valor">{e.percentComplete}%</span>
                       )}
                     </span>
                     {!pronta && (
                       <span className="progresso progresso--fina" aria-hidden="true">
-                        <span className="progresso__barra" style={{ width: `${e.percentualConcluido}%` }} />
+                        <span className="progresso__barra" style={{ width: `${e.percentComplete}%` }} />
                       </span>
                     )}
                   </>
@@ -154,7 +154,7 @@ export default async function Avanco({
                         className={classes}
                         href={`${base}?etapa=${e.id}`}
                         scroll={false}
-                        aria-label={rotuloDaEtapa(e.nome, e.percentualConcluido, e.peso)}
+                        aria-label={rotuloDaEtapa(e.name, e.percentComplete, e.weight)}
                       >
                         {conteudo}
                       </Link>
@@ -169,15 +169,15 @@ export default async function Avanco({
 
       {aberta && !plano.soConsulta && (
         <FolhaDaEtapa
-          key={`${aberta.id}-${aberta.percentualConcluido}`}
+          key={`${aberta.id}-${aberta.percentComplete}`}
           obraId={obra.id}
           etapa={{
             id: aberta.id,
-            nome: aberta.nome,
-            peso: aberta.peso,
-            percentualConcluido: aberta.percentualConcluido,
+            nome: aberta.name,
+            weight: aberta.weight,
+            percentComplete: aberta.percentComplete,
           }}
-          etapas={etapas.map((e) => ({ id: e.id, peso: e.peso, percentualConcluido: e.percentualConcluido }))}
+          etapas={etapas.map((e) => ({ id: e.id, weight: e.weight, percentComplete: e.percentComplete }))}
         />
       )}
     </main>

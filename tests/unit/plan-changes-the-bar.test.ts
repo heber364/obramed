@@ -3,12 +3,12 @@
 // e o Lançar mostra o estado novo sem a pessoa recarregar à mão.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dados } from '@/domain/repositories';
+import type { Data } from '@/domain/repositories';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
 
 const estado = vi.hoisted(() => ({
-  dados: undefined as unknown as Dados,
-  sessao: undefined as unknown as { empresaId: string; usuarioId: string },
+  dados: undefined as unknown as Data,
+  sessao: undefined as unknown as { companyId: string; userId: string },
   revalidados: [] as [string, string | undefined][],
 }));
 
@@ -31,7 +31,7 @@ vi.mock('@/infra/data', () => ({ dados: () => estado.dados }));
 vi.mock('@/infra/billing', () => ({ gatewayDeCobranca: () => undefined }));
 
 const { cancelarOPro, comecarOTesteComPix } = await import('@/app/(app)/plano/actions');
-const { planoDaEmpresa } = await import('@/domain/rules/projects');
+const { companyPlan: planoDaEmpresa } = await import('@/domain/rules/projects');
 
 async function destinoDe(acao: Promise<unknown>): Promise<string> {
   const erro = await acao.then(
@@ -48,18 +48,18 @@ function formulario(campos: Record<string, string>): FormData {
   return form;
 }
 
-const plano = () => estado.dados.naEmpresa(estado.sessao, (r) => planoDaEmpresa(r));
+const plano = () => estado.dados.forCompany(estado.sessao, (r) => planoDaEmpresa(r));
 
 beforeEach(async () => {
   estado.dados = criarDadosEmMemoria();
-  estado.sessao = { empresaId: randomUUID(), usuarioId: randomUUID() };
+  estado.sessao = { companyId: randomUUID(), userId: randomUUID() };
   estado.revalidados = [];
-  await estado.dados.criarConta({
+  await estado.dados.createAccount({
     ...estado.sessao,
     email: 'dono@teste.invalid',
-    nome: 'Dono de teste',
-    senhaHash: 'hash-de-teste',
-    nomeEmpresa: 'Empresa de teste',
+    name: 'Dono de teste',
+    passwordHash: 'hash-de-teste',
+    companyName: 'Empresa de teste',
   });
 });
 
@@ -68,7 +68,7 @@ describe('mudar o plano refaz a barra das obras', () => {
     expect(await destinoDe(comecarOTesteComPix(formulario({ ciclo: 'mensal' })))).toBe(
       '/obras?plano=teste-pix',
     );
-    expect((await plano()).plano).toBe('pro');
+    expect((await plano()).plan).toBe('pro');
     expect(estado.revalidados).toContainEqual(['/obras', 'layout']);
   });
 

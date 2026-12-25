@@ -12,7 +12,7 @@ import {
   fotosQueFaltamParaAvisar,
   vagasDeFotos,
 } from '@/app/plans/helpers';
-import { FOTOS_POR_OBRA_NO_FREE, OBRAS_ATIVAS_NO_FREE } from '@/domain/rules/plans';
+import { PHOTOS_PER_PROJECT_ON_FREE, ACTIVE_PROJECTS_ON_FREE } from '@/domain/rules/plans';
 
 describe('convite do Pro', () => {
   it('oferece o teste enquanto a empresa não usou; depois, assinar', () => {
@@ -21,8 +21,8 @@ describe('convite do Pro', () => {
   });
 
   it('usa os números do domínio nos textos do limite', () => {
-    expect(CONVITES.obras.titulo).toBe(`Você já tem ${OBRAS_ATIVAS_NO_FREE} obras ativas`);
-    expect(CONVITES.fotos.titulo).toBe(`Esta obra chegou a ${FOTOS_POR_OBRA_NO_FREE} fotos`);
+    expect(CONVITES.obras.titulo).toBe(`Você já tem ${ACTIVE_PROJECTS_ON_FREE} obras ativas`);
+    expect(CONVITES.fotos.titulo).toBe(`Esta obra chegou a ${PHOTOS_PER_PROJECT_ON_FREE} fotos`);
   });
 
   it('mostra o selo PRO, o botão de testar e o secundário que foi pedido', () => {

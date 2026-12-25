@@ -1,4 +1,4 @@
-import { CATEGORIAS } from '@/domain/rules/entries';
+import { CATEGORIES } from '@/domain/rules/entries';
 import { money as T } from '@/i18n/pt-BR/money';
 import type { Filtro } from './load';
 
@@ -6,12 +6,12 @@ import type { Filtro } from './load';
 // o esqueleto de carregamento mostrarem os mesmos (issue 129).
 
 export const CHIPS: { filtro: Filtro; rotulo: string }[] = [
-  ...CATEGORIAS.despesa.map((c) => ({
-    filtro: { tipo: 'despesa' as const, categoria: c.valor },
-    rotulo: c.valor === 'outros' ? T.chips.otherExpenses : c.rotulo,
+  ...CATEGORIES.despesa.map((c) => ({
+    filtro: { tipo: 'despesa' as const, categoria: c.value },
+    rotulo: c.value === 'outros' ? T.chips.otherExpenses : c.label,
   })),
-  ...CATEGORIAS.receita.map((c) => ({
-    filtro: { tipo: 'receita' as const, categoria: c.valor },
-    rotulo: c.valor === 'outros' ? T.chips.otherIncome : c.rotulo,
+  ...CATEGORIES.receita.map((c) => ({
+    filtro: { tipo: 'receita' as const, categoria: c.value },
+    rotulo: c.value === 'outros' ? T.chips.otherIncome : c.label,
   })),
 ];

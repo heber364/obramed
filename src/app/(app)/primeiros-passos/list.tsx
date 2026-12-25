@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { IconeFechar, IconeOk } from '@/app/icons';
-import { PASSOS, type Passo, type PrimeirosPassos } from '@/domain/rules/first-steps';
+import { STEPS, type Step, type FirstSteps } from '@/domain/rules/first-steps';
 import { fecharPrimeirosPassos } from './actions';
 import { firstSteps as T } from '@/i18n/pt-BR/first-steps';
 
@@ -14,8 +14,8 @@ export function ListaDePrimeirosPassos({
   rotas,
   obraId,
 }: {
-  passos: PrimeirosPassos;
-  rotas: Record<Passo, string>;
+  passos: FirstSteps;
+  rotas: Record<Step, string>;
   obraId?: string;
 }) {
   const fechar = (rotulo: 'icone' | 'botao') =>
@@ -34,7 +34,7 @@ export function ListaDePrimeirosPassos({
       </form>
     );
 
-  if (passos.proximo === null) {
+  if (passos.next === null) {
     return (
       <section className="card primeiros-passos primeiros-passos--pronto" aria-labelledby="passos-titulo">
         <div className="primeiros-passos__topo">
@@ -65,17 +65,17 @@ export function ListaDePrimeirosPassos({
       <span
         className="progresso"
         role="progressbar"
-        aria-valuenow={passos.quantos}
+        aria-valuenow={passos.count}
         aria-valuemin={0}
-        aria-valuemax={PASSOS.length}
-        aria-label={T.progress(passos.quantos, PASSOS.length)}
+        aria-valuemax={STEPS.length}
+        aria-label={T.progress(passos.count, STEPS.length)}
       >
-        <span className="progresso__barra" style={{ width: `${(passos.quantos / PASSOS.length) * 100}%` }} />
+        <span className="progresso__barra" style={{ width: `${(passos.count / STEPS.length) * 100}%` }} />
       </span>
       <ol className="primeiros-passos__lista">
-        {PASSOS.map((passo, i) => {
-          const feito = passos.feitos[passo];
-          const proximo = passos.proximo === passo;
+        {STEPS.map((passo, i) => {
+          const feito = passos.done[passo];
+          const proximo = passos.next === passo;
           const { text: texto, button: botao } = T.steps[passo];
           return (
             <li

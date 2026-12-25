@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { GatewayIndisponivel, type CobrancaNoGateway, type PixDaCobranca } from '@/domain/billing';
-import { dataNoTexto, PIX, precoNoTexto } from '@/domain/rules/plan-notices';
-import { podeAbrirCheckout } from '@/domain/rules/billing';
+import { GatewayUnavailable, type GatewayCharge, type ChargePix } from '@/domain/billing';
+import { dateInText, PIX, priceInText } from '@/domain/rules/plan-notices';
+import { canOpenCheckout } from '@/domain/rules/billing';
 import { gatewayDeCobranca } from '@/infra/billing';
 import { IconeCadeado } from '@/app/icons';
 import { plans } from '@/i18n/pt-BR/plans';
@@ -18,7 +18,7 @@ import { CodigoPix } from './pix-code';
 
 const T = plans.billing;
 
-const EM_ABERTO = new Set<CobrancaNoGateway['situacao']>(['pendente', 'atrasada']);
+const EM_ABERTO = new Set<GatewayCharge['status']>(['pendente', 'atrasada']);
 
 // Pagar agora (#79). Três casos:
 // - Pix do mês em aberto: o QR code e o copia e cola, aqui no app;
@@ -29,17 +29,17 @@ export default async function PaginaPagar({ searchParams }: { searchParams: Prom
   let erro = lerErro((await searchParams).erro);
   const gateway = gatewayDeCobranca();
 
-  let pix: PixDaCobranca | null = null;
-  if (cobranca.cobrancaPendenteId && gateway) {
+  let pix: ChargePix | null = null;
+  if (cobranca.pendingChargeId && gateway) {
     let fatura: string | null = null;
     try {
-      const pendente = await gateway.buscarCobranca(cobranca.cobrancaPendenteId);
-      if (pendente && !pendente.removida && EM_ABERTO.has(pendente.situacao)) {
-        if (pendente.forma === 'pix') pix = await gateway.pixDaCobranca(pendente.id);
-        else fatura = pendente.linkDaFatura;
+      const pendente = await gateway.findCharge(cobranca.pendingChargeId);
+      if (pendente && !pendente.removed && EM_ABERTO.has(pendente.status)) {
+        if (pendente.method === 'pix') pix = await gateway.chargePix(pendente.id);
+        else fatura = pendente.invoiceUrl;
       }
     } catch (e) {
-      if (!(e instanceof GatewayIndisponivel)) throw e;
+      if (!(e instanceof GatewayUnavailable)) throw e;
       erro = 'asaas';
     }
     if (fatura) redirect(fatura);
@@ -48,26 +48,26 @@ export default async function PaginaPagar({ searchParams }: { searchParams: Prom
   if (pix) {
     return (
       <main>
-        <CabecalhoDaCobranca titulo={PIX.titulo} voltar="/plano" />
+        <CabecalhoDaCobranca titulo={PIX.title} voltar="/plano" />
         <div className="pilha">
-          <p>{PIX.texto}</p>
+          <p>{PIX.text}</p>
           {/* O QR code vem do Asaas como PNG; o CSP já aceita imagem data:. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             className="pix__qr"
-            src={`data:image/png;base64,${pix.imagemPngBase64}`}
+            src={`data:image/png;base64,${pix.qrCodePngBase64}`}
             alt={T.pixQrAlt}
             width={240}
             height={240}
           />
-          {pix.expiraEm && <p className="texto-suave">{T.validUntil(dataNoTexto(pix.expiraEm))}</p>}
-          <CodigoPix codigo={pix.copiaECola} />
+          {pix.expiresAt && <p className="texto-suave">{T.validUntil(dateInText(pix.expiresAt))}</p>}
+          <CodigoPix codigo={pix.copyPaste} />
         </div>
       </main>
     );
   }
 
-  if (!podeAbrirCheckout(assinatura, cobranca.formaDePagamento, new Date())) {
+  if (!canOpenCheckout(assinatura, cobranca.paymentMethod, new Date())) {
     if (erro) {
       return (
         <main>
@@ -84,7 +84,7 @@ export default async function PaginaPagar({ searchParams }: { searchParams: Prom
     redirect('/plano');
   }
 
-  const ciclo = cobranca.ciclo ?? 'mensal';
+  const ciclo = cobranca.cycle ?? 'mensal';
   return (
     <main>
       <CabecalhoDaCobranca titulo={T.payTitle} voltar="/plano" />
@@ -93,7 +93,7 @@ export default async function PaginaPagar({ searchParams }: { searchParams: Prom
         <input type="hidden" name="comTeste" value="0" />
         <input type="hidden" name="tela" value="pagar" />
         <AvisoDeErro erro={erro} />
-        <p>{T.payNotice(precoNoTexto(ciclo))}</p>
+        <p>{T.payNotice(priceInText(ciclo))}</p>
         <BarraDaCobranca>
           <button className="botao" type="submit">
             <IconeCadeado />

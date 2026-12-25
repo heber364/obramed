@@ -1,235 +1,235 @@
-import type { Etapa, EtapaNaLista, MudancaDeAndamento, Obra, ResultadoDoAndamento } from '../entities';
-import type { RepositoriosDaEmpresa } from '../repositories';
+import type { Stage, StageInList, ProgressChange, Project, ProgressResult } from '../entities';
+import type { CompanyRepositories } from '../repositories';
 import { errors } from '@/i18n/pt-BR/errors';
 import { labels } from '@/i18n/pt-BR/labels';
-import { planoVigente } from './plans';
+import { currentPlan } from './plans';
 
-// Regras do avanço físico da obra (issue #16). O banco confere de novo cada
-// peso e percentual entre 0 e 100 (migração 0004); a soma dos pesos igual a 100
-// é daqui, porque a lista é salva inteira e a soma só fecha no fim.
+// Rules for the physical progress of the project (issue #16). The database checks
+// each weight and percentage between 0 and 100 again (migration 0004); the sum of
+// weights equal to 100 is up to this code, because the list is saved whole and the sum only closes at the end.
 
-export const PESO_TOTAL = 100;
-/** Botões e deslizante andam de 5 em 5; digitando, vale qualquer inteiro de 0 a 100 (issue #71). */
-export const PASSO_DO_ANDAMENTO = 5;
-export const MAXIMO_DE_ETAPAS = 40;
-export const NOME_MAXIMO = 60;
+export const TOTAL_WEIGHT = 100;
+/** Buttons and slider move in steps of 5; when typing, any integer from 0 to 100 holds (issue #71). */
+export const PROGRESS_STEP = 5;
+export const MAX_STAGES = 40;
+export const NAME_MAX = 60;
 
-export interface PesoEAndamento {
-  peso: number;
-  percentualConcluido: number;
+export interface WeightAndProgress {
+  weight: number;
+  percentComplete: number;
 }
 
 /**
- * % da obra: soma de peso × percentual ÷ 100, arredondada para baixo (62,9
- * vira 62). Obra sem etapas devolve null: ela não foi medida, o que é
- * diferente de 0%. A obra só mostra 100% quando todas as etapas estão em 100%,
- * mesmo que uma etapa de peso 0 esteja faltando.
+ * Project %: sum of weight × percentage ÷ 100, rounded down (62.9 becomes 62).
+ * A project without stages returns null: it was not measured, which is different
+ * from 0%. The project only shows 100% when all stages are at 100%, even if a
+ * stage of weight 0 is missing.
  */
-export function percentualDaObra(etapas: readonly PesoEAndamento[]): number | null {
-  if (etapas.length === 0) return null;
-  let soma = 0;
-  for (const e of etapas) soma += e.peso * e.percentualConcluido;
-  const percentual = Math.min(PESO_TOTAL, Math.floor(soma / PESO_TOTAL));
-  if (percentual === PESO_TOTAL && etapas.some((e) => e.percentualConcluido < 100)) return PESO_TOTAL - 1;
-  return percentual;
+export function projectPercent(stages: readonly WeightAndProgress[]): number | null {
+  if (stages.length === 0) return null;
+  let sum = 0;
+  for (const e of stages) sum += e.weight * e.percentComplete;
+  const percent = Math.min(TOTAL_WEIGHT, Math.floor(sum / TOTAL_WEIGHT));
+  if (percent === TOTAL_WEIGHT && stages.some((e) => e.percentComplete < 100)) return TOTAL_WEIGHT - 1;
+  return percent;
 }
 
 /**
- * Um toque em −5 ou +5. Fora da grade de 5 (depois de digitar 37), o toque vai
- * para o múltiplo de 5 mais perto naquela direção: 37 sobe para 40 e desce
- * para 35. Na grade, anda 5 inteiros. Sempre fica entre 0 e 100.
+ * One tap on −5 or +5. Off the 5 grid (after typing 37), the tap goes to the
+ * nearest multiple of 5 in that direction: 37 goes up to 40 and down to 35. On
+ * the grid, it moves a full 5. It always stays between 0 and 100.
  */
-export function andarUmPasso(valor: number, direcao: 1 | -1): number {
-  const novo =
-    direcao === 1
-      ? Math.floor(valor / PASSO_DO_ANDAMENTO) * PASSO_DO_ANDAMENTO + PASSO_DO_ANDAMENTO
-      : Math.ceil(valor / PASSO_DO_ANDAMENTO) * PASSO_DO_ANDAMENTO - PASSO_DO_ANDAMENTO;
-  return Math.max(0, Math.min(100, novo));
+export function stepProgress(value: number, direction: 1 | -1): number {
+  const next =
+    direction === 1
+      ? Math.floor(value / PROGRESS_STEP) * PROGRESS_STEP + PROGRESS_STEP
+      : Math.ceil(value / PROGRESS_STEP) * PROGRESS_STEP - PROGRESS_STEP;
+  return Math.max(0, Math.min(100, next));
 }
 
-/** Lê o que a pessoa digitou: inteiro de 0 a 100, ou null se não for. */
-export function lerPercentualDigitado(texto: string): number | null {
-  const limpo = texto.trim();
-  if (!/^\d{1,3}$/.test(limpo)) return null;
-  const valor = Number(limpo);
-  return valor <= 100 ? valor : null;
+/** Reads what the person typed: an integer from 0 to 100, or null if it is not. */
+export function readTypedPercent(text: string): number | null {
+  const cleaned = text.trim();
+  if (!/^\d{1,3}$/.test(cleaned)) return null;
+  const value = Number(cleaned);
+  return value <= 100 ? value : null;
 }
 
-/** Quantas etapas estão em 100%. */
-export function etapasProntas(etapas: readonly PesoEAndamento[]): number {
-  return etapas.filter((e) => e.percentualConcluido === 100).length;
+/** How many stages are at 100%. */
+export function readyStages(stages: readonly WeightAndProgress[]): number {
+  return stages.filter((e) => e.percentComplete === 100).length;
 }
 
 /** "4 de 12 etapas prontas", "1 de 1 etapa pronta". */
-export function textoDasProntas(etapas: readonly PesoEAndamento[]): string {
-  const total = etapas.length;
-  return labels.stages.readyCount(etapasProntas(etapas), total);
+export function readyStagesText(stages: readonly WeightAndProgress[]): string {
+  const total = stages.length;
+  return labels.stages.readyCount(readyStages(stages), total);
 }
 
-export function somaDosPesos(lista: readonly { peso: number }[]): number {
-  return lista.reduce((soma, e) => soma + e.peso, 0);
+export function weightSum(list: readonly { weight: number }[]): number {
+  return list.reduce((sum, e) => sum + e.weight, 0);
 }
 
-export interface SituacaoDaSoma {
-  soma: number;
+export interface SumStatus {
+  sum: number;
   ok: boolean;
-  /** Texto do aviso quando a soma não fecha 100; null quando fecha. */
-  aviso: string | null;
+  /** Notice text when the sum does not close at 100; null when it closes. */
+  notice: string | null;
 }
 
-/** "Soma 95%: faltam 5%. Ajuste os pesos para fechar 100%." ou "passam 5%". */
-export function situacaoDaSoma(lista: readonly { peso: number }[]): SituacaoDaSoma {
-  const soma = somaDosPesos(lista);
-  if (soma === PESO_TOTAL) return { soma, ok: true, aviso: null };
-  const diferenca = Math.abs(PESO_TOTAL - soma);
-  const verbo =
-    soma < PESO_TOTAL ? (diferenca === 1 ? 'falta' : 'faltam') : diferenca === 1 ? 'passa' : 'passam';
+/** "Soma 95%: faltam 5%. Ajuste os pesos para fechar 100%." or "passam 5%". */
+export function sumStatus(list: readonly { weight: number }[]): SumStatus {
+  const sum = weightSum(list);
+  if (sum === TOTAL_WEIGHT) return { sum: sum, ok: true, notice: null };
+  const difference = Math.abs(TOTAL_WEIGHT - sum);
+  const verb =
+    sum < TOTAL_WEIGHT ? (difference === 1 ? 'falta' : 'faltam') : difference === 1 ? 'passa' : 'passam';
   return {
-    soma,
+    sum: sum,
     ok: false,
-    aviso: errors.stages.sumOff(soma, verbo, diferenca),
+    notice: errors.stages.sumOff(sum, verb, difference),
   };
 }
 
-/** Confere a lista inteira antes de gravar. Nome e faixa de cada peso já vêm do zod. */
-export function conferirListaDeEtapas(lista: readonly EtapaNaLista[]): string | null {
-  if (lista.length === 0) return errors.stages.atLeastOne;
-  if (lista.length > MAXIMO_DE_ETAPAS) return errors.stages.tooMany(MAXIMO_DE_ETAPAS);
-  return situacaoDaSoma(lista).aviso;
+/** Checks the whole list before saving. The name and the range of each weight already come from zod. */
+export function checkStageList(list: readonly StageInList[]): string | null {
+  if (list.length === 0) return errors.stages.atLeastOne;
+  if (list.length > MAX_STAGES) return errors.stages.tooMany(MAX_STAGES);
+  return sumStatus(list).notice;
 }
 
 /**
- * Ponto de partida para casa térrea. Os pesos são uma proposta do design;
- * vale o Héber ou um engenheiro conferir.
+ * Starting point for a single-storey house. The weights are a design proposal;
+ * it is worth Héber or an engineer checking them.
  */
-export const MODELO_CASA_TERREA: readonly EtapaNaLista[] = [
-  { nome: labels.stageModel.preliminaryWork, peso: 3 },
-  { nome: labels.stageModel.foundation, peso: 10 },
-  { nome: labels.stageModel.structure, peso: 15 },
-  { nome: labels.stageModel.masonry, peso: 12 },
-  { nome: labels.stageModel.roof, peso: 10 },
-  { nome: labels.stageModel.electrical, peso: 8 },
-  { nome: labels.stageModel.plumbing, peso: 8 },
-  { nome: labels.stageModel.coverings, peso: 12 },
-  { nome: labels.stageModel.floors, peso: 8 },
-  { nome: labels.stageModel.frames, peso: 6 },
-  { nome: labels.stageModel.painting, peso: 5 },
-  { nome: labels.stageModel.cleaningAndHandover, peso: 3 },
+export const SINGLE_STOREY_HOUSE_TEMPLATE: readonly StageInList[] = [
+  { name: labels.stageModel.preliminaryWork, weight: 3 },
+  { name: labels.stageModel.foundation, weight: 10 },
+  { name: labels.stageModel.structure, weight: 15 },
+  { name: labels.stageModel.masonry, weight: 12 },
+  { name: labels.stageModel.roof, weight: 10 },
+  { name: labels.stageModel.electrical, weight: 8 },
+  { name: labels.stageModel.plumbing, weight: 8 },
+  { name: labels.stageModel.coverings, weight: 12 },
+  { name: labels.stageModel.floors, weight: 8 },
+  { name: labels.stageModel.frames, weight: 6 },
+  { name: labels.stageModel.painting, weight: 5 },
+  { name: labels.stageModel.cleaningAndHandover, weight: 3 },
 ];
 
-const obraAtiva = (obra: Obra | undefined): obra is Obra => obra !== undefined && obra.arquivadaEm === null;
+const activeProject = (project: Project | undefined): project is Project =>
+  project !== undefined && project.archivedAt === null;
 
-export type ResultadoDaLista =
-  | { ok: true; etapas: Etapa[] }
-  | { ok: false; motivo: 'sem_obra' | 'mudou' | 'ja_tem_etapas' }
-  /** Criar etapas e mudar pesos é do Pro (#75). O Grátis usa o modelo. */
-  | { ok: false; motivo: 'so_no_pro' }
-  | { ok: false; motivo: 'lista'; aviso: string };
-
-/**
- * Grava a lista de etapas da obra ativa. Recusa soma diferente de 100. Se
- * alguma etapa da lista sumiu (outra pessoa tirou), nada muda e volta 'mudou'.
- * Roda dentro de `naEmpresa`. Só no Pro: no Grátis, a obra usa o modelo.
- */
-export async function salvarEtapasDaObraAtiva(
-  repos: RepositoriosDaEmpresa,
-  obraId: string,
-  lista: readonly EtapaNaLista[],
-  agora: Date = new Date(),
-): Promise<ResultadoDaLista> {
-  if (planoVigente(await repos.assinatura.daEmpresa(), agora) !== 'pro')
-    return { ok: false, motivo: 'so_no_pro' };
-  return gravarLista(repos, obraId, lista);
-}
-
-async function gravarLista(
-  repos: RepositoriosDaEmpresa,
-  obraId: string,
-  lista: readonly EtapaNaLista[],
-): Promise<ResultadoDaLista> {
-  const aviso = conferirListaDeEtapas(lista);
-  if (aviso) return { ok: false, motivo: 'lista', aviso };
-  if (!obraAtiva(await repos.obras.buscar(obraId))) return { ok: false, motivo: 'sem_obra' };
-  const etapas = await repos.etapas.salvarLista(obraId, [...lista]);
-  if (!etapas) return { ok: false, motivo: 'mudou' };
-  return { ok: true, etapas };
-}
+export type ListResult =
+  | { ok: true; stages: Stage[] }
+  | { ok: false; reason: 'sem_obra' | 'mudou' | 'ja_tem_etapas' }
+  /** Creating stages and changing weights is Pro (#75). Free uses the template. */
+  | { ok: false; reason: 'so_no_pro' }
+  | { ok: false; reason: 'lista'; notice: string };
 
 /**
- * Cria as etapas do modelo de casa térrea, todas em 0%. Só numa obra ativa e
- * ainda sem etapas, para um segundo toque não duplicar a lista.
+ * Saves the active project's stage list. Refuses a sum different from 100. If
+ * some stage of the list vanished (someone else removed it), nothing changes and
+ * 'mudou' comes back. Runs inside `forCompany`. Pro only: on Free, the project
+ * uses the template.
  */
-export async function criarEtapasDoModelo(
-  repos: RepositoriosDaEmpresa,
-  obraId: string,
-): Promise<ResultadoDaLista> {
-  if (!obraAtiva(await repos.obras.buscar(obraId))) return { ok: false, motivo: 'sem_obra' };
-  if ((await repos.etapas.listar(obraId)).length > 0) return { ok: false, motivo: 'ja_tem_etapas' };
-  // O modelo vale nos dois planos.
-  return gravarLista(repos, obraId, MODELO_CASA_TERREA);
+export async function saveStagesOfActiveProject(
+  repos: CompanyRepositories,
+  projectId: string,
+  list: readonly StageInList[],
+  now: Date = new Date(),
+): Promise<ListResult> {
+  if (currentPlan(await repos.subscription.forCompany(), now) !== 'pro')
+    return { ok: false, reason: 'so_no_pro' };
+  return writeList(repos, projectId, list);
 }
 
-export interface AndamentoAtualizado extends ResultadoDoAndamento {
-  /** % da obra antes e depois; iguais quando nada foi gravado. */
-  obraAntes: number | null;
-  obraDepois: number | null;
+async function writeList(
+  repos: CompanyRepositories,
+  projectId: string,
+  list: readonly StageInList[],
+): Promise<ListResult> {
+  const notice = checkStageList(list);
+  if (notice) return { ok: false, reason: 'lista', notice: notice };
+  if (!activeProject(await repos.projects.find(projectId))) return { ok: false, reason: 'sem_obra' };
+  const stages = await repos.stages.saveList(projectId, [...list]);
+  if (!stages) return { ok: false, reason: 'mudou' };
+  return { ok: true, stages: stages };
 }
 
 /**
- * Muda quanto da etapa está feito. Etapa tirada, de outra empresa ou de obra
- * arquivada volta como undefined. Com `esperado` diferente do valor atual,
- * nada é gravado e volta 'mudou_antes' com a etapa como está agora.
+ * Creates the stages of the single-storey house template, all at 0%. Only on an
+ * active project that still has no stages, so a second tap does not duplicate the list.
  */
-export async function atualizarAndamentoDaEtapa(
-  repos: RepositoriosDaEmpresa,
-  etapaId: string,
-  percentual: number,
-  esperado?: number,
-): Promise<AndamentoAtualizado | undefined> {
-  const etapa = await repos.etapas.buscar(etapaId);
-  if (!etapa || !obraAtiva(await repos.obras.buscar(etapa.obraId))) return undefined;
-  const obraAntes = percentualDaObra(await repos.etapas.listar(etapa.obraId));
-  const resultado = await repos.etapas.atualizarAndamento(etapaId, percentual, esperado);
-  if (!resultado) return undefined;
-  const obraDepois =
-    resultado.situacao === 'salvo' ? percentualDaObra(await repos.etapas.listar(etapa.obraId)) : obraAntes;
-  return { ...resultado, obraAntes, obraDepois };
+export async function createStagesFromTemplate(
+  repos: CompanyRepositories,
+  projectId: string,
+): Promise<ListResult> {
+  if (!activeProject(await repos.projects.find(projectId))) return { ok: false, reason: 'sem_obra' };
+  if ((await repos.stages.list(projectId)).length > 0) return { ok: false, reason: 'ja_tem_etapas' };
+  // The template holds on both plans.
+  return writeList(repos, projectId, SINGLE_STOREY_HOUSE_TEMPLATE);
 }
 
-/** O % da obra se a etapa passar para `percentual`, para a linha "A obra vai de 62% para 63%". */
-export function percentualDaObraCom(
-  etapas: readonly (PesoEAndamento & { id: string })[],
-  etapaId: string,
-  percentual: number,
+export interface ProgressUpdated extends ProgressResult {
+  /** Project % before and after; equal when nothing was saved. */
+  projectBefore: number | null;
+  projectAfter: number | null;
+}
+
+/**
+ * Changes how much of the stage is done. A removed stage, from another company or
+ * from an archived project comes back as undefined. With `expected` different from
+ * the current value, nothing is saved and 'mudou_antes' comes back with the stage as it is now.
+ */
+export async function updateStageProgress(
+  repos: CompanyRepositories,
+  stageId: string,
+  percent: number,
+  expected?: number,
+): Promise<ProgressUpdated | undefined> {
+  const stage = await repos.stages.find(stageId);
+  if (!stage || !activeProject(await repos.projects.find(stage.projectId))) return undefined;
+  const projectBefore = projectPercent(await repos.stages.list(stage.projectId));
+  const result = await repos.stages.updateProgress(stageId, percent, expected);
+  if (!result) return undefined;
+  const projectAfter =
+    result.status === 'salvo' ? projectPercent(await repos.stages.list(stage.projectId)) : projectBefore;
+  return { ...result, projectBefore: projectBefore, projectAfter: projectAfter };
+}
+
+/** The project % if the stage goes to `percent`, for the line "A obra vai de 62% para 63%". */
+export function projectPercentWith(
+  stages: readonly (WeightAndProgress & { id: string })[],
+  stageId: string,
+  percent: number,
 ): number | null {
-  return percentualDaObra(
-    etapas.map((e) => (e.id === etapaId ? { ...e, percentualConcluido: percentual } : e)),
-  );
+  return projectPercent(stages.map((e) => (e.id === stageId ? { ...e, percentComplete: percent } : e)));
 }
 
 /**
- * O % da obra no começo do dia: cada etapa mudada hoje volta para o valor de
- * antes da primeira mudança do dia (o histórico guarda o "de").
+ * The project % at the start of the day: each stage changed today goes back to the
+ * value before the day's first change (the history keeps the "from").
  */
-export function percentualNoInicioDoDia(
-  etapas: readonly (PesoEAndamento & { id: string })[],
-  historicos: ReadonlyMap<string, readonly MudancaDeAndamento[]>,
-  inicioDoDia: Date,
+export function percentAtStartOfDay(
+  stages: readonly (WeightAndProgress & { id: string })[],
+  histories: ReadonlyMap<string, readonly ProgressChange[]>,
+  startOfDay: Date,
 ): number | null {
-  return percentualDaObra(
-    etapas.map((e) => {
-      const hoje = (historicos.get(e.id) ?? []).filter((m) => m.criadoEm >= inicioDoDia);
-      const primeira = hoje.reduce<MudancaDeAndamento | undefined>(
-        (mais, m) => (!mais || m.criadoEm < mais.criadoEm ? m : mais),
+  return projectPercent(
+    stages.map((e) => {
+      const today = (histories.get(e.id) ?? []).filter((m) => m.createdAt >= startOfDay);
+      const first = today.reduce<ProgressChange | undefined>(
+        (more, m) => (!more || m.createdAt < more.createdAt ? m : more),
         undefined,
       );
-      return primeira ? { ...e, percentualConcluido: primeira.de } : e;
+      return first ? { ...e, percentComplete: first.from } : e;
     }),
   );
 }
 
-/** "Subiu de 62% hoje", "Desceu de 64% hoje" ou null quando não mudou. */
-export function variacaoDoDia(noInicio: number | null, agora: number | null): string | null {
-  if (noInicio === null || agora === null || noInicio === agora) return null;
-  return labels.stages.changeToday(agora > noInicio, noInicio);
+/** "Subiu de 62% hoje", "Desceu de 64% hoje" or null when it did not change. */
+export function dayVariation(atStart: number | null, now: number | null): string | null {
+  if (atStart === null || now === null || atStart === now) return null;
+  return labels.stages.changeToday(now > atStart, atStart);
 }

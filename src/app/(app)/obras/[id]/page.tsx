@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { IconeAjustes, IconeCamera, IconeCompartilhar, IconeOk } from '@/app/icons';
 import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/plans/billing-banner';
 import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/plans/read-only';
-import { percentualDaObra, textoDasProntas } from '@/domain/rules/stages';
+import { projectPercent, readyStagesText } from '@/domain/rules/stages';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../summary';
 import { buscarObraAtivaComResumo } from './find-project';
@@ -28,16 +28,16 @@ export default async function InicioDaObra({
   const soConsulta = await obraEstaSoConsulta(obra.id);
   const passos = await carregarPrimeirosPassos();
 
-  const subtitulo = subtituloDaObra(obra.inicio, todayInSaoPaulo());
-  const gasto = totalGasto(resumo.saiuCentavos, obra.valorPrevistoCentavos);
-  const caixa = saldo(resumo.entrouCentavos, resumo.saiuCentavos);
-  const avanco = percentualDaObra(etapas);
+  const subtitulo = subtituloDaObra(obra.startDate, todayInSaoPaulo());
+  const gasto = totalGasto(resumo.expenseCents, obra.plannedValueCents);
+  const caixa = saldo(resumo.incomeCents, resumo.expenseCents);
+  const avanco = projectPercent(etapas);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1 className="cabecalho-tela__titulo-curto">{obra.nome}</h1>
+          <h1 className="cabecalho-tela__titulo-curto">{obra.name}</h1>
           {subtitulo && <p className="cabecalho-tela__sub">{subtitulo}</p>}
         </div>
         <Link className="botao-icone" href={`/obras/${obra.id}/link-do-dono`} aria-label={T.shareWithOwner}>
@@ -93,7 +93,7 @@ export default async function InicioDaObra({
             <span className="progresso" aria-hidden="true">
               <span className="progresso__barra" style={{ width: `${avanco}%` }} />
             </span>
-            <p className="card__legenda">{textoDasProntas(etapas)}</p>
+            <p className="card__legenda">{readyStagesText(etapas)}</p>
           </Link>
         )}
 

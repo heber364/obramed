@@ -18,7 +18,7 @@ export default async function Fotos({ params }: { params: Promise<{ id: string }
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <p className="cabecalho-tela__sub">{obra.name}</p>
         </div>
       </header>
       {plano.soConsulta && <FaixaSoConsulta />}

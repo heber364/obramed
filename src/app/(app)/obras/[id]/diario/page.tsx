@@ -17,8 +17,8 @@ export default async function Diario({
   const { obra, pagina } = await carregarDiario(id);
   const aviso = avisoDeSalvo(await searchParams);
   const hoje = todayInSaoPaulo();
-  const vazio = pagina.registros.length === 0;
-  const hojeRegistrado = pagina.registros[0]?.data === hoje;
+  const vazio = pagina.entries.length === 0;
+  const hojeRegistrado = pagina.entries[0]?.date === hoje;
   const hojeHref = `/obras/${obra.id}/diario/hoje`;
   const soConsulta = await obraEstaSoConsulta(obra.id);
 
@@ -26,7 +26,7 @@ export default async function Diario({
     <main>
       <header className="cabecalho-tela">
         <h1>{T.title}</h1>
-        <p className="cabecalho-tela__sub">{obra.nome}</p>
+        <p className="cabecalho-tela__sub">{obra.name}</p>
       </header>
       {soConsulta && <FaixaSoConsulta />}
 
@@ -61,8 +61,8 @@ export default async function Diario({
             <LinhaDoTempo
               obraId={obra.id}
               hoje={hoje}
-              inicio={pagina.registros.map(diaDaLinha)}
-              proximaInicial={pagina.proximaAntesDe}
+              inicio={pagina.entries.map(diaDaLinha)}
+              proximaInicial={pagina.nextBefore}
             />
             <div className="barra-acoes barra-acoes--sobre-barra-inferior">
               {hojeRegistrado ? (

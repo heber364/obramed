@@ -2,8 +2,8 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
-import type { Etapa, MudancaDeAndamento, Obra } from '@/domain/entities';
-import { percentualDaObra, percentualNoInicioDoDia, variacaoDoDia } from '@/domain/rules/stages';
+import type { Stage, ProgressChange, Project } from '@/domain/entities';
+import { projectPercent, percentAtStartOfDay, dayVariation } from '@/domain/rules/stages';
 import { dados } from '@/infra/data';
 import { startOfDayInSaoPaulo } from '@/lib/dates';
 import { planoDaTela, type PlanoDaTela } from '@/app/plans/load';
@@ -17,14 +17,14 @@ export function idDaUrl(texto: string | undefined): string | undefined {
 }
 
 export interface TelaDoAvanco {
-  obra: Obra;
-  etapas: Etapa[];
+  obra: Project;
+  etapas: Stage[];
   /** null quando a obra não tem etapas (não medida). */
   percentual: number | null;
   /** A etapa da folha aberta (?etapa=). */
-  aberta: Etapa | undefined;
+  aberta: Stage | undefined;
   /** A etapa que acabou de ser salva (?atualizada=). */
-  atualizada: Etapa | undefined;
+  atualizada: Stage | undefined;
   /** "Subiu de 62% hoje", só logo depois de salvar. */
   variacao: string | null;
   /** Criar etapas e mudar pesos é do Pro (#75). */
@@ -38,21 +38,18 @@ export async function carregarAvanco(
   atualizadaId: string | undefined,
 ): Promise<TelaDoAvanco> {
   const sessao = await requireSession();
-  const tela = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(obraId);
-    if (!obra || obra.arquivadaEm) return undefined;
-    const etapas = await repos.etapas.listar(obra.id);
-    const percentual = percentualDaObra(etapas);
+  const tela = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(obraId);
+    if (!obra || obra.archivedAt) return undefined;
+    const etapas = await repos.stages.list(obra.id);
+    const percentual = projectPercent(etapas);
     const atualizada = etapas.find((e) => e.id === atualizadaId);
 
     let variacao: string | null = null;
     if (atualizada) {
-      const historicos = new Map<string, MudancaDeAndamento[]>();
-      for (const etapa of etapas) historicos.set(etapa.id, await repos.etapas.historico(etapa.id));
-      variacao = variacaoDoDia(
-        percentualNoInicioDoDia(etapas, historicos, startOfDayInSaoPaulo()),
-        percentual,
-      );
+      const historicos = new Map<string, ProgressChange[]>();
+      for (const etapa of etapas) historicos.set(etapa.id, await repos.stages.history(etapa.id));
+      variacao = dayVariation(percentAtStartOfDay(etapas, historicos, startOfDayInSaoPaulo()), percentual);
     }
 
     return {
@@ -70,20 +67,20 @@ export async function carregarAvanco(
 }
 
 export interface TelaDoHistorico {
-  obra: Obra;
-  etapa: Etapa;
-  mudancas: MudancaDeAndamento[];
+  obra: Project;
+  etapa: Stage;
+  mudancas: ProgressChange[];
 }
 
 /** A etapa ativa da obra ativa e o histórico dela, do mais novo para o mais antigo. */
 export async function carregarHistorico(obraId: string, etapaId: string): Promise<TelaDoHistorico> {
   const sessao = await requireSession();
-  const tela = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(obraId);
-    if (!obra || obra.arquivadaEm) return undefined;
-    const etapa = await repos.etapas.buscar(etapaId);
-    if (!etapa || etapa.obraId !== obra.id) return undefined;
-    return { obra, etapa, mudancas: await repos.etapas.historico(etapa.id) };
+  const tela = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(obraId);
+    if (!obra || obra.archivedAt) return undefined;
+    const etapa = await repos.stages.find(etapaId);
+    if (!etapa || etapa.projectId !== obra.id) return undefined;
+    return { obra, etapa, mudancas: await repos.stages.history(etapa.id) };
   });
   if (!tela) notFound();
   return tela;

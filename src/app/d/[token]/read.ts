@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { z } from 'zod';
 import { hashLinkToken, LINK_TOKEN_FORMAT } from '@/auth/token';
-import type { ObraDoLink } from '@/domain/entities';
+import type { OwnerLinkProject } from '@/domain/entities';
 import { dados } from '@/infra/data';
 import { isValidDate } from '@/lib/dates';
 
@@ -22,8 +22,10 @@ export function diaAntesValido(antes: unknown): string | undefined {
 }
 
 /** Uma ida ao banco por requisição, dividida entre a página e os metadados. */
-export const obraDoToken = cache(async (token: string, antes?: string): Promise<ObraDoLink | undefined> => {
-  const hash = hashDoToken(token);
-  if (!hash) return undefined;
-  return dados().publico.obraDoLink(hash, antes);
-});
+export const obraDoToken = cache(
+  async (token: string, antes?: string): Promise<OwnerLinkProject | undefined> => {
+    const hash = hashDoToken(token);
+    if (!hash) return undefined;
+    return dados().publicReader.projectForLink(hash, antes);
+  },
+);

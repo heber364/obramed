@@ -19,15 +19,15 @@ function exigirUuid(valor: string, nome: string): void {
  * empresa, nunca herda o contexto desta.
  */
 export async function comEmpresa<T>(
-  ctx: { empresaId: string; usuarioId?: string },
+  ctx: { companyId: string; userId?: string },
   fn: (trx: Trx) => Promise<T>,
   db: Kysely<BancoObramed> = banco(),
 ): Promise<T> {
-  exigirUuid(ctx.empresaId, 'empresaId');
-  if (ctx.usuarioId) exigirUuid(ctx.usuarioId, 'usuarioId');
+  exigirUuid(ctx.companyId, 'empresaId');
+  if (ctx.userId) exigirUuid(ctx.userId, 'usuarioId');
   return db.transaction().execute(async (trx) => {
-    await sql`select set_config('app.empresa_id', ${ctx.empresaId}, true),
-                     set_config('app.usuario_id', ${ctx.usuarioId ?? ''}, true)`.execute(trx);
+    await sql`select set_config('app.empresa_id', ${ctx.companyId}, true),
+                     set_config('app.usuario_id', ${ctx.userId ?? ''}, true)`.execute(trx);
     return fn(trx);
   });
 }
@@ -37,13 +37,13 @@ export async function comEmpresa<T>(
  * empresas de que o usuário participa (política membros_leitura).
  */
 export async function comUsuario<T>(
-  usuarioId: string,
+  userId: string,
   fn: (trx: Trx) => Promise<T>,
   db: Kysely<BancoObramed> = banco(),
 ): Promise<T> {
-  exigirUuid(usuarioId, 'usuarioId');
+  exigirUuid(userId, 'usuarioId');
   return db.transaction().execute(async (trx) => {
-    await sql`select set_config('app.usuario_id', ${usuarioId}, true)`.execute(trx);
+    await sql`select set_config('app.usuario_id', ${userId}, true)`.execute(trx);
     return fn(trx);
   });
 }

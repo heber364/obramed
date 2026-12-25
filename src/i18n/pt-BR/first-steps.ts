@@ -1,4 +1,4 @@
-import type { Passo } from '@/domain/rules/first-steps';
+import type { Step } from '@/domain/rules/first-steps';
 
 // "Primeiros passos" card (#77). Copy approved by Héber on 18/12 (marketing
 // comment on #77).
@@ -24,5 +24,5 @@ export const firstSteps = {
       text: 'Mande o link ao dono da obra pelo WhatsApp. Ele acompanha sem cadastro.',
       button: 'Mandar link',
     },
-  } satisfies Record<Passo, { text: string; button: string }>,
+  } satisfies Record<Step, { text: string; button: string }>,
 } as const;

@@ -16,20 +16,20 @@ async function comDono<T>(fazer: (cliente: Client) => Promise<T>): Promise<T> {
 }
 
 /** Pro pago até daqui a 30 dias. */
-export function ligarPro(empresaId: string): Promise<void> {
+export function ligarPro(companyId: string): Promise<void> {
   return comDono(async (c) => {
     await c.query(
       `update assinaturas set plano = 'pro', situacao = 'ativa', pago_ate = now() + interval '30 days',
               atualizado_em = now()
         where empresa_id = $1`,
-      [empresaId],
+      [companyId],
     );
   });
 }
 
 /** Muda a assinatura à mão, como o webhook faria. */
 export function mudarAssinatura(
-  empresaId: string,
+  companyId: string,
   campos: {
     plano: 'free' | 'pro';
     situacao: string | null;
@@ -42,7 +42,7 @@ export function mudarAssinatura(
       `update assinaturas set plano = $2::plano, situacao = $3::situacao_assinatura,
               teste_ate = $4::timestamptz, pago_ate = $5::timestamptz, atualizado_em = now()
         where empresa_id = $1`,
-      [empresaId, campos.plano, campos.situacao, campos.teste_ate ?? null, campos.pago_ate ?? null],
+      [companyId, campos.plano, campos.situacao, campos.teste_ate ?? null, campos.pago_ate ?? null],
     );
   });
 }

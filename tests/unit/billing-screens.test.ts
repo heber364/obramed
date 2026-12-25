@@ -42,7 +42,7 @@ describe('telas da cobrança', () => {
 
   it('cobrança recusada é alerta, com Pagar agora', () => {
     const html = renderToStaticMarkup(
-      createElement(Faixa, { faixa: { tipo: 'atrasado', texto: 'Não conseguimos receber', acao: 'pagar' } }),
+      createElement(Faixa, { faixa: { type: 'atrasado', text: 'Não conseguimos receber', action: 'pagar' } }),
     );
     expect(html).toContain('role="alert"');
     expect(html).toContain('faixa-do-plano--erro');
@@ -51,7 +51,7 @@ describe('telas da cobrança', () => {
 
   it('fim do teste leva a Meu plano', () => {
     const html = renderToStaticMarkup(
-      createElement(Faixa, { faixa: { tipo: 'fim-do-teste', texto: 'Seu teste termina', acao: 'ver' } }),
+      createElement(Faixa, { faixa: { type: 'fim-do-teste', text: 'Seu teste termina', action: 'ver' } }),
     );
     expect(html).toContain('role="status"');
     expect(html).toContain('href="/plano"');

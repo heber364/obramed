@@ -1,10 +1,10 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import type { Sessao } from '@/domain/entities';
+import type { Session } from '@/domain/entities';
 import { dados } from '@/infra/data';
 import { generateSessionToken, hashToken } from './token';
 
-export type { Sessao };
+export type { Session as Sessao };
 
 export const SESSION_COOKIE = 'obramed_sessao';
 // Fixed duration of 30 days. Renewing the session requires writing the cookie again, which
@@ -14,26 +14,26 @@ const DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 export async function createSession(userId: string, companyId: string): Promise<void> {
   const token = generateSessionToken();
   const expiresAt = new Date(Date.now() + DURATION_MS);
-  await dados().sessoes.criar({
+  await dados().sessions.create({
     idHash: hashToken(token),
-    usuarioId: userId,
-    empresaId: companyId,
-    expiraEm: expiresAt,
+    userId: userId,
+    companyId: companyId,
+    expiresAt: expiresAt,
   });
   await writeCookie(token, expiresAt);
 }
 
-export async function currentSession(): Promise<Sessao | null> {
+export async function currentSession(): Promise<Session | null> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
   const idHash = hashToken(token);
-  const session = await dados().sessoes.buscar(idHash);
+  const session = await dados().sessions.find(idHash);
   if (!session) return null;
 
-  if (session.expiraEm.getTime() <= Date.now()) {
-    await dados().sessoes.remover(idHash);
+  if (session.expiresAt.getTime() <= Date.now()) {
+    await dados().sessions.remove(idHash);
     return null;
   }
   return session;
@@ -42,7 +42,7 @@ export async function currentSession(): Promise<Sessao | null> {
 export async function endSession(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) await dados().sessoes.remover(hashToken(token));
+  if (token) await dados().sessions.remove(hashToken(token));
   jar.delete(SESSION_COOKIE);
 }
 

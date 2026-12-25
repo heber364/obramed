@@ -51,10 +51,10 @@ export function monthOf(date: string): string {
 }
 
 /** First and last day of the month, for filtering: "2026-02" → 2026-02-01 to 2026-02-28. */
-export function monthBounds(month: string): { de: string; ate: string } {
+export function monthBounds(month: string): { from: string; to: string } {
   const [year, m] = month.split('-').map(Number) as [number, number];
   const last = new Date(Date.UTC(year, m, 0)).getUTCDate();
-  return { de: `${month}-01`, ate: `${month}-${String(last).padStart(2, '0')}` };
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
 }
 
 /** Moves `n` months forward (or back, when n is negative). */

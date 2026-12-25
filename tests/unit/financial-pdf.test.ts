@@ -6,8 +6,8 @@ import {
   percentual,
   reais,
 } from '@/app/(app)/obras/[id]/relatorio/financial-pdf';
-import type { Lancamento } from '@/domain/entities';
-import { montarRelatorio } from '@/domain/rules/report';
+import type { Entry } from '@/domain/entities';
+import { buildReport } from '@/domain/rules/report';
 
 // Lê o texto de um PDF gerado sem compressão: a Helvetica do PDFKit escreve
 // cada texto como trechos em hexadecimal (Windows-1252) dentro de [ ... ] TJ.
@@ -20,34 +20,34 @@ function textosDoPdf(bytes: Uint8Array): string[] {
   });
 }
 
-function lancamentos(n: number): Lancamento[] {
+function lancamentos(n: number): Entry[] {
   return Array.from({ length: n }, (_, i) => ({
     id: `id-${i}`,
-    empresaId: 'empresa-de-teste',
-    obraId: 'obra-de-teste',
-    tipo: i % 5 === 0 ? 'receita' : 'despesa',
-    categoria: i % 5 === 0 ? 'parcela_caixa' : 'material',
-    valorCentavos: 10000 + i,
-    data: '2026-12-10',
-    descricao: i % 2 ? 'Cimento e areia para a laje' : null,
-    etapaId: null,
-    etapaNome: null,
-    criadoPor: null,
-    criadoPorNome: 'Pessoa de teste',
-    criadoEm: new Date('2026-12-10T12:00:00Z'),
-    alteradoPor: null,
-    alteradoPorNome: null,
-    alteradoEm: null,
+    companyId: 'empresa-de-teste',
+    projectId: 'obra-de-teste',
+    type: i % 5 === 0 ? 'receita' : 'despesa',
+    category: i % 5 === 0 ? 'parcela_caixa' : 'material',
+    amountCents: 10000 + i,
+    date: '2026-12-10',
+    description: i % 2 ? 'Cimento e areia para a laje' : null,
+    stageId: null,
+    stageName: null,
+    createdBy: null,
+    createdByName: 'Pessoa de teste',
+    createdAt: new Date('2026-12-10T12:00:00Z'),
+    updatedBy: null,
+    updatedByName: null,
+    updatedAt: null,
   }));
 }
 
 function relatorio(n: number) {
-  return montarRelatorio({
-    obra: { nome: 'Casa Teste' },
-    periodo: { rotulo: 'Dezembro 2026' },
-    totais: [{ tipo: 'despesa', categoria: 'material', quantidade: 6, totalCentavos: 972000 }],
-    lancamentos: lancamentos(n),
-    geradoEm: new Date('2026-12-17T00:40:00Z'),
+  return buildReport({
+    project: { name: 'Casa Teste' },
+    period: { label: 'Dezembro 2026' },
+    totals: [{ type: 'despesa', category: 'material', count: 6, totalCents: 972000 }],
+    entries: lancamentos(n),
+    generatedAt: new Date('2026-12-17T00:40:00Z'),
   });
 }
 
@@ -117,40 +117,40 @@ describe('PDF do relatório financeiro', () => {
 describe('PDF financeiro com despesa por etapa (issue 105)', () => {
   function relatorioDoPro() {
     const comEtapa = lancamentos(5).map((l, i) =>
-      l.tipo === 'despesa'
-        ? { ...l, etapaId: i === 1 ? null : 'e1', etapaNome: i === 1 ? null : 'Alvenaria' }
+      l.type === 'despesa'
+        ? { ...l, stageId: i === 1 ? null : 'e1', stageName: i === 1 ? null : 'Alvenaria' }
         : l,
     );
-    return montarRelatorio({
-      obra: { nome: 'Casa Teste' },
-      periodo: { rotulo: 'Dezembro 2026' },
-      totais: [{ tipo: 'despesa', categoria: 'material', quantidade: 4, totalCentavos: 40010 }],
-      lancamentos: comEtapa,
-      geradoEm: new Date('2026-12-17T00:40:00Z'),
-      despesasPorEtapa: [
+    return buildReport({
+      project: { name: 'Casa Teste' },
+      period: { label: 'Dezembro 2026' },
+      totals: [{ type: 'despesa', category: 'material', count: 4, totalCents: 40010 }],
+      entries: comEtapa,
+      generatedAt: new Date('2026-12-17T00:40:00Z'),
+      expensesByStage: [
         {
-          etapaId: 'e1',
-          nome: 'Alvenaria',
-          arquivada: false,
-          quantidade: 3,
-          totalCentavos: 30009,
-          decimosDePercentual: 750,
+          stageId: 'e1',
+          name: 'Alvenaria',
+          archived: false,
+          count: 3,
+          totalCents: 30009,
+          tenthsOfPercent: 750,
         },
         {
-          etapaId: 'e0',
-          nome: 'Reboco',
-          arquivada: true,
-          quantidade: 0,
-          totalCentavos: 0,
-          decimosDePercentual: 0,
+          stageId: 'e0',
+          name: 'Reboco',
+          archived: true,
+          count: 0,
+          totalCents: 0,
+          tenthsOfPercent: 0,
         },
         {
-          etapaId: null,
-          nome: 'Sem etapa',
-          arquivada: false,
-          quantidade: 1,
-          totalCentavos: 10001,
-          decimosDePercentual: 250,
+          stageId: null,
+          name: 'Sem etapa',
+          archived: false,
+          count: 1,
+          totalCents: 10001,
+          tenthsOfPercent: 250,
         },
       ],
     });

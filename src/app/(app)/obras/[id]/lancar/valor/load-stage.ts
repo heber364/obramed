@@ -1,7 +1,7 @@
 import 'server-only';
 import { requireSession } from '@/auth/require-session';
-import type { Lancamento } from '@/domain/entities';
-import { escolhaDaEtapa } from '@/domain/rules/expense-by-stage';
+import type { Entry } from '@/domain/entities';
+import { stageChoice } from '@/domain/rules/expense-by-stage';
 import { dados } from '@/infra/data';
 import { planoDaTela } from '@/app/plans/load';
 import type { PropsDoCampoDaEtapa } from './stage-field';
@@ -13,30 +13,30 @@ import type { PropsDoCampoDaEtapa } from './stage-field';
  */
 export async function carregarCampoDaEtapa(
   obraId: string,
-  atual?: Pick<Lancamento, 'etapaId' | 'etapaNome'>,
+  atual?: Pick<Entry, 'stageId' | 'stageName'>,
 ): Promise<PropsDoCampoDaEtapa> {
   const sessao = await requireSession();
-  return dados().naEmpresa(sessao, async (repos): Promise<PropsDoCampoDaEtapa> => {
-    const escolha = await escolhaDaEtapa(repos, obraId, new Date());
-    if (escolha.plano !== 'pro') {
+  return dados().forCompany(sessao, async (repos): Promise<PropsDoCampoDaEtapa> => {
+    const escolha = await stageChoice(repos, obraId, new Date());
+    if (escolha.plan !== 'pro') {
       const plano = await planoDaTela(repos, obraId);
       return {
         modo: 'gratis',
-        nomeGuardado: atual?.etapaNome ?? null,
+        nomeGuardado: atual?.stageName ?? null,
         testeUsado: plano.testeUsado,
         podeAssinar: plano.podeAssinar,
       };
     }
-    const etapaAtual = atual ? atual.etapaId : escolha.inicial;
-    if (escolha.etapas.length === 0 && etapaAtual === null) {
+    const etapaAtual = atual ? atual.stageId : escolha.initial;
+    if (escolha.stages.length === 0 && etapaAtual === null) {
       return { modo: 'sem-etapas', avanco: `/obras/${obraId}/avanco` };
     }
     return {
       modo: 'pro',
-      etapas: escolha.etapas.map((e) => ({ id: e.id, nome: e.nome })),
+      etapas: escolha.stages.map((e) => ({ id: e.id, nome: e.name })),
       inicial: etapaAtual,
-      nomeInicial: atual?.etapaNome ?? null,
-      daUltimaDespesa: !atual && escolha.inicial !== null,
+      nomeInicial: atual?.stageName ?? null,
+      daUltimaDespesa: !atual && escolha.initial !== null,
     };
   });
 }

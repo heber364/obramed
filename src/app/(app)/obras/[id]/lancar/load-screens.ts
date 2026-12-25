@@ -1,7 +1,7 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
-import type { Categoria, Lancamento, Obra, TipoDeLancamento } from '@/domain/entities';
-import { ehCategoriaDoTipo, ehTipoDeLancamento, rotuloDaCategoria } from '@/domain/rules/entries';
+import type { Category, Entry, Project, EntryType } from '@/domain/entities';
+import { isCategoryOfType, isEntryType, categoryLabel } from '@/domain/rules/entries';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { buscarObraAtiva } from '../find-project';
 import { carregarLancamento } from '../financeiro/load';
@@ -14,13 +14,13 @@ import type { PropsDoFormularioDeValor } from './valor/amount-form';
 // editável com exigirObraEditavel.
 
 export interface DadosDaEscolha {
-  obra: Obra;
-  lancamento?: Lancamento;
+  obra: Project;
+  lancamento?: Entry;
   /** Tela que recebe ?tipo=&categoria= (o valor de um novo lançamento, ou a edição). */
   destino: string;
   /** Para onde o ✕ leva na página própria. */
   fechar: string;
-  tipoInicial: TipoDeLancamento;
+  tipoInicial: EntryType;
 }
 
 export async function carregarEscolha(
@@ -44,9 +44,9 @@ export async function carregarEscolha(
 export async function carregarValor(
   id: string,
   { tipo, categoria }: { tipo?: string; categoria?: string },
-): Promise<{ obra: Obra; props: PropsDoFormularioDeValor }> {
+): Promise<{ obra: Project; props: PropsDoFormularioDeValor }> {
   const obra = await buscarObraAtiva(id);
-  if (!ehTipoDeLancamento(tipo) || !ehCategoriaDoTipo(tipo, categoria)) {
+  if (!isEntryType(tipo) || !isCategoryOfType(tipo, categoria)) {
     redirect(`/obras/${obra.id}/lancar${tipo === 'receita' ? '?tipo=receita' : ''}`);
   }
   return {
@@ -55,7 +55,7 @@ export async function carregarValor(
       obraId: obra.id,
       tipo,
       categoria,
-      rotuloDaCategoria: rotuloDaCategoria(tipo, categoria),
+      rotuloDaCategoria: categoryLabel(tipo, categoria),
       hoje: todayInSaoPaulo(),
       etapa: tipo === 'despesa' ? await carregarCampoDaEtapa(obra.id) : undefined,
     },
@@ -71,11 +71,11 @@ export async function carregarEdicao(
   id: string,
   lancamentoId: string,
   pedido: { tipo?: string; categoria?: string },
-): Promise<{ obra: Obra; props: PropsDoFormularioDeValor }> {
+): Promise<{ obra: Project; props: PropsDoFormularioDeValor }> {
   const { obra, lancamento } = await carregarLancamento(id, lancamentoId);
-  let tipo: TipoDeLancamento = lancamento.tipo;
-  let categoria: Categoria = lancamento.categoria;
-  if (ehTipoDeLancamento(pedido.tipo) && ehCategoriaDoTipo(pedido.tipo, pedido.categoria)) {
+  let tipo: EntryType = lancamento.type;
+  let categoria: Category = lancamento.category;
+  if (isEntryType(pedido.tipo) && isCategoryOfType(pedido.tipo, pedido.categoria)) {
     tipo = pedido.tipo;
     categoria = pedido.categoria;
   }
@@ -85,16 +85,16 @@ export async function carregarEdicao(
       obraId: obra.id,
       tipo,
       categoria,
-      rotuloDaCategoria: rotuloDaCategoria(tipo, categoria),
+      rotuloDaCategoria: categoryLabel(tipo, categoria),
       hoje: todayInSaoPaulo(),
       etapa: tipo === 'despesa' ? await carregarCampoDaEtapa(obra.id, lancamento) : undefined,
       edicao: {
         id: lancamento.id,
-        valorCentavos: lancamento.valorCentavos,
-        data: lancamento.data,
-        descricao: lancamento.descricao,
-        tipo: lancamento.tipo,
-        categoria: lancamento.categoria,
+        valorCentavos: lancamento.amountCents,
+        data: lancamento.date,
+        descricao: lancamento.description,
+        tipo: lancamento.type,
+        categoria: lancamento.category,
       },
     },
   };

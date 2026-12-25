@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { resumirPassos } from '@/domain/rules/first-steps';
+import { summarizeSteps } from '@/domain/rules/first-steps';
 import { rotasDosPassos } from '@/app/(app)/primeiros-passos/routes';
 
 vi.mock('@/app/(app)/primeiros-passos/actions', () => ({
@@ -42,7 +42,7 @@ describe('barra de progresso (bug #112)', () => {
   ])('nos Primeiros passos, a barra acompanha os passos feitos (%o → %s)', (feitos, largura) => {
     const html = renderToStaticMarkup(
       createElement(ListaDePrimeirosPassos, {
-        passos: resumirPassos(feitos),
+        passos: summarizeSteps(feitos),
         rotas: rotasDosPassos(OBRA),
         obraId: OBRA,
       }),

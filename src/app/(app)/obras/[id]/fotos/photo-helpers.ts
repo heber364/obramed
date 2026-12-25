@@ -1,4 +1,4 @@
-import { FOTOS_POR_DIA } from '@/domain/rules/photos';
+import { PHOTOS_PER_DAY } from '@/domain/rules/photos';
 import { photos as T } from '@/i18n/pt-BR/photos';
 import { timeInSaoPaulo, todayInSaoPaulo, dayGroupLabel, weekdayAndDate } from '@/lib/dates';
 import type { ItemDaFila } from './upload-queue';
@@ -146,16 +146,16 @@ export function faixaDoItem(item: ItemDaFila): string {
 
 /** Contador do "Fotos do dia" (#72): "4 de 10". */
 export function contagemDoDia(n: number): string {
-  return T.dayCount(n, FOTOS_POR_DIA);
+  return T.dayCount(n, PHOTOS_PER_DAY);
 }
 
 /** Motivo para as fotos que passaram do limite do dia. */
-export const DIA_CHEIO = T.dayFull(FOTOS_POR_DIA);
+export const DIA_CHEIO = T.dayFull(PHOTOS_PER_DAY);
 
 /**
  * Das fotos escolhidas, quantas cabem no dia: o limite menos as que já estão
  * nele e as que ainda estão subindo.
  */
 export function vagasNoDia(noDia: number, subindo: number): number {
-  return Math.max(0, FOTOS_POR_DIA - noDia - subindo);
+  return Math.max(0, PHOTOS_PER_DAY - noDia - subindo);
 }

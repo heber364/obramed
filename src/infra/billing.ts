@@ -1,5 +1,5 @@
 import 'server-only';
-import type { GatewayDeCobranca } from '@/domain/billing';
+import type { BillingGateway } from '@/domain/billing';
 import { env } from '@/lib/env';
 import { criarGatewayAsaas } from './asaas/asaas-gateway';
 
@@ -9,9 +9,9 @@ import { criarGatewayAsaas } from './asaas/asaas-gateway';
  * telas dizem que a assinatura ainda não está ligada. Uma chave de produção do
  * Asaas (prefixo $aact_prod_) também desliga: por enquanto, só sandbox.
  */
-let instancia: GatewayDeCobranca | undefined;
+let instancia: BillingGateway | undefined;
 
-export function gatewayDeCobranca(): GatewayDeCobranca | undefined {
+export function gatewayDeCobranca(): BillingGateway | undefined {
   const chave = env.ASAAS_API_KEY;
   if (!chave || chave.startsWith('$aact_prod_')) return undefined;
   instancia ??= criarGatewayAsaas(chave);

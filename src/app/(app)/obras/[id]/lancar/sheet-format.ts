@@ -1,4 +1,4 @@
-import type { TipoDeLancamento } from '@/domain/entities';
+import type { EntryType } from '@/domain/entities';
 import { money } from '@/i18n/pt-BR/money';
 import { formatReais } from '@/lib/money';
 
@@ -13,7 +13,7 @@ export const TITULO_DO_DESCARTE = T.discard.title;
 export const CONTINUAR_LANCANDO = T.discard.keepGoing;
 export const DESCARTAR = T.discard.discard;
 
-const nomeDoTipo = (tipo: TipoDeLancamento) =>
+const nomeDoTipo = (tipo: EntryType) =>
   tipo === 'receita' ? money.kind.income.lower : money.kind.expense.lower;
 
 export function textoDoDescarte({
@@ -21,7 +21,7 @@ export function textoDoDescarte({
   centavos,
   editando,
 }: {
-  tipo: TipoDeLancamento;
+  tipo: EntryType;
   centavos: number;
   editando: boolean;
 }): string {
@@ -31,7 +31,7 @@ export function textoDoDescarte({
 }
 
 /** Título da folha: o mesmo da página própria de cada passo. */
-export function tituloDaFolha(passo: 'categoria' | 'trocar' | 'valor' | 'editar', tipo?: TipoDeLancamento) {
+export function tituloDaFolha(passo: 'categoria' | 'trocar' | 'valor' | 'editar', tipo?: EntryType) {
   if (passo === 'trocar') return T.changeCategoryTitle;
   if (passo === 'editar')
     return T.editTitle(tipo === 'receita' ? money.kind.income.lower : money.kind.expense.lower);

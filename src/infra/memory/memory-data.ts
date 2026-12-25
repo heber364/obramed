@@ -1,107 +1,104 @@
 import { randomUUID } from 'node:crypto';
-import { ordemDosTotaisPorEtapa } from '@/domain/rules/expense-by-stage';
-import { percentualDaObra } from '@/domain/rules/stages';
+import { orderOfTotalsByStage } from '@/domain/rules/expense-by-stage';
+import { projectPercent } from '@/domain/rules/stages';
 import { todayInSaoPaulo } from '@/lib/dates';
 import {
-  AssinaturaEmOutraSituacao,
-  DIAS_DE_TESTE,
-  LimiteDoPlano,
-  ObraSoConsulta,
-  SoODonoMudaOPlano,
-  TesteJaUsado,
-  limiteDeObras,
-  obrasSoConsulta,
-  planoVigente,
+  SubscriptionInOtherStatus,
+  TRIAL_DAYS,
+  PlanLimit,
+  ReadOnlyProject,
+  OnlyOwnerChangesPlan,
+  TrialAlreadyUsed,
+  projectLimit,
+  readOnlyProjects,
+  currentPlan,
 } from '@/domain/rules/plans';
 import type {
-  Arquivo,
-  Assinatura,
-  DadosDaCobranca,
-  DiaDoLink,
-  Etapa,
-  FiltroDeLancamentos,
-  FuncaoDoDia,
-  Lancamento,
-  MudancaDeAndamento,
-  Obra,
-  Papel,
-  PessoaDaEquipe,
-  PresencaDoDia,
-  RegistroDoDiario,
-  Sessao,
-  TotalPorCategoria,
-  TotalPorEtapa,
-  Usuario,
+  Photo,
+  Subscription,
+  BillingData,
+  OwnerLinkDay,
+  Stage,
+  EntryFilter,
+  JobTitleCount,
+  Entry,
+  ProgressChange,
+  Project,
+  Role,
+  CrewMember,
+  DayAttendance,
+  DiaryEntry,
+  Session,
+  TotalByCategory,
+  TotalByStage,
+  User,
 } from '@/domain/entities';
 import type {
-  ArquivosRepositorio,
-  Dados,
-  DiarioRepositorio,
-  EquipeRepositorio,
-  EtapasRepositorio,
+  PhotosRepository,
+  Data,
+  DiaryRepository,
+  CrewRepository,
+  StagesRepository,
 } from '@/domain/repositories';
 
 /** O adaptador em memória, com o que só os testes usam. */
-export interface DadosEmMemoria extends Dados {
+export interface DadosEmMemoria extends Data {
   /** Faz o papel da cobrança (#79): muda a assinatura de uma empresa. */
-  mudarAssinatura(empresaId: string, assinatura: Assinatura): void;
+  mudarAssinatura(companyId: string, assinatura: Subscription): void;
 }
 
 /**
  * Adaptador em memória das mesmas portas. Serve para testes rápidos e como
  * prova de que as interfaces não dependem do Postgres: ele passa nos mesmos
  * testes de contrato. Não tem RLS, então o isolamento vem só do filtro por
- * empresaId, como teria de ser em qualquer banco sem RLS.
+ * companyId, como teria de ser em qualquer banco sem RLS.
  */
 export function criarDadosEmMemoria(): DadosEmMemoria {
-  const usuarios = new Map<string, Usuario>();
-  const sessoes = new Map<string, Sessao>();
+  const usuarios = new Map<string, User>();
+  const sessoes = new Map<string, Session>();
   const tentativas: { chave: string; em: Date }[] = [];
-  const membros: { empresaId: string; usuarioId: string; papel: Papel; em: number }[] = [];
+  const membros: { companyId: string; userId: string; papel: Role; em: number }[] = [];
   const empresas = new Map<string, string>();
-  const assinaturas = new Map<string, Assinatura>();
+  const assinaturas = new Map<string, Subscription>();
   // Espelho das colunas da cobrança (migração 0011) e dos eventos processados.
-  const cobrancas = new Map<
-    string,
-    DadosDaCobranca & { checkoutId: string | null; clienteId: string | null }
-  >();
+  const cobrancas = new Map<string, BillingData & { checkoutId: string | null; customerId: string | null }>();
   const eventosProcessados = new Set<string>();
   const cobrancaVazia = () => ({
-    ciclo: null,
-    formaDePagamento: null,
-    finalDoCartao: null,
-    proximaCobranca: null,
-    cobrancaPendenteId: null,
+    cycle: null,
+    paymentMethod: null,
+    cardLast4: null,
+    nextChargeAt: null,
+    pendingChargeId: null,
     gateway: null,
-    gatewayAssinaturaId: null,
+    gatewaySubscriptionId: null,
     checkoutId: null,
-    clienteId: null,
+    customerId: null,
   });
-  const cobrancaDa = (empresaId: string) => {
-    let c = cobrancas.get(empresaId);
+  const cobrancaDa = (companyId: string) => {
+    let c = cobrancas.get(companyId);
     if (!c) {
       c = cobrancaVazia();
-      cobrancas.set(empresaId, c);
+      cobrancas.set(companyId, c);
     }
     return c;
   };
-  const obras: Obra[] = [];
-  const lancamentos: (Lancamento & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
-  const etapas: (Etapa & { arquivadaEm: Date | null; criadoEm: Date })[] = [];
-  const historico: (MudancaDeAndamento & { empresaId: string })[] = [];
-  const diario: RegistroDoDiario[] = [];
-  const pessoas: (PessoaDaEquipe & { empresaId: string })[] = [];
-  const presencas: (PresencaDoDia & { empresaId: string; registroId: string })[] = [];
-  const arquivos: (Arquivo & { excluidoEm: Date | null; excluidoPor: string | null })[] = [];
+  const obras: Project[] = [];
+  const lancamentos: (Entry & { deletedAt: Date | null; deletedBy: string | null })[] = [];
+  const etapas: (Stage & { archivedAt: Date | null; createdAt: Date })[] = [];
+  const historico: (ProgressChange & { companyId: string })[] = [];
+  const diario: DiaryEntry[] = [];
+  const pessoas: (CrewMember & { companyId: string })[] = [];
+  const presencas: (DayAttendance & { companyId: string; entryId: string })[] = [];
+  const arquivos: (Photo & { deletedAt: Date | null; deletedBy: string | null })[] = [];
   const links: {
     id: string;
-    empresaId: string;
-    obraId: string;
+    companyId: string;
+    projectId: string;
     tokenHash: string;
-    valeAte: Date;
-    criadoPor: string | null;
-    criadoEm: Date;
-    revogadoEm: Date | null;
+    validUntil: Date;
+    createdBy: string | null;
+    createdAt: Date;
+    revokedAt: Date | null;
   }[] = [];
   let relogio = 0;
   // Relógio que só anda para frente: duas coisas criadas no mesmo
@@ -110,71 +107,72 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
   const hex = (hash: Uint8Array) => Buffer.from(hash).toString('hex');
   const linkQueVale = (hash: Uint8Array) =>
     hash.length === 32
-      ? links.find((l) => l.tokenHash === hex(hash) && l.revogadoEm === null && l.valeAte > new Date())
+      ? links.find((l) => l.tokenHash === hex(hash) && l.revokedAt === null && l.validUntil > new Date())
       : undefined;
 
   return {
-    cobranca: {
+    billing: {
       // Espelho de aplicar_evento_de_cobranca (migração 0011).
-      async aplicarEvento(e) {
-        const chave = `${e.gateway}\u0000${e.eventoId}`;
-        const achar = (campo: 'gatewayAssinaturaId' | 'checkoutId', valor: string | null) =>
+      async applyEvent(e) {
+        const chave = `${e.gateway}\u0000${e.eventId}`;
+        const achar = (campo: 'gatewaySubscriptionId' | 'checkoutId', valor: string | null) =>
           valor === null
             ? undefined
             : [...cobrancas.entries()].find(([, c]) => c.gateway === e.gateway && c[campo] === valor)?.[0];
-        const empresaId = achar('gatewayAssinaturaId', e.assinaturaId) ?? achar('checkoutId', e.checkoutId);
+        const companyId =
+          achar('gatewaySubscriptionId', e.subscriptionId) ?? achar('checkoutId', e.checkoutId);
         if (eventosProcessados.has(chave)) return 'repetido';
         eventosProcessados.add(chave);
-        if (empresaId === undefined) return 'sem_empresa';
+        if (companyId === undefined) return 'sem_empresa';
 
-        const m = e.mudanca;
-        const a = assinaturas.get(empresaId)!;
-        const c = cobrancaDa(empresaId);
-        if (e.assinaturaId !== null) c.gatewayAssinaturaId = e.assinaturaId;
-        if (e.clienteId !== null) c.clienteId = e.clienteId;
-        if (m.plano !== undefined) a.plano = m.plano;
-        if (m.situacao !== undefined) a.situacao = m.situacao;
-        if (m.testeAte !== undefined) a.testeAte = m.testeAte;
-        if (m.pagoAte !== undefined) a.pagoAte = m.pagoAte;
-        if (m.proximaCobranca !== undefined) c.proximaCobranca = m.proximaCobranca;
-        if (m.ciclo !== undefined) c.ciclo = m.ciclo;
-        if (m.formaDePagamento !== undefined) c.formaDePagamento = m.formaDePagamento;
-        if (m.finalDoCartao !== undefined) c.finalDoCartao = m.finalDoCartao;
-        if (m.cobrancaPendenteId !== undefined) c.cobrancaPendenteId = m.cobrancaPendenteId;
+        const m = e.change;
+        const a = assinaturas.get(companyId)!;
+        const c = cobrancaDa(companyId);
+        if (e.subscriptionId !== null) c.gatewaySubscriptionId = e.subscriptionId;
+        if (e.customerId !== null) c.customerId = e.customerId;
+        if (m.plan !== undefined) a.plan = m.plan;
+        if (m.status !== undefined) a.status = m.status;
+        if (m.trialEndsAt !== undefined) a.trialEndsAt = m.trialEndsAt;
+        if (m.paidUntil !== undefined) a.paidUntil = m.paidUntil;
+        if (m.nextChargeAt !== undefined) c.nextChargeAt = m.nextChargeAt;
+        if (m.cycle !== undefined) c.cycle = m.cycle;
+        if (m.paymentMethod !== undefined) c.paymentMethod = m.paymentMethod;
+        if (m.cardLast4 !== undefined) c.cardLast4 = m.cardLast4;
+        if (m.pendingChargeId !== undefined) c.pendingChargeId = m.pendingChargeId;
         return 'aplicado';
       },
     },
-    usuarios: {
-      async buscarPorEmail(email) {
+    users: {
+      async findByEmail(email) {
         return [...usuarios.values()].find((u) => u.email === email);
       },
     },
-    sessoes: {
-      async criar(s) {
+    sessions: {
+      async create(s) {
         sessoes.set(s.idHash, { ...s });
       },
-      async buscar(idHash) {
+      async find(idHash) {
         const s = sessoes.get(idHash);
         return s && { ...s };
       },
-      async remover(idHash) {
+      async remove(idHash) {
         sessoes.delete(idHash);
       },
     },
-    tentativasLogin: {
-      async contarDesde(chaves, desde) {
+    loginAttempts: {
+      async countSince(chaves, desde) {
         return Object.fromEntries(
           chaves.map((c) => [c, tentativas.filter((t) => t.chave === c && t.em > desde).length]),
         );
       },
-      async registrar(chaves) {
+      async record(chaves) {
         for (const chave of chaves) tentativas.push({ chave, em: new Date() });
       },
-      async limpar(chave) {
+      async clear(chave) {
         for (let i = tentativas.length - 1; i >= 0; i--)
           if (tentativas[i]?.chave === chave) tentativas.splice(i, 1);
       },
-      async registrarEContar(chave, desde) {
+      async recordAndCount(chave, desde) {
         for (let i = tentativas.length - 1; i >= 0; i--) {
           const t = tentativas[i];
           if (t?.chave === chave && t.em <= desde) tentativas.splice(i, 1);
@@ -183,25 +181,25 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
         return tentativas.filter((t) => t.chave === chave && t.em > desde).length;
       },
     },
-    publico: {
+    publicReader: {
       // A mesma regra das funções obra_do_link e foto_do_link (migração 0007).
-      async obraDoLink(tokenHash, diasAntes) {
+      async projectForLink(tokenHash, diasAntes) {
         const link = linkQueVale(tokenHash);
         if (!link || (diasAntes !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(diasAntes))) return undefined;
-        const obra = obras.find((o) => o.id === link.obraId && o.empresaId === link.empresaId);
-        if (!obra || obra.arquivadaEm !== null) return undefined;
-        const daObra = <T extends { empresaId: string; obraId: string }>(x: T) =>
-          x.empresaId === link.empresaId && x.obraId === link.obraId;
+        const obra = obras.find((o) => o.id === link.projectId && o.companyId === link.companyId);
+        if (!obra || obra.archivedAt !== null) return undefined;
+        const daObra = <T extends { companyId: string; projectId: string }>(x: T) =>
+          x.companyId === link.companyId && x.projectId === link.projectId;
 
-        const lancamentosAtivos = lancamentos.filter((l) => daObra(l) && l.excluidoEm === null);
-        const etapasAtivas = etapas.filter((e) => daObra(e) && e.arquivadaEm === null);
+        const lancamentosAtivos = lancamentos.filter((l) => daObra(l) && l.deletedAt === null);
+        const etapasAtivas = etapas.filter((e) => daObra(e) && e.archivedAt === null);
         const registros = diario.filter(daObra);
-        const fotos = arquivos.filter((a) => daObra(a) && a.excluidoEm === null);
+        const fotos = arquivos.filter((a) => daObra(a) && a.deletedAt === null);
         const momentos = [
-          ...lancamentosAtivos.map((l) => l.alteradoEm ?? l.criadoEm),
-          ...registros.map((d) => d.alteradoEm ?? d.criadoEm),
-          ...etapasAtivas.map((e) => e.alteradoEm ?? e.criadoEm),
-          ...fotos.map((a) => a.criadoEm),
+          ...lancamentosAtivos.map((l) => l.updatedAt ?? l.createdAt),
+          ...registros.map((d) => d.updatedAt ?? d.createdAt),
+          ...etapasAtivas.map((e) => e.updatedAt ?? e.createdAt),
+          ...fotos.map((a) => a.createdAt),
         ].map((d) => d.getTime());
 
         const hoje = todayInSaoPaulo();
@@ -211,759 +209,757 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
           antes <= '2000-01-01'
             ? []
             : registros
-                .filter((d) => d.data < antes)
-                .sort((a, b) => (a.data < b.data ? 1 : -1))
+                .filter((d) => d.date < antes)
+                .sort((a, b) => (a.date < b.date ? 1 : -1))
                 .slice(0, 11);
-        const dias: DiaDoLink[] = pagina.slice(0, 10).map((d) => ({
-          data: d.data,
-          clima: d.clima,
-          equipe: d.equipe,
-          servicos: d.servicos,
-          funcoes: funcoesDoDia(presencas.filter((p) => p.registroId === d.id)),
-          fotos: fotos
-            .filter((a) => a.dataDoDiario === d.data)
-            .sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime())
+        const dias: OwnerLinkDay[] = pagina.slice(0, 10).map((d) => ({
+          date: d.date,
+          weather: d.weather,
+          crewSize: d.crewSize,
+          services: d.services,
+          jobTitles: funcoesDoDia(presencas.filter((p) => p.entryId === d.id)),
+          photos: fotos
+            .filter((a) => a.diaryDate === d.date)
+            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
             .map((a) => a.id),
         }));
         return {
-          obra: obra.nome,
-          empresa: empresas.get(link.empresaId) ?? '',
-          inicio: obra.inicio,
-          percentual: percentualDaObra(etapasAtivas),
-          totalGastoCentavos: lancamentosAtivos
-            .filter((l) => l.tipo === 'despesa')
-            .reduce((s, l) => s + l.valorCentavos, 0),
-          atualizadoEm: momentos.length > 0 ? new Date(Math.max(...momentos)) : null,
-          dias,
-          maisDias: pagina.length > 10,
+          project: obra.name,
+          company: empresas.get(link.companyId) ?? '',
+          startDate: obra.startDate,
+          percent: projectPercent(etapasAtivas),
+          totalSpentCents: lancamentosAtivos
+            .filter((l) => l.type === 'despesa')
+            .reduce((s, l) => s + l.amountCents, 0),
+          updatedAt: momentos.length > 0 ? new Date(Math.max(...momentos)) : null,
+          days: dias,
+          hasMoreDays: pagina.length > 10,
         };
       },
-      async fotoDoLink(tokenHash, arquivoId) {
+      async photoForLink(tokenHash, photoId) {
         const link = linkQueVale(tokenHash);
         if (!link) return undefined;
-        const obra = obras.find((o) => o.id === link.obraId && o.empresaId === link.empresaId);
+        const obra = obras.find((o) => o.id === link.projectId && o.companyId === link.companyId);
         const a = arquivos.find(
           (x) =>
-            x.id === arquivoId &&
-            x.empresaId === link.empresaId &&
-            x.obraId === link.obraId &&
-            x.excluidoEm === null,
+            x.id === photoId &&
+            x.companyId === link.companyId &&
+            x.projectId === link.projectId &&
+            x.deletedAt === null,
         );
-        if (!obra || obra.arquivadaEm !== null || !a) return undefined;
+        if (!obra || obra.archivedAt !== null || !a) return undefined;
         return {
-          chave: a.chave,
-          tipo: a.tipo,
-          chaveMiniatura: a.chaveMiniatura,
-          tipoMiniatura: a.tipoMiniatura,
+          key: a.key,
+          type: a.type,
+          thumbnailKey: a.thumbnailKey,
+          thumbnailType: a.thumbnailType,
         };
       },
     },
-    async criarConta(c) {
+    async createAccount(c) {
       if ([...usuarios.values()].some((u) => u.email === c.email)) return 'email_em_uso';
-      usuarios.set(c.usuarioId, { id: c.usuarioId, email: c.email, nome: c.nome, senhaHash: c.senhaHash });
-      empresas.set(c.empresaId, c.nomeEmpresa);
-      assinaturas.set(c.empresaId, { plano: 'free', situacao: null, testeAte: null, pagoAte: null });
-      membros.push({ empresaId: c.empresaId, usuarioId: c.usuarioId, papel: 'dono', em: relogio++ });
+      usuarios.set(c.userId, { id: c.userId, email: c.email, name: c.name, passwordHash: c.passwordHash });
+      empresas.set(c.companyId, c.companyName);
+      assinaturas.set(c.companyId, { plan: 'free', status: null, trialEndsAt: null, paidUntil: null });
+      membros.push({ companyId: c.companyId, userId: c.userId, papel: 'dono', em: relogio++ });
       return 'criada';
     },
-    mudarAssinatura(empresaId, assinatura) {
-      if (!empresas.has(empresaId)) throw new Error('empresa não existe');
-      assinaturas.set(empresaId, { ...assinatura });
+    mudarAssinatura(companyId, assinatura) {
+      if (!empresas.has(companyId)) throw new Error('empresa não existe');
+      assinaturas.set(companyId, { ...assinatura });
     },
-    async empresasDoUsuario(usuarioId) {
+    async companiesOfUser(userId) {
       return membros
-        .filter((m) => m.usuarioId === usuarioId)
+        .filter((m) => m.userId === userId)
         .sort((a, b) => a.em - b.em)
-        .map((m) => m.empresaId);
+        .map((m) => m.companyId);
     },
-    async naEmpresa(ctx, fn) {
-      const { empresaId, usuarioId } = ctx;
-      const daEmpresa = (id: string) => obras.find((o) => o.id === id && o.empresaId === empresaId);
+    async forCompany(ctx, fn) {
+      const { companyId, userId } = ctx;
+      const daEmpresa = (id: string) => obras.find((o) => o.id === id && o.companyId === companyId);
 
       // Espelho dos gatilhos do plano (migração 0010): criar além do limite dá
       // LimiteDoPlano (OB001); mudar obra só consulta, ou algo dela, dá
       // ObraSoConsulta (OB002). Arquivar e ler continuam livres.
-      const assinaturaDaEmpresa = (): Assinatura =>
-        assinaturas.get(empresaId) ?? { plano: 'free', situacao: null, testeAte: null, pagoAte: null };
-      const limiteAgora = () => limiteDeObras(planoVigente(assinaturaDaEmpresa(), new Date()));
+      const assinaturaDaEmpresa = (): Subscription =>
+        assinaturas.get(companyId) ?? { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
+      const limiteAgora = () => projectLimit(currentPlan(assinaturaDaEmpresa(), new Date()));
       const exigirDono = () => {
-        const m = membros.find((x) => x.empresaId === empresaId && x.usuarioId === usuarioId);
-        if (m?.papel !== 'dono') throw new SoODonoMudaOPlano();
+        const m = membros.find((x) => x.companyId === companyId && x.userId === userId);
+        if (m?.papel !== 'dono') throw new OnlyOwnerChangesPlan();
       };
-      const ativasDaEmpresa = () => obras.filter((o) => o.empresaId === empresaId && o.arquivadaEm === null);
-      const exigirEditavel = (obraId: string) => {
-        if (obrasSoConsulta(ativasDaEmpresa(), limiteAgora()).has(obraId)) throw new ObraSoConsulta();
+      const ativasDaEmpresa = () => obras.filter((o) => o.companyId === companyId && o.archivedAt === null);
+      const exigirEditavel = (projectId: string) => {
+        if (readOnlyProjects(ativasDaEmpresa(), limiteAgora()).has(projectId)) throw new ReadOnlyProject();
       };
-      const nomeDe = (id: string | null) => (id ? (usuarios.get(id)?.nome ?? null) : null);
-      const copia = (o: Obra): Obra => ({ ...o, criadaPorNome: nomeDe(o.criadaPor) });
-      const maisNovaPrimeiro = (a: Obra, b: Obra) => b.criadoEm.getTime() - a.criadoEm.getTime();
+      const nomeDe = (id: string | null) => (id ? (usuarios.get(id)?.name ?? null) : null);
+      const copia = (o: Project): Project => ({ ...o, createdByName: nomeDe(o.createdBy) });
+      const maisNovaPrimeiro = (a: Project, b: Project) => b.createdAt.getTime() - a.createdAt.getTime();
 
       const lancamentoAtivo = (id: string) =>
-        lancamentos.find((l) => l.id === id && l.empresaId === empresaId && l.excluidoEm === null);
-      const copiaLancamento = (l: Lancamento): Lancamento => ({
+        lancamentos.find((l) => l.id === id && l.companyId === companyId && l.deletedAt === null);
+      const copiaLancamento = (l: Entry): Entry => ({
         id: l.id,
-        empresaId: l.empresaId,
-        obraId: l.obraId,
-        tipo: l.tipo,
-        categoria: l.categoria,
-        valorCentavos: l.valorCentavos,
-        data: l.data,
-        descricao: l.descricao,
-        etapaId: l.etapaId,
+        companyId: l.companyId,
+        projectId: l.projectId,
+        type: l.type,
+        category: l.category,
+        amountCents: l.amountCents,
+        date: l.date,
+        description: l.description,
+        stageId: l.stageId,
         // Nome atual, mesmo de etapa arquivada (issue 105).
-        etapaNome:
-          l.etapaId === null
+        stageName:
+          l.stageId === null
             ? null
-            : (etapas.find((e) => e.id === l.etapaId && e.empresaId === empresaId)?.nome ?? null),
-        criadoPor: l.criadoPor,
-        criadoPorNome: nomeDe(l.criadoPor),
-        criadoEm: l.criadoEm,
-        alteradoPor: l.alteradoPor,
-        alteradoPorNome: nomeDe(l.alteradoPor),
-        alteradoEm: l.alteradoEm,
+            : (etapas.find((e) => e.id === l.stageId && e.companyId === companyId)?.name ?? null),
+        createdBy: l.createdBy,
+        createdByName: nomeDe(l.createdBy),
+        createdAt: l.createdAt,
+        updatedBy: l.updatedBy,
+        updatedByName: nomeDe(l.updatedBy),
+        updatedAt: l.updatedAt,
       });
-      const filtrados = (f: FiltroDeLancamentos) =>
+      const filtrados = (f: EntryFilter) =>
         lancamentos.filter(
           (l) =>
-            l.empresaId === empresaId &&
-            l.excluidoEm === null &&
-            l.obraId === f.obraId &&
-            (f.de === undefined || l.data >= f.de) &&
-            (f.ate === undefined || l.data <= f.ate) &&
-            (f.tipo === undefined || l.tipo === f.tipo) &&
-            (f.categoria === undefined || l.categoria === f.categoria),
+            l.companyId === companyId &&
+            l.deletedAt === null &&
+            l.projectId === f.projectId &&
+            (f.from === undefined || l.date >= f.from) &&
+            (f.to === undefined || l.date <= f.to) &&
+            (f.type === undefined || l.type === f.type) &&
+            (f.category === undefined || l.category === f.category),
         );
 
       const etapaAtiva = (id: string) =>
-        etapas.find((e) => e.id === id && e.empresaId === empresaId && e.arquivadaEm === null);
+        etapas.find((e) => e.id === id && e.companyId === companyId && e.archivedAt === null);
       // A chave composta da 0012: etapa da mesma empresa e da mesma obra, ativa ou não.
-      const etapaEhDaObra = (etapaId: string, obraId: string) =>
-        etapas.some((e) => e.id === etapaId && e.empresaId === empresaId && e.obraId === obraId);
+      const etapaEhDaObra = (stageId: string, projectId: string) =>
+        etapas.some((e) => e.id === stageId && e.companyId === companyId && e.projectId === projectId);
       // O check lancamentos_etapa_so_em_despesa da 0012.
-      const exigirEtapaSoEmDespesa = (tipo: string, etapaId: string | null) => {
-        if (etapaId !== null && tipo !== 'despesa')
+      const exigirEtapaSoEmDespesa = (tipo: string, stageId: string | null) => {
+        if (stageId !== null && tipo !== 'despesa')
           throw new Error('violates check constraint "lancamentos_etapa_so_em_despesa"');
       };
-      const copiaEtapa = (e: Etapa): Etapa => ({
+      const copiaEtapa = (e: Stage): Stage => ({
         id: e.id,
-        empresaId: e.empresaId,
-        obraId: e.obraId,
-        nome: e.nome,
-        ordem: e.ordem,
-        peso: e.peso,
-        percentualConcluido: e.percentualConcluido,
-        alteradoPor: e.alteradoPor,
-        alteradoPorNome: nomeDe(e.alteradoPor),
-        alteradoEm: e.alteradoEm,
+        companyId: e.companyId,
+        projectId: e.projectId,
+        name: e.name,
+        position: e.position,
+        weight: e.weight,
+        percentComplete: e.percentComplete,
+        updatedBy: e.updatedBy,
+        updatedByName: nomeDe(e.updatedBy),
+        updatedAt: e.updatedAt,
       });
-      const listarEtapas = (obraId: string) =>
+      const listarEtapas = (projectId: string) =>
         etapas
-          .filter((e) => e.empresaId === empresaId && e.obraId === obraId && e.arquivadaEm === null)
-          .sort((a, b) => a.ordem - b.ordem || a.criadoEm.getTime() - b.criadoEm.getTime())
+          .filter((e) => e.companyId === companyId && e.projectId === projectId && e.archivedAt === null)
+          .sort((a, b) => a.position - b.position || a.createdAt.getTime() - b.createdAt.getTime())
           .map(copiaEtapa);
 
-      const repoDeEtapas: EtapasRepositorio = {
-        async listar(obraId) {
-          return listarEtapas(obraId);
+      const repoDeEtapas: StagesRepository = {
+        async list(projectId) {
+          return listarEtapas(projectId);
         },
-        async buscar(id) {
+        async find(id) {
           const e = etapaAtiva(id);
           return e && copiaEtapa(e);
         },
-        async salvarLista(obraId, lista) {
-          if (!daEmpresa(obraId)) return undefined;
-          exigirEditavel(obraId);
+        async saveList(projectId, lista) {
+          if (!daEmpresa(projectId)) return undefined;
+          exigirEditavel(projectId);
           const atuais = etapas.filter(
-            (e) => e.empresaId === empresaId && e.obraId === obraId && e.arquivadaEm === null,
+            (e) => e.companyId === companyId && e.projectId === projectId && e.archivedAt === null,
           );
           // Confere tudo antes de mudar qualquer coisa.
           const mantidas = lista.flatMap((e) => (e.id === undefined ? [] : [e.id]));
           if (new Set(mantidas).size !== mantidas.length) return undefined;
           if (mantidas.some((id) => !atuais.some((e) => e.id === id))) return undefined;
 
-          for (const e of atuais) if (!mantidas.includes(e.id)) e.arquivadaEm = new Date();
+          for (const e of atuais) if (!mantidas.includes(e.id)) e.archivedAt = new Date();
           for (const [ordem, item] of lista.entries()) {
             const atual = atuais.find((e) => e.id === item.id);
             if (!atual) {
               etapas.push({
                 id: randomUUID(),
-                empresaId,
-                obraId,
-                nome: item.nome,
-                ordem,
-                peso: item.peso,
-                percentualConcluido: 0,
-                alteradoPor: null,
-                alteradoPorNome: null,
-                alteradoEm: null,
-                arquivadaEm: null,
-                criadoEm: agora(),
+                companyId: companyId,
+                projectId: projectId,
+                name: item.name,
+                position: ordem,
+                weight: item.weight,
+                percentComplete: 0,
+                updatedBy: null,
+                updatedByName: null,
+                updatedAt: null,
+                archivedAt: null,
+                createdAt: agora(),
               });
-            } else if (atual.nome !== item.nome || atual.peso !== item.peso || atual.ordem !== ordem) {
-              atual.nome = item.nome;
-              atual.peso = item.peso;
-              atual.ordem = ordem;
-              atual.alteradoPor = usuarioId;
-              atual.alteradoEm = new Date();
+            } else if (atual.name !== item.name || atual.weight !== item.weight || atual.position !== ordem) {
+              atual.name = item.name;
+              atual.weight = item.weight;
+              atual.position = ordem;
+              atual.updatedBy = userId;
+              atual.updatedAt = new Date();
             }
           }
-          return listarEtapas(obraId);
+          return listarEtapas(projectId);
         },
-        async atualizarAndamento(id, percentual, esperado) {
+        async updateProgress(id, percentual, esperado) {
           const e = etapaAtiva(id);
           if (!e) return undefined;
-          exigirEditavel(e.obraId);
-          const de = e.percentualConcluido;
+          exigirEditavel(e.projectId);
+          const de = e.percentComplete;
           if (esperado !== undefined && esperado !== de)
-            return { situacao: 'mudou_antes', etapa: copiaEtapa(e) };
-          if (de === percentual) return { situacao: 'sem_mudanca', etapa: copiaEtapa(e) };
-          e.percentualConcluido = percentual;
-          e.alteradoPor = usuarioId;
-          e.alteradoEm = new Date();
+            return { status: 'mudou_antes', stage: copiaEtapa(e) };
+          if (de === percentual) return { status: 'sem_mudanca', stage: copiaEtapa(e) };
+          e.percentComplete = percentual;
+          e.updatedBy = userId;
+          e.updatedAt = new Date();
           historico.push({
             id: randomUUID(),
-            empresaId,
-            etapaId: id,
-            de,
-            para: percentual,
-            criadoPor: usuarioId,
-            criadoPorNome: null,
-            criadoEm: agora(),
+            companyId,
+            stageId: id,
+            from: de,
+            to: percentual,
+            createdBy: userId,
+            createdByName: null,
+            createdAt: agora(),
           });
-          return { situacao: 'salvo', etapa: copiaEtapa(e) };
+          return { status: 'salvo', stage: copiaEtapa(e) };
         },
-        async historico(etapaId) {
+        async history(stageId) {
           return historico
-            .filter((h) => h.empresaId === empresaId && h.etapaId === etapaId)
-            .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())
+            .filter((h) => h.companyId === companyId && h.stageId === stageId)
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
             .map((h) => ({
               id: h.id,
-              etapaId: h.etapaId,
-              de: h.de,
-              para: h.para,
-              criadoPor: h.criadoPor,
-              criadoPorNome: nomeDe(h.criadoPor),
-              criadoEm: h.criadoEm,
+              stageId: h.stageId,
+              from: h.from,
+              to: h.to,
+              createdBy: h.createdBy,
+              createdByName: nomeDe(h.createdBy),
+              createdAt: h.createdAt,
             }));
         },
       };
 
-      const copiaRegistro = (r: RegistroDoDiario): RegistroDoDiario => ({
+      const copiaRegistro = (r: DiaryEntry): DiaryEntry => ({
         ...r,
-        criadoPorNome: nomeDe(r.criadoPor),
-        alteradoPorNome: nomeDe(r.alteradoPor),
+        createdByName: nomeDe(r.createdBy),
+        updatedByName: nomeDe(r.updatedBy),
       });
-      const registroDoDia = (obraId: string, data: string) =>
-        diario.find((r) => r.empresaId === empresaId && r.obraId === obraId && r.data === data);
+      const registroDoDia = (projectId: string, data: string) =>
+        diario.find((r) => r.companyId === companyId && r.projectId === projectId && r.date === data);
 
-      const repoDoDiario: DiarioRepositorio = {
-        async listar(obraId, pagina = {}) {
-          if (pagina.antesDe !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(pagina.antesDe)) return [];
-          const limite = Math.min(Math.max(Math.trunc(pagina.limite ?? 20), 1), 100);
+      const repoDoDiario: DiaryRepository = {
+        async list(projectId, pagina = {}) {
+          if (pagina.before !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(pagina.before)) return [];
+          const limite = Math.min(Math.max(Math.trunc(pagina.limit ?? 20), 1), 100);
           return diario
             .filter(
               (r) =>
-                r.empresaId === empresaId &&
-                r.obraId === obraId &&
-                (pagina.antesDe === undefined || r.data < pagina.antesDe),
+                r.companyId === companyId &&
+                r.projectId === projectId &&
+                (pagina.before === undefined || r.date < pagina.before),
             )
-            .sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0))
+            .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
             .slice(0, limite)
             .map(copiaRegistro);
         },
-        async buscarPorData(obraId, data) {
-          const r = registroDoDia(obraId, data);
+        async findByDate(projectId, data) {
+          const r = registroDoDia(projectId, data);
           return r && copiaRegistro(r);
         },
-        async criar(d) {
-          if (!daEmpresa(d.obraId)) return undefined;
-          exigirEditavel(d.obraId);
-          if (registroDoDia(d.obraId, d.data)) return { situacao: 'dia_ja_registrado' };
-          const r: RegistroDoDiario = {
+        async create(d) {
+          if (!daEmpresa(d.projectId)) return undefined;
+          exigirEditavel(d.projectId);
+          if (registroDoDia(d.projectId, d.date)) return { status: 'dia_ja_registrado' };
+          const r: DiaryEntry = {
             id: randomUUID(),
-            empresaId,
-            obraId: d.obraId,
-            data: d.data,
-            clima: d.clima,
-            equipe: d.equipe,
-            servicos: d.servicos,
-            criadoPor: usuarioId,
-            criadoPorNome: null,
-            criadoEm: agora(),
-            alteradoPor: null,
-            alteradoPorNome: null,
-            alteradoEm: null,
+            companyId: companyId,
+            projectId: d.projectId,
+            date: d.date,
+            weather: d.weather,
+            crewSize: d.crewSize,
+            services: d.services,
+            createdBy: userId,
+            createdByName: null,
+            createdAt: agora(),
+            updatedBy: null,
+            updatedByName: null,
+            updatedAt: null,
           };
           diario.push(r);
-          return { situacao: 'salvo', registro: copiaRegistro(r) };
+          return { status: 'salvo', entry: copiaRegistro(r) };
         },
-        async alterar(id, d) {
-          const r = diario.find((x) => x.id === id && x.empresaId === empresaId);
+        async update(id, d) {
+          const r = diario.find((x) => x.id === id && x.companyId === companyId);
           if (!r) return undefined;
           const mudancas = Object.entries(d).filter(([, v]) => v !== undefined);
-          if (mudancas.length === 0) return { situacao: 'salvo', registro: copiaRegistro(r) };
-          exigirEditavel(r.obraId);
-          if (d.data !== undefined && d.data !== r.data && registroDoDia(r.obraId, d.data))
-            return { situacao: 'dia_ja_registrado' };
-          if (d.data !== undefined) r.data = d.data;
-          if (d.clima !== undefined) r.clima = d.clima;
-          if (d.equipe !== undefined) r.equipe = d.equipe;
-          if (d.servicos !== undefined) r.servicos = d.servicos;
-          r.alteradoPor = usuarioId;
-          r.alteradoEm = agora();
-          return { situacao: 'salvo', registro: copiaRegistro(r) };
+          if (mudancas.length === 0) return { status: 'salvo', entry: copiaRegistro(r) };
+          exigirEditavel(r.projectId);
+          if (d.date !== undefined && d.date !== r.date && registroDoDia(r.projectId, d.date))
+            return { status: 'dia_ja_registrado' };
+          if (d.date !== undefined) r.date = d.date;
+          if (d.weather !== undefined) r.weather = d.weather;
+          if (d.crewSize !== undefined) r.crewSize = d.crewSize;
+          if (d.services !== undefined) r.services = d.services;
+          r.updatedBy = userId;
+          r.updatedAt = agora();
+          return { status: 'salvo', entry: copiaRegistro(r) };
         },
       };
 
-      const pessoaDaEmpresa = (id: string) => pessoas.find((p) => p.id === id && p.empresaId === empresaId);
-      const copiaPessoa = (p: (typeof pessoas)[number]): PessoaDaEquipe => ({
+      const pessoaDaEmpresa = (id: string) => pessoas.find((p) => p.id === id && p.companyId === companyId);
+      const copiaPessoa = (p: (typeof pessoas)[number]): CrewMember => ({
         id: p.id,
-        nome: p.nome,
-        funcao: p.funcao,
-        criadoEm: p.criadoEm,
-        arquivadaEm: p.arquivadaEm,
+        name: p.name,
+        jobTitle: p.jobTitle,
+        createdAt: p.createdAt,
+        archivedAt: p.archivedAt,
       });
-      const porNome = (a: { nome: string; id: string }, b: { nome: string; id: string }) => {
-        const x = a.nome.toLowerCase();
-        const y = b.nome.toLowerCase();
+      const porNome = (a: { name: string; id: string }, b: { name: string; id: string }) => {
+        const x = a.name.toLowerCase();
+        const y = b.name.toLowerCase();
         return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : 1;
       };
-      const presencasDe = (registroId: string): PresencaDoDia[] =>
+      const presencasDe = (entryId: string): DayAttendance[] =>
         presencas
-          .filter((p) => p.empresaId === empresaId && p.registroId === registroId)
-          .map((p) => ({ p, pessoa: pessoaDaEmpresa(p.pessoaId)! }))
+          .filter((p) => p.companyId === companyId && p.entryId === entryId)
+          .map((p) => ({ p, pessoa: pessoaDaEmpresa(p.memberId)! }))
           .sort((a, b) => porNome(a.pessoa, b.pessoa))
-          .map(({ p }) => ({ pessoaId: p.pessoaId, funcao: p.funcao }));
-      const repoDaEquipe: EquipeRepositorio = {
-        async listar(opcoes = {}) {
+          .map(({ p }) => ({ memberId: p.memberId, jobTitle: p.jobTitle }));
+      const repoDaEquipe: CrewRepository = {
+        async list(opcoes = {}) {
           return pessoas
-            .filter((p) => p.empresaId === empresaId && (opcoes.comArquivadas || p.arquivadaEm === null))
+            .filter((p) => p.companyId === companyId && (opcoes.withArchived || p.archivedAt === null))
             .sort(porNome)
             .map(copiaPessoa);
         },
-        async buscar(id) {
+        async find(id) {
           const p = pessoaDaEmpresa(id);
           return p && copiaPessoa(p);
         },
-        async criar(dados) {
+        async create(dados) {
           const p = {
             id: randomUUID(),
-            empresaId,
-            nome: dados.nome,
-            funcao: dados.funcao,
-            criadoEm: agora(),
-            arquivadaEm: null,
+            companyId,
+            name: dados.name,
+            jobTitle: dados.jobTitle,
+            createdAt: agora(),
+            archivedAt: null,
           };
           pessoas.push(p);
           return copiaPessoa(p);
         },
-        async alterar(id, dados) {
+        async update(id, dados) {
           const p = pessoaDaEmpresa(id);
-          if (!p || p.arquivadaEm !== null) return undefined;
-          if (dados.nome !== undefined) p.nome = dados.nome;
-          if (dados.funcao !== undefined) p.funcao = dados.funcao;
+          if (!p || p.archivedAt !== null) return undefined;
+          if (dados.name !== undefined) p.name = dados.name;
+          if (dados.jobTitle !== undefined) p.jobTitle = dados.jobTitle;
           return copiaPessoa(p);
         },
-        async arquivar(id) {
+        async archive(id) {
           const p = pessoaDaEmpresa(id);
-          if (!p || p.arquivadaEm !== null) return false;
-          p.arquivadaEm = agora();
+          if (!p || p.archivedAt !== null) return false;
+          p.archivedAt = agora();
           return true;
         },
-        async porDeVolta(id) {
+        async restore(id) {
           const p = pessoaDaEmpresa(id);
-          if (!p || p.arquivadaEm === null) return false;
-          p.arquivadaEm = null;
+          if (!p || p.archivedAt === null) return false;
+          p.archivedAt = null;
           return true;
         },
-        async presencasDoRegistro(registroId) {
-          return presencasDe(registroId);
+        async attendanceForEntry(entryId) {
+          return presencasDe(entryId);
         },
-        async salvarPresencas(registroId, pessoaIds) {
-          const registro = diario.find((d) => d.id === registroId && d.empresaId === empresaId);
+        async saveAttendance(entryId, pessoaIds) {
+          const registro = diario.find((d) => d.id === entryId && d.companyId === companyId);
           const ids = [...new Set(pessoaIds)];
           if (!registro || !ids.every((id) => pessoaDaEmpresa(id))) return false;
           for (let i = presencas.length - 1; i >= 0; i--) {
             const p = presencas[i]!;
-            if (p.empresaId === empresaId && p.registroId === registroId && !ids.includes(p.pessoaId))
+            if (p.companyId === companyId && p.entryId === entryId && !ids.includes(p.memberId))
               presencas.splice(i, 1);
           }
           for (const id of ids) {
             const ja = presencas.some(
-              (p) => p.empresaId === empresaId && p.registroId === registroId && p.pessoaId === id,
+              (p) => p.companyId === companyId && p.entryId === entryId && p.memberId === id,
             );
             if (!ja)
-              presencas.push({ empresaId, registroId, pessoaId: id, funcao: pessoaDaEmpresa(id)!.funcao });
+              presencas.push({ companyId, entryId, memberId: id, jobTitle: pessoaDaEmpresa(id)!.jobTitle });
           }
           return true;
         },
-        async presencasAnteriores(obraId, data) {
+        async previousAttendance(projectId, data) {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return [];
           const anterior = diario
             .filter(
               (d) =>
-                d.empresaId === empresaId &&
-                d.obraId === obraId &&
-                d.data < data &&
-                presencas.some((p) => p.empresaId === empresaId && p.registroId === d.id),
+                d.companyId === companyId &&
+                d.projectId === projectId &&
+                d.date < data &&
+                presencas.some((p) => p.companyId === companyId && p.entryId === d.id),
             )
-            .sort((a, b) => (a.data < b.data ? 1 : -1))[0];
-          return anterior ? presencasDe(anterior.id).map((p) => p.pessoaId) : [];
+            .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+          return anterior ? presencasDe(anterior.id).map((p) => p.memberId) : [];
         },
       };
 
       const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       const arquivoVisivel = (a: (typeof arquivos)[number]) =>
-        a.empresaId === empresaId && a.excluidoEm === null;
-      const copiaArquivo = (a: (typeof arquivos)[number]): Arquivo => {
-        const copia: Arquivo & { excluidoEm?: Date | null; excluidoPor?: string | null } = {
+        a.companyId === companyId && a.deletedAt === null;
+      const copiaArquivo = (a: (typeof arquivos)[number]): Photo => {
+        const copia: Photo & { deletedAt?: Date | null; deletedBy?: string | null } = {
           ...a,
-          criadoPorNome: nomeDe(a.criadoPor),
+          createdByName: nomeDe(a.createdBy),
         };
-        delete copia.excluidoEm;
-        delete copia.excluidoPor;
+        delete copia.deletedAt;
+        delete copia.deletedBy;
         return copia;
       };
-      const repoDeArquivos: ArquivosRepositorio = {
-        async listar(obraId) {
+      const repoDeArquivos: PhotosRepository = {
+        async list(projectId) {
           return arquivos
-            .filter((a) => arquivoVisivel(a) && a.obraId === obraId)
+            .filter((a) => arquivoVisivel(a) && a.projectId === projectId)
             .sort(
               (a, b) =>
-                b.dataDoDiario.localeCompare(a.dataDoDiario) || b.criadoEm.getTime() - a.criadoEm.getTime(),
+                b.diaryDate.localeCompare(a.diaryDate) || b.createdAt.getTime() - a.createdAt.getTime(),
             )
             .map(copiaArquivo);
         },
-        async listarDoDia(obraId, data) {
+        async listForDay(projectId, data) {
           return arquivos
-            .filter((a) => arquivoVisivel(a) && a.obraId === obraId && a.dataDoDiario === data)
-            .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())
+            .filter((a) => arquivoVisivel(a) && a.projectId === projectId && a.diaryDate === data)
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
             .map(copiaArquivo);
         },
-        async buscar(id) {
+        async find(id) {
           const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
           return a && copiaArquivo(a);
         },
-        async criar(d) {
-          if (!UUID.test(d.obraId) || !daEmpresa(d.obraId)) return undefined;
-          exigirEditavel(d.obraId);
+        async create(d) {
+          if (!UUID.test(d.projectId) || !daEmpresa(d.projectId)) return undefined;
+          exigirEditavel(d.projectId);
           // Como a restrição única do banco: chave repetida é erro, não resultado.
-          if (arquivos.some((a) => a.chave === d.chave || a.chaveMiniatura === d.chaveMiniatura))
+          if (arquivos.some((a) => a.key === d.key || a.thumbnailKey === d.thumbnailKey))
             throw new Error('chave de arquivo repetida');
           const a = {
             id: randomUUID(),
-            empresaId,
+            companyId,
             ...d,
-            criadoPor: usuarioId,
-            criadoPorNome: null,
-            criadoEm: agora(),
-            excluidoEm: null,
-            excluidoPor: null,
+            createdBy: userId,
+            createdByName: null,
+            createdAt: agora(),
+            deletedAt: null,
+            deletedBy: null,
           };
           arquivos.push(a);
           return copiaArquivo(a);
         },
-        async excluir(id) {
+        async delete(id) {
           const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
           if (!a) return false;
-          exigirEditavel(a.obraId);
-          a.excluidoEm = agora();
-          a.excluidoPor = usuarioId;
+          exigirEditavel(a.projectId);
+          a.deletedAt = agora();
+          a.deletedBy = userId;
           return true;
         },
-        async moverParaODia(id, data) {
+        async moveToDay(id, data) {
           const a = arquivos.find((x) => x.id === id && arquivoVisivel(x));
           if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
-          exigirEditavel(a.obraId);
-          a.dataDoDiario = data;
+          exigirEditavel(a.projectId);
+          a.diaryDate = data;
           return true;
         },
-        async espacoUsado() {
-          return arquivos
-            .filter(arquivoVisivel)
-            .reduce((soma, a) => soma + a.tamanho + a.tamanhoMiniatura, 0);
+        async usedSpace() {
+          return arquivos.filter(arquivoVisivel).reduce((soma, a) => soma + a.size + a.thumbnailSize, 0);
         },
       };
 
-      const linkAtual = (obraId: string) =>
-        links.find((l) => l.empresaId === empresaId && l.obraId === obraId && l.revogadoEm === null);
-      const revogarLink = (obraId: string) => {
-        const l = linkAtual(obraId);
-        if (l) l.revogadoEm = new Date();
+      const linkAtual = (projectId: string) =>
+        links.find((l) => l.companyId === companyId && l.projectId === projectId && l.revokedAt === null);
+      const revogarLink = (projectId: string) => {
+        const l = linkAtual(projectId);
+        if (l) l.revokedAt = new Date();
         return l !== undefined;
       };
       const copiaDoLink = (l: (typeof links)[number]) => ({
         id: l.id,
-        obraId: l.obraId,
-        valeAte: l.valeAte,
-        criadoEm: l.criadoEm,
-        criadoPorNome: nomeDe(l.criadoPor),
+        projectId: l.projectId,
+        validUntil: l.validUntil,
+        createdAt: l.createdAt,
+        createdByName: nomeDe(l.createdBy),
       });
 
       return fn({
-        linksDoDono: {
-          async atual(obraId) {
-            const l = linkAtual(obraId);
+        ownerLinks: {
+          async current(projectId) {
+            const l = linkAtual(projectId);
             return l && copiaDoLink(l);
           },
-          async gerar(obraId, tokenHash, valeAte) {
-            const o = daEmpresa(obraId);
-            if (!o || o.arquivadaEm !== null || tokenHash.length !== 32) return undefined;
-            const criadoEm = agora();
-            if (valeAte <= criadoEm || valeAte.getTime() > criadoEm.getTime() + 366 * 86_400_000)
+          async generate(projectId, tokenHash, validUntil) {
+            const o = daEmpresa(projectId);
+            if (!o || o.archivedAt !== null || tokenHash.length !== 32) return undefined;
+            const createdAt = agora();
+            if (validUntil <= createdAt || validUntil.getTime() > createdAt.getTime() + 366 * 86_400_000)
               throw new Error('validade fora da regra');
             if (links.some((l) => l.tokenHash === hex(tokenHash))) throw new Error('token repetido');
-            revogarLink(obraId);
+            revogarLink(projectId);
             const l = {
               id: randomUUID(),
-              empresaId,
-              obraId,
+              companyId,
+              projectId,
               tokenHash: hex(tokenHash),
-              valeAte,
-              criadoPor: usuarioId ?? null,
-              criadoEm,
-              revogadoEm: null,
+              validUntil,
+              createdBy: userId ?? null,
+              createdAt,
+              revokedAt: null,
             };
             links.push(l);
             return copiaDoLink(l);
           },
-          async revogar(obraId) {
-            return revogarLink(obraId);
+          async revoke(projectId) {
+            return revogarLink(projectId);
           },
         },
-        assinatura: {
-          async daEmpresa() {
+        subscription: {
+          async forCompany() {
             return { ...assinaturaDaEmpresa() };
           },
-          async cobranca() {
-            const { checkoutId: _c, clienteId: _cl, ...dados } = cobrancaDa(empresaId);
+          async billing() {
+            const { checkoutId: _c, customerId: _cl, ...dados } = cobrancaDa(companyId);
             void _c;
             void _cl;
             return { ...dados };
           },
           // Espelhos das funções da migração 0011.
-          async iniciarCheckout(gateway, checkoutId, comTeste) {
+          async startCheckout(gateway, checkoutId, comTeste) {
             exigirDono();
-            if (comTeste && assinaturaDaEmpresa().testeAte !== null) throw new TesteJaUsado();
-            const c = cobrancaDa(empresaId);
+            if (comTeste && assinaturaDaEmpresa().trialEndsAt !== null) throw new TrialAlreadyUsed();
+            const c = cobrancaDa(companyId);
             c.gateway = gateway;
             c.checkoutId = checkoutId;
           },
-          async iniciarTesteComPix(ciclo) {
+          async startPixTrial(cycle) {
             exigirDono();
             const a = assinaturaDaEmpresa();
-            if (a.testeAte !== null) throw new TesteJaUsado();
-            if (planoVigente(a, new Date()) === 'pro') throw new AssinaturaEmOutraSituacao();
-            const fim = new Date(Date.now() + DIAS_DE_TESTE * 24 * 60 * 60 * 1000);
-            assinaturas.set(empresaId, { plano: 'pro', situacao: 'teste', testeAte: fim, pagoAte: fim });
-            Object.assign(cobrancaDa(empresaId), {
-              proximaCobranca: fim,
-              ciclo,
-              formaDePagamento: 'pix',
-              finalDoCartao: null,
-              cobrancaPendenteId: null,
+            if (a.trialEndsAt !== null) throw new TrialAlreadyUsed();
+            if (currentPlan(a, new Date()) === 'pro') throw new SubscriptionInOtherStatus();
+            const fim = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+            assinaturas.set(companyId, { plan: 'pro', status: 'teste', trialEndsAt: fim, paidUntil: fim });
+            Object.assign(cobrancaDa(companyId), {
+              nextChargeAt: fim,
+              cycle,
+              paymentMethod: 'pix',
+              cardLast4: null,
+              pendingChargeId: null,
             });
             return fim;
           },
-          async cancelar() {
+          async cancel() {
             exigirDono();
             const a = assinaturaDaEmpresa();
-            if (a.plano !== 'pro' || a.situacao === null || a.situacao === 'cancelada') {
-              throw new AssinaturaEmOutraSituacao();
+            if (a.plan !== 'pro' || a.status === null || a.status === 'cancelada') {
+              throw new SubscriptionInOtherStatus();
             }
-            const ate = (a.situacao === 'teste' ? a.testeAte : a.pagoAte) as Date;
-            assinaturas.set(empresaId, { ...a, situacao: 'cancelada', pagoAte: ate });
-            Object.assign(cobrancaDa(empresaId), {
-              proximaCobranca: null,
-              cobrancaPendenteId: null,
+            const ate = (a.status === 'teste' ? a.trialEndsAt : a.paidUntil) as Date;
+            assinaturas.set(companyId, { ...a, status: 'cancelada', paidUntil: ate });
+            Object.assign(cobrancaDa(companyId), {
+              nextChargeAt: null,
+              pendingChargeId: null,
               checkoutId: null,
             });
             return ate;
           },
         },
-        membros: {
-          async meuPapel() {
-            return membros.find((m) => m.empresaId === empresaId && m.usuarioId === usuarioId)?.papel;
+        members: {
+          async myRole() {
+            return membros.find((m) => m.companyId === companyId && m.userId === userId)?.papel;
           },
         },
-        etapas: repoDeEtapas,
-        diario: repoDoDiario,
-        equipe: repoDaEquipe,
-        arquivos: repoDeArquivos,
-        obras: {
-          async listar() {
+        stages: repoDeEtapas,
+        diary: repoDoDiario,
+        crew: repoDaEquipe,
+        photos: repoDeArquivos,
+        projects: {
+          async list() {
             return obras
-              .filter((o) => o.empresaId === empresaId)
+              .filter((o) => o.companyId === companyId)
               .sort(maisNovaPrimeiro)
               .map(copia);
           },
-          async listarAtivas() {
+          async listActive() {
             return obras
-              .filter((o) => o.empresaId === empresaId && o.arquivadaEm === null)
+              .filter((o) => o.companyId === companyId && o.archivedAt === null)
               .sort(maisNovaPrimeiro)
               .map(copia);
           },
-          async contarAtivas() {
-            return obras.filter((o) => o.empresaId === empresaId && o.arquivadaEm === null).length;
+          async countActive() {
+            return obras.filter((o) => o.companyId === companyId && o.archivedAt === null).length;
           },
-          async buscar(id) {
+          async find(id) {
             const o = daEmpresa(id);
             return o && copia(o);
           },
-          async criar(d) {
+          async create(d) {
             const limite = limiteAgora();
-            if (limite !== null && ativasDaEmpresa().length >= limite) throw new LimiteDoPlano();
-            const obra: Obra = {
+            if (limite !== null && ativasDaEmpresa().length >= limite) throw new PlanLimit();
+            const obra: Project = {
               id: randomUUID(),
-              empresaId,
-              nome: d.nome,
-              endereco: d.endereco ?? null,
-              inicio: d.inicio ?? null,
-              valorPrevistoCentavos: d.valorPrevistoCentavos ?? null,
-              criadaPor: usuarioId,
-              criadaPorNome: null,
-              criadoEm: agora(),
-              arquivadaEm: null,
+              companyId: companyId,
+              name: d.name,
+              address: d.address ?? null,
+              startDate: d.startDate ?? null,
+              plannedValueCents: d.plannedValueCents ?? null,
+              createdBy: userId,
+              createdByName: null,
+              createdAt: agora(),
+              archivedAt: null,
             };
             obras.push(obra);
             return copia(obra);
           },
-          async alterar(id, d) {
+          async update(id, d) {
             const o = daEmpresa(id);
             if (!o) return undefined;
-            if (o.arquivadaEm === null) exigirEditavel(o.id);
-            if (d.nome !== undefined) o.nome = d.nome;
-            if (d.endereco !== undefined) o.endereco = d.endereco;
-            if (d.inicio !== undefined) o.inicio = d.inicio;
-            if (d.valorPrevistoCentavos !== undefined) o.valorPrevistoCentavos = d.valorPrevistoCentavos;
+            if (o.archivedAt === null) exigirEditavel(o.id);
+            if (d.name !== undefined) o.name = d.name;
+            if (d.address !== undefined) o.address = d.address;
+            if (d.startDate !== undefined) o.startDate = d.startDate;
+            if (d.plannedValueCents !== undefined) o.plannedValueCents = d.plannedValueCents;
             return copia(o);
           },
-          async arquivar(id) {
+          async archive(id) {
             const o = daEmpresa(id);
-            if (!o || o.arquivadaEm !== null) return false;
-            o.arquivadaEm = new Date();
+            if (!o || o.archivedAt !== null) return false;
+            o.archivedAt = new Date();
             return true;
           },
         },
-        lancamentos: {
-          async listar(filtro) {
+        entries: {
+          async list(filtro) {
             return filtrados(filtro)
               .sort((a, b) =>
-                a.data === b.data ? b.criadoEm.getTime() - a.criadoEm.getTime() : a.data < b.data ? 1 : -1,
+                a.date === b.date ? b.createdAt.getTime() - a.createdAt.getTime() : a.date < b.date ? 1 : -1,
               )
               .map(copiaLancamento);
           },
-          async buscar(id) {
+          async find(id) {
             const l = lancamentoAtivo(id);
             return l && copiaLancamento(l);
           },
-          async criar(d) {
-            if (!daEmpresa(d.obraId)) return undefined;
-            exigirEditavel(d.obraId);
-            const etapaId = d.etapaId ?? null;
-            if (etapaId !== null && !etapaEhDaObra(etapaId, d.obraId)) return undefined;
-            exigirEtapaSoEmDespesa(d.tipo, etapaId);
+          async create(d) {
+            if (!daEmpresa(d.projectId)) return undefined;
+            exigirEditavel(d.projectId);
+            const stageId = d.stageId ?? null;
+            if (stageId !== null && !etapaEhDaObra(stageId, d.projectId)) return undefined;
+            exigirEtapaSoEmDespesa(d.type, stageId);
             const l: (typeof lancamentos)[number] = {
               id: randomUUID(),
-              empresaId,
-              obraId: d.obraId,
-              tipo: d.tipo,
-              categoria: d.categoria,
-              valorCentavos: d.valorCentavos,
-              data: d.data,
-              descricao: d.descricao ?? null,
-              etapaId,
-              etapaNome: null,
-              criadoPor: usuarioId,
-              criadoPorNome: null,
-              criadoEm: agora(),
-              alteradoPor: null,
-              alteradoPorNome: null,
-              alteradoEm: null,
-              excluidoEm: null,
-              excluidoPor: null,
+              companyId: companyId,
+              projectId: d.projectId,
+              type: d.type,
+              category: d.category,
+              amountCents: d.amountCents,
+              date: d.date,
+              description: d.description ?? null,
+              stageId: stageId,
+              stageName: null,
+              createdBy: userId,
+              createdByName: null,
+              createdAt: agora(),
+              updatedBy: null,
+              updatedByName: null,
+              updatedAt: null,
+              deletedAt: null,
+              deletedBy: null,
             };
             lancamentos.push(l);
             return copiaLancamento(l);
           },
-          async alterar(id, d) {
+          async update(id, d) {
             const l = lancamentoAtivo(id);
             if (!l) return undefined;
-            exigirEditavel(l.obraId);
-            if (d.etapaId !== undefined && d.etapaId !== null && !etapaEhDaObra(d.etapaId, l.obraId))
+            exigirEditavel(l.projectId);
+            if (d.stageId !== undefined && d.stageId !== null && !etapaEhDaObra(d.stageId, l.projectId))
               return undefined;
-            exigirEtapaSoEmDespesa(d.tipo ?? l.tipo, d.etapaId === undefined ? l.etapaId : d.etapaId);
-            if (d.tipo !== undefined) l.tipo = d.tipo;
-            if (d.categoria !== undefined) l.categoria = d.categoria;
-            if (d.valorCentavos !== undefined) l.valorCentavos = d.valorCentavos;
-            if (d.data !== undefined) l.data = d.data;
-            if (d.descricao !== undefined) l.descricao = d.descricao;
-            if (d.etapaId !== undefined) l.etapaId = d.etapaId;
+            exigirEtapaSoEmDespesa(d.type ?? l.type, d.stageId === undefined ? l.stageId : d.stageId);
+            if (d.type !== undefined) l.type = d.type;
+            if (d.category !== undefined) l.category = d.category;
+            if (d.amountCents !== undefined) l.amountCents = d.amountCents;
+            if (d.date !== undefined) l.date = d.date;
+            if (d.description !== undefined) l.description = d.description;
+            if (d.stageId !== undefined) l.stageId = d.stageId;
             if (Object.values(d).some((v) => v !== undefined)) {
-              l.alteradoPor = usuarioId;
-              l.alteradoEm = new Date();
+              l.updatedBy = userId;
+              l.updatedAt = new Date();
             }
             return copiaLancamento(l);
           },
-          async excluir(id) {
+          async delete(id) {
             const l = lancamentoAtivo(id);
             if (!l) return false;
-            exigirEditavel(l.obraId);
-            l.excluidoEm = new Date();
-            l.excluidoPor = usuarioId;
+            exigirEditavel(l.projectId);
+            l.deletedAt = new Date();
+            l.deletedBy = userId;
             return true;
           },
-          async totaisPorCategoria(filtro) {
-            const totais = new Map<string, TotalPorCategoria>();
+          async totalsByCategory(filtro) {
+            const totais = new Map<string, TotalByCategory>();
             for (const l of filtrados(filtro)) {
-              const chave = `${l.tipo}:${l.categoria}`;
+              const chave = `${l.type}:${l.category}`;
               const t = totais.get(chave) ?? {
-                tipo: l.tipo,
-                categoria: l.categoria,
-                quantidade: 0,
-                totalCentavos: 0,
+                type: l.type,
+                category: l.category,
+                count: 0,
+                totalCents: 0,
               };
-              t.quantidade += 1;
-              t.totalCentavos += l.valorCentavos;
+              t.count += 1;
+              t.totalCents += l.amountCents;
               totais.set(chave, t);
             }
             return [...totais.values()].sort((a, b) =>
-              a.tipo === b.tipo ? a.categoria.localeCompare(b.categoria) : a.tipo.localeCompare(b.tipo),
+              a.type === b.type ? a.category.localeCompare(b.category) : a.type.localeCompare(b.type),
             );
           },
-          async totaisPorEtapa(filtro) {
-            const totais = new Map<string | null, TotalPorEtapa>();
-            for (const l of filtrados({ ...filtro, tipo: 'despesa' })) {
+          async totalsByStage(filtro) {
+            const totais = new Map<string | null, TotalByStage>();
+            for (const l of filtrados({ ...filtro, type: 'despesa' })) {
               const etapa =
-                l.etapaId === null
+                l.stageId === null
                   ? undefined
-                  : etapas.find((e) => e.id === l.etapaId && e.empresaId === empresaId);
-              const t = totais.get(l.etapaId) ?? {
-                etapaId: l.etapaId,
-                nome: etapa?.nome ?? null,
-                ordem: etapa?.ordem ?? null,
-                arquivada: etapa ? etapa.arquivadaEm !== null : false,
-                quantidade: 0,
-                totalCentavos: 0,
+                  : etapas.find((e) => e.id === l.stageId && e.companyId === companyId);
+              const t = totais.get(l.stageId) ?? {
+                stageId: l.stageId,
+                name: etapa?.name ?? null,
+                position: etapa?.position ?? null,
+                archived: etapa ? etapa.archivedAt !== null : false,
+                count: 0,
+                totalCents: 0,
               };
-              t.quantidade += 1;
-              t.totalCentavos += l.valorCentavos;
-              totais.set(l.etapaId, t);
+              t.count += 1;
+              t.totalCents += l.amountCents;
+              totais.set(l.stageId, t);
             }
-            return [...totais.values()].sort(ordemDosTotaisPorEtapa);
+            return [...totais.values()].sort(orderOfTotalsByStage);
           },
-          async etapaDaUltimaDespesa(obraId) {
+          async lastExpenseStage(projectId) {
             const ultima = lancamentos
               .filter(
                 (l) =>
-                  l.empresaId === empresaId &&
-                  l.obraId === obraId &&
-                  l.tipo === 'despesa' &&
-                  l.excluidoEm === null,
+                  l.companyId === companyId &&
+                  l.projectId === projectId &&
+                  l.type === 'despesa' &&
+                  l.deletedAt === null,
               )
-              .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime())[0];
-            if (!ultima || ultima.etapaId === null) return null;
-            return etapaAtiva(ultima.etapaId) ? ultima.etapaId : null;
+              .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+            if (!ultima || ultima.stageId === null) return null;
+            return etapaAtiva(ultima.stageId) ? ultima.stageId : null;
           },
         },
       });
@@ -972,10 +968,10 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
 }
 
 /** O mesmo agrupamento da função obra_do_link (migração 0009): mais numerosa primeiro, empate por nome. */
-function funcoesDoDia(presencas: readonly PresencaDoDia[]): FuncaoDoDia[] {
+function funcoesDoDia(presencas: readonly DayAttendance[]): JobTitleCount[] {
   const contagem = new Map<string, number>();
-  for (const p of presencas) contagem.set(p.funcao, (contagem.get(p.funcao) ?? 0) + 1);
+  for (const p of presencas) contagem.set(p.jobTitle, (contagem.get(p.jobTitle) ?? 0) + 1);
   return [...contagem]
-    .map(([funcao, quantidade]) => ({ funcao, quantidade }))
-    .sort((a, b) => b.quantidade - a.quantidade || (a.funcao < b.funcao ? -1 : 1));
+    .map(([jobTitle, count]) => ({ jobTitle, count }))
+    .sort((a, b) => b.count - a.count || (a.jobTitle < b.jobTitle ? -1 : 1));
 }

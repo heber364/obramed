@@ -26,7 +26,7 @@ export default async function Equipe({
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <p className="cabecalho-tela__sub">{obra.name}</p>
         </div>
       </header>
 
@@ -59,14 +59,14 @@ export default async function Equipe({
                   <Link
                     className="equipe__pessoa"
                     href={naEquipe(obra.id, `/${p.id}`, de)}
-                    aria-label={T.editPerson(p.nome, p.funcao)}
+                    aria-label={T.editPerson(p.name, p.jobTitle)}
                   >
                     <span className="equipe__iniciais" aria-hidden="true">
-                      {iniciais(p.nome)}
+                      {iniciais(p.name)}
                     </span>
                     <span className="equipe__texto">
-                      <strong>{p.nome}</strong>
-                      <span>{p.funcao}</span>
+                      <strong>{p.name}</strong>
+                      <span>{p.jobTitle}</span>
                     </span>
                     <IconeAvancar />
                   </Link>

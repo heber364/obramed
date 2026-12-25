@@ -2,7 +2,7 @@ import { exigirObraEditavel } from '@/app/plans/read-only';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { IconeVoltar } from '@/app/icons';
-import { MODELO_CASA_TERREA, somaDosPesos } from '@/domain/rules/stages';
+import { SINGLE_STOREY_HOUSE_TEMPLATE, weightSum } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { carregarAvanco } from '../load';
 import { UsarModelo } from './use-template';
@@ -27,17 +27,19 @@ export default async function ModeloDeCasaTerrea({ params }: { params: Promise<{
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.template.title}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
         </div>
       </header>
 
       <div className="pilha">
-        <p>{T.template.intro(MODELO_CASA_TERREA.length, somaDosPesos(MODELO_CASA_TERREA))}</p>
+        <p>
+          {T.template.intro(SINGLE_STOREY_HOUSE_TEMPLATE.length, weightSum(SINGLE_STOREY_HOUSE_TEMPLATE))}
+        </p>
         <ol className="etapas etapas--previa">
-          {MODELO_CASA_TERREA.map((e) => (
-            <li key={e.nome} className="etapas__linha etapas__item--previa">
-              <span className="etapas__nome">{e.nome}</span>
-              <span className="etapas__peso">{T.weight(e.peso)}</span>
+          {SINGLE_STOREY_HOUSE_TEMPLATE.map((e) => (
+            <li key={e.name} className="etapas__linha etapas__item--previa">
+              <span className="etapas__nome">{e.name}</span>
+              <span className="etapas__peso">{T.weight(e.weight)}</span>
             </li>
           ))}
         </ol>

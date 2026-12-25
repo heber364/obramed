@@ -1,5 +1,5 @@
 import 'server-only';
-import { CABECALHOS_DO_LINK } from '@/domain/rules/owner-link';
+import { LINK_HEADERS } from '@/domain/rules/owner-link';
 import { armazenamento } from '@/infra/storage';
 import { dados } from '@/infra/data';
 import { hashDoToken } from '../read';
@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function naoAchou(): Response {
   return new Response('Foto não encontrada.', {
     status: 404,
-    headers: { ...CABECALHOS_DO_LINK, 'Content-Type': 'text/plain; charset=utf-8' },
+    headers: { ...LINK_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' },
   });
 }
 
@@ -25,15 +25,15 @@ export async function lerFotoDoLink(
   if (!hash || !UUID.test(id)) return naoAchou();
   const loja = armazenamento();
   if (!loja) return naoAchou();
-  const foto = await dados().publico.fotoDoLink(hash, id);
+  const foto = await dados().publicReader.photoForLink(hash, id);
   if (!foto) return naoAchou();
-  const objeto = await loja.ler(versao === 'foto' ? foto.chave : foto.chaveMiniatura);
+  const objeto = await loja.read(versao === 'foto' ? foto.key : foto.thumbnailKey);
   if (!objeto) return naoAchou();
   return new Response(objeto.bytes, {
     headers: {
-      ...CABECALHOS_DO_LINK,
-      'Content-Type': versao === 'foto' ? foto.tipo : foto.tipoMiniatura,
-      'Content-Length': String(objeto.tamanho),
+      ...LINK_HEADERS,
+      'Content-Type': versao === 'foto' ? foto.type : foto.thumbnailType,
+      'Content-Length': String(objeto.size),
       'Content-Disposition': 'inline',
     },
   });

@@ -1,6 +1,6 @@
 import { plans as T } from '@/i18n/pt-BR/plans';
-import type { AcaoDoPlano } from '@/domain/rules/my-plan';
-import { DIAS_DE_TESTE, FOTOS_POR_OBRA_NO_FREE, OBRAS_ATIVAS_NO_FREE } from '@/domain/rules/plans';
+import type { PlanAction } from '@/domain/rules/my-plan';
+import { TRIAL_DAYS, PHOTOS_PER_PROJECT_ON_FREE, ACTIVE_PROJECTS_ON_FREE } from '@/domain/rules/plans';
 
 // Pro invite and free-plan helpers (marketing in issues 76 and 79, screens in
 // issue 75). The words are in src/i18n/pt-BR/plans.ts; the numbers come from
@@ -17,13 +17,13 @@ export interface TextoDoConvite {
 
 export const CONVITES: Record<MotivoDoConvite, TextoDoConvite> = {
   obras: {
-    titulo: T.invites.projects.title(OBRAS_ATIVAS_NO_FREE),
-    texto: T.invites.projects.text(OBRAS_ATIVAS_NO_FREE),
+    titulo: T.invites.projects.title(ACTIVE_PROJECTS_ON_FREE),
+    texto: T.invites.projects.text(ACTIVE_PROJECTS_ON_FREE),
     semPermissao: T.invites.projects.noPermission,
   },
   fotos: {
-    titulo: T.invites.photos.title(FOTOS_POR_OBRA_NO_FREE),
-    texto: T.invites.photos.text(FOTOS_POR_OBRA_NO_FREE),
+    titulo: T.invites.photos.title(PHOTOS_PER_PROJECT_ON_FREE),
+    texto: T.invites.photos.text(PHOTOS_PER_PROJECT_ON_FREE),
     semPermissao: T.invites.photos.noPermission,
   },
   etapas: {
@@ -52,7 +52,7 @@ export const CONVITES: Record<MotivoDoConvite, TextoDoConvite> = {
 
 /** O botão principal: testar enquanto a empresa não usou o teste; depois, assinar. */
 export function botaoDoConvite(testeUsado: boolean): string {
-  return testeUsado ? T.subscribePro : T.startTrial(DIAS_DE_TESTE);
+  return testeUsado ? T.subscribePro : T.startTrial(TRIAL_DAYS);
 }
 
 /** Faltam poucas fotos: o aviso aparece a partir daqui. */
@@ -71,7 +71,7 @@ export const MENSAGEM_DE_FOTOS_DO_PLANO = T.photoLimit;
 export const ROTA_DO_PLANO = '/plano';
 
 /** Para onde leva o botão de Meu plano. As telas de cada ação são as da cobrança (#79). */
-export function caminhoDaAcao(acao: AcaoDoPlano): string {
+export function caminhoDaAcao(acao: PlanAction): string {
   return `${ROTA_DO_PLANO}/${acao}`;
 }
 

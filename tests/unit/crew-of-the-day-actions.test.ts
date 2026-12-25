@@ -2,7 +2,7 @@
 // e cadastrar pessoa na equipe. Sem banco e sem Next rodando.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dados } from '@/domain/repositories';
+import type { Data } from '@/domain/repositories';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
 import { todayInSaoPaulo } from '@/lib/dates';
 
@@ -11,8 +11,8 @@ const diaAnterior = (data: string) =>
   new Date(Date.parse(`${data}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 const estado = vi.hoisted(() => ({
-  dados: undefined as unknown as Dados,
-  sessao: undefined as unknown as { empresaId: string; usuarioId: string },
+  dados: undefined as unknown as Data,
+  sessao: undefined as unknown as { companyId: string; userId: string },
 }));
 
 class Redirecionou extends Error {
@@ -52,22 +52,23 @@ let obraId: string;
 
 beforeEach(async () => {
   estado.dados = criarDadosEmMemoria();
-  estado.sessao = { empresaId: randomUUID(), usuarioId: randomUUID() };
-  await estado.dados.criarConta({
+  estado.sessao = { companyId: randomUUID(), userId: randomUUID() };
+  await estado.dados.createAccount({
     ...estado.sessao,
     email: 'pessoa@teste.invalid',
-    nome: 'Pessoa de teste',
-    senhaHash: 'hash-de-teste',
-    nomeEmpresa: 'Empresa de teste',
+    name: 'Pessoa de teste',
+    passwordHash: 'hash-de-teste',
+    companyName: 'Empresa de teste',
   });
-  obraId = (await estado.dados.naEmpresa(estado.sessao, (r) => r.obras.criar({ nome: 'Casa Teste' }))).id;
+  obraId = (await estado.dados.forCompany(estado.sessao, (r) => r.projects.create({ name: 'Casa Teste' })))
+    .id;
 });
 
 describe('salvar o dia com "Quem veio hoje" (#73)', () => {
   it('grava quem veio e a equipe vira marcados + avulsos', async () => {
-    const [ze, ana] = await estado.dados.naEmpresa(estado.sessao, async (r) => [
-      await r.equipe.criar({ nome: 'Zé', funcao: 'Pedreiro' }),
-      await r.equipe.criar({ nome: 'Ana', funcao: 'Servente' }),
+    const [ze, ana] = await estado.dados.forCompany(estado.sessao, async (r) => [
+      await r.crew.create({ name: 'Zé', jobTitle: 'Pedreiro' }),
+      await r.crew.create({ name: 'Ana', jobTitle: 'Servente' }),
     ]);
     const hoje = todayInSaoPaulo();
     const destino = await destinoDe(
@@ -86,18 +87,18 @@ describe('salvar o dia com "Quem veio hoje" (#73)', () => {
       ),
     );
     expect(destino).toBe(`/obras/${obraId}/diario?registrado=${hoje}`);
-    const { registro, presencas } = await estado.dados.naEmpresa(estado.sessao, async (r) => {
-      const registro = await r.diario.buscarPorData(obraId, hoje);
-      return { registro, presencas: await r.equipe.presencasDoRegistro(registro!.id) };
+    const { registro, presencas } = await estado.dados.forCompany(estado.sessao, async (r) => {
+      const registro = await r.diary.findByDate(obraId, hoje);
+      return { registro, presencas: await r.crew.attendanceForEntry(registro!.id) };
     });
-    expect(registro?.equipe).toBe(3);
-    expect(presencas.map((p) => p.funcao)).toEqual(['Servente', 'Pedreiro']);
+    expect(registro?.crewSize).toBe(3);
+    expect(presencas.map((p) => p.jobTitle)).toEqual(['Servente', 'Pedreiro']);
   });
 
   it('quem saiu da equipe enquanto a tela estava aberta não entra no dia', async () => {
-    const ze = await estado.dados.naEmpresa(estado.sessao, async (r) => {
-      const p = await r.equipe.criar({ nome: 'Zé', funcao: 'Pedreiro' });
-      await r.equipe.arquivar(p.id);
+    const ze = await estado.dados.forCompany(estado.sessao, async (r) => {
+      const p = await r.crew.create({ name: 'Zé', jobTitle: 'Pedreiro' });
+      await r.crew.archive(p.id);
       return p;
     });
     const resposta = await salvarDia(
@@ -121,8 +122,8 @@ describe('salvar o dia com "Quem veio hoje" (#73)', () => {
     await destinoDe(
       salvarDia({}, formulario({ obraId, data: hoje, clima: 'sol', equipe: '4', servicos: 'Alvenaria' })),
     );
-    const registro = await estado.dados.naEmpresa(estado.sessao, (r) => r.diario.buscarPorData(obraId, hoje));
-    expect(registro?.equipe).toBe(4);
+    const registro = await estado.dados.forCompany(estado.sessao, (r) => r.diary.findByDate(obraId, hoje));
+    expect(registro?.crewSize).toBe(4);
   });
 });
 
@@ -133,8 +134,8 @@ describe('cadastrar pessoa na equipe (#73)', () => {
     );
     expect(destino).toBe(`/obras/${obraId}/equipe?de=hoje&salva=1`);
     expect(destino).not.toMatch(/Z[ée]/);
-    const lista = await estado.dados.naEmpresa(estado.sessao, (r) => r.equipe.listar());
-    expect(lista).toMatchObject([{ nome: 'Zé Carlos', funcao: 'Pedreiro' }]);
+    const lista = await estado.dados.forCompany(estado.sessao, (r) => r.crew.list());
+    expect(lista).toMatchObject([{ name: 'Zé Carlos', jobTitle: 'Pedreiro' }]);
   });
 
   it('"Salvar e adicionar outra" volta para a folha nova; "Outra" usa "Qual função?"', async () => {
@@ -145,8 +146,8 @@ describe('cadastrar pessoa na equipe (#73)', () => {
       ),
     );
     expect(destino).toBe(`/obras/${obraId}/equipe/nova?outra=1`);
-    const lista = await estado.dados.naEmpresa(estado.sessao, (r) => r.equipe.listar());
-    expect(lista).toMatchObject([{ nome: 'Tião', funcao: 'Gesseiro' }]);
+    const lista = await estado.dados.forCompany(estado.sessao, (r) => r.crew.list());
+    expect(lista).toMatchObject([{ name: 'Tião', jobTitle: 'Gesseiro' }]);
   });
 
   it('sem nome, avisa "Falta o nome." e não salva', async () => {
@@ -154,36 +155,36 @@ describe('cadastrar pessoa na equipe (#73)', () => {
       erro: 'Falta o nome.',
       erros: { nome: 'Escreva o nome.' },
     });
-    expect(await estado.dados.naEmpresa(estado.sessao, (r) => r.equipe.listar())).toEqual([]);
+    expect(await estado.dados.forCompany(estado.sessao, (r) => r.crew.list())).toEqual([]);
   });
 });
 
 describe('salvar o dia com as fotos do formulário (#72)', () => {
-  const arquivo = (dataDoDiario: string) => ({
-    obraId,
-    chave: `f/${randomUUID()}`,
-    chaveMiniatura: `f/${randomUUID()}-m`,
-    tipo: 'image/jpeg' as const,
-    tipoMiniatura: 'image/jpeg' as const,
-    tamanho: 3000,
-    tamanhoMiniatura: 200,
-    largura: 2048,
-    altura: 1536,
-    dataDoDiario,
+  const arquivo = (diaryDate: string) => ({
+    projectId: obraId,
+    key: `f/${randomUUID()}`,
+    thumbnailKey: `f/${randomUUID()}-m`,
+    type: 'image/jpeg' as const,
+    thumbnailType: 'image/jpeg' as const,
+    size: 3000,
+    thumbnailSize: 200,
+    width: 2048,
+    height: 1536,
+    diaryDate,
   });
 
   it('as fotos mostradas vão para o dia salvo, também com a data trocada', async () => {
     const hoje = todayInSaoPaulo();
     const ontem = diaAnterior(hoje);
-    const foto = await estado.dados.naEmpresa(estado.sessao, (r) => r.arquivos.criar(arquivo(hoje)));
+    const foto = await estado.dados.forCompany(estado.sessao, (r) => r.photos.create(arquivo(hoje)));
     await destinoDe(
       salvarDia(
         {},
         formulario({ obraId, data: ontem, clima: 'sol', equipe: '2', servicos: 'Reboco', foto: foto!.id }),
       ),
     );
-    const lida = await estado.dados.naEmpresa(estado.sessao, (r) => r.arquivos.buscar(foto!.id));
-    expect(lida?.dataDoDiario).toBe(ontem);
+    const lida = await estado.dados.forCompany(estado.sessao, (r) => r.photos.find(foto!.id));
+    expect(lida?.diaryDate).toBe(ontem);
   });
 
   it('id que não é de foto não impede salvar o dia', async () => {

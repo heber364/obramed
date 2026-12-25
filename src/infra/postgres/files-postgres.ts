@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
-import type { Arquivo } from '@/domain/entities';
-import type { ArquivosRepositorio } from '@/domain/repositories';
+import type { Photo } from '@/domain/entities';
+import type { PhotosRepository } from '@/domain/repositories';
 import type { Trx } from './context';
 
 // Adaptador Postgres das fotos da obra (#13). Mesmo padrão dos outros
@@ -10,7 +10,7 @@ import type { Trx } from './context';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
-export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepositorio {
+export function repositorioDeArquivos(trx: Trx, companyId: string): PhotosRepository {
   function selecionar() {
     return trx
       .selectFrom('arquivos')
@@ -32,18 +32,18 @@ export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepo
         'arquivos.criado_em',
         sql<string>`to_char(arquivos.data_do_diario, 'YYYY-MM-DD')`.as('data_do_diario'),
       ])
-      .where('arquivos.empresa_id', '=', empresaId)
+      .where('arquivos.empresa_id', '=', companyId)
       .where('arquivos.excluido_em', 'is', null);
   }
 
-  async function buscar(id: string): Promise<Arquivo | undefined> {
+  async function buscar(id: string): Promise<Photo | undefined> {
     if (!UUID.test(id)) return undefined;
     const linha = await selecionar().where('arquivos.id', '=', id).executeTakeFirst();
     return linha && paraArquivo(linha);
   }
 
   return {
-    async listar(obraId): Promise<Arquivo[]> {
+    async list(obraId): Promise<Photo[]> {
       if (!UUID.test(obraId)) return [];
       const linhas = await selecionar()
         .where('arquivos.obra_id', '=', obraId)
@@ -54,7 +54,7 @@ export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepo
       return linhas.map(paraArquivo);
     },
 
-    async listarDoDia(obraId, data): Promise<Arquivo[]> {
+    async listForDay(obraId, data): Promise<Photo[]> {
       if (!UUID.test(obraId) || !DATA.test(data)) return [];
       const linhas = await selecionar()
         .where('arquivos.obra_id', '=', obraId)
@@ -65,33 +65,33 @@ export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepo
       return linhas.map(paraArquivo);
     },
 
-    buscar,
+    find: buscar,
 
-    async criar(d): Promise<Arquivo | undefined> {
+    async create(d): Promise<Photo | undefined> {
       // Confere a obra antes de gravar. A chave estrangeira composta também
       // barraria, mas o erro derrubaria a transação inteira.
-      if (!UUID.test(d.obraId)) return undefined;
+      if (!UUID.test(d.projectId)) return undefined;
       const obra = await trx
         .selectFrom('obras')
         .select('id')
-        .where('id', '=', d.obraId)
-        .where('empresa_id', '=', empresaId)
+        .where('id', '=', d.projectId)
+        .where('empresa_id', '=', companyId)
         .executeTakeFirst();
       if (!obra) return undefined;
       const criado = await trx
         .insertInto('arquivos')
         .values({
-          empresa_id: empresaId,
-          obra_id: d.obraId,
-          chave: d.chave,
-          chave_miniatura: d.chaveMiniatura,
-          tipo: d.tipo,
-          tipo_miniatura: d.tipoMiniatura,
-          tamanho: d.tamanho,
-          tamanho_miniatura: d.tamanhoMiniatura,
-          largura: d.largura,
-          altura: d.altura,
-          data_do_diario: d.dataDoDiario,
+          empresa_id: companyId,
+          obra_id: d.projectId,
+          chave: d.key,
+          chave_miniatura: d.thumbnailKey,
+          tipo: d.type,
+          tipo_miniatura: d.thumbnailType,
+          tamanho: d.size,
+          tamanho_miniatura: d.thumbnailSize,
+          largura: d.width,
+          altura: d.height,
+          data_do_diario: d.diaryDate,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -100,35 +100,35 @@ export function repositorioDeArquivos(trx: Trx, empresaId: string): ArquivosRepo
       return arquivo;
     },
 
-    async excluir(id): Promise<boolean> {
+    async delete(id): Promise<boolean> {
       if (!UUID.test(id)) return false;
       const r = await trx
         .updateTable('arquivos')
         .set({ excluido_por: sql<string>`usuario_atual()`, excluido_em: sql<Date>`now()` })
         .where('id', '=', id)
-        .where('empresa_id', '=', empresaId)
+        .where('empresa_id', '=', companyId)
         .where('excluido_em', 'is', null)
         .executeTakeFirst();
       return Number(r.numUpdatedRows) > 0;
     },
 
-    async moverParaODia(id, data): Promise<boolean> {
+    async moveToDay(id, data): Promise<boolean> {
       if (!UUID.test(id) || !DATA.test(data)) return false;
       const r = await trx
         .updateTable('arquivos')
         .set({ data_do_diario: data })
         .where('id', '=', id)
-        .where('empresa_id', '=', empresaId)
+        .where('empresa_id', '=', companyId)
         .where('excluido_em', 'is', null)
         .executeTakeFirst();
       return Number(r.numUpdatedRows) > 0;
     },
 
-    async espacoUsado(): Promise<number> {
+    async usedSpace(): Promise<number> {
       const linha = await trx
         .selectFrom('arquivos')
         .select(sql<string>`coalesce(sum(tamanho + tamanho_miniatura), 0)`.as('total'))
-        .where('empresa_id', '=', empresaId)
+        .where('empresa_id', '=', companyId)
         .where('excluido_em', 'is', null)
         .executeTakeFirstOrThrow();
       return Number(linha.total);
@@ -142,8 +142,8 @@ interface LinhaArquivo {
   obra_id: string;
   chave: string;
   chave_miniatura: string;
-  tipo: Arquivo['tipo'];
-  tipo_miniatura: Arquivo['tipoMiniatura'];
+  tipo: Photo['type'];
+  tipo_miniatura: Photo['thumbnailType'];
   tamanho: number;
   tamanho_miniatura: number;
   largura: number;
@@ -154,22 +154,22 @@ interface LinhaArquivo {
   data_do_diario: string;
 }
 
-function paraArquivo(l: LinhaArquivo): Arquivo {
+function paraArquivo(l: LinhaArquivo): Photo {
   return {
     id: l.id,
-    empresaId: l.empresa_id,
-    obraId: l.obra_id,
-    chave: l.chave,
-    chaveMiniatura: l.chave_miniatura,
-    tipo: l.tipo,
-    tipoMiniatura: l.tipo_miniatura,
-    tamanho: l.tamanho,
-    tamanhoMiniatura: l.tamanho_miniatura,
-    largura: l.largura,
-    altura: l.altura,
-    criadoPor: l.criado_por,
-    criadoPorNome: l.criado_por_nome,
-    criadoEm: new Date(l.criado_em),
-    dataDoDiario: l.data_do_diario,
+    companyId: l.empresa_id,
+    projectId: l.obra_id,
+    key: l.chave,
+    thumbnailKey: l.chave_miniatura,
+    type: l.tipo,
+    thumbnailType: l.tipo_miniatura,
+    size: l.tamanho,
+    thumbnailSize: l.tamanho_miniatura,
+    width: l.largura,
+    height: l.altura,
+    createdBy: l.criado_por,
+    createdByName: l.criado_por_nome,
+    createdAt: new Date(l.criado_em),
+    diaryDate: l.data_do_diario,
   };
 }

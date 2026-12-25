@@ -19,15 +19,15 @@ import {
   tamanhoDoArquivo,
 } from '@/app/(app)/obras/[id]/diario/pdf/pdf-helpers';
 import { CONVITES } from '@/app/plans/helpers';
-import { resolverPeriodoDoPdf, type PeriodoDoPdf } from '@/domain/rules/diary-pdf';
-import { contarOpcoesDoPdf } from '@/domain/rules/pdf-options';
+import { resolvePdfPeriod, type PdfPeriod } from '@/domain/rules/diary-pdf';
+import { countPdfOptions } from '@/domain/rules/pdf-options';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 
-function periodo(escolha: 'dia' | 'semana' | 'mes', dia: string): PeriodoDoPdf {
-  const p = resolverPeriodoDoPdf({ escolha, dia });
-  if ('erro' in p) throw new Error(p.erro);
+function periodo(escolha: 'dia' | 'semana' | 'mes', dia: string): PdfPeriod {
+  const p = resolvePdfPeriod({ choice: escolha, day: dia });
+  if ('error' in p) throw new Error(p.error);
   return p;
 }
 
@@ -64,48 +64,56 @@ describe('textos do PDF do diário', () => {
 describe('contar as opções do período', () => {
   async function cenario() {
     const d = criarDadosEmMemoria();
-    const usuarioId = randomUUID();
-    const empresaId = randomUUID();
-    await d.criarConta({
-      usuarioId,
-      empresaId,
-      email: `${usuarioId}@teste.invalid`,
-      nome: 'Pessoa de Teste',
-      senhaHash: 'hash-de-teste',
-      nomeEmpresa: 'Empresa Teste',
+    const userId = randomUUID();
+    const companyId = randomUUID();
+    await d.createAccount({
+      userId: userId,
+      companyId: companyId,
+      email: `${userId}@teste.invalid`,
+      name: 'Pessoa de Teste',
+      passwordHash: 'hash-de-teste',
+      companyName: 'Empresa Teste',
     });
-    const a = { usuarioId, empresaId };
-    const obra = await d.naEmpresa(a, (r) => r.obras.criar({ nome: 'Casa Teste', inicio: '2026-11-02' }));
+    const a = { userId, companyId };
+    const obra = await d.forCompany(a, (r) =>
+      r.projects.create({ name: 'Casa Teste', startDate: '2026-11-02' }),
+    );
     // 09/12 a 15/12 com 6, 3, 3, 3, 2, 2 e 1 fotos; 20/11 fora do mês.
     const fotosPorDia = [6, 3, 3, 3, 2, 2, 1];
     for (const [i, n] of fotosPorDia.entries()) {
       const data = `2026-12-${String(9 + i).padStart(2, '0')}`;
-      await d.naEmpresa(a, (repos) =>
-        repos.diario.criar({ obraId: obra.id, data, clima: 'sol', equipe: 2, servicos: 'Serviço' }),
+      await d.forCompany(a, (repos) =>
+        repos.diary.create({
+          projectId: obra.id,
+          date: data,
+          weather: 'sol',
+          crewSize: 2,
+          services: 'Serviço',
+        }),
       );
       for (let f = 0; f < n; f++)
-        await d.naEmpresa(a, (repos) =>
-          repos.arquivos.criar({
-            obraId: obra.id,
-            chave: `f/${randomUUID()}`,
-            chaveMiniatura: `m/${randomUUID()}`,
-            tipo: 'image/jpeg',
-            tipoMiniatura: 'image/jpeg',
-            tamanho: 100,
-            tamanhoMiniatura: 50,
-            largura: 24,
-            altura: 16,
-            dataDoDiario: data,
+        await d.forCompany(a, (repos) =>
+          repos.photos.create({
+            projectId: obra.id,
+            key: `f/${randomUUID()}`,
+            thumbnailKey: `m/${randomUUID()}`,
+            type: 'image/jpeg',
+            thumbnailType: 'image/jpeg',
+            size: 100,
+            thumbnailSize: 50,
+            width: 24,
+            height: 16,
+            diaryDate: data,
           }),
         );
     }
-    await d.naEmpresa(a, (repos) =>
-      repos.diario.criar({
-        obraId: obra.id,
-        data: '2026-11-20',
-        clima: 'chuva',
-        equipe: 1,
-        servicos: 'Fora',
+    await d.forCompany(a, (repos) =>
+      repos.diary.create({
+        projectId: obra.id,
+        date: '2026-11-20',
+        weather: 'chuva',
+        crewSize: 1,
+        services: 'Fora',
       }),
     );
     return { d, a, obra };
@@ -113,29 +121,29 @@ describe('contar as opções do período', () => {
 
   it('dia, semana (domingo a sábado) e mês, com até 4 fotos por dia', async () => {
     const { d, a, obra } = await cenario();
-    const c = await d.naEmpresa(a, (repos) => contarOpcoesDoPdf(repos, obra.id, '2026-12-15'));
-    expect(c.dia).toMatchObject({ dias: 1, fotos: 1 });
-    expect(c.semana).toMatchObject({ dias: 3, fotos: 5 });
-    expect(c.semana.periodo).toMatchObject({ de: '2026-12-13', ate: '2026-12-19' });
-    expect(c.mes).toMatchObject({ dias: 7, fotos: 4 + 3 + 3 + 3 + 2 + 2 + 1 });
+    const c = await d.forCompany(a, (repos) => countPdfOptions(repos, obra.id, '2026-12-15'));
+    expect(c.dia).toMatchObject({ days: 1, photos: 1 });
+    expect(c.semana).toMatchObject({ days: 3, photos: 5 });
+    expect(c.semana.period).toMatchObject({ from: '2026-12-13', to: '2026-12-19' });
+    expect(c.mes).toMatchObject({ days: 7, photos: 4 + 3 + 3 + 3 + 2 + 2 + 1 });
   });
 
   it('obra de outra empresa não conta nada', async () => {
     const { d, obra } = await cenario();
     const outroUsuario = randomUUID();
     const outraEmpresa = randomUUID();
-    await d.criarConta({
-      usuarioId: outroUsuario,
-      empresaId: outraEmpresa,
+    await d.createAccount({
+      userId: outroUsuario,
+      companyId: outraEmpresa,
       email: `${outroUsuario}@teste.invalid`,
-      nome: 'Outra Pessoa',
-      senhaHash: 'hash-de-teste',
-      nomeEmpresa: 'Empresa B',
+      name: 'Outra Pessoa',
+      passwordHash: 'hash-de-teste',
+      companyName: 'Empresa B',
     });
-    const c = await d.naEmpresa({ usuarioId: outroUsuario, empresaId: outraEmpresa }, (repos) =>
-      contarOpcoesDoPdf(repos, obra.id, '2026-12-15'),
+    const c = await d.forCompany({ userId: outroUsuario, companyId: outraEmpresa }, (repos) =>
+      countPdfOptions(repos, obra.id, '2026-12-15'),
     );
-    expect([c.dia.dias, c.semana.dias, c.mes.dias, c.mes.fotos]).toEqual([0, 0, 0, 0]);
+    expect([c.dia.days, c.semana.days, c.mes.days, c.mes.photos]).toEqual([0, 0, 0, 0]);
   });
 });
 

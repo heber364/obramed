@@ -17,14 +17,14 @@ describe('formulário da pessoa', () => {
   it('lê nome e função do chip', () => {
     expect(lerFormularioDaPessoa(formulario({ nome: ' Zé Carlos ', funcao: 'Pedreiro' }))).toEqual({
       ok: true,
-      pessoa: { nome: 'Zé Carlos', funcao: 'Pedreiro' },
+      pessoa: { name: 'Zé Carlos', jobTitle: 'Pedreiro' },
     });
   });
 
   it('"Outra" usa o campo "Qual função?"', () => {
     expect(
       lerFormularioDaPessoa(formulario({ nome: 'Rui', funcao: 'outra', funcao_outra: ' Gesseiro ' })),
-    ).toEqual({ ok: true, pessoa: { nome: 'Rui', funcao: 'Gesseiro' } });
+    ).toEqual({ ok: true, pessoa: { name: 'Rui', jobTitle: 'Gesseiro' } });
     expect(lerFormularioDaPessoa(formulario({ nome: 'Rui', funcao: 'outra', funcao_outra: '  ' }))).toEqual({
       ok: false,
       erros: { funcaoOutra: MENSAGENS_DA_PESSOA.funcaoOutra },

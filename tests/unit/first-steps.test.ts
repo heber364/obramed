@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { lerPrimeirosPassos, resumirPassos } from '@/domain/rules/first-steps';
+import { readFirstSteps, summarizeSteps } from '@/domain/rules/first-steps';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
 import { rotasDosPassos } from '@/app/(app)/primeiros-passos/routes';
 import { firstSteps } from '@/i18n/pt-BR/first-steps';
@@ -19,28 +19,28 @@ const { ListaDePrimeirosPassos } = await import('@/app/(app)/primeiros-passos/li
 const OBRA = '11111111-1111-4111-8111-111111111111';
 
 async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>) {
-  const usuarioId = randomUUID();
-  const empresaId = randomUUID();
-  await d.criarConta({
-    usuarioId,
-    empresaId,
-    email: `${usuarioId}@teste.invalid`,
-    nome: 'Pessoa de Teste',
-    senhaHash: 'hash-de-teste',
-    nomeEmpresa: 'Empresa Teste',
+  const userId = randomUUID();
+  const companyId = randomUUID();
+  await d.createAccount({
+    userId: userId,
+    companyId: companyId,
+    email: `${userId}@teste.invalid`,
+    name: 'Pessoa de Teste',
+    passwordHash: 'hash-de-teste',
+    companyName: 'Empresa Teste',
   });
-  return { usuarioId, empresaId };
+  return { userId, companyId };
 }
 
 describe('ler os primeiros passos', () => {
   it('conta sem obra: nada feito, o próximo é criar a obra', async () => {
     const d = criarDadosEmMemoria();
     const a = await criarEmpresa(d);
-    const p = await d.naEmpresa(a, (r) => lerPrimeirosPassos(r));
+    const p = await d.forCompany(a, (r) => readFirstSteps(r));
     expect(p).toEqual({
-      feitos: { obra: false, dia: false, foto: false, link: false },
-      quantos: 0,
-      proximo: 'obra',
+      done: { obra: false, dia: false, foto: false, link: false },
+      count: 0,
+      next: 'obra',
     });
   });
 
@@ -48,45 +48,51 @@ describe('ler os primeiros passos', () => {
     const d = criarDadosEmMemoria();
     const a = await criarEmpresa(d);
     const b = await criarEmpresa(d);
-    const obra = await d.naEmpresa(a, (r) => r.obras.criar({ nome: 'Casa Teste' }));
-    expect((await d.naEmpresa(a, (r) => lerPrimeirosPassos(r))).proximo).toBe('dia');
+    const obra = await d.forCompany(a, (r) => r.projects.create({ name: 'Casa Teste' }));
+    expect((await d.forCompany(a, (r) => readFirstSteps(r))).next).toBe('dia');
 
-    await d.naEmpresa(a, (r) =>
-      r.diario.criar({ obraId: obra.id, data: '2026-12-16', clima: 'sol', equipe: 2, servicos: 'Fundação' }),
-    );
-    await d.naEmpresa(a, (r) =>
-      r.arquivos.criar({
-        obraId: obra.id,
-        chave: `f/${randomUUID()}`,
-        chaveMiniatura: `m/${randomUUID()}`,
-        tipo: 'image/jpeg',
-        tipoMiniatura: 'image/jpeg',
-        tamanho: 100,
-        tamanhoMiniatura: 50,
-        largura: 24,
-        altura: 16,
-        dataDoDiario: '2026-12-16',
+    await d.forCompany(a, (r) =>
+      r.diary.create({
+        projectId: obra.id,
+        date: '2026-12-16',
+        weather: 'sol',
+        crewSize: 2,
+        services: 'Fundação',
       }),
     );
-    let p = await d.naEmpresa(a, (r) => lerPrimeirosPassos(r));
-    expect(p.feitos).toEqual({ obra: true, dia: true, foto: true, link: false });
-    expect(p.proximo).toBe('link');
-
-    await d.naEmpresa(a, (r) =>
-      r.linksDoDono.gerar(obra.id, new Uint8Array(32).fill(7), new Date(Date.now() + 86_400_000)),
+    await d.forCompany(a, (r) =>
+      r.photos.create({
+        projectId: obra.id,
+        key: `f/${randomUUID()}`,
+        thumbnailKey: `m/${randomUUID()}`,
+        type: 'image/jpeg',
+        thumbnailType: 'image/jpeg',
+        size: 100,
+        thumbnailSize: 50,
+        width: 24,
+        height: 16,
+        diaryDate: '2026-12-16',
+      }),
     );
-    p = await d.naEmpresa(a, (r) => lerPrimeirosPassos(r));
-    expect(p).toMatchObject({ quantos: 4, proximo: null });
+    let p = await d.forCompany(a, (r) => readFirstSteps(r));
+    expect(p.done).toEqual({ obra: true, dia: true, foto: true, link: false });
+    expect(p.next).toBe('link');
 
-    const deB = await d.naEmpresa(b, (r) => lerPrimeirosPassos(r));
-    expect(deB.quantos).toBe(0);
+    await d.forCompany(a, (r) =>
+      r.ownerLinks.generate(obra.id, new Uint8Array(32).fill(7), new Date(Date.now() + 86_400_000)),
+    );
+    p = await d.forCompany(a, (r) => readFirstSteps(r));
+    expect(p).toMatchObject({ count: 4, next: null });
+
+    const deB = await d.forCompany(b, (r) => readFirstSteps(r));
+    expect(deB.count).toBe(0);
   });
 
   it('resumo: conta os feitos e acha o primeiro que falta', () => {
-    expect(resumirPassos({ obra: true, dia: false, foto: true, link: false })).toEqual({
-      feitos: { obra: true, dia: false, foto: true, link: false },
-      quantos: 2,
-      proximo: 'dia',
+    expect(summarizeSteps({ obra: true, dia: false, foto: true, link: false })).toEqual({
+      done: { obra: true, dia: false, foto: true, link: false },
+      count: 2,
+      next: 'dia',
     });
   });
 });
@@ -111,7 +117,7 @@ describe('cartão dos primeiros passos', () => {
   it('no Início: passo 1 riscado, o próximo em destaque e o ✕ de fechar', () => {
     const html = renderToStaticMarkup(
       createElement(ListaDePrimeirosPassos, {
-        passos: resumirPassos({ obra: true, dia: false, foto: false, link: false }),
+        passos: summarizeSteps({ obra: true, dia: false, foto: false, link: false }),
         rotas: rotasDosPassos(OBRA),
         obraId: OBRA,
       }),
@@ -130,7 +136,7 @@ describe('cartão dos primeiros passos', () => {
   it('nas boas-vindas: sem ✕, o próximo é criar a obra', () => {
     const html = renderToStaticMarkup(
       createElement(ListaDePrimeirosPassos, {
-        passos: resumirPassos({ obra: false, dia: false, foto: false, link: false }),
+        passos: summarizeSteps({ obra: false, dia: false, foto: false, link: false }),
         rotas: rotasDosPassos(null),
       }),
     );
@@ -142,7 +148,7 @@ describe('cartão dos primeiros passos', () => {
   it('tudo feito: mensagem de pronto e o botão Fechar lista', () => {
     const html = renderToStaticMarkup(
       createElement(ListaDePrimeirosPassos, {
-        passos: resumirPassos({ obra: true, dia: true, foto: true, link: true }),
+        passos: summarizeSteps({ obra: true, dia: true, foto: true, link: true }),
         rotas: rotasDosPassos(OBRA),
         obraId: OBRA,
       }),

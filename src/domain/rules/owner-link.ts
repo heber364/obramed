@@ -1,91 +1,91 @@
-import type { LinkDoDono } from '../entities';
-import type { RepositoriosDaEmpresa, TentativasLoginRepositorio } from '../repositories';
+import type { OwnerLink } from '../entities';
+import type { CompanyRepositories, LoginAttemptsRepository } from '../repositories';
 
-// Regras do link do dono da obra (#15). O token é gerado e transformado em
-// hash fora daqui (src/auth/token.ts); o domínio só vê o hash.
+// Rules for the project owner link (#15). The token is generated and hashed
+// outside here (src/auth/token.ts); the domain only sees the hash.
 
-const DIA_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 
 /**
- * Quanto o link vale. "Até arquivar a obra" também tem teto de 1 ano
- * (decisão do Héber); o banco recusa mais que isso.
+ * How long the link is valid. "Until the project is archived" also has a cap of
+ * 1 year (decision by Héber); the database refuses more than that.
  */
-export const DIAS_DE_VALIDADE = {
+export const VALIDITY_DAYS = {
   '90_dias': 90,
   '30_dias': 30,
   ate_arquivar: 365,
 } as const;
 
-export type Validade = keyof typeof DIAS_DE_VALIDADE;
+export type Validity = keyof typeof VALIDITY_DAYS;
 
-export const VALIDADES = Object.keys(DIAS_DE_VALIDADE) as Validade[];
+export const LINK_VALIDITIES = Object.keys(VALIDITY_DAYS) as Validity[];
 
-export function valeAteDe(validade: Validade, agora: Date = new Date()): Date {
-  return new Date(agora.getTime() + DIAS_DE_VALIDADE[validade] * DIA_MS);
+export function validUntilFor(validity: Validity, now: Date = new Date()): Date {
+  return new Date(now.getTime() + VALIDITY_DAYS[validity] * DAY_MS);
 }
 
-export function linkVenceu(link: Pick<LinkDoDono, 'valeAte'>, agora: Date = new Date()): boolean {
-  return link.valeAte.getTime() <= agora.getTime();
+export function linkExpired(link: Pick<OwnerLink, 'validUntil'>, now: Date = new Date()): boolean {
+  return link.validUntil.getTime() <= now.getTime();
 }
 
 /**
- * Gera o link da obra, revogando o anterior. Roda dentro de `naEmpresa`.
- * undefined se a obra não existe, é de outra empresa ou está arquivada.
+ * Generates the project link, revoking the previous one. Runs inside `forCompany`.
+ * undefined if the project does not exist, belongs to another company or is archived.
  */
-export async function gerarLinkDoDono(
-  repos: Pick<RepositoriosDaEmpresa, 'linksDoDono'>,
-  obraId: string,
+export async function buildOwnerLink(
+  repos: Pick<CompanyRepositories, 'ownerLinks'>,
+  projectId: string,
   tokenHash: Uint8Array,
-  validade: Validade,
-  agora: Date = new Date(),
-): Promise<LinkDoDono | undefined> {
-  return repos.linksDoDono.gerar(obraId, tokenHash, valeAteDe(validade, agora));
+  validity: Validity,
+  now: Date = new Date(),
+): Promise<OwnerLink | undefined> {
+  return repos.ownerLinks.generate(projectId, tokenHash, validUntilFor(validity, now));
 }
 
-/** Arquiva a obra e revoga o link do dono na mesma unidade de trabalho. */
-export async function arquivarObra(
-  repos: Pick<RepositoriosDaEmpresa, 'obras' | 'linksDoDono'>,
-  obraId: string,
+/** Archives the project and revokes the owner link in the same unit of work. */
+export async function archiveProject(
+  repos: Pick<CompanyRepositories, 'projects' | 'ownerLinks'>,
+  projectId: string,
 ): Promise<boolean> {
-  const arquivou = await repos.obras.arquivar(obraId);
-  if (arquivou) await repos.linksDoDono.revogar(obraId);
-  return arquivou;
+  const archived = await repos.projects.archive(projectId);
+  if (archived) await repos.ownerLinks.revoke(projectId);
+  return archived;
 }
 
 /**
- * Limite da página pública: 60 visitas por IP a cada 10 minutos (revisão do
- * arquiteto). Conta toda resposta, inclusive link inválido e a imagem de
- * prévia, para quem testa tokens em massa não passar.
+ * Public page limit: 60 visits per IP every 10 minutes (architect review).
+ * Every response counts, including an invalid link and the preview image, so
+ * that someone testing tokens in bulk does not get through.
  *
- * As fotos contam num limite à parte, de 600: uma página abre até 30
- * miniaturas, e contar cada uma no limite da página travaria o dono na
- * segunda visita. Quem testa tokens pela rota da foto também esbarra nele.
+ * Photos count in a separate limit of 600: a page opens up to 30 thumbnails,
+ * and counting each one in the page limit would lock the owner out on the
+ * second visit. Whoever tests tokens through the photo route also hits it.
  */
-export const VISITAS_POR_IP = 60;
-export const FOTOS_POR_IP = 600;
-export const JANELA_DAS_VISITAS_MS = 10 * 60 * 1000;
+export const VISITS_PER_IP = 60;
+export const PHOTOS_PER_IP = 600;
+export const VISIT_WINDOW_MS = 10 * 60 * 1000;
 
-export type Visita = 'pagina' | 'foto';
+export type Visit = 'pagina' | 'foto';
 
-/** Registra a visita e diz se ela ainda cabe no limite. */
-export async function visitaDentroDoLimite(
-  repo: TentativasLoginRepositorio,
+/** Records the visit and says whether it still fits in the limit. */
+export async function visitWithinLimit(
+  repo: LoginAttemptsRepository,
   ip: string,
-  agora: Date = new Date(),
-  visita: Visita = 'pagina',
+  now: Date = new Date(),
+  visit: Visit = 'pagina',
 ): Promise<boolean> {
-  const visitas = await repo.registrarEContar(
-    visita === 'foto' ? `link-foto:${ip}` : `link:${ip}`,
-    new Date(agora.getTime() - JANELA_DAS_VISITAS_MS),
+  const visits = await repo.recordAndCount(
+    visit === 'foto' ? `link-foto:${ip}` : `link:${ip}`,
+    new Date(now.getTime() - VISIT_WINDOW_MS),
   );
-  return visitas <= (visita === 'foto' ? FOTOS_POR_IP : VISITAS_POR_IP);
+  return visits <= (visit === 'foto' ? PHOTOS_PER_IP : VISITS_PER_IP);
 }
 
 /**
- * Cabeçalhos de toda resposta em /d/*. no-referrer é o mais importante: o
- * token está na URL e o rodapé leva à landing.
+ * Headers of every response under /d/*. no-referrer is the most important: the
+ * token is in the URL and the footer leads to the landing page.
  */
-export const CABECALHOS_DO_LINK: Readonly<Record<string, string>> = {
+export const LINK_HEADERS: Readonly<Record<string, string>> = {
   'X-Robots-Tag': 'noindex, nofollow',
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'private, no-store',

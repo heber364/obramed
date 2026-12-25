@@ -13,7 +13,7 @@ function sdkFalso() {
 describe('armazenamento no Vercel Blob privado', () => {
   it('grava privado, sem sufixo aleatório e sem sobrescrever', async () => {
     const f = sdkFalso();
-    await criarArmazenamentoBlob(f.sdk).gravar('f/abc', new Uint8Array([1, 2, 3]), 'image/jpeg');
+    await criarArmazenamentoBlob(f.sdk).write('f/abc', new Uint8Array([1, 2, 3]), 'image/jpeg');
     expect(f.put).toHaveBeenCalledTimes(1);
     const [chave, corpo, opcoes] = f.put.mock.calls[0] as unknown as [
       string,
@@ -34,7 +34,7 @@ describe('armazenamento no Vercel Blob privado', () => {
     const f = sdkFalso();
     f.put.mockRejectedValueOnce(new Error('This blob already exists'));
     await expect(
-      criarArmazenamentoBlob(f.sdk).gravar('f/abc', new Uint8Array([1]), 'image/png'),
+      criarArmazenamentoBlob(f.sdk).write('f/abc', new Uint8Array([1]), 'image/png'),
     ).rejects.toThrow();
   });
 
@@ -42,19 +42,19 @@ describe('armazenamento no Vercel Blob privado', () => {
     const f = sdkFalso();
     const fluxo = new ReadableStream<Uint8Array>();
     f.get.mockResolvedValueOnce({ statusCode: 200, stream: fluxo, blob: { size: 42 } });
-    const lido = await criarArmazenamentoBlob(f.sdk).ler('f/abc');
+    const lido = await criarArmazenamentoBlob(f.sdk).read('f/abc');
     expect(f.get).toHaveBeenCalledWith('f/abc', { access: 'private' });
-    expect(lido).toEqual({ bytes: fluxo, tamanho: 42 });
+    expect(lido).toEqual({ bytes: fluxo, size: 42 });
   });
 
   it('devolve null quando a chave não existe', async () => {
     const f = sdkFalso();
-    expect(await criarArmazenamentoBlob(f.sdk).ler('f/nada')).toBeNull();
+    expect(await criarArmazenamentoBlob(f.sdk).read('f/nada')).toBeNull();
   });
 
   it('apaga pela chave', async () => {
     const f = sdkFalso();
-    await criarArmazenamentoBlob(f.sdk).apagar('f/abc');
+    await criarArmazenamentoBlob(f.sdk).delete('f/abc');
     expect(f.del).toHaveBeenCalledWith('f/abc');
   });
 });

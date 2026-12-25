@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DIAS_DE_CARENCIA, OBRAS_ATIVAS_NO_FREE, planoVigente } from '@/domain/rules/plans';
+import { GRACE_DAYS, ACTIVE_PROJECTS_ON_FREE, currentPlan } from '@/domain/rules/plans';
 import { repositorioDeAssinaturas } from '@/infra/postgres/subscriptions-postgres';
 import { criarBanco } from '@/infra/postgres/client';
 import { comEmpresa, type Trx } from '@/infra/postgres/context';
@@ -19,26 +19,26 @@ afterAll(async () => {
   await db.destroy();
 });
 
-type Contexto = { empresaId: string; usuarioId: string };
+type Contexto = { companyId: string; userId: string };
 
 async function novaEmpresa(): Promise<Contexto> {
-  const ctx = { empresaId: randomUUID(), usuarioId: randomUUID() };
+  const ctx = { companyId: randomUUID(), userId: randomUUID() };
   await comEmpresa(
     ctx,
     async (trx) => {
       await trx
         .insertInto('usuarios')
         .values({
-          id: ctx.usuarioId,
-          email: `${ctx.usuarioId}@teste.invalid`,
+          id: ctx.userId,
+          email: `${ctx.userId}@teste.invalid`,
           nome: 'Pessoa',
           senha_hash: 'x',
         })
         .execute();
-      await trx.insertInto('empresas').values({ id: ctx.empresaId, nome: 'Empresa de teste' }).execute();
+      await trx.insertInto('empresas').values({ id: ctx.companyId, nome: 'Empresa de teste' }).execute();
       await trx
         .insertInto('membros')
-        .values({ empresa_id: ctx.empresaId, usuario_id: ctx.usuarioId, papel: 'dono' })
+        .values({ empresa_id: ctx.companyId, usuario_id: ctx.userId, papel: 'dono' })
         .execute();
     },
     db,
@@ -116,7 +116,7 @@ async function planoNoBanco(ctx: Contexto) {
     async (trx) =>
       (
         await sql<{ plano: string; limite: number | null }>`
-          select plano_vigente(${ctx.empresaId}::uuid) as plano, limite_de_obras(${ctx.empresaId}::uuid) as limite
+          select plano_vigente(${ctx.companyId}::uuid) as plano, limite_de_obras(${ctx.companyId}::uuid) as limite
         `.execute(trx)
       ).rows[0],
     db,
@@ -127,22 +127,22 @@ describe('assinatura de cada empresa', () => {
   it('empresa nova começa no free, na mesma transação do cadastro', async () => {
     const ctx = await novaEmpresa();
     expect(await minhaAssinatura(ctx)).toMatchObject([
-      { empresa_id: ctx.empresaId, plano: 'free', situacao: null },
+      { empresa_id: ctx.companyId, plano: 'free', situacao: null },
     ]);
-    expect(await planoNoBanco(ctx)).toEqual({ plano: 'free', limite: OBRAS_ATIVAS_NO_FREE });
+    expect(await planoNoBanco(ctx)).toEqual({ plano: 'free', limite: ACTIVE_PROJECTS_ON_FREE });
   });
 
   it('a empresa A não vê a assinatura da B', async () => {
     const a = await novaEmpresa();
     const b = await novaEmpresa();
-    await ligarPro(b.empresaId);
-    expect((await minhaAssinatura(a)).map((s) => s.empresa_id)).toEqual([a.empresaId]);
+    await ligarPro(b.companyId);
+    expect((await minhaAssinatura(a)).map((s) => s.empresa_id)).toEqual([a.companyId]);
     // Sem enxergar a linha da B, a função diz free para a B.
     expect(
       await comEmpresa(
         a,
         async (trx) =>
-          (await sql<{ p: string }>`select plano_vigente(${b.empresaId}::uuid) as p`.execute(trx)).rows[0]?.p,
+          (await sql<{ p: string }>`select plano_vigente(${b.companyId}::uuid) as p`.execute(trx)).rows[0]?.p,
         db,
       ),
     ).toBe('free');
@@ -170,7 +170,7 @@ describe('assinatura de cada empresa', () => {
       await codigoDoErro(
         comEmpresa(
           ctx,
-          (trx) => trx.insertInto('assinaturas').values({ empresa_id: ctx.empresaId }).execute(),
+          (trx) => trx.insertInto('assinaturas').values({ empresa_id: ctx.companyId }).execute(),
           db,
         ),
       ),
@@ -197,7 +197,7 @@ describe('assinatura de cada empresa', () => {
         {
           plano: 'pro',
           situacao: 'atrasada',
-          pago_ate: new Date(agora - (DIAS_DE_CARENCIA - 1) * dia).toISOString(),
+          pago_ate: new Date(agora - (GRACE_DAYS - 1) * dia).toISOString(),
         },
         'pro',
       ],
@@ -205,26 +205,26 @@ describe('assinatura de cada empresa', () => {
         {
           plano: 'pro',
           situacao: 'atrasada',
-          pago_ate: new Date(agora - (DIAS_DE_CARENCIA + 1) * dia).toISOString(),
+          pago_ate: new Date(agora - (GRACE_DAYS + 1) * dia).toISOString(),
         },
         'free',
       ],
       [{ plano: 'free', situacao: 'cancelada', pago_ate: new Date(agora + 10 * dia).toISOString() }, 'free'],
     ];
     for (const [campos, esperado] of casos) {
-      await mudarAssinatura(ctx.empresaId, campos);
+      await mudarAssinatura(ctx.companyId, campos);
       expect((await planoNoBanco(ctx))?.plano, JSON.stringify(campos)).toBe(esperado);
     }
   });
 });
 
 describe('limite de obras ativas', () => {
-  it(`o free cria até ${OBRAS_ATIVAS_NO_FREE} obras; a seguinte é recusada pelo banco`, async () => {
+  it(`o free cria até ${ACTIVE_PROJECTS_ON_FREE} obras; a seguinte é recusada pelo banco`, async () => {
     const ctx = await novaEmpresa();
-    await obras(ctx, OBRAS_ATIVAS_NO_FREE);
+    await obras(ctx, ACTIVE_PROJECTS_ON_FREE);
     expect(await codigoDoErro(comEmpresa(ctx, (trx) => criarObra(trx, 'Uma a mais'), db))).toBe('OB001');
     const ativas = await comEmpresa(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
-    expect(ativas).toHaveLength(OBRAS_ATIVAS_NO_FREE);
+    expect(ativas).toHaveLength(ACTIVE_PROJECTS_ON_FREE);
   });
 
   it('com 2 obras e limite 3, dois pedidos ao mesmo tempo criam só uma', async () => {
@@ -260,8 +260,8 @@ describe('limite de obras ativas', () => {
 
   it('no Pro (ligado pelo dono do banco), cria a 4ª obra e desarquiva sem limite', async () => {
     const ctx = await novaEmpresa();
-    await ligarPro(ctx.empresaId);
-    const ids = await obras(ctx, OBRAS_ATIVAS_NO_FREE + 2);
+    await ligarPro(ctx.companyId);
+    const ids = await obras(ctx, ACTIVE_PROJECTS_ON_FREE + 2);
     expect(ids).toHaveLength(5);
     await arquivar(ctx, ids[0]!);
     await desarquivar(ctx, ids[0]!);
@@ -272,10 +272,10 @@ describe('limite de obras ativas', () => {
 describe('fim do Pro: nada é apagado, o que passa do limite fica só para consulta', () => {
   it('obras além da 3ª recusam alteração e lançamento; arquivar continua livre', async () => {
     const ctx = await novaEmpresa();
-    await ligarPro(ctx.empresaId);
+    await ligarPro(ctx.companyId);
     const ids = await obras(ctx, 5);
     for (const id of ids) await lancar(ctx, id);
-    await mudarAssinatura(ctx.empresaId, { plano: 'free', situacao: 'cancelada' });
+    await mudarAssinatura(ctx.companyId, { plano: 'free', situacao: 'cancelada' });
 
     // Nada sumiu.
     const contagem = await comEmpresa(
@@ -347,24 +347,24 @@ describe('fim do Pro: nada é apagado, o que passa do limite fica só para consu
     ];
     for (const caso of casos) {
       const ctx = await novaEmpresa();
-      await mudarAssinatura(ctx.empresaId, caso);
+      await mudarAssinatura(ctx.companyId, caso);
       const { doBanco, limite, assinatura } = await comEmpresa(
         ctx,
         async (trx) => {
           const { rows } = await sql<{ plano: string; limite: number | null }>`
-            select plano_vigente(${ctx.empresaId}::uuid)::text as plano, limite_de_obras(${ctx.empresaId}::uuid) as limite
+            select plano_vigente(${ctx.companyId}::uuid)::text as plano, limite_de_obras(${ctx.companyId}::uuid) as limite
           `.execute(trx);
           return {
             doBanco: rows[0]!.plano,
             limite: rows[0]!.limite,
-            assinatura: await repositorioDeAssinaturas(trx, ctx.empresaId).daEmpresa(),
+            assinatura: await repositorioDeAssinaturas(trx, ctx.companyId).forCompany(),
           };
         },
         db,
       );
-      const doDominio = planoVigente(assinatura, new Date());
+      const doDominio = currentPlan(assinatura, new Date());
       expect(doDominio, JSON.stringify(caso)).toBe(doBanco);
-      expect(limite).toBe(doDominio === 'pro' ? null : OBRAS_ATIVAS_NO_FREE);
+      expect(limite).toBe(doDominio === 'pro' ? null : ACTIVE_PROJECTS_ON_FREE);
     }
   });
 });

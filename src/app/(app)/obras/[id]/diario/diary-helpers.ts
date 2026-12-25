@@ -1,5 +1,5 @@
-import type { Clima, RegistroDoDiario } from '@/domain/entities';
-import { CLIMAS, EQUIPE_MAXIMA, SERVICOS_MAXIMO } from '@/domain/rules/diary';
+import type { Weather, DiaryEntry } from '@/domain/entities';
+import { WEATHERS, MAX_CREW_SIZE, MAX_SERVICES_LENGTH } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
 import { dayAndTime, dayAndMonth, isValidDate, todayInSaoPaulo, timeInSaoPaulo } from '@/lib/dates';
 
@@ -7,10 +7,10 @@ import { dayAndTime, dayAndMonth, isValidDate, todayInSaoPaulo, timeInSaoPaulo }
 // fica em `@/i18n/pt-BR/daily-log`.
 
 /** O que a linha do tempo mostra de cada dia. Vai do servidor para a tela. */
-export type DiaDaLinha = Pick<RegistroDoDiario, 'data' | 'clima' | 'equipe' | 'servicos'>;
+export type DiaDaLinha = Pick<DiaryEntry, 'date' | 'weather' | 'crewSize' | 'services'>;
 
-export function diaDaLinha(r: RegistroDoDiario): DiaDaLinha {
-  return { data: r.data, clima: r.clima, equipe: r.equipe, servicos: r.servicos };
+export function diaDaLinha(r: DiaryEntry): DiaDaLinha {
+  return { date: r.date, weather: r.weather, crewSize: r.crewSize, services: r.services };
 }
 
 /** Aviso depois de salvar: "Dia 16/12 registrado." Data inválida não mostra nada. */
@@ -29,21 +29,21 @@ function quando(instante: Date, data: string): string {
 
 /** "Registrado por Paulo Lima às 17h40. Editado às 18h02." */
 export function rodapeDoDia(
-  r: Pick<RegistroDoDiario, 'data' | 'criadoPorNome' | 'criadoEm' | 'alteradoPorNome' | 'alteradoEm'>,
+  r: Pick<DiaryEntry, 'date' | 'createdByName' | 'createdAt' | 'updatedByName' | 'updatedAt'>,
 ): string {
-  const registrado = T.footer.registered(r.criadoPorNome, quando(r.criadoEm, r.data));
-  if (!r.alteradoEm) return registrado;
-  const editor = r.alteradoPorNome && r.alteradoPorNome !== r.criadoPorNome ? r.alteradoPorNome : null;
-  return `${registrado} ${T.footer.edited(editor, quando(r.alteradoEm, r.data))}`;
+  const registrado = T.footer.registered(r.createdByName, quando(r.createdAt, r.date));
+  if (!r.updatedAt) return registrado;
+  const editor = r.updatedByName && r.updatedByName !== r.createdByName ? r.updatedByName : null;
+  return `${registrado} ${T.footer.edited(editor, quando(r.updatedAt, r.date))}`;
 }
 
 /**
  * Setas no grupo do clima: direita e baixo vão para o próximo, esquerda e cima
  * para o anterior, dando a volta. Home e End vão às pontas. Outra tecla: null.
  */
-export function climaPelaTecla(atual: Clima | undefined, tecla: string): Clima | null {
-  const ultimo = CLIMAS.length - 1;
-  const i = CLIMAS.findIndex((c) => c.valor === atual);
+export function climaPelaTecla(atual: Weather | undefined, tecla: string): Weather | null {
+  const ultimo = WEATHERS.length - 1;
+  const i = WEATHERS.findIndex((c) => c.value === atual);
   let proximo: number;
   switch (tecla) {
     case 'ArrowRight':
@@ -63,30 +63,30 @@ export function climaPelaTecla(atual: Clima | undefined, tecla: string): Clima |
     default:
       return null;
   }
-  return CLIMAS[proximo]?.valor ?? null;
+  return WEATHERS[proximo]?.value ?? null;
 }
 
 /** Equipe digitada: só números, de 0 a 999. Vazio fica vazio enquanto digita. */
 export function equipeDigitada(texto: string): string {
   const numeros = texto.replace(/\D/g, '').slice(0, 3);
   if (numeros === '') return '';
-  return String(Math.min(Number(numeros), EQUIPE_MAXIMA));
+  return String(Math.min(Number(numeros), MAX_CREW_SIZE));
 }
 
 /** Botões − e +: não desce de 0 nem passa de 999. */
 export function equipeMaisUm(texto: string, passo: 1 | -1): string {
   const atual = Number(equipeDigitada(texto) || '0');
-  return String(Math.min(Math.max(atual + passo, 0), EQUIPE_MAXIMA));
+  return String(Math.min(Math.max(atual + passo, 0), MAX_CREW_SIZE));
 }
 
 /** "62 de 500" ao lado do campo. */
 export function contagemDeLetras(texto: string): string {
-  return T.form.letterCount(texto.length, SERVICOS_MAXIMO);
+  return T.form.letterCount(texto.length, MAX_SERVICES_LENGTH);
 }
 
 /** Para o leitor de tela, só quando faltam 50 ou menos. */
 export function avisoDeLetras(texto: string): string {
-  const faltam = SERVICOS_MAXIMO - texto.length;
+  const faltam = MAX_SERVICES_LENGTH - texto.length;
   if (faltam > 50) return '';
   if (faltam <= 0) return T.form.limitReached;
   return faltam === 1 ? T.form.oneLetterLeft : T.form.lettersLeft(faltam);
@@ -107,7 +107,7 @@ export function totalNaObra(total: number): string {
  * conta 0 enquanto digita.
  */
 export function totalDoDia(marcados: number, avulsos: string): number {
-  return Math.min(marcados + Number(equipeDigitada(avulsos) || '0'), EQUIPE_MAXIMA);
+  return Math.min(marcados + Number(equipeDigitada(avulsos) || '0'), MAX_CREW_SIZE);
 }
 
 /** "1 sem cadastro" na lista de quem esteve na obra. */

@@ -7,9 +7,9 @@ import {
   IconeOutros,
   IconeProjeto,
 } from '@/app/icons';
-import type { Categoria } from '@/domain/entities';
+import type { Category } from '@/domain/entities';
 
-const ICONES: Record<Categoria, () => React.JSX.Element> = {
+const ICONES: Record<Category, () => React.JSX.Element> = {
   material: IconeMaterial,
   mao_de_obra: IconeMaoDeObra,
   projeto_e_taxas: IconeProjeto,
@@ -19,7 +19,7 @@ const ICONES: Record<Categoria, () => React.JSX.Element> = {
   recurso_proprio: IconeCarteira,
 };
 
-export function IconeDaCategoria({ categoria }: { categoria: Categoria }) {
+export function IconeDaCategoria({ categoria }: { categoria: Category }) {
   const Icone = ICONES[categoria];
   return <Icone />;
 }

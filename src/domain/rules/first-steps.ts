@@ -1,47 +1,47 @@
-import type { RepositoriosDaEmpresa } from '../repositories';
+import type { CompanyRepositories } from '../repositories';
 
-// Primeiros passos (#77): a lista do primeiro login. Cada passo marca sozinho
-// quando a ação acontece de verdade, porque o estado sai dos próprios dados da
-// empresa: tem obra, tem dia registrado, tem foto, tem link do dono. Não há
-// tabela nem migração. Quem entra numa obra que já existe (admin ou membro)
-// já vê o passo 1 feito.
+// First steps (#77): the list shown at first login. Each step ticks itself
+// when the action really happens, because the state comes from the company's own
+// data: has a project, has a diary day, has a photo, has an owner link. There is
+// no table or migration. Someone joining an existing project (admin or member)
+// already sees step 1 done.
 
-export const PASSOS = ['obra', 'dia', 'foto', 'link'] as const;
-export type Passo = (typeof PASSOS)[number];
+export const STEPS = ['obra', 'dia', 'foto', 'link'] as const;
+export type Step = (typeof STEPS)[number];
 
-export interface PrimeirosPassos {
-  feitos: Record<Passo, boolean>;
-  quantos: number;
-  /** O primeiro que falta, ou null quando todos estão feitos. */
-  proximo: Passo | null;
+export interface FirstSteps {
+  done: Record<Step, boolean>;
+  count: number;
+  /** The first one missing, or null when all are done. */
+  next: Step | null;
 }
 
 /**
- * Obras olhadas para o dia e o link. A lista é para quem está começando: com
- * mais obras que isso, ela já foi fechada ou está toda feita.
+ * Projects looked at for the day and the link. The list is for people just
+ * starting: with more projects than this, it was already closed or is all done.
  */
-export const OBRAS_OLHADAS = 10;
+export const PROJECTS_CHECKED = 10;
 
-export function resumirPassos(feitos: Record<Passo, boolean>): PrimeirosPassos {
+export function summarizeSteps(done: Record<Step, boolean>): FirstSteps {
   return {
-    feitos,
-    quantos: PASSOS.filter((p) => feitos[p]).length,
-    proximo: PASSOS.find((p) => !feitos[p]) ?? null,
+    done: done,
+    count: STEPS.filter((p) => done[p]).length,
+    next: STEPS.find((p) => !done[p]) ?? null,
   };
 }
 
-/** Roda dentro de `naEmpresa`: só vê os dados da empresa da sessão. */
-export async function lerPrimeirosPassos(
-  repos: Pick<RepositoriosDaEmpresa, 'obras' | 'diario' | 'arquivos' | 'linksDoDono'>,
-): Promise<PrimeirosPassos> {
-  const obras = (await repos.obras.listar()).slice(0, OBRAS_OLHADAS);
-  let dia = false;
+/** Runs inside `forCompany`: it only sees the data of the session's company. */
+export async function readFirstSteps(
+  repos: Pick<CompanyRepositories, 'projects' | 'diary' | 'photos' | 'ownerLinks'>,
+): Promise<FirstSteps> {
+  const projects = (await repos.projects.list()).slice(0, PROJECTS_CHECKED);
+  let day = false;
   let link = false;
-  for (const obra of obras) {
-    if (!dia) dia = (await repos.diario.listar(obra.id, { limite: 1 })).length > 0;
-    if (!link) link = (await repos.linksDoDono.atual(obra.id)) !== undefined;
-    if (dia && link) break;
+  for (const project of projects) {
+    if (!day) day = (await repos.diary.list(project.id, { limit: 1 })).length > 0;
+    if (!link) link = (await repos.ownerLinks.current(project.id)) !== undefined;
+    if (day && link) break;
   }
-  const foto = obras.length > 0 && (await repos.arquivos.espacoUsado()) > 0;
-  return resumirPassos({ obra: obras.length > 0, dia, foto, link });
+  const photo = projects.length > 0 && (await repos.photos.usedSpace()) > 0;
+  return summarizeSteps({ obra: projects.length > 0, dia: day, foto: photo, link });
 }

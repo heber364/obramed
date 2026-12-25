@@ -21,20 +21,20 @@ describe('textos das telas do diário', () => {
 
   it('monta o rodapé com quem registrou e editou, na hora de São Paulo', () => {
     const base = {
-      data: '2026-12-15',
-      criadoPorNome: 'Paulo Lima',
-      criadoEm: new Date('2026-12-15T20:40:00Z'),
-      alteradoPorNome: null,
-      alteradoEm: null,
+      date: '2026-12-15',
+      createdByName: 'Paulo Lima',
+      createdAt: new Date('2026-12-15T20:40:00Z'),
+      updatedByName: null,
+      updatedAt: null,
     };
     expect(rodapeDoDia(base)).toBe('Registrado por Paulo Lima às 17h40.');
     expect(
-      rodapeDoDia({ ...base, alteradoPorNome: 'Paulo Lima', alteradoEm: new Date('2026-12-15T21:02:00Z') }),
+      rodapeDoDia({ ...base, updatedByName: 'Paulo Lima', updatedAt: new Date('2026-12-15T21:02:00Z') }),
     ).toBe('Registrado por Paulo Lima às 17h40. Editado às 18h02.');
     expect(
-      rodapeDoDia({ ...base, alteradoPorNome: 'Ana Souza', alteradoEm: new Date('2026-12-16T11:10:00Z') }),
+      rodapeDoDia({ ...base, updatedByName: 'Ana Souza', updatedAt: new Date('2026-12-16T11:10:00Z') }),
     ).toBe('Registrado por Paulo Lima às 17h40. Editado por Ana Souza em 16/12, 08h10.');
-    expect(rodapeDoDia({ ...base, criadoPorNome: null })).toBe('Registrado às 17h40.');
+    expect(rodapeDoDia({ ...base, createdByName: null })).toBe('Registrado às 17h40.');
   });
 
   it('troca o clima pelas setas, dando a volta', () => {

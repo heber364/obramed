@@ -1,14 +1,6 @@
 import { sql, type Kysely } from 'kysely';
-import type {
-  Categoria,
-  Etapa,
-  FiltroDeLancamentos,
-  Lancamento,
-  Obra,
-  Sessao,
-  Usuario,
-} from '@/domain/entities';
-import type { Dados, EtapasRepositorio, NovaConta, RepositoriosDaEmpresa } from '@/domain/repositories';
+import type { Category, Stage, EntryFilter, Entry, Project, Session, User } from '@/domain/entities';
+import type { Data, StagesRepository, NewAccount, CompanyRepositories } from '@/domain/repositories';
 import { comEmpresa, comUsuario, type Trx } from './context';
 import { repositorioDeArquivos } from './files-postgres';
 import {
@@ -21,37 +13,39 @@ import { repositorioDoDiario } from './diary-postgres';
 import { repositorioDaEquipe } from './crew-postgres';
 import { leituraPublica, repositorioDeLinksDoDono } from './owner-links-postgres';
 import type { BancoObramed } from './types';
-import { ordemDosTotaisPorEtapa } from '@/domain/rules/expense-by-stage';
+import { orderOfTotalsByStage } from '@/domain/rules/expense-by-stage';
 
 // Adaptador Postgres (Kysely) das portas de src/domain/repositories.ts.
 // É o único lugar, junto com os outros arquivos desta pasta, que conhece SQL.
 
-export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
+export function criarDadosPostgres(db: Kysely<BancoObramed>): Data {
   return {
-    usuarios: {
-      async buscarPorEmail(email): Promise<Usuario | undefined> {
+    users: {
+      async findByEmail(email): Promise<User | undefined> {
         const linha = await db
           .selectFrom('usuarios')
           .select(['id', 'email', 'nome', 'senha_hash'])
           .where('email', '=', email)
           .executeTakeFirst();
-        return linha && { id: linha.id, email: linha.email, nome: linha.nome, senhaHash: linha.senha_hash };
+        return (
+          linha && { id: linha.id, email: linha.email, name: linha.nome, passwordHash: linha.senha_hash }
+        );
       },
     },
 
-    sessoes: {
-      async criar(s) {
+    sessions: {
+      async create(s) {
         await db
           .insertInto('sessoes')
           .values({
             id_hash: s.idHash,
-            usuario_id: s.usuarioId,
-            empresa_id: s.empresaId,
-            expira_em: s.expiraEm,
+            usuario_id: s.userId,
+            empresa_id: s.companyId,
+            expira_em: s.expiresAt,
           })
           .execute();
       },
-      async buscar(idHash): Promise<Sessao | undefined> {
+      async find(idHash): Promise<Session | undefined> {
         const linha = await db
           .selectFrom('sessoes')
           .select(['id_hash', 'usuario_id', 'empresa_id', 'expira_em'])
@@ -60,19 +54,19 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
         return (
           linha && {
             idHash: linha.id_hash,
-            usuarioId: linha.usuario_id,
-            empresaId: linha.empresa_id,
-            expiraEm: new Date(linha.expira_em),
+            userId: linha.usuario_id,
+            companyId: linha.empresa_id,
+            expiresAt: new Date(linha.expira_em),
           }
         );
       },
-      async remover(idHash) {
+      async remove(idHash) {
         await db.deleteFrom('sessoes').where('id_hash', '=', idHash).execute();
       },
     },
 
-    tentativasLogin: {
-      async contarDesde(chaves, desde) {
+    loginAttempts: {
+      async countSince(chaves, desde) {
         const contagem: Record<string, number> = Object.fromEntries(chaves.map((c) => [c, 0]));
         if (chaves.length === 0) return contagem;
         const linhas = await db
@@ -85,17 +79,17 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
         for (const l of linhas) contagem[l.chave] = Number(l.total);
         return contagem;
       },
-      async registrar(chaves) {
+      async record(chaves) {
         if (chaves.length === 0) return;
         await db
           .insertInto('tentativas_login')
           .values(chaves.map((chave) => ({ chave })))
           .execute();
       },
-      async limpar(chave) {
+      async clear(chave) {
         await db.deleteFrom('tentativas_login').where('chave', '=', chave).execute();
       },
-      async registrarEContar(chave, desde) {
+      async recordAndCount(chave, desde) {
         return db.transaction().execute(async (trx) => {
           await trx
             .deleteFrom('tentativas_login')
@@ -113,22 +107,22 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
         });
       },
     },
-    publico: leituraPublica(db),
-    cobranca: repositorioDaCobranca(db),
+    publicReader: leituraPublica(db),
+    billing: repositorioDaCobranca(db),
 
-    async criarConta(c: NovaConta) {
+    async createAccount(c: NewAccount) {
       try {
         await comEmpresa(
-          { empresaId: c.empresaId, usuarioId: c.usuarioId },
+          { companyId: c.companyId, userId: c.userId },
           async (trx) => {
             await trx
               .insertInto('usuarios')
-              .values({ id: c.usuarioId, email: c.email, nome: c.nome, senha_hash: c.senhaHash })
+              .values({ id: c.userId, email: c.email, nome: c.name, senha_hash: c.passwordHash })
               .execute();
-            await trx.insertInto('empresas').values({ id: c.empresaId, nome: c.nomeEmpresa }).execute();
+            await trx.insertInto('empresas').values({ id: c.companyId, nome: c.companyName }).execute();
             await trx
               .insertInto('membros')
-              .values({ empresa_id: c.empresaId, usuario_id: c.usuarioId, papel: 'dono' })
+              .values({ empresa_id: c.companyId, usuario_id: c.userId, papel: 'dono' })
               .execute();
           },
           db,
@@ -141,14 +135,14 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
       }
     },
 
-    async empresasDoUsuario(usuarioId) {
+    async companiesOfUser(userId) {
       const linhas = await comUsuario(
-        usuarioId,
+        userId,
         (trx) =>
           trx
             .selectFrom('membros')
             .select('empresa_id')
-            .where('usuario_id', '=', usuarioId)
+            .where('usuario_id', '=', userId)
             .orderBy('criado_em')
             .execute(),
         db,
@@ -156,13 +150,9 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
       return linhas.map((l) => l.empresa_id);
     },
 
-    async naEmpresa(ctx, fn) {
+    async forCompany(ctx, fn) {
       try {
-        return await comEmpresa(
-          ctx,
-          (trx) => fn(repositoriosDaEmpresa(trx, ctx.empresaId, ctx.usuarioId)),
-          db,
-        );
+        return await comEmpresa(ctx, (trx) => fn(repositoriosDaEmpresa(trx, ctx.companyId, ctx.userId)), db);
       } catch (erro) {
         // Fora da transação: depois de um erro, o Postgres não aceita mais nada nela.
         throw errosDoPlano(erro);
@@ -171,7 +161,7 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Dados {
   };
 }
 
-function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): RepositoriosDaEmpresa {
+function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): CompanyRepositories {
   // O filtro por empresa_id aqui é a segunda camada. A primeira é o RLS, que
   // barra mesmo que este WHERE seja esquecido. As duas juntas deixam o
   // adaptador correto até num banco sem RLS.
@@ -191,10 +181,10 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
         'obras.criado_em',
         'obras.arquivada_em',
       ])
-      .where('obras.empresa_id', '=', empresaId);
+      .where('obras.empresa_id', '=', companyId);
   }
 
-  async function buscar(id: string): Promise<Obra | undefined> {
+  async function buscar(id: string): Promise<Project | undefined> {
     if (!UUID.test(id)) return undefined;
     const linha = await selecionarObras().where('obras.id', '=', id).executeTakeFirst();
     return linha && paraObra(linha);
@@ -230,12 +220,12 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
           'alterador.nome as alterado_por_nome',
           'lancamentos.alterado_em',
         ])
-        .where('lancamentos.empresa_id', '=', empresaId)
+        .where('lancamentos.empresa_id', '=', companyId)
         .where('lancamentos.excluido_em', 'is', null)
     );
   }
 
-  async function buscarLancamento(id: string): Promise<Lancamento | undefined> {
+  async function buscarLancamento(id: string): Promise<Entry | undefined> {
     if (!UUID.test(id)) return undefined;
     const linha = await selecionarLancamentos().where('lancamentos.id', '=', id).executeTakeFirst();
     return linha && paraLancamento(linha);
@@ -252,43 +242,43 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
       .select('id')
       .where('id', '=', etapaId)
       .where('obra_id', '=', obraId)
-      .where('empresa_id', '=', empresaId)
+      .where('empresa_id', '=', companyId)
       .executeTakeFirst();
     return etapa !== undefined;
   }
 
   return {
-    obras: {
-      async listar(): Promise<Obra[]> {
+    projects: {
+      async list(): Promise<Project[]> {
         const linhas = await selecionarObras().orderBy('obras.criado_em', 'desc').execute();
         return linhas.map(paraObra);
       },
-      async listarAtivas(): Promise<Obra[]> {
+      async listActive(): Promise<Project[]> {
         const linhas = await selecionarObras()
           .where('obras.arquivada_em', 'is', null)
           .orderBy('obras.criado_em', 'desc')
           .execute();
         return linhas.map(paraObra);
       },
-      async contarAtivas(): Promise<number> {
+      async countActive(): Promise<number> {
         const r = await trx
           .selectFrom('obras')
           .select((eb) => eb.fn.countAll<string>().as('total'))
-          .where('empresa_id', '=', empresaId)
+          .where('empresa_id', '=', companyId)
           .where('arquivada_em', 'is', null)
           .executeTakeFirstOrThrow();
         return Number(r.total);
       },
-      buscar,
-      async criar(d): Promise<Obra> {
+      find: buscar,
+      async create(d): Promise<Project> {
         const { id } = await trx
           .insertInto('obras')
           .values({
-            empresa_id: empresaId,
-            nome: d.nome,
-            endereco: d.endereco ?? null,
-            inicio: d.inicio ?? null,
-            valor_previsto_centavos: d.valorPrevistoCentavos ?? null,
+            empresa_id: companyId,
+            nome: d.name,
+            endereco: d.address ?? null,
+            inicio: d.startDate ?? null,
+            valor_previsto_centavos: d.plannedValueCents ?? null,
           })
           .returning('id')
           .executeTakeFirstOrThrow();
@@ -296,41 +286,41 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
         if (!obra) throw new Error('obra criada não encontrada');
         return obra;
       },
-      async alterar(id, d): Promise<Obra | undefined> {
+      async update(id, d): Promise<Project | undefined> {
         if (!UUID.test(id)) return undefined;
         const mudancas = {
-          ...(d.nome !== undefined && { nome: d.nome }),
-          ...(d.endereco !== undefined && { endereco: d.endereco }),
-          ...(d.inicio !== undefined && { inicio: d.inicio }),
-          ...(d.valorPrevistoCentavos !== undefined && { valor_previsto_centavos: d.valorPrevistoCentavos }),
+          ...(d.name !== undefined && { nome: d.name }),
+          ...(d.address !== undefined && { endereco: d.address }),
+          ...(d.startDate !== undefined && { inicio: d.startDate }),
+          ...(d.plannedValueCents !== undefined && { valor_previsto_centavos: d.plannedValueCents }),
         };
         if (Object.keys(mudancas).length > 0) {
           const r = await trx
             .updateTable('obras')
             .set(mudancas)
             .where('id', '=', id)
-            .where('empresa_id', '=', empresaId)
+            .where('empresa_id', '=', companyId)
             .executeTakeFirst();
           if (r.numUpdatedRows === 0n) return undefined;
         }
         return buscar(id);
       },
-      async arquivar(id): Promise<boolean> {
+      async archive(id): Promise<boolean> {
         if (!UUID.test(id)) return false;
         const r = await trx
           .updateTable('obras')
           .set({ arquivada_em: sql<Date>`now()` })
           .where('id', '=', id)
-          .where('empresa_id', '=', empresaId)
+          .where('empresa_id', '=', companyId)
           .where('arquivada_em', 'is', null)
           .executeTakeFirst();
         return r.numUpdatedRows > 0n;
       },
     },
 
-    lancamentos: {
-      async listar(filtro): Promise<Lancamento[]> {
-        if (!UUID.test(filtro.obraId)) return [];
+    entries: {
+      async list(filtro): Promise<Entry[]> {
+        if (!UUID.test(filtro.projectId)) return [];
         const linhas = await selecionarLancamentos()
           .where(condicaoDoFiltro(filtro))
           .orderBy('lancamentos.data', 'desc')
@@ -338,74 +328,74 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
           .execute();
         return linhas.map(paraLancamento);
       },
-      buscar: buscarLancamento,
-      async criar(d): Promise<Lancamento | undefined> {
+      find: buscarLancamento,
+      async create(d): Promise<Entry | undefined> {
         // Confere a obra antes de gravar. A chave estrangeira composta também
         // barraria, mas o erro derrubaria a transação inteira.
-        if (!UUID.test(d.obraId)) return undefined;
+        if (!UUID.test(d.projectId)) return undefined;
         const obra = await trx
           .selectFrom('obras')
           .select('id')
-          .where('id', '=', d.obraId)
-          .where('empresa_id', '=', empresaId)
+          .where('id', '=', d.projectId)
+          .where('empresa_id', '=', companyId)
           .executeTakeFirst();
         if (!obra) return undefined;
-        const etapaId = d.etapaId ?? null;
-        if (etapaId !== null && !(await etapaEhDaObra(etapaId, d.obraId))) return undefined;
+        const etapaId = d.stageId ?? null;
+        if (etapaId !== null && !(await etapaEhDaObra(etapaId, d.projectId))) return undefined;
         const { id } = await trx
           .insertInto('lancamentos')
           .values({
-            empresa_id: empresaId,
-            obra_id: d.obraId,
-            tipo: d.tipo,
-            categoria: d.categoria,
-            valor_centavos: d.valorCentavos,
-            data: d.data,
-            descricao: d.descricao ?? null,
+            empresa_id: companyId,
+            obra_id: d.projectId,
+            tipo: d.type,
+            categoria: d.category,
+            valor_centavos: d.amountCents,
+            data: d.date,
+            descricao: d.description ?? null,
             etapa_id: etapaId,
           })
           .returning('id')
           .executeTakeFirstOrThrow();
         return buscarLancamento(id);
       },
-      async alterar(id, d): Promise<Lancamento | undefined> {
+      async update(id, d): Promise<Entry | undefined> {
         if (!UUID.test(id)) return undefined;
-        if (d.etapaId !== undefined && d.etapaId !== null) {
+        if (d.stageId !== undefined && d.stageId !== null) {
           const atual = await buscarLancamento(id);
-          if (!atual || !(await etapaEhDaObra(d.etapaId, atual.obraId))) return undefined;
+          if (!atual || !(await etapaEhDaObra(d.stageId, atual.projectId))) return undefined;
         }
         const mudancas = {
-          ...(d.tipo !== undefined && { tipo: d.tipo }),
-          ...(d.categoria !== undefined && { categoria: d.categoria }),
-          ...(d.valorCentavos !== undefined && { valor_centavos: d.valorCentavos }),
-          ...(d.data !== undefined && { data: d.data }),
-          ...(d.descricao !== undefined && { descricao: d.descricao }),
-          ...(d.etapaId !== undefined && { etapa_id: d.etapaId }),
+          ...(d.type !== undefined && { tipo: d.type }),
+          ...(d.category !== undefined && { categoria: d.category }),
+          ...(d.amountCents !== undefined && { valor_centavos: d.amountCents }),
+          ...(d.date !== undefined && { data: d.date }),
+          ...(d.description !== undefined && { descricao: d.description }),
+          ...(d.stageId !== undefined && { etapa_id: d.stageId }),
         };
         if (Object.keys(mudancas).length === 0) return buscarLancamento(id);
         const r = await trx
           .updateTable('lancamentos')
           .set({ ...mudancas, alterado_por: sql<string>`usuario_atual()`, alterado_em: sql<Date>`now()` })
           .where('id', '=', id)
-          .where('empresa_id', '=', empresaId)
+          .where('empresa_id', '=', companyId)
           .where('excluido_em', 'is', null)
           .executeTakeFirst();
         if (r.numUpdatedRows === 0n) return undefined;
         return buscarLancamento(id);
       },
-      async excluir(id): Promise<boolean> {
+      async delete(id): Promise<boolean> {
         if (!UUID.test(id)) return false;
         const r = await trx
           .updateTable('lancamentos')
           .set({ excluido_por: sql<string>`usuario_atual()`, excluido_em: sql<Date>`now()` })
           .where('id', '=', id)
-          .where('empresa_id', '=', empresaId)
+          .where('empresa_id', '=', companyId)
           .where('excluido_em', 'is', null)
           .executeTakeFirst();
         return r.numUpdatedRows > 0n;
       },
-      async totaisPorCategoria(filtro) {
-        if (!UUID.test(filtro.obraId)) return [];
+      async totalsByCategory(filtro) {
+        if (!UUID.test(filtro.projectId)) return [];
         const linhas = await trx
           .selectFrom('lancamentos')
           .select((eb) => [
@@ -414,7 +404,7 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
             eb.fn.countAll<string>().as('quantidade'),
             eb.fn.sum<string>('lancamentos.valor_centavos').as('total'),
           ])
-          .where('lancamentos.empresa_id', '=', empresaId)
+          .where('lancamentos.empresa_id', '=', companyId)
           .where('lancamentos.excluido_em', 'is', null)
           .where(condicaoDoFiltro(filtro))
           .groupBy(['lancamentos.tipo', 'lancamentos.categoria'])
@@ -422,14 +412,14 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
           .orderBy('lancamentos.categoria')
           .execute();
         return linhas.map((l) => ({
-          tipo: l.tipo,
-          categoria: l.categoria as Categoria,
-          quantidade: Number(l.quantidade),
-          totalCentavos: Number(l.total),
+          type: l.tipo,
+          category: l.categoria as Category,
+          count: Number(l.quantidade),
+          totalCents: Number(l.total),
         }));
       },
-      async totaisPorEtapa(filtro) {
-        if (!UUID.test(filtro.obraId)) return [];
+      async totalsByStage(filtro) {
+        if (!UUID.test(filtro.projectId)) return [];
         const linhas = await trx
           .selectFrom('lancamentos')
           .leftJoin('etapas as etapa', (j) =>
@@ -445,23 +435,23 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
             eb.fn.countAll<string>().as('quantidade'),
             eb.fn.sum<string>('lancamentos.valor_centavos').as('total'),
           ])
-          .where('lancamentos.empresa_id', '=', empresaId)
+          .where('lancamentos.empresa_id', '=', companyId)
           .where('lancamentos.excluido_em', 'is', null)
-          .where(condicaoDoFiltro({ ...filtro, tipo: 'despesa' }))
+          .where(condicaoDoFiltro({ ...filtro, type: 'despesa' }))
           .groupBy(['lancamentos.etapa_id', 'etapa.nome', 'etapa.ordem', 'etapa.arquivada_em'])
           .execute();
         return linhas
           .map((l) => ({
-            etapaId: l.etapa_id,
-            nome: l.nome,
-            ordem: l.ordem,
-            arquivada: l.arquivada_em !== null,
-            quantidade: Number(l.quantidade),
-            totalCentavos: Number(l.total),
+            stageId: l.etapa_id,
+            name: l.nome,
+            position: l.ordem,
+            archived: l.arquivada_em !== null,
+            count: Number(l.quantidade),
+            totalCents: Number(l.total),
           }))
-          .sort(ordemDosTotaisPorEtapa);
+          .sort(orderOfTotalsByStage);
       },
-      async etapaDaUltimaDespesa(obraId) {
+      async lastExpenseStage(obraId) {
         if (!UUID.test(obraId)) return null;
         const ultima = await trx
           .selectFrom('lancamentos')
@@ -471,7 +461,7 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
               .onRef('etapa.empresa_id', '=', 'lancamentos.empresa_id'),
           )
           .select(['lancamentos.etapa_id', 'etapa.arquivada_em'])
-          .where('lancamentos.empresa_id', '=', empresaId)
+          .where('lancamentos.empresa_id', '=', companyId)
           .where('lancamentos.obra_id', '=', obraId)
           .where('lancamentos.tipo', '=', 'despesa')
           .where('lancamentos.excluido_em', 'is', null)
@@ -482,17 +472,17 @@ function repositoriosDaEmpresa(trx: Trx, empresaId: string, usuarioId: string): 
         return ultima.etapa_id;
       },
     },
-    etapas: repositorioDeEtapas(trx, empresaId),
-    diario: repositorioDoDiario(trx, empresaId),
-    equipe: repositorioDaEquipe(trx, empresaId),
-    arquivos: repositorioDeArquivos(trx, empresaId),
-    linksDoDono: repositorioDeLinksDoDono(trx, empresaId),
-    assinatura: repositorioDeAssinaturas(trx, empresaId),
-    membros: repositorioDeMembros(trx, empresaId, usuarioId),
+    stages: repositorioDeEtapas(trx, companyId),
+    diary: repositorioDoDiario(trx, companyId),
+    crew: repositorioDaEquipe(trx, companyId),
+    photos: repositorioDeArquivos(trx, companyId),
+    ownerLinks: repositorioDeLinksDoDono(trx, companyId),
+    subscription: repositorioDeAssinaturas(trx, companyId),
+    members: repositorioDeMembros(trx, companyId, userId),
   };
 }
 
-function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
+function repositorioDeEtapas(trx: Trx, companyId: string): StagesRepository {
   function selecionarEtapas() {
     return trx
       .selectFrom('etapas')
@@ -509,11 +499,11 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
         'alterador.nome as alterado_por_nome',
         'etapas.alterado_em',
       ])
-      .where('etapas.empresa_id', '=', empresaId)
+      .where('etapas.empresa_id', '=', companyId)
       .where('etapas.arquivada_em', 'is', null);
   }
 
-  async function listar(obraId: string): Promise<Etapa[]> {
+  async function listar(obraId: string): Promise<Stage[]> {
     if (!UUID.test(obraId)) return [];
     const linhas = await selecionarEtapas()
       .where('etapas.obra_id', '=', obraId)
@@ -523,22 +513,22 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
     return linhas.map(paraEtapa);
   }
 
-  async function buscar(id: string): Promise<Etapa | undefined> {
+  async function buscar(id: string): Promise<Stage | undefined> {
     if (!UUID.test(id)) return undefined;
     const linha = await selecionarEtapas().where('etapas.id', '=', id).executeTakeFirst();
     return linha && paraEtapa(linha);
   }
 
   return {
-    listar,
-    buscar,
-    async salvarLista(obraId, lista) {
+    list: listar,
+    find: buscar,
+    async saveList(obraId, lista) {
       if (!UUID.test(obraId)) return undefined;
       const obra = await trx
         .selectFrom('obras')
         .select('id')
         .where('id', '=', obraId)
-        .where('empresa_id', '=', empresaId)
+        .where('empresa_id', '=', companyId)
         .executeTakeFirst();
       if (!obra) return undefined;
 
@@ -548,7 +538,7 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
         .selectFrom('etapas')
         .select(['id', 'nome', 'peso', 'ordem'])
         .where('obra_id', '=', obraId)
-        .where('empresa_id', '=', empresaId)
+        .where('empresa_id', '=', companyId)
         .where('arquivada_em', 'is', null)
         .forUpdate()
         .execute();
@@ -564,7 +554,7 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
         await trx
           .updateTable('etapas')
           .set({ arquivada_por: sql<string>`usuario_atual()`, arquivada_em: sql<Date>`now()` })
-          .where('empresa_id', '=', empresaId)
+          .where('empresa_id', '=', companyId)
           .where('id', 'in', tirar)
           .execute();
       }
@@ -574,27 +564,27 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
         if (!atual) {
           await trx
             .insertInto('etapas')
-            .values({ empresa_id: empresaId, obra_id: obraId, nome: e.nome, ordem, peso: e.peso })
+            .values({ empresa_id: companyId, obra_id: obraId, nome: e.name, ordem, peso: e.weight })
             .execute();
-        } else if (atual.nome !== e.nome || atual.peso !== e.peso || atual.ordem !== ordem) {
+        } else if (atual.nome !== e.name || atual.peso !== e.weight || atual.ordem !== ordem) {
           await trx
             .updateTable('etapas')
             .set({
-              nome: e.nome,
-              peso: e.peso,
+              nome: e.name,
+              peso: e.weight,
               ordem,
               alterado_por: sql<string>`usuario_atual()`,
               alterado_em: sql<Date>`now()`,
             })
             .where('id', '=', atual.id)
-            .where('empresa_id', '=', empresaId)
+            .where('empresa_id', '=', companyId)
             .execute();
         }
       }
       return listar(obraId);
     },
 
-    async atualizarAndamento(id, percentual, esperado) {
+    async updateProgress(id, percentual, esperado) {
       if (!UUID.test(id)) return undefined;
       // "for update": a leitura do valor de antes e a gravação ficam juntas,
       // sem outra pessoa mudar a etapa no meio.
@@ -602,7 +592,7 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
         .selectFrom('etapas')
         .select('percentual_concluido')
         .where('id', '=', id)
-        .where('empresa_id', '=', empresaId)
+        .where('empresa_id', '=', companyId)
         .where('arquivada_em', 'is', null)
         .forUpdate()
         .executeTakeFirst();
@@ -618,11 +608,11 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
             alterado_em: sql<Date>`now()`,
           })
           .where('id', '=', id)
-          .where('empresa_id', '=', empresaId)
+          .where('empresa_id', '=', companyId)
           .execute();
         await trx
           .insertInto('etapas_historico')
-          .values({ empresa_id: empresaId, etapa_id: id, de, para: percentual })
+          .values({ empresa_id: companyId, etapa_id: id, de, para: percentual })
           .execute();
       }
 
@@ -634,10 +624,10 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
           : de === percentual
             ? 'sem_mudanca'
             : 'salvo';
-      return { situacao, etapa };
+      return { status: situacao, stage: etapa };
     },
 
-    async historico(etapaId) {
+    async history(etapaId) {
       if (!UUID.test(etapaId)) return [];
       const linhas = await trx
         .selectFrom('etapas_historico')
@@ -651,18 +641,18 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
           'usuarios.nome as criado_por_nome',
           'etapas_historico.criado_em',
         ])
-        .where('etapas_historico.empresa_id', '=', empresaId)
+        .where('etapas_historico.empresa_id', '=', companyId)
         .where('etapas_historico.etapa_id', '=', etapaId)
         .orderBy('etapas_historico.criado_em', 'desc')
         .execute();
       return linhas.map((l) => ({
         id: l.id,
-        etapaId: l.etapa_id,
-        de: l.de,
-        para: l.para,
-        criadoPor: l.criado_por,
-        criadoPorNome: l.criado_por_nome,
-        criadoEm: new Date(l.criado_em),
+        stageId: l.etapa_id,
+        from: l.de,
+        to: l.para,
+        createdBy: l.criado_por,
+        createdByName: l.criado_por_nome,
+        createdAt: new Date(l.criado_em),
       }));
     },
   };
@@ -670,12 +660,12 @@ function repositorioDeEtapas(trx: Trx, empresaId: string): EtapasRepositorio {
 
 // Obra, período, tipo e categoria, para a lista e os totais. Cada valor vai
 // como parâmetro; nada do filtro entra no texto do SQL.
-function condicaoDoFiltro(filtro: FiltroDeLancamentos) {
-  const partes = [sql`lancamentos.obra_id = ${filtro.obraId}`];
-  if (filtro.de !== undefined) partes.push(sql`lancamentos.data >= ${filtro.de}`);
-  if (filtro.ate !== undefined) partes.push(sql`lancamentos.data <= ${filtro.ate}`);
-  if (filtro.tipo !== undefined) partes.push(sql`lancamentos.tipo = ${filtro.tipo}`);
-  if (filtro.categoria !== undefined) partes.push(sql`lancamentos.categoria = ${filtro.categoria}`);
+function condicaoDoFiltro(filtro: EntryFilter) {
+  const partes = [sql`lancamentos.obra_id = ${filtro.projectId}`];
+  if (filtro.from !== undefined) partes.push(sql`lancamentos.data >= ${filtro.from}`);
+  if (filtro.to !== undefined) partes.push(sql`lancamentos.data <= ${filtro.to}`);
+  if (filtro.type !== undefined) partes.push(sql`lancamentos.tipo = ${filtro.type}`);
+  if (filtro.category !== undefined) partes.push(sql`lancamentos.categoria = ${filtro.category}`);
   return sql<boolean>`${sql.join(partes, sql` and `)}`;
 }
 
@@ -696,18 +686,18 @@ interface LinhaObra {
   arquivada_em: Date | null;
 }
 
-function paraObra(l: LinhaObra): Obra {
+function paraObra(l: LinhaObra): Project {
   return {
     id: l.id,
-    empresaId: l.empresa_id,
-    nome: l.nome,
-    endereco: l.endereco,
-    inicio: l.inicio,
-    valorPrevistoCentavos: l.valor_previsto_centavos === null ? null : Number(l.valor_previsto_centavos),
-    criadaPor: l.criada_por,
-    criadaPorNome: l.criada_por_nome,
-    criadoEm: new Date(l.criado_em),
-    arquivadaEm: l.arquivada_em === null ? null : new Date(l.arquivada_em),
+    companyId: l.empresa_id,
+    name: l.nome,
+    address: l.endereco,
+    startDate: l.inicio,
+    plannedValueCents: l.valor_previsto_centavos === null ? null : Number(l.valor_previsto_centavos),
+    createdBy: l.criada_por,
+    createdByName: l.criada_por_nome,
+    createdAt: new Date(l.criado_em),
+    archivedAt: l.arquivada_em === null ? null : new Date(l.arquivada_em),
   };
 }
 
@@ -730,25 +720,25 @@ interface LinhaLancamento {
   alterado_em: Date | null;
 }
 
-function paraLancamento(l: LinhaLancamento): Lancamento {
+function paraLancamento(l: LinhaLancamento): Entry {
   return {
     id: l.id,
-    empresaId: l.empresa_id,
-    obraId: l.obra_id,
-    tipo: l.tipo,
+    companyId: l.empresa_id,
+    projectId: l.obra_id,
+    type: l.tipo,
     // O banco só aceita as categorias do tipo (check na migração 0003).
-    categoria: l.categoria as Categoria,
-    valorCentavos: Number(l.valor_centavos),
-    data: l.data,
-    descricao: l.descricao,
-    etapaId: l.etapa_id,
-    etapaNome: l.etapa_id === null ? null : l.etapa_nome,
-    criadoPor: l.criado_por,
-    criadoPorNome: l.criado_por_nome,
-    criadoEm: new Date(l.criado_em),
-    alteradoPor: l.alterado_por,
-    alteradoPorNome: l.alterado_por_nome,
-    alteradoEm: l.alterado_em === null ? null : new Date(l.alterado_em),
+    category: l.categoria as Category,
+    amountCents: Number(l.valor_centavos),
+    date: l.data,
+    description: l.descricao,
+    stageId: l.etapa_id,
+    stageName: l.etapa_id === null ? null : l.etapa_nome,
+    createdBy: l.criado_por,
+    createdByName: l.criado_por_nome,
+    createdAt: new Date(l.criado_em),
+    updatedBy: l.alterado_por,
+    updatedByName: l.alterado_por_nome,
+    updatedAt: l.alterado_em === null ? null : new Date(l.alterado_em),
   };
 }
 
@@ -765,18 +755,18 @@ interface LinhaEtapa {
   alterado_em: Date | null;
 }
 
-function paraEtapa(l: LinhaEtapa): Etapa {
+function paraEtapa(l: LinhaEtapa): Stage {
   return {
     id: l.id,
-    empresaId: l.empresa_id,
-    obraId: l.obra_id,
-    nome: l.nome,
-    ordem: l.ordem,
-    peso: l.peso,
-    percentualConcluido: l.percentual_concluido,
-    alteradoPor: l.alterado_por,
-    alteradoPorNome: l.alterado_por_nome,
-    alteradoEm: l.alterado_em === null ? null : new Date(l.alterado_em),
+    companyId: l.empresa_id,
+    projectId: l.obra_id,
+    name: l.nome,
+    position: l.ordem,
+    weight: l.peso,
+    percentComplete: l.percentual_concluido,
+    updatedBy: l.alterado_por,
+    updatedByName: l.alterado_por_nome,
+    updatedAt: l.alterado_em === null ? null : new Date(l.alterado_em),
   };
 }
 

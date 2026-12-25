@@ -1,11 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import {
-  dataNoTexto,
-  fimDoTesteQueComecaAgora,
-  precoNoTexto,
-  textoDoTesteComCartao,
-} from '@/domain/rules/plan-notices';
+import { dateInText, trialEndStartingNow, priceInText, cardTrialText } from '@/domain/rules/plan-notices';
 import { IconeCadeado } from '@/app/icons';
 import { plans } from '@/i18n/pt-BR/plans';
 import { irParaOPagamento } from '../../actions';
@@ -29,11 +24,11 @@ export default async function PaginaTesteComCartao({
   searchParams: Promise<{ ciclo?: string; erro?: string }>;
 }) {
   const { assinatura } = await carregarParaODono();
-  if (assinatura.testeAte !== null || assinatura.plano === 'pro') redirect('/plano/assinar');
+  if (assinatura.trialEndsAt !== null || assinatura.plan === 'pro') redirect('/plano/assinar');
   const busca = await searchParams;
   const ciclo = lerCiclo(busca.ciclo);
   const erro = lerErro(busca.erro);
-  const fim = fimDoTesteQueComecaAgora(new Date());
+  const fim = trialEndStartingNow(new Date());
 
   return (
     <main>
@@ -42,13 +37,13 @@ export default async function PaginaTesteComCartao({
         <input type="hidden" name="ciclo" value={ciclo} />
         <input type="hidden" name="comTeste" value="1" />
         <AvisoDeErro erro={erro} />
-        <p>{textoDoTesteComCartao(ciclo, fim)}</p>
+        <p>{cardTrialText(ciclo, fim)}</p>
         <ResumoDoTeste
           ciclo={ciclo}
           linhas={[
             [T.today, T.todayAmount],
-            [T.trialUntil, dataNoTexto(fim)],
-            [T.firstCharge, T.priceOn(precoNoTexto(ciclo), dataNoTexto(fim))],
+            [T.trialUntil, dateInText(fim)],
+            [T.firstCharge, T.priceOn(priceInText(ciclo), dateInText(fim))],
           ]}
         />
         <Link className="link-forte" href={`/plano/testar/pix?ciclo=${ciclo}`}>

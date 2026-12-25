@@ -1,4 +1,4 @@
-import type { LinhaPorEtapa } from '@/domain/rules/expense-by-stage';
+import type { StageRow } from '@/domain/rules/expense-by-stage';
 import { report as T } from '@/i18n/pt-BR/report';
 
 // Funções do card "Despesas de [mês]" da tela do relatório (issue 105); o texto
@@ -15,8 +15,8 @@ export function lancamentosDoResumo(quantidade: number): string {
 }
 
 /** O nome da linha por etapa: "Reboco (arquivada)" quando a etapa foi arquivada. */
-export function nomeDaLinhaDeEtapa(l: Pick<LinhaPorEtapa, 'nome' | 'arquivada'>): string {
-  return l.arquivada ? T.summary.archivedStage(l.nome) : l.nome;
+export function nomeDaLinhaDeEtapa(l: Pick<StageRow, 'name' | 'archived'>): string {
+  return l.archived ? T.summary.archivedStage(l.name) : l.name;
 }
 
 /** O texto embaixo do período: no Pro, o PDF traz também os totais por etapa. */

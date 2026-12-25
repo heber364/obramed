@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TAMANHO_MAXIMO } from '@/domain/rules/photos';
+import { MAX_SIZE } from '@/domain/rules/photos';
 import { isValidDate } from '@/lib/dates';
 import { MENSAGEM_DE_FOTOS_DO_PLANO } from '@/app/plans/helpers';
 import { photos as T } from '@/i18n/pt-BR/photos';
@@ -27,7 +27,7 @@ export const MENSAGENS_DAS_FOTOS = {
 const arquivo = z
   .instanceof(File)
   .refine((f) => f.size > 0, MENSAGENS_DAS_FOTOS.estrutura)
-  .refine((f) => f.size <= TAMANHO_MAXIMO, MENSAGENS_DAS_FOTOS.grande);
+  .refine((f) => f.size <= MAX_SIZE, MENSAGENS_DAS_FOTOS.grande);
 
 /** Dia do diário (#72). Sem o campo, a foto vai para hoje, como antes. */
 export const diaDaFotoSchema = z.preprocess(

@@ -1,31 +1,31 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
-import type { Arquivo, Obra } from '@/domain/entities';
+import type { Photo, Project } from '@/domain/entities';
 import { dados } from '@/infra/data';
 import { planoDaTela, type PlanoDaTela } from '@/app/plans/load';
 import type { FotoDaTela } from './photo-helpers';
 
-export function fotoDaTela(a: Arquivo): FotoDaTela {
+export function fotoDaTela(a: Photo): FotoDaTela {
   return {
     id: a.id,
-    criadoEm: a.criadoEm.toISOString(),
-    criadoPorNome: a.criadoPorNome,
-    dataDoDiario: a.dataDoDiario,
+    criadoEm: a.createdAt.toISOString(),
+    criadoPorNome: a.createdByName,
+    dataDoDiario: a.diaryDate,
   };
 }
 
 /** A obra ativa, as fotos dela e o plano, numa transação só. Obra fora da empresa: não encontrada. */
 export async function carregarFotos(
   obraId: string,
-): Promise<{ obra: Obra; fotos: FotoDaTela[]; plano: PlanoDaTela }> {
+): Promise<{ obra: Project; fotos: FotoDaTela[]; plano: PlanoDaTela }> {
   const sessao = await requireSession();
-  const achado = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(obraId);
-    if (!obra || obra.arquivadaEm) return undefined;
+  const achado = await dados().forCompany(sessao, async (repos) => {
+    const obra = await repos.projects.find(obraId);
+    if (!obra || obra.archivedAt) return undefined;
     return {
       obra,
-      fotos: (await repos.arquivos.listar(obra.id)).map(fotoDaTela),
+      fotos: (await repos.photos.list(obra.id)).map(fotoDaTela),
       plano: await planoDaTela(repos, obra.id),
     };
   });

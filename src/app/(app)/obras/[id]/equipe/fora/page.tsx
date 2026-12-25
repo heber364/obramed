@@ -25,7 +25,7 @@ export default async function ForaDaEquipe({
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{T.out.title}</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <p className="cabecalho-tela__sub">{obra.name}</p>
         </div>
       </header>
 
@@ -38,13 +38,13 @@ export default async function ForaDaEquipe({
             {fora.map((p) => (
               <li key={p.id} className="equipe__pessoa">
                 <span className="equipe__iniciais" aria-hidden="true">
-                  {iniciais(p.nome)}
+                  {iniciais(p.name)}
                 </span>
                 <span className="equipe__texto">
-                  <strong>{p.nome}</strong>
-                  <span>{p.funcao}</span>
+                  <strong>{p.name}</strong>
+                  <span>{p.jobTitle}</span>
                 </span>
-                <PorDeVolta obraId={obra.id} pessoaId={p.id} nome={p.nome} de={de} />
+                <PorDeVolta obraId={obra.id} pessoaId={p.id} nome={p.name} de={de} />
               </li>
             ))}
           </ul>

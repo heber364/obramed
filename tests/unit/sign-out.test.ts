@@ -6,11 +6,11 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
-import type { Dados } from '@/domain/repositories';
+import type { Data } from '@/domain/repositories';
 
 const estado = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
-  dados: undefined as unknown as Dados,
+  dados: undefined as unknown as Data,
 }));
 
 vi.mock('next/headers', () => ({
@@ -63,34 +63,34 @@ function cookieAtual(): string | undefined {
 }
 
 describe('sair da conta (#62)', () => {
-  let usuarioId: string;
-  let empresaId: string;
+  let userId: string;
+  let companyId: string;
 
   beforeEach(async () => {
     estado.cookies.clear();
     estado.dados = criarDadosEmMemoria();
-    usuarioId = randomUUID();
-    empresaId = randomUUID();
-    await estado.dados.criarConta({
-      usuarioId,
-      empresaId,
+    userId = randomUUID();
+    companyId = randomUUID();
+    await estado.dados.createAccount({
+      userId: userId,
+      companyId: companyId,
       email: 'pessoa@teste.invalid',
-      nome: 'Pessoa de teste',
-      nomeEmpresa: 'Empresa de teste',
-      senhaHash: await hashPassword('senha-de-teste-longa'),
+      name: 'Pessoa de teste',
+      companyName: 'Empresa de teste',
+      passwordHash: await hashPassword('senha-de-teste-longa'),
     });
-    await createSession(usuarioId, empresaId);
+    await createSession(userId, companyId);
   });
 
   it('apaga a sessão no banco, apaga o cookie e volta para o login', async () => {
     const token = cookieAtual();
     expect(token).toBeDefined();
     const idHash = hashToken(token!);
-    expect(await estado.dados.sessoes.buscar(idHash)).toBeDefined();
+    expect(await estado.dados.sessions.find(idHash)).toBeDefined();
 
     expect(await destinoDe(signOut())).toBe('/entrar');
 
-    expect(await estado.dados.sessoes.buscar(idHash)).toBeUndefined();
+    expect(await estado.dados.sessions.find(idHash)).toBeUndefined();
     expect(cookieAtual()).toBeUndefined();
   });
 
@@ -122,6 +122,6 @@ describe('sair da conta (#62)', () => {
     expect(tokenNovo).toBeDefined();
     expect(tokenNovo).not.toBe(tokenAntigo);
     const sessao = await requireSession();
-    expect(sessao).toMatchObject({ usuarioId, empresaId });
+    expect(sessao).toMatchObject({ userId, companyId });
   });
 });

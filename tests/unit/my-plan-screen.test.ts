@@ -5,23 +5,23 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CorpoDoMeuPlano } from '@/app/(app)/plano/my-plan';
 import { caminhoDaAcao } from '@/app/plans/helpers';
-import type { Assinatura } from '@/domain/entities';
-import { AVISO_PARA_QUEM_NAO_E_DONO, meuPlano } from '@/domain/rules/my-plan';
+import type { Subscription } from '@/domain/entities';
+import { NOT_OWNER_NOTICE, myPlan } from '@/domain/rules/my-plan';
 
 const AGORA = new Date('2026-12-18T18:00:00Z');
 const MB = 1024 * 1024;
-const uso = { obrasAtivas: 2, espacoUsado: 120 * MB };
-const gratis: Assinatura = { plano: 'free', situacao: null, testeAte: null, pagoAte: null };
-const emTeste: Assinatura = {
-  plano: 'pro',
-  situacao: 'teste',
-  testeAte: new Date('2026-12-25T12:00:00Z'),
-  pagoAte: null,
+const uso = { activeProjects: 2, usedSpace: 120 * MB };
+const gratis: Subscription = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
+const emTeste: Subscription = {
+  plan: 'pro',
+  status: 'teste',
+  trialEndsAt: new Date('2026-12-25T12:00:00Z'),
+  paidUntil: null,
 };
 
-function tela(assinatura: Assinatura, papel: 'dono' | 'admin' | 'membro') {
+function tela(assinatura: Subscription, papel: 'dono' | 'admin' | 'membro') {
   return renderToStaticMarkup(
-    createElement(CorpoDoMeuPlano, { plano: meuPlano(assinatura, uso, papel, AGORA) }),
+    createElement(CorpoDoMeuPlano, { plano: myPlan(assinatura, uso, papel, AGORA) }),
   );
 }
 
@@ -52,7 +52,7 @@ describe('tela Meu plano', () => {
   it('quem não é dono vê o aviso e nenhum botão de mudar o plano', () => {
     for (const papel of ['admin', 'membro'] as const) {
       const html = tela(emTeste, papel);
-      expect(html).toContain(AVISO_PARA_QUEM_NAO_E_DONO);
+      expect(html).toContain(NOT_OWNER_NOTICE);
       expect(html).not.toContain('href="/plano/');
     }
   });

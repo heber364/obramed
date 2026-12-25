@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/read-only';
 import { IconeOk, IconeVoltar } from '@/app/icons';
-import { rotuloDaCategoria } from '@/domain/rules/entries';
+import { categoryLabel } from '@/domain/rules/entries';
 import { formatDate, monthOf } from '@/lib/dates';
 import { formatReais } from '@/lib/money';
 import { money as T } from '@/i18n/pt-BR/money';
@@ -23,7 +23,7 @@ export default async function DetalheDoLancamento({
   const { obra, lancamento: l } = await carregarLancamento(id, lancamentoId);
   const { salvo } = await searchParams;
   const soConsulta = await obraEstaSoConsulta(obra.id);
-  const categoria = rotuloDaCategoria(l.tipo, l.categoria);
+  const categoria = categoryLabel(l.type, l.category);
   const tipo = nomeDoTipo(l);
 
   return (
@@ -31,14 +31,14 @@ export default async function DetalheDoLancamento({
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link
           className="botao-icone"
-          href={`/obras/${obra.id}/financeiro?mes=${monthOf(l.data)}`}
+          href={`/obras/${obra.id}/financeiro?mes=${monthOf(l.date)}`}
           aria-label={T.detail.backAria}
         >
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
           <h1>{tipo}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.name}</p>
         </div>
       </header>
       {soConsulta && <FaixaSoConsulta />}
@@ -52,14 +52,14 @@ export default async function DetalheDoLancamento({
         )}
 
         <div className="pilha pilha--estreita">
-          <p className={`valor-saida${l.tipo === 'receita' ? ' valor-saida--entrada' : ''}`}>
-            <span aria-hidden="true">{l.tipo === 'receita' ? '+' : '−'}</span>
+          <p className={`valor-saida${l.type === 'receita' ? ' valor-saida--entrada' : ''}`}>
+            <span aria-hidden="true">{l.type === 'receita' ? '+' : '−'}</span>
             <span className="so-leitor">{T.detail.amountOf(tipo)} </span>
             <span className="card__cifrao">{T.currency}</span>
-            {formatReais(l.valorCentavos)}
+            {formatReais(l.amountCents)}
           </p>
           <p className="chip-escolhido">
-            <IconeDaCategoria categoria={l.categoria} />
+            <IconeDaCategoria categoria={l.category} />
             <span>{categoria}</span>
           </p>
         </div>
@@ -67,19 +67,19 @@ export default async function DetalheDoLancamento({
         <dl className="dados">
           <div>
             <dt>{T.detail.date}</dt>
-            <dd>{formatDate(l.data)}</dd>
+            <dd>{formatDate(l.date)}</dd>
           </div>
           <div>
             <dt>{T.detail.description}</dt>
-            <dd>{l.descricao ?? T.detail.noDescription}</dd>
+            <dd>{l.description ?? T.detail.noDescription}</dd>
           </div>
           <div>
             <dt>{T.detail.loggedBy}</dt>
-            <dd>{quemEQuando(l.criadoPorNome, l.criadoEm)}</dd>
+            <dd>{quemEQuando(l.createdByName, l.createdAt)}</dd>
           </div>
           <div>
             <dt>{T.detail.lastChange}</dt>
-            <dd>{l.alteradoEm ? quemEQuando(l.alteradoPorNome, l.alteradoEm) : T.detail.none}</dd>
+            <dd>{l.updatedAt ? quemEQuando(l.updatedByName, l.updatedAt) : T.detail.none}</dd>
           </div>
         </dl>
 
@@ -95,7 +95,7 @@ export default async function DetalheDoLancamento({
           <section className="zona-perigo" aria-labelledby="excluir-titulo">
             <h2 id="excluir-titulo">{T.detail.deleteTitle(tipo.toLowerCase())}</h2>
             <p>{T.detail.deleteHint}</p>
-            <ExcluirLancamento id={l.id} tipo={l.tipo} resumo={resumoDoLancamento(l)} />
+            <ExcluirLancamento id={l.id} tipo={l.type} resumo={resumoDoLancamento(l)} />
           </section>
         )}
       </div>

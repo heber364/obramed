@@ -1,5 +1,5 @@
 import 'server-only';
-import type { ArmazenamentoDeArquivos } from '@/domain/storage';
+import type { FileStorage } from '@/domain/storage';
 import { env } from '@/lib/env';
 import { criarArmazenamentoEmMemoria } from './memory/memory-storage';
 import { criarArmazenamentoBlob } from './vercel-blob/blob-storage';
@@ -11,9 +11,9 @@ import { criarArmazenamentoBlob } from './vercel-blob/blob-storage';
  * ainda não estão ligadas: guardar em memória lá perderia as fotos a cada
  * nova instância. Fora de produção, fica em memória.
  */
-const global = globalThis as { armazenamentoObramed?: ArmazenamentoDeArquivos };
+const global = globalThis as { armazenamentoObramed?: FileStorage };
 
-export function armazenamento(): ArmazenamentoDeArquivos | undefined {
+export function armazenamento(): FileStorage | undefined {
   if (env.NODE_ENV === 'production') {
     if (!env.BLOB_READ_WRITE_TOKEN && !env.BLOB_STORE_ID) return undefined;
     global.armazenamentoObramed ??= criarArmazenamentoBlob();

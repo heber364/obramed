@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { lerFormularioDeAndamento, lerFormularioDeEtapas } from '@/app/(app)/obras/[id]/avanco/validation';
-import { MAXIMO_DE_ETAPAS } from '@/domain/rules/stages';
+import { MAX_STAGES } from '@/domain/rules/stages';
 
 function listaDeEtapas(linhas: { id?: string; nome: string; peso: string }[]): FormData {
   const form = new FormData();
@@ -26,8 +26,8 @@ describe('formulário de etapas', () => {
     ).toEqual({
       ok: true,
       lista: [
-        { id, nome: 'Fundação', peso: 40 },
-        { nome: 'Alvenaria', peso: 60 },
+        { id, name: 'Fundação', weight: 40 },
+        { name: 'Alvenaria', weight: 60 },
       ],
     });
   });
@@ -73,7 +73,7 @@ describe('formulário de etapas', () => {
   });
 
   it('recusa lista maior que o limite', () => {
-    const linhas = Array.from({ length: MAXIMO_DE_ETAPAS + 1 }, (_, i) => ({
+    const linhas = Array.from({ length: MAX_STAGES + 1 }, (_, i) => ({
       nome: `Etapa ${i}`,
       peso: '0',
     }));

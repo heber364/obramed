@@ -11,7 +11,7 @@ import {
   IconeOk,
   IconeSubir,
 } from '@/app/icons';
-import { MAXIMO_DE_ETAPAS, NOME_MAXIMO, situacaoDaSoma } from '@/domain/rules/stages';
+import { MAX_STAGES, NAME_MAX, sumStatus } from '@/domain/rules/stages';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { salvarEtapas, type EstadoDasEtapas } from '../actions';
 
@@ -86,7 +86,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
     if (tirando) dialogoRef.current?.showModal();
   }, [tirando]);
 
-  const soma = situacaoDaSoma(linhas.map((l) => ({ peso: pesoDe(l.peso) })));
+  const soma = sumStatus(linhas.map((l) => ({ weight: pesoDe(l.peso) })));
 
   function mudar(chave: string, campo: 'nome' | 'peso', valor: string) {
     setLinhas((atual) => atual.map((l) => (l.chave === chave ? { ...l, [campo]: valor } : l)));
@@ -196,7 +196,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
                     className="campo__entrada"
                     name="nome"
                     value={l.nome}
-                    maxLength={NOME_MAXIMO}
+                    maxLength={NAME_MAX}
                     required
                     autoComplete="off"
                     placeholder={T.editor.namePlaceholder}
@@ -254,7 +254,7 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
           type="button"
           id="adicionar-etapa"
           className="botao botao--secundario"
-          disabled={linhas.length >= MAXIMO_DE_ETAPAS}
+          disabled={linhas.length >= MAX_STAGES}
           onClick={adicionar}
         >
           <IconeMais />
@@ -271,12 +271,12 @@ export function EditorDeEtapas({ obraId, etapas }: { obraId: string; etapas: rea
           <span className="soma-pesos__rotulo">{T.editor.sum}</span>
           <span className="soma-pesos__total">
             {soma.ok && <IconeOk />}
-            {soma.soma}%
+            {soma.sum}%
           </span>
-          {soma.aviso && (
+          {soma.notice && (
             <span className="soma-pesos__aviso">
               <IconeAlerta />
-              {soma.aviso}
+              {soma.notice}
             </span>
           )}
         </div>

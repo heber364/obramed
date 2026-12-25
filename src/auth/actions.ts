@@ -28,24 +28,24 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
   const ip = await requestIp();
   const repo = dados();
 
-  if (!(await canTryLogin(repo.tentativasLogin, email, ip))) {
+  if (!(await canTryLogin(repo.loginAttempts, email, ip))) {
     return { error: auth.server.blocked };
   }
 
-  const user = await repo.usuarios.buscarPorEmail(email);
+  const user = await repo.users.findByEmail(email);
   const passwordMatches = await verifyPassword(
-    user?.senhaHash ?? (await dummyHashForUnknownEmail()),
+    user?.passwordHash ?? (await dummyHashForUnknownEmail()),
     password,
   );
   if (!user || !passwordMatches) {
-    await recordLoginFailure(repo.tentativasLogin, email, ip);
+    await recordLoginFailure(repo.loginAttempts, email, ip);
     return genericError;
   }
 
-  const [companyId] = await repo.empresasDoUsuario(user.id);
+  const [companyId] = await repo.companiesOfUser(user.id);
   if (!companyId) return genericError;
 
-  await clearLoginFailures(repo.tentativasLogin, email);
+  await clearLoginFailures(repo.loginAttempts, email);
   await createSession(user.id, companyId);
   redirect('/obras');
 }
@@ -62,13 +62,13 @@ export async function signUp(_previous: FormState, form: FormData): Promise<Form
 
   const userId = randomUUID();
   const companyId = randomUUID();
-  const result = await dados().criarConta({
-    usuarioId: userId,
-    empresaId: companyId,
+  const result = await dados().createAccount({
+    userId: userId,
+    companyId: companyId,
     email,
-    nome: name,
-    nomeEmpresa: company,
-    senhaHash: await hashPassword(password),
+    name: name,
+    companyName: company,
+    passwordHash: await hashPassword(password),
   });
   if (result === 'email_em_uso') return { error: auth.server.emailInUse };
 

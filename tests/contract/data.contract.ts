@@ -6,7 +6,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import type {
   Arquivo,
   Assinatura,
@@ -1101,7 +1101,7 @@ export function testarContratoDeDados(
         return { a, ctxA, ctxB, obra, outra, obraDaB };
       }
 
-      const foto = (obraId: string, tamanho = 1000, dataDoDiario = hojeEmSaoPaulo()): NovoArquivo => {
+      const foto = (obraId: string, tamanho = 1000, dataDoDiario = todayInSaoPaulo()): NovoArquivo => {
         const chave = `f/${randomBytes(32).toString('base64url')}`;
         return {
           obraId,
@@ -1236,7 +1236,7 @@ export function testarContratoDeDados(
       const hash = () => createHash('sha256').update(randomBytes(32)).digest();
       const emDias = (n: number) => new Date(Date.now() + n * 86_400_000);
       const diaAtras = (n: number) =>
-        new Date(Date.parse(`${hojeEmSaoPaulo()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+        new Date(Date.parse(`${todayInSaoPaulo()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
       const despesa = (obraId: string, extra: Partial<NovoLancamento> = {}): NovoLancamento => ({
         obraId,
         tipo: 'despesa',
@@ -1253,7 +1253,7 @@ export function testarContratoDeDados(
         equipe: 6,
         servicos: 'Concretagem da laje do 2º andar',
       });
-      const foto = (obraId: string, dataDoDiario = hojeEmSaoPaulo()): NovoArquivo => {
+      const foto = (obraId: string, dataDoDiario = todayInSaoPaulo()): NovoArquivo => {
         const chave = `f/${randomBytes(32).toString('base64url')}`;
         return {
           obraId,

@@ -2,12 +2,12 @@
 
 import { IconeCalendario } from '@/app/icons';
 import { money as T } from '@/i18n/pt-BR/money';
-import { formatarData } from '@/lib/dates';
+import { formatDate } from '@/lib/dates';
 import { abrirCalendarioNoComputador } from '../../diario/date-field';
 
 /** "Hoje, 16/12" ou "10/12/2026". */
 export function rotuloDaData(data: string, hoje: string): string {
-  return data === hoje ? T.flow.today(`${data.slice(8, 10)}/${data.slice(5, 7)}`) : formatarData(data);
+  return data === hoje ? T.flow.today(`${data.slice(8, 10)}/${data.slice(5, 7)}`) : formatDate(data);
 }
 
 /**

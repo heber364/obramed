@@ -1,8 +1,8 @@
 // Textos e números da tela inicial da obra (especificação na issue #11).
 // Funções puras: os totais vêm dos lançamentos (issue #12).
 
-import { diaDaObra, formatarData } from '@/lib/dates';
-import { formatarReais } from '@/lib/money';
+import { projectDay, formatDate } from '@/lib/dates';
+import { formatReais } from '@/lib/money';
 import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.summary;
@@ -10,9 +10,9 @@ const T = projects.summary;
 /** "Dia 3 · começou em 02/09/2026", "Dia 1 · começou hoje" ou "Começa em 10/09/2026". */
 export function subtituloDaObra(inicio: string | null, hoje: string): string | null {
   if (!inicio) return null;
-  if (inicio > hoje) return T.startsOn(formatarData(inicio));
+  if (inicio > hoje) return T.startsOn(formatDate(inicio));
   if (inicio === hoje) return T.startedToday;
-  return T.dayStartedOn(diaDaObra(inicio, hoje), formatarData(inicio));
+  return T.dayStartedOn(projectDay(inicio, hoje), formatDate(inicio));
 }
 
 /** Número acima de 10 caracteres usa a fonte menor, para nunca quebrar linha. */
@@ -27,8 +27,8 @@ export interface TotalGasto {
 }
 
 export function totalGasto(gastoCentavos: number, previstoCentavos: number | null): TotalGasto {
-  const numero = formatarReais(gastoCentavos);
-  const previsto = previstoCentavos ? `R$ ${formatarReais(previstoCentavos)}` : null;
+  const numero = formatReais(gastoCentavos);
+  const previsto = previstoCentavos ? `R$ ${formatReais(previstoCentavos)}` : null;
   if (gastoCentavos === 0) {
     return {
       numero,
@@ -55,7 +55,7 @@ export interface Saldo {
 
 export function saldo(entrouCentavos: number, saiuCentavos: number): Saldo {
   const valor = entrouCentavos - saiuCentavos;
-  const numero = formatarReais(valor);
+  const numero = formatReais(valor);
   const negativo = valor < 0;
   const rotuloAcessivel = `${negativo ? `${T.minus} ` : ''}R$ ${numero}`;
   if (entrouCentavos === 0 && saiuCentavos === 0) {
@@ -78,6 +78,6 @@ export function saldo(entrouCentavos: number, saiuCentavos: number): Saldo {
     numero,
     negativo,
     rotuloAcessivel,
-    legenda: T.balanceInOut(formatarReais(entrouCentavos), formatarReais(saiuCentavos)),
+    legenda: T.balanceInOut(formatReais(entrouCentavos), formatReais(saiuCentavos)),
   };
 }

@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { exigirSessao } from '@/auth/require-session';
 import { lerPrimeirosPassos } from '@/domain/rules/first-steps';
 import { dados } from '@/infra/data';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { planoDaTela } from '@/app/plans/load';
 import { lerVolta } from '@/app/plans/billing-banner';
 import { ListaDePrimeirosPassos } from '../primeiros-passos/list';
@@ -61,7 +61,7 @@ export default async function PaginaObras({
       modo="criar"
       avisoArquivada={arquivada === '1'}
       plano={{ testeUsado: achado.plano.testeUsado, podeAssinar: achado.plano.podeAssinar }}
-      valoresIniciais={{ nome: '', inicio: hojeEmSaoPaulo(), endereco: '', valorPrevisto: '' }}
+      valoresIniciais={{ nome: '', inicio: todayInSaoPaulo(), endereco: '', valorPrevisto: '' }}
     />
   );
 }

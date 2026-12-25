@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LADO_MAXIMO, limparImagem, tipoPelosBytes } from '@/lib/images';
+import { MAX_SIDE, cleanImage, typeFromBytes } from '@/lib/images';
 import {
   JPEG_COM_EXIF,
   JPEG_PROGRESSIVO,
@@ -15,9 +15,9 @@ const juntar = (...partes: (number[] | Uint8Array | string)[]) =>
   new Uint8Array(partes.flatMap((p) => (typeof p === 'string' ? [...Buffer.from(p, 'latin1')] : [...p])));
 
 function limpa(b: Uint8Array) {
-  const r = limparImagem(b);
-  if (!r.ok) throw new Error(`recusou: ${r.motivo}`);
-  return r.imagem;
+  const r = cleanImage(b);
+  if (!r.ok) throw new Error(`recusou: ${r.reason}`);
+  return r.image;
 }
 
 /** Segmento JPEG: FF, marcador, tamanho (2 bytes) e dados. */
@@ -54,9 +54,9 @@ function jpegMontado(opcoes: { largura?: number; altura?: number; depois?: strin
 
 describe('tipo pelos bytes', () => {
   it('reconhece JPEG, PNG e WebP sem olhar extensão', () => {
-    expect(tipoPelosBytes(bytes(JPEG_COM_EXIF))).toBe('image/jpeg');
-    expect(tipoPelosBytes(bytes(PNG_COM_TEXTO))).toBe('image/png');
-    expect(tipoPelosBytes(bytes(WEBP_COM_EXIF))).toBe('image/webp');
+    expect(typeFromBytes(bytes(JPEG_COM_EXIF))).toBe('image/jpeg');
+    expect(typeFromBytes(bytes(PNG_COM_TEXTO))).toBe('image/png');
+    expect(typeFromBytes(bytes(WEBP_COM_EXIF))).toBe('image/webp');
   });
 
   it('recusa o que não é imagem permitida', () => {
@@ -67,10 +67,10 @@ describe('tipo pelos bytes', () => {
       'PK\x03\x04',
       '',
     ]) {
-      expect(tipoPelosBytes(juntar(outro))).toBeNull();
-      expect(limparImagem(juntar(outro))).toEqual({ ok: false, motivo: 'tipo' });
+      expect(typeFromBytes(juntar(outro))).toBeNull();
+      expect(cleanImage(juntar(outro))).toEqual({ ok: false, reason: 'type' });
     }
-    expect(tipoPelosBytes(juntar('RIFF\0\0\0\0WAVE'))).toBeNull();
+    expect(typeFromBytes(juntar('RIFF\0\0\0\0WAVE'))).toBeNull();
   });
 });
 
@@ -78,7 +78,7 @@ describe('JPEG', () => {
   it('tira EXIF, XMP, MPF, IPTC e comentário, e mantém o que a imagem precisa', () => {
     const img = limpa(jpegMontado());
     const t = texto(img.bytes);
-    expect(img).toMatchObject({ tipo: 'image/jpeg', largura: 640, altura: 480 });
+    expect(img).toMatchObject({ type: 'image/jpeg', width: 640, height: 480 });
     for (const fora of ['Exif', 'GPS', 'xmpmeta', 'MPF', 'Photoshop', 'comentario'])
       expect(t).not.toContain(fora);
     expect(t).toContain('JFIF');
@@ -112,7 +112,7 @@ describe('JPEG', () => {
     expect(texto(original)).toContain('Fabricante Teste');
     expect(texto(original)).toContain('comentario de teste');
     const img = limpa(original);
-    expect(img).toMatchObject({ largura: 24, altura: 16 });
+    expect(img).toMatchObject({ width: 24, height: 16 });
     expect(texto(img.bytes)).not.toContain('Fabricante Teste');
     expect(texto(img.bytes)).not.toContain('Exif');
     expect(texto(img.bytes)).not.toContain('comentario de teste');
@@ -120,7 +120,7 @@ describe('JPEG', () => {
   });
 
   it('aceita JPEG progressivo, com várias tabelas e varreduras', () => {
-    expect(limpa(bytes(JPEG_PROGRESSIVO))).toMatchObject({ largura: 24, altura: 16 });
+    expect(limpa(bytes(JPEG_PROGRESSIVO))).toMatchObject({ width: 24, height: 16 });
   });
 
   it('limpar de novo não muda nada', () => {
@@ -131,28 +131,28 @@ describe('JPEG', () => {
   it('recusa JPEG truncado, sem SOF, sem fim ou com marcador solto', () => {
     const inteiro = jpegMontado();
     for (const corte of [3, 10, 60, 200, inteiro.length - 2, inteiro.length - 1])
-      expect(limparImagem(inteiro.subarray(0, corte))).toEqual({ ok: false, motivo: 'estrutura' });
+      expect(cleanImage(inteiro.subarray(0, corte))).toEqual({ ok: false, reason: 'structure' });
     const semSof = juntar([0xff, 0xd8], seg(0xda, [1, 1, 0, 0, 63, 0]), [1, 2], [0xff, 0xd9]);
-    expect(limparImagem(semSof)).toEqual({ ok: false, motivo: 'estrutura' });
+    expect(cleanImage(semSof)).toEqual({ ok: false, reason: 'structure' });
     const tamanhoMentiroso = juntar([0xff, 0xd8], [0xff, 0xe1, 0xff, 0xff, 1, 2, 3]);
-    expect(limparImagem(tamanhoMentiroso)).toEqual({ ok: false, motivo: 'estrutura' });
+    expect(cleanImage(tamanhoMentiroso)).toEqual({ ok: false, reason: 'structure' });
     const doisSof = jpegMontado({ extra: seg(0xc0, [8, 0, 1, 0, 1, 1, 1, 0x11, 0]) });
-    expect(limparImagem(doisSof)).toEqual({ ok: false, motivo: 'estrutura' });
+    expect(cleanImage(doisSof)).toEqual({ ok: false, reason: 'structure' });
   });
 
   it('recusa lado acima do máximo e medida zero', () => {
-    expect(limparImagem(jpegMontado({ largura: LADO_MAXIMO + 1 }))).toEqual({
+    expect(cleanImage(jpegMontado({ largura: MAX_SIDE + 1 }))).toEqual({
       ok: false,
-      motivo: 'grande_demais',
+      reason: 'too_large',
     });
-    expect(limparImagem(jpegMontado({ altura: LADO_MAXIMO + 1 }))).toEqual({
+    expect(cleanImage(jpegMontado({ altura: MAX_SIDE + 1 }))).toEqual({
       ok: false,
-      motivo: 'grande_demais',
+      reason: 'too_large',
     });
-    expect(limpa(jpegMontado({ largura: LADO_MAXIMO, altura: 3072 }))).toMatchObject({
-      largura: LADO_MAXIMO,
+    expect(limpa(jpegMontado({ largura: MAX_SIDE, altura: 3072 }))).toMatchObject({
+      width: MAX_SIDE,
     });
-    expect(limparImagem(jpegMontado({ altura: 0 }))).toEqual({ ok: false, motivo: 'estrutura' });
+    expect(cleanImage(jpegMontado({ altura: 0 }))).toEqual({ ok: false, reason: 'structure' });
   });
 });
 
@@ -161,7 +161,7 @@ describe('PNG', () => {
     const original = bytes(PNG_COM_TEXTO);
     expect(texto(original)).toContain('Pessoa de teste');
     const img = limpa(original);
-    expect(img).toMatchObject({ tipo: 'image/png', largura: 24, altura: 16 });
+    expect(img).toMatchObject({ type: 'image/png', width: 24, height: 16 });
     const t = texto(img.bytes);
     for (const fora of ['tEXt', 'iTXt', 'eXIf', 'Pessoa de teste', 'texto de teste'])
       expect(t).not.toContain(fora);
@@ -177,14 +177,14 @@ describe('PNG', () => {
 
   it('recusa PNG truncado ou com CRC errado', () => {
     const original = bytes(PNG_COM_TEXTO);
-    expect(limparImagem(original.subarray(0, original.length - 4))).toEqual({
+    expect(cleanImage(original.subarray(0, original.length - 4))).toEqual({
       ok: false,
-      motivo: 'estrutura',
+      reason: 'structure',
     });
-    expect(limparImagem(original.subarray(0, 40))).toEqual({ ok: false, motivo: 'estrutura' });
+    expect(cleanImage(original.subarray(0, 40))).toEqual({ ok: false, reason: 'structure' });
     const corrompido = original.slice();
     corrompido[20] = corrompido[20]! ^ 0xff; // dentro do IHDR
-    expect(limparImagem(corrompido)).toEqual({ ok: false, motivo: 'estrutura' });
+    expect(cleanImage(corrompido)).toEqual({ ok: false, reason: 'structure' });
   });
 });
 
@@ -193,7 +193,7 @@ describe('WebP', () => {
     const original = bytes(WEBP_COM_EXIF);
     expect(texto(original)).toContain('EXIF');
     const img = limpa(original);
-    expect(img).toMatchObject({ tipo: 'image/webp', largura: 24, altura: 16 });
+    expect(img).toMatchObject({ type: 'image/webp', width: 24, height: 16 });
     const t = texto(img.bytes);
     expect(t).not.toContain('EXIF');
     expect(t).not.toContain('Fabricante Teste');
@@ -205,20 +205,20 @@ describe('WebP', () => {
   });
 
   it('aceita WebP sem perda e lê as medidas', () => {
-    expect(limpa(bytes(WEBP_SEM_PERDA))).toMatchObject({ largura: 24, altura: 16 });
+    expect(limpa(bytes(WEBP_SEM_PERDA))).toMatchObject({ width: 24, height: 16 });
   });
 
   it('recusa WebP animado', () => {
-    expect(limparImagem(bytes(WEBP_ANIMADO))).toEqual({ ok: false, motivo: 'animacao' });
+    expect(cleanImage(bytes(WEBP_ANIMADO))).toEqual({ ok: false, reason: 'animation' });
   });
 
   it('descarta bytes depois do RIFF e recusa RIFF truncado', () => {
     const original = bytes(WEBP_SEM_PERDA);
     const img = limpa(juntar(original, 'escondido'));
     expect(texto(img.bytes)).not.toContain('escondido');
-    expect(limparImagem(original.subarray(0, original.length - 3))).toEqual({
+    expect(cleanImage(original.subarray(0, original.length - 3))).toEqual({
       ok: false,
-      motivo: 'estrutura',
+      reason: 'structure',
     });
   });
 });

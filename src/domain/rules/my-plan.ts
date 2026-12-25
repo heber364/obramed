@@ -1,6 +1,6 @@
 import type { Assinatura, DadosDaCobranca, Papel } from '../entities';
-import { formatarData, hojeEmSaoPaulo } from '@/lib/dates';
-import { formatarReais } from '@/lib/money';
+import { formatDate, todayInSaoPaulo } from '@/lib/dates';
+import { formatReais } from '@/lib/money';
 import { billing } from '@/i18n/pt-BR/billing';
 import { COTA_POR_EMPRESA } from './photos';
 import {
@@ -70,13 +70,13 @@ const ETIQUETAS: Record<SituacaoDoMeuPlano, string | null> = {
 
 /** Data civil de um instante no fuso de São Paulo, como DD/MM/AAAA. */
 function dataEmSaoPaulo(instante: Date): string {
-  return formatarData(hojeEmSaoPaulo(instante));
+  return formatDate(todayInSaoPaulo(instante));
 }
 
 /** Dias do calendário de São Paulo entre hoje e a data do instante. */
 function diasAte(instante: Date, agora: Date): number {
-  const de = Date.parse(`${hojeEmSaoPaulo(agora)}T00:00:00Z`);
-  const ate = Date.parse(`${hojeEmSaoPaulo(instante)}T00:00:00Z`);
+  const de = Date.parse(`${todayInSaoPaulo(agora)}T00:00:00Z`);
+  const ate = Date.parse(`${todayInSaoPaulo(instante)}T00:00:00Z`);
   return Math.round((ate - de) / UM_DIA_MS);
 }
 
@@ -101,7 +101,7 @@ export type CobrancaDoMeuPlano = Pick<DadosDaCobranca, 'ciclo' | 'formaDePagamen
 const SEM_COBRANCA: CobrancaDoMeuPlano = { ciclo: null, formaDePagamento: null };
 
 function fraseDoTopo(s: SituacaoDoMeuPlano, a: Assinatura, agora: Date, c: CobrancaDoMeuPlano): string {
-  const preco = c.ciclo === 'anual' ? 'R$ 799' : `R$ ${formatarReais(PRECO_DO_PRO_CENTAVOS)}`;
+  const preco = c.ciclo === 'anual' ? 'R$ 799' : `R$ ${formatReais(PRECO_DO_PRO_CENTAVOS)}`;
   const pix = c.formaDePagamento === 'pix';
   switch (s) {
     case 'gratis':

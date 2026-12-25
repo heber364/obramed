@@ -1,6 +1,6 @@
 import type { TipoDeLancamento } from '@/domain/entities';
 import { money } from '@/i18n/pt-BR/money';
-import { formatarReais } from '@/lib/money';
+import { formatReais } from '@/lib/money';
 
 const T = money.flow;
 
@@ -27,7 +27,7 @@ export function textoDoDescarte({
 }): string {
   const nome = nomeDoTipo(tipo);
   if (editando) return T.discard.editing(nome);
-  return T.discard.creating(nome, centavos > 0 ? formatarReais(centavos) : null);
+  return T.discard.creating(nome, centavos > 0 ? formatReais(centavos) : null);
 }
 
 /** Título da folha: o mesmo da página própria de cada passo. */

@@ -2,7 +2,7 @@ import 'server-only';
 import { redirect } from 'next/navigation';
 import type { Categoria, Lancamento, Obra, TipoDeLancamento } from '@/domain/entities';
 import { ehCategoriaDoTipo, ehTipoDeLancamento, rotuloDaCategoria } from '@/domain/rules/entries';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { buscarObraAtiva } from '../find-project';
 import { carregarLancamento } from '../financeiro/load';
 import { carregarCampoDaEtapa } from './valor/load-stage';
@@ -56,7 +56,7 @@ export async function carregarValor(
       tipo,
       categoria,
       rotuloDaCategoria: rotuloDaCategoria(tipo, categoria),
-      hoje: hojeEmSaoPaulo(),
+      hoje: todayInSaoPaulo(),
       etapa: tipo === 'despesa' ? await carregarCampoDaEtapa(obra.id) : undefined,
     },
   };
@@ -86,7 +86,7 @@ export async function carregarEdicao(
       tipo,
       categoria,
       rotuloDaCategoria: rotuloDaCategoria(tipo, categoria),
-      hoje: hojeEmSaoPaulo(),
+      hoje: todayInSaoPaulo(),
       etapa: tipo === 'despesa' ? await carregarCampoDaEtapa(obra.id, lancamento) : undefined,
       edicao: {
         id: lancamento.id,

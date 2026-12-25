@@ -6,8 +6,8 @@ import type { DiaDoLink } from '@/domain/entities';
 import { textoDasFuncoes } from '@/domain/rules/day-roles';
 import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
 import { ownerPage as T } from '@/i18n/pt-BR/owner-link';
-import { hojeEmSaoPaulo } from '@/lib/dates';
-import { formatarReais } from '@/lib/money';
+import { todayInSaoPaulo } from '@/lib/dates';
+import { formatReais } from '@/lib/money';
 import { diaAntesValido, obraDoToken } from './read';
 import { fotosDoCard, linhaDaEmpresa, rotuloDoDiaPublico, textoDaAtualizacao, textoDaFoto } from './format';
 
@@ -41,7 +41,7 @@ export default async function PaginaDoDono({ params, searchParams }: Props) {
   const antes = diaAntesValido((await searchParams).antes);
   const obra = await obraDoToken(token, antes);
   if (!obra) notFound();
-  const hoje = hojeEmSaoPaulo();
+  const hoje = todayInSaoPaulo();
   const base = `/d/${token}`;
   const ultimo = obra.dias.at(-1)?.data;
 
@@ -82,7 +82,7 @@ export default async function PaginaDoDono({ params, searchParams }: Props) {
           </p>
           <p className="card__numero">
             <span className="card__cifrao">{T.currency}</span>
-            {formatarReais(obra.totalGastoCentavos)}
+            {formatReais(obra.totalGastoCentavos)}
           </p>
         </section>
 

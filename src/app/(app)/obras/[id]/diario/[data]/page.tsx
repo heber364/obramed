@@ -3,7 +3,7 @@ import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/plans/r
 import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icons';
 import { rotuloDoClima, textoDaEquipe } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { diaEMes, rotuloCurtoDoDia } from '@/lib/dates';
+import { dayAndMonth, shortDayLabel } from '@/lib/dates';
 import { carregarDiaAberto } from '../load';
 import { CompartilharODiario } from '../share-diary';
 import { FotosDoDiaAberto } from '../day-photos-open';
@@ -23,13 +23,13 @@ export default async function DiaDoDiario({ params }: { params: Promise<{ id: st
           <IconeVoltar />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{rotuloCurtoDoDia(registro.data)}</h1>
+          <h1>{shortDayLabel(registro.data)}</h1>
           <p className="cabecalho-tela__sub">{obra.nome}</p>
         </div>
         <CompartilharODiario
           obraId={obra.id}
           data={registro.data}
-          diaCurto={diaEMes(registro.data)}
+          diaCurto={dayAndMonth(registro.data)}
           {...compartilhar}
         />
       </header>

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Categoria, TipoDeLancamento } from '@/domain/entities';
 import { ehCategoriaDoTipo, VALOR_MAXIMO_CENTAVOS } from '@/domain/rules/entries';
 import { money } from '@/i18n/pt-BR/money';
-import { ehDataValida, hojeEmSaoPaulo } from '@/lib/dates';
+import { isValidDate, todayInSaoPaulo } from '@/lib/dates';
 
 const T = money.validation;
 
@@ -27,8 +27,8 @@ export const lancamentoSchema = z
       .refine((v) => v > 0, T.typeAmount)
       .refine((v) => v <= VALOR_MAXIMO_CENTAVOS, T.amountMax),
     data: z.preprocess(
-      vazioVira(() => hojeEmSaoPaulo()),
-      z.string().trim().refine(ehDataValida, T.chooseDate),
+      vazioVira(() => todayInSaoPaulo()),
+      z.string().trim().refine(isValidDate, T.chooseDate),
     ),
     descricao: z.preprocess(
       vazioVira(() => null),

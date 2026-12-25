@@ -1,6 +1,6 @@
 import { FOTOS_POR_DIA } from '@/domain/rules/photos';
 import { photos as T } from '@/i18n/pt-BR/photos';
-import { horaEmSaoPaulo, hojeEmSaoPaulo, rotuloDoDia, semanaEDia } from '@/lib/dates';
+import { timeInSaoPaulo, todayInSaoPaulo, dayGroupLabel, weekdayAndDate } from '@/lib/dates';
 import type { ItemDaFila } from './upload-queue';
 
 // Contas pequenas das telas de fotos (#13); o texto fica em src/i18n/pt-BR/photos.ts. Sem React, para testar.
@@ -32,7 +32,7 @@ export function agruparPorDia(fotos: FotoDaTela[], hoje: string): GrupoDeFotos[]
     const data = foto.dataDoDiario;
     let grupo = grupos.at(-1);
     if (grupo?.data !== data) {
-      grupo = { data, rotulo: rotuloDoDia(data, hoje), fotos: [] };
+      grupo = { data, rotulo: dayGroupLabel(data, hoje), fotos: [] };
       grupos.push(grupo);
     }
     grupo.fotos.push(foto);
@@ -52,22 +52,22 @@ export function rotuloDaFoto(posicaoNoDia: number, foto: FotoDaTela): string {
   const instante = new Date(foto.criadoEm);
   const data = foto.dataDoDiario;
   const dia = `${data.slice(8, 10)}/${data.slice(5, 7)}`;
-  return hojeEmSaoPaulo(instante) === data
-    ? T.labelWithTime(posicaoNoDia, dia, horaEmSaoPaulo(instante))
+  return todayInSaoPaulo(instante) === data
+    ? T.labelWithTime(posicaoNoDia, dia, timeInSaoPaulo(instante))
     : T.label(posicaoNoDia, dia);
 }
 
 /** Rodapé do visualizador: "Terça, 16/12 · 09h24". */
 export function quandoFoiEnviada(foto: FotoDaTela): string {
   const instante = new Date(foto.criadoEm);
-  return T.sentAt(semanaEDia(hojeEmSaoPaulo(instante)), horaEmSaoPaulo(instante));
+  return T.sentAt(weekdayAndDate(todayInSaoPaulo(instante)), timeInSaoPaulo(instante));
 }
 
 /** Diálogo de apagar: "Foto de terça, 16/12, às 09h24." */
 export function descricaoParaApagar(foto: FotoDaTela): string {
   const instante = new Date(foto.criadoEm);
-  const dia = semanaEDia(hojeEmSaoPaulo(instante));
-  return T.deleteDescription(`${dia.charAt(0).toLowerCase()}${dia.slice(1)}`, horaEmSaoPaulo(instante));
+  const dia = weekdayAndDate(todayInSaoPaulo(instante));
+  return T.deleteDescription(`${dia.charAt(0).toLowerCase()}${dia.slice(1)}`, timeInSaoPaulo(instante));
 }
 
 /** Original até 25 MB no celular; depois de reduzida, o servidor aceita até 4 MB. */

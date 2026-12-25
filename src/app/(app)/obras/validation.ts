@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { ehDataValida } from '@/lib/dates';
-import { reaisParaCentavos } from '@/lib/money';
+import { isValidDate } from '@/lib/dates';
+import { reaisToCents } from '@/lib/money';
 import { projects } from '@/i18n/pt-BR/projects';
 
 const T = projects.form.errors;
@@ -10,14 +10,14 @@ const opcional = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? nul
 
 export const novaObraSchema = z.object({
   nome: z.string().trim().min(1, T.nameRequired).max(200, T.nameTooLong),
-  inicio: z.string().trim().refine(ehDataValida, T.invalidDate),
+  inicio: z.string().trim().refine(isValidDate, T.invalidDate),
   endereco: z.preprocess(opcional, z.string().trim().max(200, T.addressTooLong).nullable()),
   valorPrevisto: z.preprocess(
     opcional,
     z
       .string()
       .transform((texto, ctx) => {
-        const centavos = reaisParaCentavos(texto);
+        const centavos = reaisToCents(texto);
         if (centavos === undefined) {
           ctx.addIssue({ code: 'custom', message: T.valueFormat });
           return z.NEVER;

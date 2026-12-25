@@ -3,7 +3,7 @@
 import type { MouseEvent, Ref } from 'react';
 import { IconeCalendario } from '@/app/icons';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { rotuloLongoDoDia } from '@/lib/dates';
+import { longDayLabel } from '@/lib/dates';
 
 /**
  * No computador, clicar no campo de data só marca o dia; o calendário abre por
@@ -37,7 +37,7 @@ export function CampoDaData({
   aoTrocar: (nova: string) => void;
   entradaRef?: Ref<HTMLInputElement>;
 }) {
-  const rotulo = rotuloLongoDoDia(data, hoje);
+  const rotulo = longDayLabel(data, hoje);
 
   return (
     <div className="campo">

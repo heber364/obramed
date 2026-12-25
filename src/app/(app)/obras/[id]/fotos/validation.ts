@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { TAMANHO_MAXIMO } from '@/domain/rules/photos';
-import { ehDataValida } from '@/lib/dates';
+import { isValidDate } from '@/lib/dates';
 import { MENSAGEM_DE_FOTOS_DO_PLANO } from '@/app/plans/helpers';
 import { photos as T } from '@/i18n/pt-BR/photos';
-import { limparImagem, type ImagemLimpa, type MotivoDaRecusa } from '@/lib/images';
+import { cleanImage, type CleanImage, type RejectionReason } from '@/lib/images';
 
 /** Corpo inteiro do envio: a Vercel recusa acima de 4,5 MB. */
 export const CORPO_MAXIMO = 4_500_000;
@@ -32,24 +32,24 @@ const arquivo = z
 /** Dia do diário (#72). Sem o campo, a foto vai para hoje, como antes. */
 export const diaDaFotoSchema = z.preprocess(
   (v) => (v === null || v === '' ? undefined : v),
-  z.string().trim().refine(ehDataValida, MENSAGENS_DAS_FOTOS.dia).optional(),
+  z.string().trim().refine(isValidDate, MENSAGENS_DAS_FOTOS.dia).optional(),
 );
 
 export const envioSchema = z.object({ foto: arquivo, miniatura: arquivo, dia: diaDaFotoSchema });
 
-const MENSAGEM_DO_MOTIVO: Record<MotivoDaRecusa, string> = {
-  tipo: MENSAGENS_DAS_FOTOS.formato,
-  estrutura: MENSAGENS_DAS_FOTOS.estrutura,
-  animacao: MENSAGENS_DAS_FOTOS.animacao,
-  grande_demais: MENSAGENS_DAS_FOTOS.dimensoes,
+const MENSAGEM_DO_MOTIVO: Record<RejectionReason, string> = {
+  type: MENSAGENS_DAS_FOTOS.formato,
+  structure: MENSAGENS_DAS_FOTOS.estrutura,
+  animation: MENSAGENS_DAS_FOTOS.animacao,
+  too_large: MENSAGENS_DAS_FOTOS.dimensoes,
 };
 
 /** Confere e limpa um arquivo. O tamanho já foi conferido antes de ler os bytes. */
 export async function conferirArquivo(
   f: File,
-): Promise<{ ok: true; imagem: ImagemLimpa } | { ok: false; erro: string }> {
-  const r = limparImagem(new Uint8Array(await f.arrayBuffer()));
-  return r.ok ? r : { ok: false, erro: MENSAGEM_DO_MOTIVO[r.motivo] };
+): Promise<{ ok: true; image: CleanImage } | { ok: false; erro: string }> {
+  const r = cleanImage(new Uint8Array(await f.arrayBuffer()));
+  return r.ok ? r : { ok: false, erro: MENSAGEM_DO_MOTIVO[r.reason] };
 }
 
 /**

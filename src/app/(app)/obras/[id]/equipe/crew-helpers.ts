@@ -1,5 +1,5 @@
 import { team as T } from '@/i18n/pt-BR/team';
-import { ehDataValida } from '@/lib/dates';
+import { isValidDate } from '@/lib/dates';
 
 // Funções das telas da equipe (#73); o texto fica em src/i18n/pt-BR/team.ts. Sem nome de pessoa em endereço ou aviso
 // de URL: o aviso depois de salvar é genérico.
@@ -23,7 +23,7 @@ export type Origem = 'hoje' | string | undefined;
 
 export function lerOrigem(de: unknown): Origem {
   if (de === 'hoje') return 'hoje';
-  return typeof de === 'string' && ehDataValida(de) ? de : undefined;
+  return typeof de === 'string' && isValidDate(de) ? de : undefined;
 }
 
 export function voltarDaEquipe(obraId: string, de: Origem): string {

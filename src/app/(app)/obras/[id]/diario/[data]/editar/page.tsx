@@ -1,5 +1,5 @@
 import { exigirObraEditavel } from '@/app/plans/read-only';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { notFound } from 'next/navigation';
 import { carregarFormularioDoDia } from '../../load';
 import { FormularioDoDia } from '../../day-form';
@@ -15,7 +15,7 @@ export default async function EditarDia({ params }: { params: Promise<{ id: stri
     <FormularioDoDia
       obraId={obra.id}
       obraNome={obra.nome}
-      hoje={hojeEmSaoPaulo()}
+      hoje={todayInSaoPaulo()}
       edicao={diaDaLinha(registro)}
       equipe={equipe}
       fotos={fotos}

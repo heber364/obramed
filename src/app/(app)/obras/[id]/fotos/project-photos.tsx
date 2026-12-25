@@ -13,7 +13,7 @@ import {
   vagasDeFotos,
 } from '@/app/plans/helpers';
 import { photos as T } from '@/i18n/pt-BR/photos';
-import { rotuloDoDia } from '@/lib/dates';
+import { dayGroupLabel } from '@/lib/dates';
 import { criarFilaDeEnvio, type RetratoDaFila } from './upload-queue';
 import { reduzirFoto } from './shrink';
 import { subirPara } from './upload';
@@ -238,8 +238,8 @@ export function FotosDaObra({
         <>
           <p className="resumo-filtro">{totalDeFotos(fotos.length)}</p>
           {grupos[0]?.data !== hoje && pendentes.length > 0 && (
-            <section className="grupo-dia" aria-label={rotuloDoDia(hoje, hoje)}>
-              <h2 className="grupo-dia__titulo">{rotuloDoDia(hoje, hoje)}</h2>
+            <section className="grupo-dia" aria-label={dayGroupLabel(hoje, hoje)}>
+              <h2 className="grupo-dia__titulo">{dayGroupLabel(hoje, hoje)}</h2>
               <ul className="fotos-grade">{pendentes}</ul>
             </section>
           )}

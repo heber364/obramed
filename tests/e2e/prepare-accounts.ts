@@ -9,7 +9,7 @@ import path from 'node:path';
 import { gerarHashDeSenha } from '@/auth/password';
 import { criarBanco } from '@/infra/postgres/client';
 import { criarDadosPostgres } from '@/infra/postgres/data-postgres';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { CONTAS, SENHA_DE_TESTE, type ContaDeTeste } from './accounts';
 
 async function main(): Promise<void> {
@@ -20,7 +20,7 @@ async function main(): Promise<void> {
   const db = criarBanco(url);
   const dados = criarDadosPostgres(db);
   const senhaHash = await gerarHashDeSenha(SENHA_DE_TESTE);
-  const hoje = hojeEmSaoPaulo();
+  const hoje = todayInSaoPaulo();
   // Um sufixo por rodada: o mesmo banco pode receber o teste mais de uma vez.
   const rodada = randomUUID().slice(0, 8);
 

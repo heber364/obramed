@@ -1,4 +1,4 @@
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import { describe, expect, it } from 'vitest';
 import {
   MOTIVOS_DA_RECUSA,
@@ -14,7 +14,7 @@ import {
   totalDeFotos,
 } from '@/app/(app)/obras/[id]/fotos/photo-helpers';
 
-const foto = (id: string, criadoEm: string, dataDoDiario = hojeEmSaoPaulo(new Date(criadoEm))) => ({
+const foto = (id: string, criadoEm: string, dataDoDiario = todayInSaoPaulo(new Date(criadoEm))) => ({
   id,
   criadoEm,
   criadoPorNome: 'Paulo Lima',

@@ -1,311 +1,311 @@
 /**
- * Conferência e limpeza das fotos enviadas (#13). Função pura, sem
- * dependência: lê a estrutura do arquivo, confere o tipo pelos bytes, lê as
- * medidas e devolve uma cópia só com as partes da lista de permitidos.
+ * Checking and cleaning of uploaded photos (issue 13). A pure function with no
+ * dependencies: it reads the file structure, checks the type from the bytes,
+ * reads the dimensions and returns a copy with only the allow-listed parts.
  *
- * O servidor não confia que o celular passou a foto pelo canvas: qualquer
- * cliente pode mandar o arquivo cru, com EXIF (GPS, aparelho), XMP, outra
- * imagem embutida (MPF do iPhone) ou outro arquivo escondido depois do fim.
- * Por isso a limpeza é por lista de permitidos, como pediu o arquiteto:
+ * The server does not trust that the phone ran the photo through a canvas: any
+ * client can send the raw file, with EXIF (GPS, device), XMP, another embedded
+ * image (the iPhone's MPF) or another file hidden after the end. That is why
+ * the cleaning uses an allow list, as the architect asked:
  *
  * - JPEG: SOI, APP0 (JFIF), APP2 (ICC_PROFILE), DQT, SOF, DHT, DAC, DRI,
- *   SOS com os dados, EOI. Nada depois do EOI.
+ *   SOS with its data, EOI. Nothing after the EOI.
  * - PNG: IHDR, PLTE, tRNS, gAMA, cHRM, sRGB, iCCP, pHYs, IDAT, IEND.
- *   Nada depois do IEND.
- * - WebP: VP8, VP8L, VP8X (com os bits de EXIF e XMP apagados), ALPH, ICCP.
- *   Animação é recusada. Nada depois do fim do RIFF.
+ *   Nothing after the IEND.
+ * - WebP: VP8, VP8L, VP8X (with the EXIF and XMP bits cleared), ALPH, ICCP.
+ *   Animation is rejected. Nothing after the end of the RIFF.
  *
- * Arquivo truncado, com estrutura inválida ou com mais de uma imagem é recusado.
+ * A truncated file, one with an invalid structure or with more than one image
+ * is rejected.
  */
 
-export type TipoDeImagem = 'image/jpeg' | 'image/png' | 'image/webp';
+export type ImageType = 'image/jpeg' | 'image/png' | 'image/webp';
 
-/** Lado maior aceito, em pixels. */
-export const LADO_MAXIMO = 4096;
+/** Longest accepted side, in pixels. */
+export const MAX_SIDE = 4096;
 
-export interface ImagemLimpa {
-  tipo: TipoDeImagem;
+export interface CleanImage {
+  type: ImageType;
   bytes: Uint8Array;
-  largura: number;
-  altura: number;
+  width: number;
+  height: number;
 }
 
-export type MotivoDaRecusa =
-  /** Não é JPEG, PNG nem WebP. */
-  | 'tipo'
-  /** Truncado, corrompido ou com estrutura que a limpeza não entende. */
-  | 'estrutura'
-  /** WebP animado. */
-  | 'animacao'
-  /** Um dos lados passa de LADO_MAXIMO. */
-  | 'grande_demais';
+export type RejectionReason =
+  /** Not a JPEG, PNG or WebP. */
+  | 'type'
+  /** Truncated, corrupt or with a structure the cleaning does not understand. */
+  | 'structure'
+  /** Animated WebP. */
+  | 'animation'
+  /** One of the sides is over MAX_SIDE. */
+  | 'too_large';
 
-export type ResultadoDaImagem = { ok: true; imagem: ImagemLimpa } | { ok: false; motivo: MotivoDaRecusa };
+export type ImageResult = { ok: true; image: CleanImage } | { ok: false; reason: RejectionReason };
 
-const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** Tipo pelos primeiros bytes, sem olhar extensão nem o tipo que o navegador mandou. */
-export function tipoPelosBytes(b: Uint8Array): TipoDeImagem | null {
+/** Type from the first bytes, ignoring the extension and the type the browser sent. */
+export function typeFromBytes(b: Uint8Array): ImageType | null {
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
-  if (b.length >= 8 && ASSINATURA_PNG.every((v, i) => b[i] === v)) return 'image/png';
+  if (b.length >= 8 && PNG_SIGNATURE.every((v, i) => b[i] === v)) return 'image/png';
   if (b.length >= 12 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') return 'image/webp';
   return null;
 }
 
-export function limparImagem(bytes: Uint8Array): ResultadoDaImagem {
-  const tipo = tipoPelosBytes(bytes);
-  if (!tipo) return { ok: false, motivo: 'tipo' };
-  let r: Omit<ImagemLimpa, 'tipo'> | MotivoDaRecusa;
+export function cleanImage(bytes: Uint8Array): ImageResult {
+  const type = typeFromBytes(bytes);
+  if (!type) return { ok: false, reason: 'type' };
+  let r: Omit<CleanImage, 'type'> | RejectionReason;
   try {
-    r =
-      tipo === 'image/jpeg' ? limparJpeg(bytes) : tipo === 'image/png' ? limparPng(bytes) : limparWebp(bytes);
+    r = type === 'image/jpeg' ? cleanJpeg(bytes) : type === 'image/png' ? cleanPng(bytes) : cleanWebp(bytes);
   } catch {
-    // Leitura fora dos limites ou algo que não devia acontecer: recusa.
-    return { ok: false, motivo: 'estrutura' };
+    // Read out of bounds or something that should not happen: reject.
+    return { ok: false, reason: 'structure' };
   }
-  if (typeof r === 'string') return { ok: false, motivo: r };
-  if (r.largura < 1 || r.altura < 1) return { ok: false, motivo: 'estrutura' };
-  if (r.largura > LADO_MAXIMO || r.altura > LADO_MAXIMO) return { ok: false, motivo: 'grande_demais' };
-  return { ok: true, imagem: { tipo, ...r } };
+  if (typeof r === 'string') return { ok: false, reason: r };
+  if (r.width < 1 || r.height < 1) return { ok: false, reason: 'structure' };
+  if (r.width > MAX_SIDE || r.height > MAX_SIDE) return { ok: false, reason: 'too_large' };
+  return { ok: true, image: { type, ...r } };
 }
 
 // ---------------------------------------------------------------- JPEG
 
-/** Marcadores SOF: C0–CF menos DHT (C4), JPG (C8) e DAC (CC). */
-function ehSof(m: number): boolean {
+/** SOF markers: C0–CF except DHT (C4), JPG (C8) and DAC (CC). */
+function isSof(m: number): boolean {
   return m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
 }
 
-function limparJpeg(b: Uint8Array): Omit<ImagemLimpa, 'tipo'> | MotivoDaRecusa {
-  const saida = new Saida();
-  saida.bytes(b, 0, 2); // SOI
+function cleanJpeg(b: Uint8Array): Omit<CleanImage, 'type'> | RejectionReason {
+  const out = new Output();
+  out.bytes(b, 0, 2); // SOI
   let p = 2;
-  let largura = 0;
-  let altura = 0;
-  let viuSof = false;
-  let viuSos = false;
+  let width = 0;
+  let height = 0;
+  let seenSof = false;
+  let seenSos = false;
 
   for (;;) {
-    if (p >= b.length || b[p] !== 0xff) return 'estrutura';
-    // Bytes 0xFF a mais antes do marcador são preenchimento.
+    if (p >= b.length || b[p] !== 0xff) return 'structure';
+    // Extra 0xFF bytes before the marker are padding.
     while (p < b.length && b[p] === 0xff) p++;
-    if (p >= b.length) return 'estrutura';
+    if (p >= b.length) return 'structure';
     const m = b[p]!;
     p++;
 
     if (m === 0xd9) {
-      // EOI. Tudo depois daqui é descartado.
-      if (!viuSos) return 'estrutura';
-      saida.bytes(Uint8Array.of(0xff, 0xd9));
-      return { bytes: saida.juntar(), largura, altura };
+      // EOI. Everything after this point is discarded.
+      if (!seenSos) return 'structure';
+      out.bytes(Uint8Array.of(0xff, 0xd9));
+      return { bytes: out.join(), width: width, height: height };
     }
-    if (m === 0xd8 || m === 0x00 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) return 'estrutura';
+    if (m === 0xd8 || m === 0x00 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) return 'structure';
 
-    if (p + 2 > b.length) return 'estrutura';
-    const tamanho = u16be(b, p);
-    if (tamanho < 2 || p + tamanho > b.length) return 'estrutura';
-    const inicio = p - 2; // inclui FF e o marcador
-    const fim = p + tamanho;
-    const dados = p + 2;
+    if (p + 2 > b.length) return 'structure';
+    const size = u16be(b, p);
+    if (size < 2 || p + size > b.length) return 'structure';
+    const start = p - 2; // includes the FF and the marker
+    const end = p + size;
+    const data = p + 2;
 
-    let manter = false;
-    if (m === 0xe0) manter = ascii(b, dados, 5) === 'JFIF\0';
-    else if (m === 0xe2) manter = ascii(b, dados, 12) === 'ICC_PROFILE\0';
-    else if (m === 0xdb || m === 0xc4 || m === 0xcc || m === 0xdd) manter = true;
-    else if (ehSof(m)) {
-      if (viuSof || tamanho < 8) return 'estrutura';
-      viuSof = true;
-      manter = true;
-      altura = u16be(b, dados + 1);
-      largura = u16be(b, dados + 3);
+    let keep = false;
+    if (m === 0xe0) keep = ascii(b, data, 5) === 'JFIF\0';
+    else if (m === 0xe2) keep = ascii(b, data, 12) === 'ICC_PROFILE\0';
+    else if (m === 0xdb || m === 0xc4 || m === 0xcc || m === 0xdd) keep = true;
+    else if (isSof(m)) {
+      if (seenSof || size < 8) return 'structure';
+      seenSof = true;
+      keep = true;
+      height = u16be(b, data + 1);
+      width = u16be(b, data + 3);
     } else if (m === 0xda) {
-      if (!viuSof) return 'estrutura';
-      viuSos = true;
-      saida.bytes(b, inicio, fim);
-      // Dados comprimidos até o próximo marcador de verdade. FF 00 é byte
-      // escapado, FF D0–D7 é reinício e FF FF é preenchimento.
-      let q = fim;
+      if (!seenSof) return 'structure';
+      seenSos = true;
+      out.bytes(b, start, end);
+      // Compressed data up to the next real marker. FF 00 is an escaped byte,
+      // FF D0–D7 is a restart and FF FF is padding.
+      let q = end;
       for (;;) {
-        if (q + 1 >= b.length) return 'estrutura';
+        if (q + 1 >= b.length) return 'structure';
         if (b[q] === 0xff) {
-          const seguinte = b[q + 1]!;
-          if (seguinte === 0x00 || (seguinte >= 0xd0 && seguinte <= 0xd7)) {
+          const next = b[q + 1]!;
+          if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) {
             q += 2;
             continue;
           }
-          if (seguinte !== 0xff) break;
+          if (next !== 0xff) break;
         }
         q++;
       }
-      saida.bytes(b, fim, q);
+      out.bytes(b, end, q);
       p = q;
       continue;
     }
-    // Todo o resto (APP1 com EXIF/XMP, APP2 MPF, APP13, COM, APP3–15...) sai.
-    if (manter) saida.bytes(b, inicio, fim);
-    p = fim;
+    // Everything else (APP1 with EXIF/XMP, APP2 MPF, APP13, COM, APP3–15...) is dropped.
+    if (keep) out.bytes(b, start, end);
+    p = end;
   }
 }
 
 // ---------------------------------------------------------------- PNG
 
-const CHUNKS_PNG = new Set(['IHDR', 'PLTE', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'pHYs', 'IDAT', 'IEND']);
+const PNG_CHUNKS = new Set(['IHDR', 'PLTE', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'pHYs', 'IDAT', 'IEND']);
 
-function limparPng(b: Uint8Array): Omit<ImagemLimpa, 'tipo'> | MotivoDaRecusa {
-  const saida = new Saida();
-  saida.bytes(b, 0, 8);
+function cleanPng(b: Uint8Array): Omit<CleanImage, 'type'> | RejectionReason {
+  const out = new Output();
+  out.bytes(b, 0, 8);
   let p = 8;
-  let largura = 0;
-  let altura = 0;
-  let primeiro = true;
-  let viuIdat = false;
+  let width = 0;
+  let height = 0;
+  let first = true;
+  let seenIdat = false;
 
   for (;;) {
-    if (p + 12 > b.length) return 'estrutura';
-    const tamanho = u32be(b, p);
-    const tipo = ascii(b, p + 4, 4);
-    const fim = p + 12 + tamanho;
-    if (!/^[A-Za-z]{4}$/.test(tipo) || fim > b.length) return 'estrutura';
-    if (crc32(b, p + 4, p + 8 + tamanho) !== u32be(b, p + 8 + tamanho)) return 'estrutura';
+    if (p + 12 > b.length) return 'structure';
+    const size = u32be(b, p);
+    const type = ascii(b, p + 4, 4);
+    const end = p + 12 + size;
+    if (!/^[A-Za-z]{4}$/.test(type) || end > b.length) return 'structure';
+    if (crc32(b, p + 4, p + 8 + size) !== u32be(b, p + 8 + size)) return 'structure';
 
-    if (primeiro) {
-      if (tipo !== 'IHDR' || tamanho !== 13) return 'estrutura';
-      largura = u32be(b, p + 8);
-      altura = u32be(b, p + 12);
-      primeiro = false;
-    } else if (tipo === 'IHDR') return 'estrutura';
-    if (tipo === 'IDAT') viuIdat = true;
+    if (first) {
+      if (type !== 'IHDR' || size !== 13) return 'structure';
+      width = u32be(b, p + 8);
+      height = u32be(b, p + 12);
+      first = false;
+    } else if (type === 'IHDR') return 'structure';
+    if (type === 'IDAT') seenIdat = true;
 
-    if (CHUNKS_PNG.has(tipo)) saida.bytes(b, p, fim);
-    p = fim;
-    if (tipo === 'IEND') {
-      if (!viuIdat) return 'estrutura';
-      return { bytes: saida.juntar(), largura, altura };
+    if (PNG_CHUNKS.has(type)) out.bytes(b, p, end);
+    p = end;
+    if (type === 'IEND') {
+      if (!seenIdat) return 'structure';
+      return { bytes: out.join(), width: width, height: height };
     }
   }
 }
 
 // ---------------------------------------------------------------- WebP
 
-const VP8X_ANIMACAO = 0x02;
+const VP8X_ANIMATION = 0x02;
 const VP8X_XMP = 0x04;
 const VP8X_EXIF = 0x08;
 const VP8X_ICC = 0x20;
 
-function limparWebp(b: Uint8Array): Omit<ImagemLimpa, 'tipo'> | MotivoDaRecusa {
-  const tamanhoRiff = u32le(b, 4);
-  if (tamanhoRiff < 4 || 8 + tamanhoRiff > b.length) return 'estrutura';
-  const fimRiff = 8 + tamanhoRiff; // bytes depois disso são descartados
+function cleanWebp(b: Uint8Array): Omit<CleanImage, 'type'> | RejectionReason {
+  const riffSize = u32le(b, 4);
+  if (riffSize < 4 || 8 + riffSize > b.length) return 'structure';
+  const riffEnd = 8 + riffSize; // bytes after this are discarded
 
-  const pedacos: { tipo: string; inicio: number; fim: number }[] = [];
+  const chunks: { type: string; start: number; end: number }[] = [];
   let p = 12;
-  while (p < fimRiff) {
-    if (p + 8 > fimRiff) return 'estrutura';
-    const tipo = ascii(b, p, 4);
-    const tamanho = u32le(b, p + 4);
-    const fimDados = p + 8 + tamanho;
-    if (fimDados > fimRiff) return 'estrutura';
-    // Pedaço de tamanho ímpar tem um byte de enchimento.
-    const fim = Math.min(fimDados + (tamanho % 2), fimRiff);
-    pedacos.push({ tipo, inicio: p, fim });
-    p = fim;
+  while (p < riffEnd) {
+    if (p + 8 > riffEnd) return 'structure';
+    const type = ascii(b, p, 4);
+    const size = u32le(b, p + 4);
+    const dataEnd = p + 8 + size;
+    if (dataEnd > riffEnd) return 'structure';
+    // A chunk of odd size has a padding byte.
+    const end = Math.min(dataEnd + (size % 2), riffEnd);
+    chunks.push({ type: type, start: p, end: end });
+    p = end;
   }
-  if (pedacos.length === 0) return 'estrutura';
-  if (pedacos.some((c) => c.tipo === 'ANIM' || c.tipo === 'ANMF')) return 'animacao';
+  if (chunks.length === 0) return 'structure';
+  if (chunks.some((c) => c.type === 'ANIM' || c.type === 'ANMF')) return 'animation';
 
-  const imagens = pedacos.filter((c) => c.tipo === 'VP8 ' || c.tipo === 'VP8L');
-  if (imagens.length !== 1) return 'estrutura';
-  const imagem = imagens[0]!;
-  const medidas = medidasDoBitstream(b, imagem.tipo, imagem.inicio + 8, imagem.fim);
-  if (!medidas) return 'estrutura';
+  const images = chunks.filter((c) => c.type === 'VP8 ' || c.type === 'VP8L');
+  if (images.length !== 1) return 'structure';
+  const image = images[0]!;
+  const dimensions = bitstreamSize(b, image.type, image.start + 8, image.end);
+  if (!dimensions) return 'structure';
 
-  const saida = new Saida();
-  const primeiro = pedacos[0]!;
-  if (primeiro.tipo === 'VP8X') {
-    if (u32le(b, primeiro.inicio + 4) < 10) return 'estrutura';
-    const flags = b[primeiro.inicio + 8]!;
-    if (flags & VP8X_ANIMACAO) return 'animacao';
-    const largura = u24le(b, primeiro.inicio + 12) + 1;
-    const altura = u24le(b, primeiro.inicio + 15) + 1;
-    if (largura !== medidas.largura || altura !== medidas.altura) return 'estrutura';
-    const iccp = pedacos.find((c) => c.tipo === 'ICCP');
-    const alph = pedacos.find((c) => c.tipo === 'ALPH');
-    if (alph && imagem.tipo !== 'VP8 ') return 'estrutura';
+  const out = new Output();
+  const first = chunks[0]!;
+  if (first.type === 'VP8X') {
+    if (u32le(b, first.start + 4) < 10) return 'structure';
+    const flags = b[first.start + 8]!;
+    if (flags & VP8X_ANIMATION) return 'animation';
+    const width = u24le(b, first.start + 12) + 1;
+    const height = u24le(b, first.start + 15) + 1;
+    if (width !== dimensions.width || height !== dimensions.height) return 'structure';
+    const iccp = chunks.find((c) => c.type === 'ICCP');
+    const alph = chunks.find((c) => c.type === 'ALPH');
+    if (alph && image.type !== 'VP8 ') return 'structure';
 
-    const vp8x = b.slice(primeiro.inicio, primeiro.inicio + 18);
-    let novasFlags = flags & ~(VP8X_EXIF | VP8X_XMP);
-    if (!iccp) novasFlags &= ~VP8X_ICC;
-    vp8x[8] = novasFlags;
+    const vp8x = b.slice(first.start, first.start + 18);
+    let newFlags = flags & ~(VP8X_EXIF | VP8X_XMP);
+    if (!iccp) newFlags &= ~VP8X_ICC;
+    vp8x[8] = newFlags;
     vp8x[4] = 10;
     vp8x[5] = vp8x[6] = vp8x[7] = 0;
-    saida.bytes(vp8x);
-    // Ordem da especificação: VP8X, ICCP, ALPH, imagem.
-    if (iccp && novasFlags & VP8X_ICC) saida.bytes(b, iccp.inicio, iccp.fim);
-    if (alph) saida.bytes(b, alph.inicio, alph.fim);
-    saida.bytes(b, imagem.inicio, imagem.fim);
-    return { bytes: riff(saida.juntar()), ...medidas };
+    out.bytes(vp8x);
+    // Order from the specification: VP8X, ICCP, ALPH, image.
+    if (iccp && newFlags & VP8X_ICC) out.bytes(b, iccp.start, iccp.end);
+    if (alph) out.bytes(b, alph.start, alph.end);
+    out.bytes(b, image.start, image.end);
+    return { bytes: riff(out.join()), ...dimensions };
   }
-  // Formato simples: o primeiro pedaço tem de ser a própria imagem.
-  if (primeiro !== imagem) return 'estrutura';
-  saida.bytes(b, imagem.inicio, imagem.fim);
-  return { bytes: riff(saida.juntar()), ...medidas };
+  // Simple format: the first chunk must be the image itself.
+  if (first !== image) return 'structure';
+  out.bytes(b, image.start, image.end);
+  return { bytes: riff(out.join()), ...dimensions };
 }
 
-function medidasDoBitstream(
+function bitstreamSize(
   b: Uint8Array,
-  tipo: string,
-  dados: number,
-  fim: number,
-): { largura: number; altura: number } | null {
-  if (tipo === 'VP8 ') {
-    // Quadro-chave: 3 bytes de cabeçalho, código 9D 01 2A, largura e altura (14 bits).
-    if (dados + 10 > fim) return null;
-    if ((b[dados]! & 0x01) !== 0) return null; // não é quadro-chave
-    if (b[dados + 3] !== 0x9d || b[dados + 4] !== 0x01 || b[dados + 5] !== 0x2a) return null;
-    return { largura: u16le(b, dados + 6) & 0x3fff, altura: u16le(b, dados + 8) & 0x3fff };
+  type: string,
+  data: number,
+  end: number,
+): { width: number; height: number } | null {
+  if (type === 'VP8 ') {
+    // Key frame: 3 header bytes, code 9D 01 2A, then width and height (14 bits).
+    if (data + 10 > end) return null;
+    if ((b[data]! & 0x01) !== 0) return null; // not a key frame
+    if (b[data + 3] !== 0x9d || b[data + 4] !== 0x01 || b[data + 5] !== 0x2a) return null;
+    return { width: u16le(b, data + 6) & 0x3fff, height: u16le(b, data + 8) & 0x3fff };
   }
-  // VP8L: assinatura 0x2F e depois largura-1 e altura-1 em 14 bits cada.
-  if (dados + 5 > fim || b[dados] !== 0x2f) return null;
-  const bits = u32le(b, dados + 1);
-  return { largura: (bits & 0x3fff) + 1, altura: ((bits >>> 14) & 0x3fff) + 1 };
+  // VP8L: signature 0x2F, then width-1 and height-1, 14 bits each.
+  if (data + 5 > end || b[data] !== 0x2f) return null;
+  const bits = u32le(b, data + 1);
+  return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
 }
 
-function riff(corpo: Uint8Array): Uint8Array {
-  const saida = new Uint8Array(12 + corpo.length);
-  saida.set([0x52, 0x49, 0x46, 0x46], 0);
-  new DataView(saida.buffer).setUint32(4, 4 + corpo.length, true);
-  saida.set([0x57, 0x45, 0x42, 0x50], 8);
-  saida.set(corpo, 12);
-  return saida;
+function riff(body: Uint8Array): Uint8Array {
+  const out = new Uint8Array(12 + body.length);
+  out.set([0x52, 0x49, 0x46, 0x46], 0);
+  new DataView(out.buffer).setUint32(4, 4 + body.length, true);
+  out.set([0x57, 0x45, 0x42, 0x50], 8);
+  out.set(body, 12);
+  return out;
 }
 
-// ---------------------------------------------------------------- utilidades
+// ---------------------------------------------------------------- utilities
 
-class Saida {
-  private partes: Uint8Array[] = [];
-  bytes(b: Uint8Array, inicio = 0, fim = b.length) {
-    this.partes.push(b.subarray(inicio, fim));
+class Output {
+  private parts: Uint8Array[] = [];
+  bytes(b: Uint8Array, start = 0, end = b.length) {
+    this.parts.push(b.subarray(start, end));
   }
-  juntar(): Uint8Array {
-    const total = this.partes.reduce((s, p) => s + p.length, 0);
-    const saida = new Uint8Array(total);
+  join(): Uint8Array {
+    const total = this.parts.reduce((s, p) => s + p.length, 0);
+    const out = new Uint8Array(total);
     let p = 0;
-    for (const parte of this.partes) {
-      saida.set(parte, p);
-      p += parte.length;
+    for (const part of this.parts) {
+      out.set(part, p);
+      p += part.length;
     }
-    return saida;
+    return out;
   }
 }
 
 function byte(b: Uint8Array, i: number): number {
   const v = b[i];
-  if (v === undefined) throw new RangeError('fora do arquivo');
+  if (v === undefined) throw new RangeError('outside the file');
   return v;
 }
-function ascii(b: Uint8Array, inicio: number, n: number): string {
-  if (inicio + n > b.length) return '';
-  return String.fromCharCode(...b.subarray(inicio, inicio + n));
+function ascii(b: Uint8Array, start: number, n: number): string {
+  if (start + n > b.length) return '';
+  return String.fromCharCode(...b.subarray(start, start + n));
 }
 function u16be(b: Uint8Array, i: number): number {
   return (byte(b, i) << 8) | byte(b, i + 1);
@@ -323,7 +323,7 @@ function u32le(b: Uint8Array, i: number): number {
   return (byte(b, i) | (byte(b, i + 1) << 8) | (byte(b, i + 2) << 16) | (byte(b, i + 3) << 24)) >>> 0;
 }
 
-const TABELA_CRC = (() => {
+const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
@@ -333,8 +333,8 @@ const TABELA_CRC = (() => {
   return t;
 })();
 
-function crc32(b: Uint8Array, inicio: number, fim: number): number {
+function crc32(b: Uint8Array, start: number, end: number): number {
   let c = 0xffffffff;
-  for (let i = inicio; i < fim; i++) c = TABELA_CRC[(c ^ byte(b, i)) & 0xff]! ^ (c >>> 8);
+  for (let i = start; i < end; i++) c = CRC_TABLE[(c ^ byte(b, i)) & 0xff]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }

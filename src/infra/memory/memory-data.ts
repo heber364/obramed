@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ordemDosTotaisPorEtapa } from '@/domain/rules/expense-by-stage';
 import { percentualDaObra } from '@/domain/rules/stages';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import {
   AssinaturaEmOutraSituacao,
   DIAS_DE_TESTE,
@@ -204,7 +204,7 @@ export function criarDadosEmMemoria(): DadosEmMemoria {
           ...fotos.map((a) => a.criadoEm),
         ].map((d) => d.getTime());
 
-        const hoje = hojeEmSaoPaulo();
+        const hoje = todayInSaoPaulo();
         const amanha = new Date(Date.parse(`${hoje}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
         const antes = diasAntes === undefined || diasAntes > amanha ? amanha : diasAntes;
         const pagina =

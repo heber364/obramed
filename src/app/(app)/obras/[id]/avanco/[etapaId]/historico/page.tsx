@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { IconeVoltar } from '@/app/icons';
-import { diaEHora } from '@/lib/dates';
+import { dayAndTime } from '@/lib/dates';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { carregarHistorico } from '../../load';
 
@@ -43,7 +43,7 @@ export default async function HistoricoDaEtapa({
             {mudancas.map((m) => (
               <li key={m.id} className="historico__item">
                 <time className="historico__quando" dateTime={m.criadoEm.toISOString()}>
-                  {diaEHora(m.criadoEm)}
+                  {dayAndTime(m.criadoEm)}
                 </time>
                 <p className="historico__mudanca">
                   {m.de}% <span aria-label={T.history.to}>→</span> {m.para}%

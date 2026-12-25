@@ -7,7 +7,7 @@ import { IconeAlerta, IconeErro, IconeFechar, IconeVoltar } from '@/app/icons';
 import type { Clima } from '@/domain/entities';
 import { CLIMAS, SERVICOS_MAXIMO } from '@/domain/rules/diary';
 import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
-import { diaEMes } from '@/lib/dates';
+import { dayAndMonth } from '@/lib/dates';
 import { diaTemRegistro, photosOfDate, salvarDia, type EstadoDoDia } from './actions';
 import { CampoDaData } from './date-field';
 import type { FotoDaTela } from '../fotos/photo-helpers';
@@ -168,9 +168,9 @@ export function FormularioDoDia({
             <div className="aviso aviso--alerta" role="alert">
               <IconeAlerta />
               <div className="pilha pilha--estreita">
-                <p>{T.dayTaken(diaEMes(diaOcupado))}</p>
+                <p>{T.dayTaken(dayAndMonth(diaOcupado))}</p>
                 <Link className="botao botao--secundario" href={`/obras/${obraId}/diario/${diaOcupado}`}>
-                  {T.form.openDay(diaEMes(diaOcupado))}
+                  {T.form.openDay(dayAndMonth(diaOcupado))}
                 </Link>
               </div>
             </div>

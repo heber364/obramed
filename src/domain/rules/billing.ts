@@ -9,7 +9,7 @@ import type {
   ResultadoDoEvento,
 } from '../entities';
 import type { CobrancaRepositorio, Dados } from '../repositories';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 import {
   AssinaturaEmOutraSituacao,
   DIAS_DE_TESTE,
@@ -81,7 +81,7 @@ export function pedidoDeCheckout(
     throw new Error('origem da app precisa ser https');
   }
   const base = url.origin;
-  const hoje = hojeEmSaoPaulo(agora);
+  const hoje = todayInSaoPaulo(agora);
   return {
     ciclo,
     valorEmCentavos: PRECOS_DO_PRO[ciclo],

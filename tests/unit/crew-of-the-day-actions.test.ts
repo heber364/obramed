@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Dados } from '@/domain/repositories';
 import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
-import { hojeEmSaoPaulo } from '@/lib/dates';
+import { todayInSaoPaulo } from '@/lib/dates';
 
 /** AAAA-MM-DD do dia anterior, em UTC (a data não tem hora). */
 const diaAnterior = (data: string) =>
@@ -69,7 +69,7 @@ describe('salvar o dia com "Quem veio hoje" (#73)', () => {
       await r.equipe.criar({ nome: 'Zé', funcao: 'Pedreiro' }),
       await r.equipe.criar({ nome: 'Ana', funcao: 'Servente' }),
     ]);
-    const hoje = hojeEmSaoPaulo();
+    const hoje = todayInSaoPaulo();
     const destino = await destinoDe(
       salvarDia(
         {},
@@ -104,7 +104,7 @@ describe('salvar o dia com "Quem veio hoje" (#73)', () => {
       {},
       formulario({
         obraId,
-        data: hojeEmSaoPaulo(),
+        data: todayInSaoPaulo(),
         clima: 'sol',
         equipe: '1',
         servicos: 'Alvenaria',
@@ -117,7 +117,7 @@ describe('salvar o dia com "Quem veio hoje" (#73)', () => {
   });
 
   it('sem o "Quem veio hoje", o número digitado continua valendo', async () => {
-    const hoje = hojeEmSaoPaulo();
+    const hoje = todayInSaoPaulo();
     await destinoDe(
       salvarDia({}, formulario({ obraId, data: hoje, clima: 'sol', equipe: '4', servicos: 'Alvenaria' })),
     );
@@ -173,7 +173,7 @@ describe('salvar o dia com as fotos do formulário (#72)', () => {
   });
 
   it('as fotos mostradas vão para o dia salvo, também com a data trocada', async () => {
-    const hoje = hojeEmSaoPaulo();
+    const hoje = todayInSaoPaulo();
     const ontem = diaAnterior(hoje);
     const foto = await estado.dados.naEmpresa(estado.sessao, (r) => r.arquivos.criar(arquivo(hoje)));
     await destinoDe(
@@ -187,7 +187,7 @@ describe('salvar o dia com as fotos do formulário (#72)', () => {
   });
 
   it('id que não é de foto não impede salvar o dia', async () => {
-    const hoje = hojeEmSaoPaulo();
+    const hoje = todayInSaoPaulo();
     const destino = await destinoDe(
       salvarDia(
         {},

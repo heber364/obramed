@@ -6,7 +6,7 @@ import { ConviteDoPro } from '@/app/plans/pro-invite';
 import { SeloPro } from '@/app/plans/pro-badge';
 import type { ResumoDasDespesas } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
-import { formatarReais } from '@/lib/money';
+import { formatReais } from '@/lib/money';
 import { lancamentosDoResumo, nomeDaLinhaDeEtapa, percentualDoResumo } from './summary-format';
 
 // Card "Despesas de [mês]" com as abas Por categoria e Por etapa (issue 105,
@@ -107,7 +107,7 @@ export function ResumoDoPeriodo({
       <div className="resumo-do-periodo__topo">
         <h2 className="resumo-do-periodo__titulo">{titulo}</h2>
         {resumo && (
-          <b className="resumo-do-periodo__total">{T.summary.amount(formatarReais(resumo.totalCentavos))}</b>
+          <b className="resumo-do-periodo__total">{T.summary.amount(formatReais(resumo.totalCentavos))}</b>
         )}
       </div>
 
@@ -185,7 +185,7 @@ export function ResumoDoPeriodo({
                     <span className="linha-do-resumo__detalhe">· {lancamentosDoResumo(l.quantidade)}</span>
                   </span>
                   <span className="linha-do-resumo__valor">
-                    {T.summary.amount(formatarReais(l.totalCentavos))}{' '}
+                    {T.summary.amount(formatReais(l.totalCentavos))}{' '}
                     <span className="linha-do-resumo__detalhe">
                       {percentualDoResumo(l.decimosDePercentual)}
                     </span>

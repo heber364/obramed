@@ -54,7 +54,7 @@ describe('campos do envio', () => {
 describe('conferir arquivo', () => {
   it('limpa a foto e ignora o tipo que o navegador mandou', async () => {
     const r = await conferirArquivo(arquivo(Buffer.from(JPEG_COM_EXIF, 'base64'), 'text/html'));
-    expect(r.ok && r.imagem).toMatchObject({ tipo: 'image/jpeg', largura: 24, altura: 16 });
+    expect(r.ok && r.image).toMatchObject({ type: 'image/jpeg', width: 24, height: 16 });
   });
 
   it('dá mensagem clara para o que não entra', async () => {

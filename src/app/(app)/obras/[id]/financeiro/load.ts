@@ -4,7 +4,7 @@ import { exigirSessao } from '@/auth/require-session';
 import type { Categoria, Lancamento, Obra, TipoDeLancamento } from '@/domain/entities';
 import { ehCategoriaDoTipo, ehTipoDeLancamento, resumirTotais, type Resumo } from '@/domain/rules/entries';
 import { dados } from '@/infra/data';
-import { limitesDoMes } from '@/lib/dates';
+import { monthBounds } from '@/lib/dates';
 
 export interface Filtro {
   tipo: TipoDeLancamento;
@@ -42,7 +42,7 @@ export async function carregarDinheiro(
   const tela = await dados().naEmpresa(sessao, async (repos) => {
     const obra = await repos.obras.buscar(obraId);
     if (!obra || obra.arquivadaEm) return undefined;
-    const periodo = { obraId: obra.id, ...limitesDoMes(mes) };
+    const periodo = { obraId: obra.id, ...monthBounds(mes) };
     const totais = await repos.lancamentos.totaisPorCategoria(periodo);
     const lancamentos = await repos.lancamentos.listar({ ...periodo, ...filtro });
     const lancado = lancadoId ? await repos.lancamentos.buscar(lancadoId) : undefined;

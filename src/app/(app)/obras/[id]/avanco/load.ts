@@ -5,7 +5,7 @@ import { exigirSessao } from '@/auth/require-session';
 import type { Etapa, MudancaDeAndamento, Obra } from '@/domain/entities';
 import { percentualDaObra, percentualNoInicioDoDia, variacaoDoDia } from '@/domain/rules/stages';
 import { dados } from '@/infra/data';
-import { inicioDoDiaEmSaoPaulo } from '@/lib/dates';
+import { startOfDayInSaoPaulo } from '@/lib/dates';
 import { planoDaTela, type PlanoDaTela } from '@/app/plans/load';
 
 const idSchema = z.uuid();
@@ -50,7 +50,7 @@ export async function carregarAvanco(
       const historicos = new Map<string, MudancaDeAndamento[]>();
       for (const etapa of etapas) historicos.set(etapa.id, await repos.etapas.historico(etapa.id));
       variacao = variacaoDoDia(
-        percentualNoInicioDoDia(etapas, historicos, inicioDoDiaEmSaoPaulo()),
+        percentualNoInicioDoDia(etapas, historicos, startOfDayInSaoPaulo()),
         percentual,
       );
     }

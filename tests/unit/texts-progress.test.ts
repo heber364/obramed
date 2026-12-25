@@ -7,7 +7,7 @@ import {
 } from '@/app/(app)/obras/[id]/avanco/notices';
 import type { MudancaDeAndamento } from '@/domain/entities';
 import { percentualNoInicioDoDia, variacaoDoDia } from '@/domain/rules/stages';
-import { diaEHora, inicioDoDiaEmSaoPaulo } from '@/lib/dates';
+import { dayAndTime, startOfDayInSaoPaulo } from '@/lib/dates';
 
 describe('textos do avanço', () => {
   it('nome da linha para leitor de tela', () => {
@@ -44,13 +44,13 @@ describe('avanço do dia', () => {
   });
 
   it('o dia começa à meia-noite de São Paulo e a hora aparece no fuso de lá', () => {
-    expect(inicioDoDiaEmSaoPaulo(new Date('2026-12-16T02:30:00Z')).toISOString()).toBe(
+    expect(startOfDayInSaoPaulo(new Date('2026-12-16T02:30:00Z')).toISOString()).toBe(
       '2026-12-15T03:00:00.000Z',
     );
-    expect(inicioDoDiaEmSaoPaulo(new Date('2026-12-16T20:40:00Z')).toISOString()).toBe(
+    expect(startOfDayInSaoPaulo(new Date('2026-12-16T20:40:00Z')).toISOString()).toBe(
       '2026-12-16T03:00:00.000Z',
     );
-    expect(diaEHora(new Date('2026-12-16T20:40:00Z'))).toBe('16/12, 17h40');
+    expect(dayAndTime(new Date('2026-12-16T20:40:00Z'))).toBe('16/12, 17h40');
   });
 
   it('volta cada etapa mudada hoje para o valor de antes da primeira mudança do dia', () => {

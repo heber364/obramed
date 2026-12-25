@@ -24,7 +24,7 @@ describe('test environment (issue 136)', () => {
   it('shows the "Ambiente de teste" strip only on the preview', () => {
     const preview = renderToStaticMarkup(createElement(PreviewBanner, { vercelEnv: 'preview' }));
     expect(preview).toContain('Ambiente de teste');
-    expect(preview).toContain('faixa-ambiente-de-teste');
+    expect(preview).toContain('test-environment-strip');
     expect(renderToStaticMarkup(createElement(PreviewBanner, { vercelEnv: 'production' }))).toBe('');
     expect(renderToStaticMarkup(createElement(PreviewBanner, { vercelEnv: undefined }))).toBe('');
   });

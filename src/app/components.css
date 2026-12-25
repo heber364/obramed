@@ -2644,10 +2644,10 @@ body:has(.pagina-publica) {
   font-weight: var(--fonte-peso-forte);
 }
 
-/* Faixa do ambiente de teste (só no preview da Vercel, issue 136). Fica no fluxo, no
-   topo, e acompanha a rolagem sem cobrir nada: empurra a tela para baixo em vez de
-   flutuar sobre ela. Tinta com texto claro: contraste acima de AA. */
-.faixa-ambiente-de-teste {
+/* Test-environment strip (only on the Vercel preview, issue 136). It stays in the
+   flow, at the top, and follows the scroll without covering anything: it pushes the
+   screen down instead of floating over it. Ink with light text: contrast above AA. */
+.test-environment-strip {
   position: sticky;
   top: 0;
   z-index: 0;

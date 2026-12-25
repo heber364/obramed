@@ -59,8 +59,7 @@ export const projects = {
   /** Numbers and captions of the project home. */
   summary: {
     startsOn: (date: string) => `Começa em ${date}`,
-    startedToday: 'Dia 1 · começou hoje',
-    dayStartedOn: (day: number, date: string) => `Dia ${day} · começou em ${date}`,
+    projectDay: (day: number) => `Dia ${day} da obra`,
     noExpenseYet: 'Nenhuma despesa ainda',
     noExpenseYetWithExpected: (expected: string) => `Nenhuma despesa ainda · previsto ${expected}`,
     noExpected: 'Sem valor previsto',

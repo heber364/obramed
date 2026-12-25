@@ -17,12 +17,12 @@ import {
   weightSum,
   readyStagesText,
 } from '@/domain/rules/stages';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 // Listas próprias de etapas são do Pro (#75): estes testes ligam o Pro, a não
 // ser quando pedem o Grátis.
 async function empresaComObra(plano: 'free' | 'pro' = 'pro') {
-  const d = criarDadosEmMemoria();
+  const d = createMemoryData();
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -34,7 +34,7 @@ async function empresaComObra(plano: 'free' | 'pro' = 'pro') {
     companyName: 'Empresa de teste',
   });
   if (plano === 'pro')
-    d.mudarAssinatura(companyId, {
+    d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'ativa',
       trialEndsAt: null,

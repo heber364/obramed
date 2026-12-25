@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
 import { readFirstSteps } from '@/domain/rules/first-steps';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { planoDaTela } from '@/app/plans/load';
 import { lerVolta } from '@/app/plans/billing-banner';
@@ -24,7 +24,7 @@ export default async function PaginaObras({
   const { arquivada, nova, plano: volta } = await searchParams;
   // A página só conhece a interface. Quem garante que vêm só obras da empresa
   // ativa é o adaptador de dados (no Postgres, com RLS e filtro).
-  const achado = await dados().forCompany(sessao, async (repos) => {
+  const achado = await data().forCompany(sessao, async (repos) => {
     const [ativa] = await repos.projects.listActive();
     if (ativa) return { tipo: 'ativa' as const, obraId: ativa.id };
     const boasVindas = nova !== '1' && arquivada !== '1' && (await repos.projects.list()).length === 0;

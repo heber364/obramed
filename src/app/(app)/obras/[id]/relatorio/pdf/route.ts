@@ -2,7 +2,7 @@ import 'server-only';
 import { requireSession } from '@/auth/require-session';
 import { projectReport } from '@/domain/rules/report';
 import { report as T } from '@/i18n/pt-BR/report';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { gerarPdfFinanceiro } from '../financial-pdf';
 import { pedidoDoRelatorio } from '../validation';
@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!pedido.success) return texto(T.errors.invalidPeriod, 400);
 
   const { periodo: escolha, de, ate } = pedido.data;
-  const achado = await dados().forCompany(sessao, (repos) =>
+  const achado = await data().forCompany(sessao, (repos) =>
     projectReport(repos, id, { choice: escolha, from: de, to: ate }, todayInSaoPaulo(), new Date()),
   );
   if (!achado) return texto(T.errors.noProject, 404);

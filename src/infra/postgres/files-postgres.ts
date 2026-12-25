@@ -3,15 +3,15 @@ import type { Photo } from '@/domain/entities';
 import type { PhotosRepository } from '@/domain/repositories';
 import type { Trx } from './context';
 
-// Adaptador Postgres das fotos da obra (#13). Mesmo padrão dos outros
-// repositórios: o RLS é a primeira camada e o filtro por empresa_id aqui é a
-// segunda. Foto excluída some de todas as leituras.
+// Postgres adapter for project photos (#13). Same pattern as the other
+// repositories: RLS is the first layer and the empresa_id filter here is the
+// second. A deleted photo disappears from every read.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export function repositorioDeArquivos(trx: Trx, companyId: string): PhotosRepository {
-  function selecionar() {
+export function filesRepository(trx: Trx, companyId: string): PhotosRepository {
+  function select() {
     return trx
       .selectFrom('arquivos')
       .leftJoin('usuarios as criador', 'criador.id', 'arquivos.criado_por')
@@ -36,49 +36,49 @@ export function repositorioDeArquivos(trx: Trx, companyId: string): PhotosReposi
       .where('arquivos.excluido_em', 'is', null);
   }
 
-  async function buscar(id: string): Promise<Photo | undefined> {
+  async function find(id: string): Promise<Photo | undefined> {
     if (!UUID.test(id)) return undefined;
-    const linha = await selecionar().where('arquivos.id', '=', id).executeTakeFirst();
-    return linha && paraArquivo(linha);
+    const row = await select().where('arquivos.id', '=', id).executeTakeFirst();
+    return row && toFile(row);
   }
 
   return {
-    async list(obraId): Promise<Photo[]> {
-      if (!UUID.test(obraId)) return [];
-      const linhas = await selecionar()
-        .where('arquivos.obra_id', '=', obraId)
+    async list(projectId): Promise<Photo[]> {
+      if (!UUID.test(projectId)) return [];
+      const rows = await select()
+        .where('arquivos.obra_id', '=', projectId)
         .orderBy('arquivos.data_do_diario', 'desc')
         .orderBy('arquivos.criado_em', 'desc')
         .orderBy('arquivos.id', 'desc')
         .execute();
-      return linhas.map(paraArquivo);
+      return rows.map(toFile);
     },
 
-    async listForDay(obraId, data): Promise<Photo[]> {
-      if (!UUID.test(obraId) || !DATA.test(data)) return [];
-      const linhas = await selecionar()
-        .where('arquivos.obra_id', '=', obraId)
-        .where(sql<boolean>`arquivos.data_do_diario = ${data}::date`)
+    async listForDay(projectId, date): Promise<Photo[]> {
+      if (!UUID.test(projectId) || !DATE_PATTERN.test(date)) return [];
+      const rows = await select()
+        .where('arquivos.obra_id', '=', projectId)
+        .where(sql<boolean>`arquivos.data_do_diario = ${date}::date`)
         .orderBy('arquivos.criado_em', 'desc')
         .orderBy('arquivos.id', 'desc')
         .execute();
-      return linhas.map(paraArquivo);
+      return rows.map(toFile);
     },
 
-    find: buscar,
+    find: find,
 
     async create(d): Promise<Photo | undefined> {
-      // Confere a obra antes de gravar. A chave estrangeira composta também
-      // barraria, mas o erro derrubaria a transação inteira.
+      // Check the project before writing. The composite foreign key would also
+      // block it, but the error would abort the whole transaction.
       if (!UUID.test(d.projectId)) return undefined;
-      const obra = await trx
+      const project = await trx
         .selectFrom('obras')
         .select('id')
         .where('id', '=', d.projectId)
         .where('empresa_id', '=', companyId)
         .executeTakeFirst();
-      if (!obra) return undefined;
-      const criado = await trx
+      if (!project) return undefined;
+      const created = await trx
         .insertInto('arquivos')
         .values({
           empresa_id: companyId,
@@ -95,9 +95,9 @@ export function repositorioDeArquivos(trx: Trx, companyId: string): PhotosReposi
         })
         .returning('id')
         .executeTakeFirstOrThrow();
-      const arquivo = await buscar(criado.id);
-      if (!arquivo) throw new Error('arquivo criado não encontrado');
-      return arquivo;
+      const file = await find(created.id);
+      if (!file) throw new Error('arquivo criado não encontrado');
+      return file;
     },
 
     async delete(id): Promise<boolean> {
@@ -112,11 +112,11 @@ export function repositorioDeArquivos(trx: Trx, companyId: string): PhotosReposi
       return Number(r.numUpdatedRows) > 0;
     },
 
-    async moveToDay(id, data): Promise<boolean> {
-      if (!UUID.test(id) || !DATA.test(data)) return false;
+    async moveToDay(id, date): Promise<boolean> {
+      if (!UUID.test(id) || !DATE_PATTERN.test(date)) return false;
       const r = await trx
         .updateTable('arquivos')
-        .set({ data_do_diario: data })
+        .set({ data_do_diario: date })
         .where('id', '=', id)
         .where('empresa_id', '=', companyId)
         .where('excluido_em', 'is', null)
@@ -125,18 +125,18 @@ export function repositorioDeArquivos(trx: Trx, companyId: string): PhotosReposi
     },
 
     async usedSpace(): Promise<number> {
-      const linha = await trx
+      const row = await trx
         .selectFrom('arquivos')
         .select(sql<string>`coalesce(sum(tamanho + tamanho_miniatura), 0)`.as('total'))
         .where('empresa_id', '=', companyId)
         .where('excluido_em', 'is', null)
         .executeTakeFirstOrThrow();
-      return Number(linha.total);
+      return Number(row.total);
     },
   };
 }
 
-interface LinhaArquivo {
+interface FileRow {
   id: string;
   empresa_id: string;
   obra_id: string;
@@ -154,7 +154,7 @@ interface LinhaArquivo {
   data_do_diario: string;
 }
 
-function paraArquivo(l: LinhaArquivo): Photo {
+function toFile(l: FileRow): Photo {
   return {
     id: l.id,
     companyId: l.empresa_id,

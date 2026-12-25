@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Data } from '@/domain/repositories';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 import { todayInSaoPaulo } from '@/lib/dates';
 
 /** AAAA-MM-DD do dia anterior, em UTC (a data não tem hora). */
@@ -27,7 +27,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('@/auth/require-session', () => ({ requireSession: async () => estado.sessao }));
-vi.mock('@/infra/data', () => ({ dados: () => estado.dados }));
+vi.mock('@/infra/data', () => ({ data: () => estado.dados }));
 
 const { salvarDia } = await import('@/app/(app)/obras/[id]/diario/actions');
 const { salvarPessoa } = await import('@/app/(app)/obras/[id]/equipe/actions');
@@ -51,7 +51,7 @@ function formulario(campos: Record<string, string | string[]>): FormData {
 let obraId: string;
 
 beforeEach(async () => {
-  estado.dados = criarDadosEmMemoria();
+  estado.dados = createMemoryData();
   estado.sessao = { companyId: randomUUID(), userId: randomUUID() };
   await estado.dados.createAccount({
     ...estado.sessao,

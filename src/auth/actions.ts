@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { auth } from '@/i18n/pt-BR/auth';
 import { clearLoginFailures, canTryLogin, recordLoginFailure } from './rate-limit';
 import { clientIp } from './ip';
@@ -26,7 +26,7 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
   if (!parsed.success) return genericError;
   const { email, password } = parsed.data;
   const ip = await requestIp();
-  const repo = dados();
+  const repo = data();
 
   if (!(await canTryLogin(repo.loginAttempts, email, ip))) {
     return { error: auth.server.blocked };
@@ -62,7 +62,7 @@ export async function signUp(_previous: FormState, form: FormData): Promise<Form
 
   const userId = randomUUID();
   const companyId = randomUUID();
-  const result = await dados().createAccount({
+  const result = await data().createAccount({
     userId: userId,
     companyId: companyId,
     email,

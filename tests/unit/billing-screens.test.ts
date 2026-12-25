@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/auth/require-session', () => ({ requireSession: vi.fn() }));
-vi.mock('@/infra/data', () => ({ dados: vi.fn() }));
+vi.mock('@/infra/data', () => ({ data: vi.fn() }));
 
 const { EscolhaDoCiclo, ResumoDoTeste, lerCiclo, lerErro, AvisoDeErro } =
   await import('@/app/(app)/plano/billing-screens');

@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { readFirstSteps, summarizeSteps } from '@/domain/rules/first-steps';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 import { rotasDosPassos } from '@/app/(app)/primeiros-passos/routes';
 import { firstSteps } from '@/i18n/pt-BR/first-steps';
 
@@ -18,7 +18,7 @@ const { ListaDePrimeirosPassos } = await import('@/app/(app)/primeiros-passos/li
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 
-async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>) {
+async function criarEmpresa(d: ReturnType<typeof createMemoryData>) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -34,7 +34,7 @@ async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>) {
 
 describe('ler os primeiros passos', () => {
   it('conta sem obra: nada feito, o próximo é criar a obra', async () => {
-    const d = criarDadosEmMemoria();
+    const d = createMemoryData();
     const a = await criarEmpresa(d);
     const p = await d.forCompany(a, (r) => readFirstSteps(r));
     expect(p).toEqual({
@@ -45,7 +45,7 @@ describe('ler os primeiros passos', () => {
   });
 
   it('cada ação marca o seu passo, e a empresa B não vê os da A', async () => {
-    const d = criarDadosEmMemoria();
+    const d = createMemoryData();
     const a = await criarEmpresa(d);
     const b = await criarEmpresa(d);
     const obra = await d.forCompany(a, (r) => r.projects.create({ name: 'Casa Teste' }));

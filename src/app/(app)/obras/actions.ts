@@ -7,7 +7,7 @@ import { requireSession } from '@/auth/require-session';
 import { createProjectWithinLimit } from '@/domain/rules/projects';
 import { PlanLimit } from '@/domain/rules/plans';
 import { archiveProject as arquivarObraERevogarLink } from '@/domain/rules/owner-link';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { projects } from '@/i18n/pt-BR/projects';
 import { lerFormularioDeObra, type ErrosDeCampo } from './validation';
 
@@ -58,7 +58,7 @@ export async function criarObra(_anterior: EstadoDaObra, form: FormData): Promis
 
   let resultado;
   try {
-    resultado = await dados().forCompany(sessao, (repos) =>
+    resultado = await data().forCompany(sessao, (repos) =>
       createProjectWithinLimit(repos, paraODominio(lido.obra)),
     );
   } catch (erro) {
@@ -82,7 +82,7 @@ export async function alterarObra(_anterior: EstadoDaObra, form: FormData): Prom
   const lido = lerFormularioDeObra(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const obra = await dados().forCompany(sessao, (repos) =>
+  const obra = await data().forCompany(sessao, (repos) =>
     repos.projects.update(id.data, paraODominio(lido.obra)),
   );
   if (!obra) return { erro: T.notFound };
@@ -96,7 +96,7 @@ export async function arquivarObra(_anterior: EstadoDaObra, form: FormData): Pro
   const id = idSchema.safeParse(form.get('id'));
   if (!id.success) return { erro: T.notFound };
 
-  const arquivou = await dados().forCompany(sessao, (repos) => arquivarObraERevogarLink(repos, id.data));
+  const arquivou = await data().forCompany(sessao, (repos) => arquivarObraERevogarLink(repos, id.data));
   if (!arquivou) return { erro: T.notFound };
 
   revalidatePath('/obras');

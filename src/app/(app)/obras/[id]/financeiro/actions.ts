@@ -10,7 +10,7 @@ import {
   postToActiveProject,
   type EntryResult,
 } from '@/domain/rules/entries';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { monthOf } from '@/lib/dates';
 import { lerFormularioDeLancamento, type ErrosDoLancamento, type LancamentoLido } from '../lancar/validation';
 import { money as T } from '@/i18n/pt-BR/money';
@@ -67,7 +67,7 @@ export async function lancar(_anterior: EstadoDoLancamento, form: FormData): Pro
   const lido = lerFormularioDeLancamento(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const resultado = await dados().forCompany(sessao, (repos) =>
+  const resultado = await data().forCompany(sessao, (repos) =>
     postToActiveProject(repos, { projectId: obraId.data, ...paraODominio(lido.lancamento) }),
   );
   if (!resultado.ok) return estadoDaRecusa(resultado, SEM_OBRA);
@@ -94,7 +94,7 @@ export async function alterarLancamento(
   const lido = lerFormularioDeLancamento(form);
   if (!lido.ok) return { erro: resumoDosErros(lido.erros), erros: lido.erros };
 
-  const resultado = await dados().forCompany(sessao, (repos) =>
+  const resultado = await data().forCompany(sessao, (repos) =>
     updateEntryOfActiveProject(repos, id.data, paraODominio(lido.lancamento)),
   );
   if (!resultado.ok) return estadoDaRecusa(resultado, SUMIU);
@@ -117,7 +117,7 @@ export async function excluirLancamento(
   if (!id.success) return { erro: SUMIU };
   const desfazer = form.get('desfazer') === '1';
 
-  const excluido = await dados().forCompany(sessao, async (repos) => {
+  const excluido = await data().forCompany(sessao, async (repos) => {
     const lancamento = await entryOfActiveProject(repos, id.data);
     if (!lancamento || !(await repos.entries.delete(lancamento.id))) return undefined;
     return lancamento;

@@ -21,8 +21,8 @@ import {
   type PdfDiary,
   type PdfPeriod,
 } from '@/domain/rules/diary-pdf';
-import { criarArmazenamentoEmMemoria } from '@/infra/memory/memory-storage';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryStorage } from '@/infra/memory/memory-storage';
+import { createMemoryData } from '@/infra/memory/memory-data';
 import { JPEG_COM_EXIF } from './images.fixtures';
 
 const AGORA = new Date('2026-12-16T21:10:00Z');
@@ -137,7 +137,7 @@ describe('equipe no PDF', () => {
   });
 });
 
-async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>, nome: string, pro: boolean) {
+async function criarEmpresa(d: ReturnType<typeof createMemoryData>, nome: string, pro: boolean) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -149,7 +149,7 @@ async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>, nome: str
     companyName: nome,
   });
   if (pro)
-    d.mudarAssinatura(companyId, {
+    d.changeSubscription(companyId, {
       plan: 'pro',
       status: 'ativa',
       trialEndsAt: null,
@@ -159,7 +159,7 @@ async function criarEmpresa(d: ReturnType<typeof criarDadosEmMemoria>, nome: str
 }
 
 async function cenario() {
-  const d = criarDadosEmMemoria();
+  const d = createMemoryData();
   const a = await criarEmpresa(d, 'Empresa A', true);
   const b = await criarEmpresa(d, 'Empresa B', true);
   const obra = await d.forCompany(a, (r) =>
@@ -253,7 +253,7 @@ describe('montar o diário do PDF', () => {
   });
 
   it('no Grátis a regra recusa, mesmo chamando direto', async () => {
-    const d = criarDadosEmMemoria();
+    const d = createMemoryData();
     const gratis = await criarEmpresa(d, 'Empresa Grátis', false);
     const obra = await d.forCompany(gratis, (r) => r.projects.create({ name: 'Casa Grátis' }));
     const r = await d.forCompany(gratis, (repos) =>
@@ -264,7 +264,7 @@ describe('montar o diário do PDF', () => {
 
   it('teste do Pro vencido também é Grátis', async () => {
     const { d, a, obra } = await cenario();
-    d.mudarAssinatura(a.companyId, {
+    d.changeSubscription(a.companyId, {
       plan: 'pro',
       status: 'teste',
       trialEndsAt: new Date(AGORA.getTime() - DIA_MS),
@@ -316,7 +316,7 @@ function arquivo(id: string, tipoMiniatura: Photo['thumbnailType'] = 'image/jpeg
 
 describe('fotos do PDF', () => {
   it('lê as miniaturas; a que falta ou é WebP fica de fora', async () => {
-    const loja = criarArmazenamentoEmMemoria();
+    const loja = createMemoryStorage();
     await loja.write('m/a', JPEG, 'image/jpeg');
     await loja.write('m/c', JPEG, 'image/webp');
     const lidas = await readPdfPhotos(loja, [arquivo('a'), arquivo('b'), arquivo('c', 'image/webp')]);

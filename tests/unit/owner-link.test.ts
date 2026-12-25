@@ -10,7 +10,7 @@ import {
   validUntilFor,
   visitWithinLimit,
 } from '@/domain/rules/owner-link';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 const agora = new Date('2026-12-16T20:40:00Z');
 const DIA = 86_400_000;
@@ -36,7 +36,7 @@ describe('regras do link do dono', () => {
   });
 
   it('até 60 visitas por IP passam; a 61ª não, e outro IP não é afetado', async () => {
-    const d = criarDadosEmMemoria();
+    const d = createMemoryData();
     for (let i = 0; i < VISITS_PER_IP; i++)
       expect(await visitWithinLimit(d.loginAttempts, '203.0.113.7')).toBe(true);
     expect(await visitWithinLimit(d.loginAttempts, '203.0.113.7')).toBe(false);
@@ -48,7 +48,7 @@ describe('regras do link do dono', () => {
   });
 
   it('fotos contam num limite à parte, maior', async () => {
-    const d = criarDadosEmMemoria();
+    const d = createMemoryData();
     const ip = '203.0.113.9';
     for (let i = 0; i < VISITS_PER_IP; i++) await visitWithinLimit(d.loginAttempts, ip);
     expect(await visitWithinLimit(d.loginAttempts, ip)).toBe(false);
@@ -58,7 +58,7 @@ describe('regras do link do dono', () => {
   });
 
   it('arquivar a obra revoga o link junto', async () => {
-    const d = criarDadosEmMemoria();
+    const d = createMemoryData();
     const conta = {
       userId: crypto.randomUUID(),
       companyId: crypto.randomUUID(),

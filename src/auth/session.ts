@@ -1,7 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import type { Session } from '@/domain/entities';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { generateSessionToken, hashToken } from './token';
 
 export type { Session as Sessao };
@@ -14,7 +14,7 @@ const DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 export async function createSession(userId: string, companyId: string): Promise<void> {
   const token = generateSessionToken();
   const expiresAt = new Date(Date.now() + DURATION_MS);
-  await dados().sessions.create({
+  await data().sessions.create({
     idHash: hashToken(token),
     userId: userId,
     companyId: companyId,
@@ -29,11 +29,11 @@ export async function currentSession(): Promise<Session | null> {
   if (!token) return null;
 
   const idHash = hashToken(token);
-  const session = await dados().sessions.find(idHash);
+  const session = await data().sessions.find(idHash);
   if (!session) return null;
 
   if (session.expiresAt.getTime() <= Date.now()) {
-    await dados().sessions.remove(idHash);
+    await data().sessions.remove(idHash);
     return null;
   }
   return session;
@@ -42,7 +42,7 @@ export async function currentSession(): Promise<Session | null> {
 export async function endSession(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) await dados().sessions.remove(hashToken(token));
+  if (token) await data().sessions.remove(hashToken(token));
   jar.delete(SESSION_COOKIE);
 }
 

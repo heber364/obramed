@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
 import { generateLinkToken, hashLinkToken } from '@/auth/token';
 import { LINK_VALIDITIES, buildOwnerLink } from '@/domain/rules/owner-link';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { origemDoPedido, type LinkDaTela } from './link-helpers';
 
 // Link do dono (#15): requireSession(), zod e dados().naEmpresa(). Obra de outra
@@ -29,7 +29,7 @@ export async function gerarLink(form: FormData): Promise<RespostaDoGerar> {
   if (!origem) return { ok: false };
 
   const token = generateLinkToken();
-  const link = await dados().forCompany(sessao, (repos) =>
+  const link = await data().forCompany(sessao, (repos) =>
     buildOwnerLink(repos, pedido.data.obraId, hashLinkToken(token), pedido.data.validade),
   );
   if (!link) return { ok: false };
@@ -51,7 +51,7 @@ export async function revogarLink(obraId: string): Promise<{ ok: boolean }> {
   const sessao = await requireSession();
   const id = obraSchema.safeParse(obraId);
   if (!id.success) return { ok: false };
-  const revogou = await dados().forCompany(sessao, async (repos) => {
+  const revogou = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(id.data);
     if (!obra || obra.archivedAt) return false;
     return repos.ownerLinks.revoke(id.data);

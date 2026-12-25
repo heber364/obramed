@@ -2,8 +2,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { GatewayUnavailable } from '@/domain/billing';
 import { processNotice } from '@/domain/rules/billing';
-import { gatewayDeCobranca } from '@/infra/billing';
-import { dados } from '@/infra/data';
+import { billingGateway } from '@/infra/billing';
+import { data } from '@/infra/data';
 import { env } from '@/lib/env';
 
 // Webhook do Asaas (#79). Fora de qualquer sessão: quem prova que é o Asaas é
@@ -42,7 +42,7 @@ function tokenConfere(recebido: string, esperado: string): boolean {
 
 export async function POST(pedido: Request): Promise<Response> {
   const esperado = env.ASAAS_WEBHOOK_TOKEN;
-  const gateway = gatewayDeCobranca();
+  const gateway = billingGateway();
   if (!esperado || esperado.length < TOKEN_MINIMO || !gateway) {
     return resposta(503, { erro: 'cobrança não ligada' });
   }
@@ -70,7 +70,7 @@ export async function POST(pedido: Request): Promise<Response> {
         subscriptionId: lido.data.subscription?.id ?? null,
       },
       gateway,
-      dados().billing,
+      data().billing,
     );
     return resposta(200, { resultado });
   } catch (erro) {

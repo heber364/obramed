@@ -1,36 +1,36 @@
 import type { FileStorage } from '@/domain/storage';
 
 /**
- * Armazenamento em memória: serve para os testes e para o `next dev`, onde
- * não há Blob. Some quando o processo reinicia, então nunca é usado em
- * produção (veja src/infra/storage.ts).
+ * In-memory storage: used by tests and by `next dev`, where there is no Blob.
+ * It disappears when the process restarts, so it is never used in production
+ * (see src/infra/storage.ts).
  */
-export function criarArmazenamentoEmMemoria(): FileStorage & { chaves(): string[] } {
-  const objetos = new Map<string, Uint8Array>();
+export function createMemoryStorage(): FileStorage & { keys(): string[] } {
+  const objects = new Map<string, Uint8Array>();
   return {
-    async write(chave, bytes) {
-      if (objetos.has(chave)) throw new Error('objeto já existe');
-      objetos.set(chave, bytes.slice());
+    async write(key, bytes) {
+      if (objects.has(key)) throw new Error('objeto já existe');
+      objects.set(key, bytes.slice());
     },
-    async read(chave) {
-      const bytes = objetos.get(chave);
+    async read(key) {
+      const bytes = objects.get(key);
       if (!bytes) return null;
-      const copia = bytes.slice();
+      const copy = bytes.slice();
       return {
-        size: copia.length,
+        size: copy.length,
         bytes: new ReadableStream<Uint8Array>({
-          start(controle) {
-            controle.enqueue(copia);
-            controle.close();
+          start(controller) {
+            controller.enqueue(copy);
+            controller.close();
           },
         }),
       };
     },
-    async delete(chave) {
-      objetos.delete(chave);
+    async delete(key) {
+      objects.delete(key);
     },
-    chaves() {
-      return [...objetos.keys()];
+    keys() {
+      return [...objects.keys()];
     },
   };
 }

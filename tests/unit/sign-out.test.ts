@@ -5,7 +5,7 @@
 // de next/headers), sem banco e sem Next rodando.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 import type { Data } from '@/domain/repositories';
 
 const estado = vi.hoisted(() => ({
@@ -41,7 +41,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-vi.mock('@/infra/data', () => ({ dados: () => estado.dados }));
+vi.mock('@/infra/data', () => ({ data: () => estado.dados }));
 
 const { signIn, signOut } = await import('@/auth/actions');
 const { SESSION_COOKIE, createSession, currentSession } = await import('@/auth/session');
@@ -68,7 +68,7 @@ describe('sair da conta (#62)', () => {
 
   beforeEach(async () => {
     estado.cookies.clear();
-    estado.dados = criarDadosEmMemoria();
+    estado.dados = createMemoryData();
     userId = randomUUID();
     companyId = randomUUID();
     await estado.dados.createAccount({

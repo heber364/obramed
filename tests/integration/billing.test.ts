@@ -7,12 +7,12 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
-import { criarBanco } from '@/infra/postgres/client';
-import { comEmpresa } from '@/infra/postgres/context';
-import { criarDadosPostgres } from '@/infra/postgres/data-postgres';
+import { createDb } from '@/infra/postgres/client';
+import { withCompany } from '@/infra/postgres/context';
+import { createPostgresData } from '@/infra/postgres/data-postgres';
 
-const db = criarBanco(process.env.DATABASE_URL!);
-const dados = criarDadosPostgres(db);
+const db = createDb(process.env.DATABASE_URL!);
+const dados = createPostgresData(db);
 
 afterAll(async () => {
   await db.destroy();
@@ -60,7 +60,7 @@ describe('cobrança do Pro no banco (#79)', () => {
     const dono = await novaConta();
     const outra = await novaConta();
     // Põe a pessoa da outra conta como membro comum da empresa do dono.
-    await comEmpresa(
+    await withCompany(
       dono,
       (trx) =>
         trx
@@ -72,11 +72,11 @@ describe('cobrança do Pro no banco (#79)', () => {
     const membro = { companyId: dono.companyId, userId: outra.userId };
     expect(
       await codigoDoErro(
-        comEmpresa(membro, (trx) => sql`select iniciar_teste_com_pix('mensal')`.execute(trx), db),
+        withCompany(membro, (trx) => sql`select iniciar_teste_com_pix('mensal')`.execute(trx), db),
       ),
     ).toBe('OB003');
     expect(
-      await codigoDoErro(comEmpresa(membro, (trx) => sql`select cancelar_o_pro()`.execute(trx), db)),
+      await codigoDoErro(withCompany(membro, (trx) => sql`select cancelar_o_pro()`.execute(trx), db)),
     ).toBe('OB003');
     // Sem sessão nenhuma também.
     expect(await codigoDoErro(sql`select iniciar_teste_com_pix('mensal')`.execute(db))).toBe('OB003');
@@ -119,7 +119,7 @@ describe('cobrança do Pro no banco (#79)', () => {
     const conta = await novaConta();
     expect(
       await codigoDoErro(
-        comEmpresa(
+        withCompany(
           conta,
           (trx) =>
             trx
@@ -133,7 +133,7 @@ describe('cobrança do Pro no banco (#79)', () => {
     ).not.toBe('sem erro');
     expect(
       await codigoDoErro(
-        comEmpresa(
+        withCompany(
           conta,
           (trx) => sql`update assinaturas set plano = 'pro', final_do_cartao = '1234'`.execute(trx),
           db,

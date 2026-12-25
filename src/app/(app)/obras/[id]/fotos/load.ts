@@ -2,7 +2,7 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
 import type { Photo, Project } from '@/domain/entities';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { planoDaTela, type PlanoDaTela } from '@/app/plans/load';
 import type { FotoDaTela } from './photo-helpers';
 
@@ -20,7 +20,7 @@ export async function carregarFotos(
   obraId: string,
 ): Promise<{ obra: Project; fotos: FotoDaTela[]; plano: PlanoDaTela }> {
   const sessao = await requireSession();
-  const achado = await dados().forCompany(sessao, async (repos) => {
+  const achado = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(obraId);
     if (!obra || obra.archivedAt) return undefined;
     return {

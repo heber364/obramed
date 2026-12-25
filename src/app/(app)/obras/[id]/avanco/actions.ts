@@ -10,7 +10,7 @@ import {
   saveStagesOfActiveProject,
   type ListResult,
 } from '@/domain/rules/stages';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { progress as T } from '@/i18n/pt-BR/progress';
 import { lerFormularioDeAndamento, lerFormularioDeEtapas, type ErroDaEtapa } from './validation';
 
@@ -50,7 +50,7 @@ export async function salvarEtapas(_anterior: EstadoDasEtapas, form: FormData): 
   const lido = lerFormularioDeEtapas(form);
   if (!lido.ok) return { erro: lido.erros[0]?.mensagem ?? T.errors.checkStages, erros: lido.erros };
 
-  const r = await dados().forCompany(sessao, (repos) =>
+  const r = await data().forCompany(sessao, (repos) =>
     saveStagesOfActiveProject(repos, obraId.data, lido.lista),
   );
   if (!r.ok) return erroDaLista(r);
@@ -68,7 +68,7 @@ export async function usarModeloDeCasaTerrea(
   const obraId = idSchema.safeParse(form.get('obraId'));
   if (!obraId.success) return { erro: SEM_OBRA };
 
-  const r = await dados().forCompany(sessao, (repos) => createStagesFromTemplate(repos, obraId.data));
+  const r = await data().forCompany(sessao, (repos) => createStagesFromTemplate(repos, obraId.data));
   // Um segundo toque (ou outra pessoa antes) não duplica: volta para o avanço.
   if (!r.ok && r.reason !== 'ja_tem_etapas') return erroDaLista(r);
 
@@ -100,7 +100,7 @@ export async function atualizarAndamento(
 
   let resultado: Awaited<ReturnType<typeof updateStageProgress>>;
   try {
-    resultado = await dados().forCompany(sessao, (repos) =>
+    resultado = await data().forCompany(sessao, (repos) =>
       updateStageProgress(repos, lido.etapaId, lido.percentual, lido.esperado),
     );
   } catch {

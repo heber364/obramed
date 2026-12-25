@@ -9,27 +9,27 @@ import {
   TrialAlreadyUsed,
 } from '@/domain/rules/plans';
 import type { Trx } from './context';
-import type { BancoObramed } from './types';
+import type { ObramedDatabase } from './types';
 
-export function repositorioDeAssinaturas(trx: Trx, companyId: string): SubscriptionsRepository {
+export function subscriptionsRepository(trx: Trx, companyId: string): SubscriptionsRepository {
   return {
     async forCompany(): Promise<Subscription> {
-      const linha = await trx
+      const row = await trx
         .selectFrom('assinaturas')
         .select(['plano', 'situacao', 'teste_ate', 'pago_ate'])
         .where('empresa_id', '=', companyId)
         .executeTakeFirst();
-      if (!linha) return { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
+      if (!row) return { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
       return {
-        plan: linha.plano,
-        status: linha.situacao,
-        trialEndsAt: linha.teste_ate,
-        paidUntil: linha.pago_ate,
+        plan: row.plano,
+        status: row.situacao,
+        trialEndsAt: row.teste_ate,
+        paidUntil: row.pago_ate,
       };
     },
 
     async billing() {
-      const linha = await trx
+      const row = await trx
         .selectFrom('assinaturas')
         .select([
           'ciclo',
@@ -43,68 +43,69 @@ export function repositorioDeAssinaturas(trx: Trx, companyId: string): Subscript
         .where('empresa_id', '=', companyId)
         .executeTakeFirst();
       return {
-        cycle: linha?.ciclo ?? null,
-        paymentMethod: linha?.forma_de_pagamento ?? null,
-        cardLast4: linha?.final_do_cartao ?? null,
-        nextChargeAt: linha?.proxima_cobranca ?? null,
-        pendingChargeId: linha?.cobranca_pendente_id ?? null,
-        gateway: linha?.gateway ?? null,
-        gatewaySubscriptionId: linha?.gateway_assinatura_id ?? null,
+        cycle: row?.ciclo ?? null,
+        paymentMethod: row?.forma_de_pagamento ?? null,
+        cardLast4: row?.final_do_cartao ?? null,
+        nextChargeAt: row?.proxima_cobranca ?? null,
+        pendingChargeId: row?.cobranca_pendente_id ?? null,
+        gateway: row?.gateway ?? null,
+        gatewaySubscriptionId: row?.gateway_assinatura_id ?? null,
       };
     },
 
-    // As três abaixo passam por funções security definer (migração 0011), que
-    // conferem o dono pela sessão (app.empresa_id e app.usuario_id). Erro
-    // dentro da transação: quem chama recebe o erro do domínio e a
-    // transação de naEmpresa é desfeita.
-    async startCheckout(gateway, checkoutId, comTeste) {
-      await comErrosDaCobranca(
-        sql`select iniciar_checkout_do_pro(${gateway}, ${checkoutId}, ${comTeste})`.execute(trx),
+    // The three below go through security definer functions (migration 0011), which
+    // check the owner by the session (app.empresa_id and app.usuario_id). The error
+    // comes inside the transaction: the caller receives the domain error and the
+    // forCompany transaction is rolled back.
+    async startCheckout(gateway, checkoutId, withTrial) {
+      await withBillingErrors(
+        sql`select iniciar_checkout_do_pro(${gateway}, ${checkoutId}, ${withTrial})`.execute(trx),
       );
     },
 
-    async startPixTrial(ciclo) {
-      const r = await comErrosDaCobranca(
-        sql<{ fim: Date }>`select iniciar_teste_com_pix(${ciclo}) as fim`.execute(trx),
+    async startPixTrial(cycle) {
+      const r = await withBillingErrors(
+        sql<{ fim: Date }>`select iniciar_teste_com_pix(${cycle}) as fim`.execute(trx),
       );
       return r.rows[0]!.fim;
     },
 
     async cancel() {
-      const r = await comErrosDaCobranca(sql<{ ate: Date }>`select cancelar_o_pro() as ate`.execute(trx));
+      const r = await withBillingErrors(sql<{ ate: Date }>`select cancelar_o_pro() as ate`.execute(trx));
       return r.rows[0]!.ate;
     },
   };
 }
 
-/** A mudança no formato que aplicar_evento_de_cobranca espera (nomes das colunas). */
-function mudancaParaOBanco(m: SubscriptionChange): Record<string, string | null> {
-  const data = (d: Date | null | undefined) => (d == null ? null : d.toISOString());
-  const saida: Record<string, string | null> = {};
-  if (m.plan !== undefined) saida.plano = m.plan;
-  if (m.status !== undefined) saida.situacao = m.status;
-  if (m.trialEndsAt !== undefined) saida.teste_ate = data(m.trialEndsAt);
-  if (m.paidUntil !== undefined) saida.pago_ate = data(m.paidUntil);
-  if (m.nextChargeAt !== undefined) saida.proxima_cobranca = data(m.nextChargeAt);
-  if (m.cycle !== undefined) saida.ciclo = m.cycle;
-  if (m.paymentMethod !== undefined) saida.forma_de_pagamento = m.paymentMethod;
-  if (m.cardLast4 !== undefined) saida.final_do_cartao = m.cardLast4;
-  if (m.pendingChargeId !== undefined) saida.cobranca_pendente_id = m.pendingChargeId;
-  return saida;
+/** The change in the format that aplicar_evento_de_cobranca expects (column names). */
+function changeToDb(m: SubscriptionChange): Record<string, string | null> {
+  const date = (d: Date | null | undefined) => (d == null ? null : d.toISOString());
+  const output: Record<string, string | null> = {};
+  if (m.plan !== undefined) output.plano = m.plan;
+  if (m.status !== undefined) output.situacao = m.status;
+  if (m.trialEndsAt !== undefined) output.teste_ate = date(m.trialEndsAt);
+  if (m.paidUntil !== undefined) output.pago_ate = date(m.paidUntil);
+  if (m.nextChargeAt !== undefined) output.proxima_cobranca = date(m.nextChargeAt);
+  if (m.cycle !== undefined) output.ciclo = m.cycle;
+  if (m.paymentMethod !== undefined) output.forma_de_pagamento = m.paymentMethod;
+  if (m.cardLast4 !== undefined) output.final_do_cartao = m.cardLast4;
+  if (m.pendingChargeId !== undefined) output.cobranca_pendente_id = m.pendingChargeId;
+  return output;
 }
 
 /**
- * Webhook do gateway (#79). Sem sessão: a função do banco acha a empresa pela
- * assinatura ou pelo checkout e grava o evento e a mudança na mesma transação.
+ * Gateway webhook (#79). No session: the database function finds the company by
+ * subscription or checkout and records the event and the change in the same
+ * transaction.
  */
-export function repositorioDaCobranca(db: Kysely<BancoObramed>): BillingRepository {
+export function billingRepository(db: Kysely<ObramedDatabase>): BillingRepository {
   return {
     async applyEvent(e) {
-      const r = await comErrosDaCobranca(
+      const r = await withBillingErrors(
         sql<{ resultado: EventResult }>`
           select aplicar_evento_de_cobranca(
             ${e.gateway}, ${e.eventId}, ${e.type}, ${e.checkoutId}, ${e.subscriptionId}, ${e.customerId},
-            ${JSON.stringify(mudancaParaOBanco(e.change))}::jsonb
+            ${JSON.stringify(changeToDb(e.change))}::jsonb
           ) as resultado`.execute(db),
       );
       return r.rows[0]!.resultado;
@@ -112,42 +113,42 @@ export function repositorioDaCobranca(db: Kysely<BancoObramed>): BillingReposito
   };
 }
 
-async function comErrosDaCobranca<T>(p: Promise<T>): Promise<T> {
+async function withBillingErrors<T>(p: Promise<T>): Promise<T> {
   try {
     return await p;
-  } catch (erro) {
-    throw errosDoPlano(erro);
+  } catch (error) {
+    throw planErrors(error);
   }
 }
 
 /**
- * Papel de quem está na sessão (#76). O RLS de membros já deixa ver só a
- * empresa do contexto; o filtro por empresa_id é a segunda camada.
+ * Role of whoever is in the session (#76). The members RLS already shows only
+ * the context company; the empresa_id filter is the second layer.
  */
-export function repositorioDeMembros(trx: Trx, companyId: string, userId: string): MembersRepository {
+export function membersRepository(trx: Trx, companyId: string, userId: string): MembersRepository {
   return {
     async myRole() {
-      const linha = await trx
+      const row = await trx
         .selectFrom('membros')
         .select('papel')
         .where('empresa_id', '=', companyId)
         .where('usuario_id', '=', userId)
         .executeTakeFirst();
-      return linha?.papel;
+      return row?.papel;
     },
   };
 }
 
 /**
- * Troca os erros dos gatilhos do plano (migração 0010) pelos erros do
- * domínio, para as regras e telas não conhecerem códigos do Postgres.
+ * Replaces the plan trigger errors (migration 0010) with domain errors, so rules
+ * and screens do not know Postgres codes.
  */
-export function errosDoPlano(erro: unknown): unknown {
-  const codigo = (erro as { code?: unknown } | null)?.code;
-  if (codigo === 'OB001') return new PlanLimit();
-  if (codigo === 'OB002') return new ReadOnlyProject();
-  if (codigo === 'OB003') return new OnlyOwnerChangesPlan();
-  if (codigo === 'OB004') return new TrialAlreadyUsed();
-  if (codigo === 'OB005') return new SubscriptionInOtherStatus();
-  return erro;
+export function planErrors(error: unknown): unknown {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 'OB001') return new PlanLimit();
+  if (code === 'OB002') return new ReadOnlyProject();
+  if (code === 'OB003') return new OnlyOwnerChangesPlan();
+  if (code === 'OB004') return new TrialAlreadyUsed();
+  if (code === 'OB005') return new SubscriptionInOtherStatus();
+  return error;
 }

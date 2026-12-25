@@ -1,24 +1,24 @@
 import 'server-only';
 import type { FileStorage } from '@/domain/storage';
 import { env } from '@/lib/env';
-import { criarArmazenamentoEmMemoria } from './memory/memory-storage';
-import { criarArmazenamentoBlob } from './vercel-blob/blob-storage';
+import { createMemoryStorage } from './memory/memory-storage';
+import { createBlobStorage } from './vercel-blob/blob-storage';
 
 /**
- * Ponto único onde o app escolhe o armazenamento das fotos. Em produção, o
- * Vercel Blob privado, quando o store está ligado ao projeto. Sem as
- * credenciais do store, devolve undefined e o envio responde que as fotos
- * ainda não estão ligadas: guardar em memória lá perderia as fotos a cada
- * nova instância. Fora de produção, fica em memória.
+ * Single place where the app chooses the photo storage. In production, private
+ * Vercel Blob, when the store is linked to the project. Without the store
+ * credentials it returns undefined and the upload answers that photos are not
+ * enabled yet: keeping them in memory there would lose the photos on every new
+ * instance. Outside production, storage stays in memory.
  */
 const global = globalThis as { armazenamentoObramed?: FileStorage };
 
-export function armazenamento(): FileStorage | undefined {
+export function storage(): FileStorage | undefined {
   if (env.NODE_ENV === 'production') {
     if (!env.BLOB_READ_WRITE_TOKEN && !env.BLOB_STORE_ID) return undefined;
-    global.armazenamentoObramed ??= criarArmazenamentoBlob();
+    global.armazenamentoObramed ??= createBlobStorage();
     return global.armazenamentoObramed;
   }
-  global.armazenamentoObramed ??= criarArmazenamentoEmMemoria();
+  global.armazenamentoObramed ??= createMemoryStorage();
   return global.armazenamentoObramed;
 }

@@ -2,7 +2,7 @@ import 'server-only';
 import { requireSession } from '@/auth/require-session';
 import type { Entry } from '@/domain/entities';
 import { stageChoice } from '@/domain/rules/expense-by-stage';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { planoDaTela } from '@/app/plans/load';
 import type { PropsDoCampoDaEtapa } from './stage-field';
 
@@ -16,7 +16,7 @@ export async function carregarCampoDaEtapa(
   atual?: Pick<Entry, 'stageId' | 'stageName'>,
 ): Promise<PropsDoCampoDaEtapa> {
   const sessao = await requireSession();
-  return dados().forCompany(sessao, async (repos): Promise<PropsDoCampoDaEtapa> => {
+  return data().forCompany(sessao, async (repos): Promise<PropsDoCampoDaEtapa> => {
     const escolha = await stageChoice(repos, obraId, new Date());
     if (escolha.plan !== 'pro') {
       const plano = await planoDaTela(repos, obraId);

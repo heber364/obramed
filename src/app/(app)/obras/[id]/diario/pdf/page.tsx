@@ -6,7 +6,7 @@ import { BotaoDoPro } from '@/app/plans/pro-button';
 import { planoDaTela } from '@/app/plans/load';
 import { PHOTOS_PER_DAY_IN_PDF } from '@/domain/rules/diary-pdf';
 import { countPdfOptions } from '@/domain/rules/pdf-options';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { dailyLog } from '@/i18n/pt-BR/daily-log';
 import { isValidDate, todayInSaoPaulo } from '@/lib/dates';
 import { FormularioDoPdf, type OpcaoPronta } from './pdf-form';
@@ -30,7 +30,7 @@ export default async function TelaDoPdfDoDiario({
   const { dia: diaPedido } = await searchParams;
   const dia = diaPedido && isValidDate(diaPedido) ? diaPedido : todayInSaoPaulo();
   const sessao = await requireSession();
-  const achado = await dados().forCompany(sessao, async (repos) => {
+  const achado = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(id);
     if (!obra || obra.archivedAt) return undefined;
     const plano = await planoDaTela(repos, obra.id);

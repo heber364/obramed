@@ -6,10 +6,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { criarBanco } from '@/infra/postgres/client';
-import { comEmpresa, comUsuario } from '@/infra/postgres/context';
+import { createDb } from '@/infra/postgres/client';
+import { withCompany, withUser } from '@/infra/postgres/context';
 
-const db = criarBanco(process.env.DATABASE_URL!);
+const db = createDb(process.env.DATABASE_URL!);
 
 const empresaA = randomUUID();
 const empresaB = randomUUID();
@@ -20,7 +20,7 @@ let obraDaB = '';
 let lancamentoDaB = '';
 
 async function criarEmpresaComDono(companyId: string, userId: string, nome: string): Promise<string> {
-  return comEmpresa(
+  return withCompany(
     { companyId, userId },
     async (trx) => {
       await trx
@@ -56,7 +56,7 @@ function lancamentoDeTeste(obraId: string) {
 beforeAll(async () => {
   obraDaA = await criarEmpresaComDono(empresaA, usuarioA, 'Empresa A');
   obraDaB = await criarEmpresaComDono(empresaB, usuarioB, 'Empresa B');
-  const lancamento = await comEmpresa(
+  const lancamento = await withCompany(
     { companyId: empresaB, userId: usuarioB },
     (trx) =>
       trx
@@ -84,13 +84,13 @@ describe('isolamento entre empresas', () => {
   });
 
   it('a empresa A vê só as próprias obras, mesmo sem WHERE', async () => {
-    const obras = await comEmpresa(ctxA, (trx) => trx.selectFrom('obras').selectAll().execute(), db);
+    const obras = await withCompany(ctxA, (trx) => trx.selectFrom('obras').selectAll().execute(), db);
     expect(obras.length).toBeGreaterThan(0);
     expect(obras.every((o) => o.empresa_id === empresaA)).toBe(true);
   });
 
   it('a empresa A não acha a obra da B nem pelo id', async () => {
-    const obra = await comEmpresa(
+    const obra = await withCompany(
       ctxA,
       (trx) => trx.selectFrom('obras').selectAll().where('id', '=', obraDaB).executeTakeFirst(),
       db,
@@ -100,7 +100,7 @@ describe('isolamento entre empresas', () => {
 
   it('a empresa A não grava obra em nome da B', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) => trx.insertInto('obras').values({ nome: 'invasão', empresa_id: empresaB }).execute(),
         db,
@@ -109,7 +109,7 @@ describe('isolamento entre empresas', () => {
   });
 
   it('a empresa A não altera nem apaga a obra da B', async () => {
-    const resultado = await comEmpresa(
+    const resultado = await withCompany(
       ctxA,
       async (trx) => {
         const alterou = await trx
@@ -127,18 +127,18 @@ describe('isolamento entre empresas', () => {
 
   it('a empresa A não move a própria obra para a B', async () => {
     await expect(
-      comEmpresa(ctxA, (trx) => trx.updateTable('obras').set({ empresa_id: empresaB }).execute(), db),
+      withCompany(ctxA, (trx) => trx.updateTable('obras').set({ empresa_id: empresaB }).execute(), db),
     ).rejects.toThrow(/row-level security/);
   });
 
   it('o contexto não vaza para a próxima transação da mesma conexão', async () => {
-    await comEmpresa(ctxA, (trx) => trx.selectFrom('obras').selectAll().execute(), db);
+    await withCompany(ctxA, (trx) => trx.selectFrom('obras').selectAll().execute(), db);
     const depois = await sql<{ empresa: string | null }>`select empresa_atual() as empresa`.execute(db);
     expect(depois.rows[0]?.empresa ?? null).toBeNull();
   });
 
   it('o usuário vê as próprias filiações no login, e não as dos outros', async () => {
-    const membros = await comUsuario(usuarioA, (trx) => trx.selectFrom('membros').selectAll().execute(), db);
+    const membros = await withUser(usuarioA, (trx) => trx.selectFrom('membros').selectAll().execute(), db);
     expect(membros.map((m) => m.empresa_id)).toEqual([empresaA]);
   });
 
@@ -158,7 +158,7 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
   });
 
   it('a empresa A não vê os lançamentos da B, mesmo sem WHERE e pelo id', async () => {
-    const vistos = await comEmpresa(ctxA, (trx) => trx.selectFrom('lancamentos').selectAll().execute(), db);
+    const vistos = await withCompany(ctxA, (trx) => trx.selectFrom('lancamentos').selectAll().execute(), db);
     expect(vistos.every((l) => l.empresa_id === empresaA)).toBe(true);
     expect(vistos.some((l) => l.id === lancamentoDaB)).toBe(false);
   });
@@ -167,7 +167,7 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
     // O lançamento fica com a empresa A (default empresa_atual()), mas a
     // chave estrangeira composta exige que a obra seja da mesma empresa.
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) => trx.insertInto('lancamentos').values(lancamentoDeTeste(obraDaB)).execute(),
         db,
@@ -177,7 +177,7 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
 
   it('a empresa A não grava lançamento em nome da B', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -190,7 +190,7 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
   });
 
   it('a empresa A não altera nem exclui o lançamento da B', async () => {
-    const resultado = await comEmpresa(
+    const resultado = await withCompany(
       ctxA,
       async (trx) => {
         const alterou = await trx
@@ -213,21 +213,21 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
   it('a aplicação não apaga lançamento de verdade, nem o próprio', async () => {
     const ctxB = { companyId: empresaB, userId: usuarioB };
     await expect(
-      comEmpresa(ctxB, (trx) => trx.deleteFrom('lancamentos').where('id', '=', lancamentoDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('lancamentos').where('id', '=', lancamentoDaB).execute(), db),
     ).rejects.toThrow(/permission denied/);
   });
 
   it('apagar uma obra com lançamentos dá erro, em vez de levar o dinheiro junto', async () => {
     const ctxB = { companyId: empresaB, userId: usuarioB };
     await expect(
-      comEmpresa(ctxB, (trx) => trx.deleteFrom('obras').where('id', '=', obraDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('obras').where('id', '=', obraDaB).execute(), db),
     ).rejects.toThrow(/lancamentos_obra_da_empresa/);
   });
 
   it('valor zero, negativo ou acima do teto é recusado pelo banco', async () => {
     for (const valor_centavos of [0, -100, 1_000_000_000]) {
       await expect(
-        comEmpresa(
+        withCompany(
           ctxA,
           (trx) =>
             trx
@@ -242,7 +242,7 @@ describe('isolamento dos lançamentos (receitas e despesas)', () => {
 
   it('categoria de receita não entra como despesa', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -266,14 +266,14 @@ describe('isolamento das etapas e do histórico do andamento', () => {
 
   beforeAll(async () => {
     etapaDaA = (
-      await comEmpresa(
+      await withCompany(
         ctxA,
         (trx) =>
           trx.insertInto('etapas').values(etapaDeTeste(obraDaA)).returning('id').executeTakeFirstOrThrow(),
         db,
       )
     ).id;
-    etapaDaB = await comEmpresa(
+    etapaDaB = await withCompany(
       ctxB,
       async (trx) => {
         const etapa = await trx
@@ -294,7 +294,7 @@ describe('isolamento das etapas e do histórico do andamento', () => {
   });
 
   it('a empresa A não vê as etapas nem o histórico da B', async () => {
-    const vistos = await comEmpresa(
+    const vistos = await withCompany(
       ctxA,
       async (trx) => ({
         etapas: await trx.selectFrom('etapas').selectAll().execute(),
@@ -309,10 +309,10 @@ describe('isolamento das etapas e do histórico do andamento', () => {
 
   it('a empresa A não cria etapa na obra da B, nem em nome da B', async () => {
     await expect(
-      comEmpresa(ctxA, (trx) => trx.insertInto('etapas').values(etapaDeTeste(obraDaB)).execute(), db),
+      withCompany(ctxA, (trx) => trx.insertInto('etapas').values(etapaDeTeste(obraDaB)).execute(), db),
     ).rejects.toThrow(/etapas_obra_da_empresa/);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -325,7 +325,7 @@ describe('isolamento das etapas e do histórico do andamento', () => {
   });
 
   it('a empresa A não altera nem arquiva a etapa da B', async () => {
-    const resultado = await comEmpresa(
+    const resultado = await withCompany(
       ctxA,
       async (trx) => {
         const alterou = await trx
@@ -347,7 +347,7 @@ describe('isolamento das etapas e do histórico do andamento', () => {
 
   it('a empresa A não grava histórico na etapa da B', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx.insertInto('etapas_historico').values({ etapa_id: etapaDaB, de: 30, para: 90 }).execute(),
@@ -358,20 +358,20 @@ describe('isolamento das etapas e do histórico do andamento', () => {
 
   it('a aplicação não apaga etapa, nem muda ou apaga o histórico, nem o próprio', async () => {
     await expect(
-      comEmpresa(ctxB, (trx) => trx.deleteFrom('etapas').where('id', '=', etapaDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('etapas').where('id', '=', etapaDaB).execute(), db),
     ).rejects.toThrow(/permission denied/);
     await expect(
-      comEmpresa(ctxB, (trx) => trx.updateTable('etapas_historico').set({ para: 99 }).execute(), db),
+      withCompany(ctxB, (trx) => trx.updateTable('etapas_historico').set({ para: 99 }).execute(), db),
     ).rejects.toThrow(/permission denied/);
-    await expect(comEmpresa(ctxB, (trx) => trx.deleteFrom('etapas_historico').execute(), db)).rejects.toThrow(
-      /permission denied/,
-    );
+    await expect(
+      withCompany(ctxB, (trx) => trx.deleteFrom('etapas_historico').execute(), db),
+    ).rejects.toThrow(/permission denied/);
   });
 
   it('peso, percentual e mudança fora da regra são recusados pelo banco', async () => {
     for (const valores of [{ peso: 101 }, { peso: -1 }, { percentual_concluido: 101 }, { nome: '' }]) {
       await expect(
-        comEmpresa(
+        withCompany(
           ctxA,
           (trx) =>
             trx
@@ -383,7 +383,7 @@ describe('isolamento das etapas e do histórico do andamento', () => {
       ).rejects.toThrow(/check constraint/);
     }
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx.insertInto('etapas_historico').values({ etapa_id: etapaDaA, de: 20, para: 20 }).execute(),
@@ -405,7 +405,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
   }
 
   beforeAll(async () => {
-    ({ etapaDaA, etapaDeOutraObraDaA, despesaDaA } = await comEmpresa(
+    ({ etapaDaA, etapaDeOutraObraDaA, despesaDaA } = await withCompany(
       ctxA,
       async (trx) => {
         const etapa = await trx
@@ -433,7 +433,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
       db,
     ));
     etapaDaB = (
-      await comEmpresa(
+      await withCompany(
         ctxB,
         (trx) =>
           trx
@@ -447,7 +447,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
   });
 
   it('a despesa aceita uma etapa da mesma obra, ou nenhuma', async () => {
-    const gravadas = await comEmpresa(
+    const gravadas = await withCompany(
       ctxA,
       async (trx) => {
         const comEtapa = await trx
@@ -469,7 +469,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
 
   it('a despesa da A não aponta para a etapa da B, nem ao lançar nem ao editar', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -480,7 +480,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
       ),
     ).rejects.toThrow(/lancamentos_etapa_da_obra/);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx.updateTable('lancamentos').set({ etapa_id: etapaDaB }).where('id', '=', despesaDaA).execute(),
@@ -491,7 +491,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
 
   it('a despesa não aponta para a etapa de outra obra da mesma empresa', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -505,7 +505,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
 
   it('receita com etapa é recusada pelo banco', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -523,7 +523,7 @@ describe('despesa ligada a uma etapa (#105)', () => {
   });
 
   it('arquivar a etapa não tira a etapa das despesas que ela já tem', async () => {
-    const etapaDaDespesa = await comEmpresa(
+    const etapaDaDespesa = await withCompany(
       ctxA,
       async (trx) => {
         const etapa = await trx
@@ -564,7 +564,7 @@ describe('isolamento do diário de obra', () => {
 
   beforeAll(async () => {
     registroDaB = (
-      await comEmpresa(
+      await withCompany(
         ctxB,
         (trx) =>
           trx
@@ -575,7 +575,7 @@ describe('isolamento do diário de obra', () => {
         db,
       )
     ).id;
-    await comEmpresa(
+    await withCompany(
       ctxA,
       (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaA)).execute(),
       db,
@@ -587,7 +587,7 @@ describe('isolamento do diário de obra', () => {
   });
 
   it('a empresa A não vê os registros da B, mesmo sem WHERE e pelo id', async () => {
-    const vistos = await comEmpresa(
+    const vistos = await withCompany(
       ctxA,
       (trx) => trx.selectFrom('diario_registros').selectAll().execute(),
       db,
@@ -599,14 +599,14 @@ describe('isolamento do diário de obra', () => {
 
   it('a empresa A não registra na obra da B, nem em nome da B', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaB, '2026-12-01')).execute(),
         db,
       ),
     ).rejects.toThrow(/diario_obra_da_empresa/);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -619,7 +619,7 @@ describe('isolamento do diário de obra', () => {
   });
 
   it('a empresa A não altera o registro da B, nem move o próprio para a B', async () => {
-    const alterou = await comEmpresa(
+    const alterou = await withCompany(
       ctxA,
       (trx) =>
         trx
@@ -631,7 +631,7 @@ describe('isolamento do diário de obra', () => {
     );
     expect(alterou.numUpdatedRows).toBe(0n);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) => trx.updateTable('diario_registros').set({ empresa_id: empresaB }).execute(),
         db,
@@ -641,7 +641,7 @@ describe('isolamento do diário de obra', () => {
 
   it('a aplicação não apaga registro do diário, nem o próprio', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxB,
         (trx) => trx.deleteFrom('diario_registros').where('id', '=', registroDaB).execute(),
         db,
@@ -651,7 +651,11 @@ describe('isolamento do diário de obra', () => {
 
   it('o banco recusa um segundo registro da mesma obra no mesmo dia', async () => {
     await expect(
-      comEmpresa(ctxB, (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaB)).execute(), db),
+      withCompany(
+        ctxB,
+        (trx) => trx.insertInto('diario_registros').values(diaDeTeste(obraDaB)).execute(),
+        db,
+      ),
     ).rejects.toThrow(/diario_um_por_dia/);
   });
 
@@ -666,7 +670,7 @@ describe('isolamento do diário de obra', () => {
     ];
     for (const [i, valores] of invalidos.entries()) {
       await expect(
-        comEmpresa(
+        withCompany(
           ctxA,
           (trx) =>
             trx
@@ -689,7 +693,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
 
   async function registro(ctx: typeof ctxA, obraId: string): Promise<string> {
     return (
-      await comEmpresa(
+      await withCompany(
         ctx,
         (trx) =>
           trx
@@ -704,7 +708,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
 
   async function pessoa(ctx: typeof ctxA, nome: string): Promise<string> {
     return (
-      await comEmpresa(
+      await withCompany(
         ctx,
         (trx) =>
           trx
@@ -722,7 +726,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
     pessoaDaB = await pessoa(ctxB, 'Pessoa da B');
     registroDaA = await registro(ctxA, obraDaA);
     registroDaB = await registro(ctxB, obraDaB);
-    await comEmpresa(
+    await withCompany(
       ctxB,
       (trx) =>
         trx
@@ -739,7 +743,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
   });
 
   it('a empresa A não vê a equipe nem quem veio na B, mesmo sem WHERE e pelo id', async () => {
-    const vistos = await comEmpresa(
+    const vistos = await withCompany(
       ctxA,
       async (trx) => ({
         pessoas: await trx.selectFrom('equipe_pessoas').selectAll().execute(),
@@ -754,7 +758,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
 
   it('a empresa A não cadastra em nome da B, nem marca a pessoa da B ou no dia da B', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx.insertInto('equipe_pessoas').values({ nome: 'X', funcao: 'Y', empresa_id: empresaB }).execute(),
@@ -762,7 +766,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
       ),
     ).rejects.toThrow(/row-level security/);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -773,7 +777,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
       ),
     ).rejects.toThrow(/diario_presencas_pessoa_da_empresa/);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -784,7 +788,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
       ),
     ).rejects.toThrow(/diario_presencas_registro_da_empresa/);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -802,7 +806,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
   });
 
   it('a empresa A não altera, não tira da equipe e não apaga quem veio na B', async () => {
-    const r = await comEmpresa(
+    const r = await withCompany(
       ctxA,
       async (trx) => ({
         alterou: await trx
@@ -819,7 +823,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
     );
     expect(r.alterou.numUpdatedRows).toBe(0n);
     expect(r.apagou.numDeletedRows).toBe(0n);
-    const daB = await comEmpresa(
+    const daB = await withCompany(
       ctxB,
       async (trx) => ({
         pessoa: await trx
@@ -837,7 +841,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
 
   it('a empresa A não move a própria pessoa para a B', async () => {
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -851,7 +855,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
 
   it('a aplicação não apaga pessoa da equipe, nem a própria: tirar da equipe é arquivar', async () => {
     await expect(
-      comEmpresa(ctxB, (trx) => trx.deleteFrom('equipe_pessoas').where('id', '=', pessoaDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('equipe_pessoas').where('id', '=', pessoaDaB).execute(), db),
     ).rejects.toThrow(/permission denied/);
   });
 
@@ -864,7 +868,7 @@ describe('isolamento da equipe e de quem veio no dia (#73)', () => {
       { nome: 'Ana', funcao: 'f'.repeat(61) },
     ])
       await expect(
-        comEmpresa(ctxA, (trx) => trx.insertInto('equipe_pessoas').values(valores).execute(), db),
+        withCompany(ctxA, (trx) => trx.insertInto('equipe_pessoas').values(valores).execute(), db),
       ).rejects.toThrow(/check constraint/);
   });
 });
@@ -916,14 +920,14 @@ describe('isolamento das fotos', () => {
 
   beforeAll(async () => {
     fotoDaB = (
-      await comEmpresa(
+      await withCompany(
         ctxB,
         (trx) =>
           trx.insertInto('arquivos').values(fotoDeTeste(obraDaB)).returning('id').executeTakeFirstOrThrow(),
         db,
       )
     ).id;
-    await comEmpresa(ctxA, (trx) => trx.insertInto('arquivos').values(fotoDeTeste(obraDaA)).execute(), db);
+    await withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(fotoDeTeste(obraDaA)).execute(), db);
   });
 
   it('sem empresa definida, não aparece nenhuma foto', async () => {
@@ -931,7 +935,7 @@ describe('isolamento das fotos', () => {
   });
 
   it('a empresa A não vê as fotos da B, mesmo sem WHERE e pelo id', async () => {
-    const vistas = await comEmpresa(ctxA, (trx) => trx.selectFrom('arquivos').selectAll().execute(), db);
+    const vistas = await withCompany(ctxA, (trx) => trx.selectFrom('arquivos').selectAll().execute(), db);
     expect(vistas.length).toBeGreaterThan(0);
     expect(vistas.every((f) => f.empresa_id === empresaA)).toBe(true);
     expect(vistas.some((f) => f.id === fotoDaB)).toBe(false);
@@ -939,10 +943,10 @@ describe('isolamento das fotos', () => {
 
   it('a empresa A não grava foto na obra da B, nem em nome da B', async () => {
     await expect(
-      comEmpresa(ctxA, (trx) => trx.insertInto('arquivos').values(fotoDeTeste(obraDaB)).execute(), db),
+      withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(fotoDeTeste(obraDaB)).execute(), db),
     ).rejects.toThrow(/arquivos_obra_da_empresa/);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -955,7 +959,7 @@ describe('isolamento das fotos', () => {
   });
 
   it('a empresa A não exclui a foto da B', async () => {
-    const r = await comEmpresa(
+    const r = await withCompany(
       ctxA,
       (trx) =>
         trx
@@ -969,7 +973,7 @@ describe('isolamento das fotos', () => {
   });
 
   it('a empresa A não move a foto da B para outro dia (#72)', async () => {
-    const r = await comEmpresa(
+    const r = await withCompany(
       ctxA,
       (trx) =>
         trx
@@ -985,7 +989,7 @@ describe('isolamento das fotos', () => {
   it('a aplicação só muda as colunas de exclusão e o dia do diário, e não apaga a linha', async () => {
     for (const coluna of ['chave', 'obra_id', 'tipo', 'empresa_id', 'tamanho']) {
       await expect(
-        comEmpresa(
+        withCompany(
           ctxB,
           (trx) =>
             sql`update arquivos set ${sql.ref(coluna)} = ${sql.ref(coluna)} where id = ${fotoDaB}`.execute(
@@ -996,15 +1000,15 @@ describe('isolamento das fotos', () => {
       ).rejects.toThrow(/permission denied/);
     }
     await expect(
-      comEmpresa(ctxB, (trx) => trx.deleteFrom('arquivos').where('id', '=', fotoDaB).execute(), db),
+      withCompany(ctxB, (trx) => trx.deleteFrom('arquivos').where('id', '=', fotoDaB).execute(), db),
     ).rejects.toThrow(/permission denied/);
   });
 
   it('a mesma chave não entra duas vezes, nem em outra empresa', async () => {
     const f = fotoDeTeste(obraDaA);
-    await comEmpresa(ctxA, (trx) => trx.insertInto('arquivos').values(f).execute(), db);
+    await withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(f).execute(), db);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxB,
         (trx) =>
           trx
@@ -1032,7 +1036,7 @@ describe('isolamento das fotos', () => {
       const linha = { ...base, ...valores };
       if (valores.chave) linha.chave_miniatura = `${valores.chave}-m`;
       await expect(
-        comEmpresa(ctxA, (trx) => trx.insertInto('arquivos').values(linha).execute(), db),
+        withCompany(ctxA, (trx) => trx.insertInto('arquivos').values(linha).execute(), db),
       ).rejects.toThrow(/check constraint/);
     }
   });

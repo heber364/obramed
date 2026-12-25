@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireSession } from '@/auth/require-session';
 import type { Category, Entry, Project, EntryType } from '@/domain/entities';
 import { isCategoryOfType, isEntryType, summarizeTotals, type Summary } from '@/domain/rules/entries';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { monthBounds } from '@/lib/dates';
 
 export interface Filtro {
@@ -39,7 +39,7 @@ export async function carregarDinheiro(
   lancadoId: string | undefined,
 ): Promise<TelaDoDinheiro> {
   const sessao = await requireSession();
-  const tela = await dados().forCompany(sessao, async (repos) => {
+  const tela = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(obraId);
     if (!obra || obra.archivedAt) return undefined;
     const periodo = { projectId: obra.id, ...monthBounds(mes) };
@@ -70,7 +70,7 @@ export async function carregarLancamento(
   lancamentoId: string,
 ): Promise<{ obra: Project; lancamento: Entry }> {
   const sessao = await requireSession();
-  const achado = await dados().forCompany(sessao, async (repos) => {
+  const achado = await data().forCompany(sessao, async (repos) => {
     const obra = await repos.projects.find(obraId);
     if (!obra || obra.archivedAt) return undefined;
     const lancamento = await repos.entries.find(lancamentoId);

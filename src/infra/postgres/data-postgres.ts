@@ -1,35 +1,33 @@
 import { sql, type Kysely } from 'kysely';
 import type { Category, Stage, EntryFilter, Entry, Project, Session, User } from '@/domain/entities';
 import type { Data, StagesRepository, NewAccount, CompanyRepositories } from '@/domain/repositories';
-import { comEmpresa, comUsuario, type Trx } from './context';
-import { repositorioDeArquivos } from './files-postgres';
+import { withCompany, withUser, type Trx } from './context';
+import { filesRepository } from './files-postgres';
 import {
-  errosDoPlano,
-  repositorioDaCobranca,
-  repositorioDeAssinaturas,
-  repositorioDeMembros,
+  planErrors,
+  billingRepository,
+  subscriptionsRepository,
+  membersRepository,
 } from './subscriptions-postgres';
-import { repositorioDoDiario } from './diary-postgres';
-import { repositorioDaEquipe } from './crew-postgres';
-import { leituraPublica, repositorioDeLinksDoDono } from './owner-links-postgres';
-import type { BancoObramed } from './types';
+import { diaryRepository } from './diary-postgres';
+import { crewRepository } from './crew-postgres';
+import { publicReaderFor, ownerLinksRepository } from './owner-links-postgres';
+import type { ObramedDatabase } from './types';
 import { orderOfTotalsByStage } from '@/domain/rules/expense-by-stage';
 
-// Adaptador Postgres (Kysely) das portas de src/domain/repositories.ts.
-// É o único lugar, junto com os outros arquivos desta pasta, que conhece SQL.
+// Postgres adapter (Kysely) for the ports in src/domain/repositories.ts.
+// Together with the other files in this folder, it is the only place that knows SQL.
 
-export function criarDadosPostgres(db: Kysely<BancoObramed>): Data {
+export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
   return {
     users: {
       async findByEmail(email): Promise<User | undefined> {
-        const linha = await db
+        const row = await db
           .selectFrom('usuarios')
           .select(['id', 'email', 'nome', 'senha_hash'])
           .where('email', '=', email)
           .executeTakeFirst();
-        return (
-          linha && { id: linha.id, email: linha.email, name: linha.nome, passwordHash: linha.senha_hash }
-        );
+        return row && { id: row.id, email: row.email, name: row.nome, passwordHash: row.senha_hash };
       },
     },
 
@@ -46,17 +44,17 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Data {
           .execute();
       },
       async find(idHash): Promise<Session | undefined> {
-        const linha = await db
+        const row = await db
           .selectFrom('sessoes')
           .select(['id_hash', 'usuario_id', 'empresa_id', 'expira_em'])
           .where('id_hash', '=', idHash)
           .executeTakeFirst();
         return (
-          linha && {
-            idHash: linha.id_hash,
-            userId: linha.usuario_id,
-            companyId: linha.empresa_id,
-            expiresAt: new Date(linha.expira_em),
+          row && {
+            idHash: row.id_hash,
+            userId: row.usuario_id,
+            companyId: row.empresa_id,
+            expiresAt: new Date(row.expira_em),
           }
         );
       },
@@ -66,53 +64,53 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Data {
     },
 
     loginAttempts: {
-      async countSince(chaves, desde) {
-        const contagem: Record<string, number> = Object.fromEntries(chaves.map((c) => [c, 0]));
-        if (chaves.length === 0) return contagem;
-        const linhas = await db
+      async countSince(keys, since) {
+        const counts: Record<string, number> = Object.fromEntries(keys.map((c) => [c, 0]));
+        if (keys.length === 0) return counts;
+        const rows = await db
           .selectFrom('tentativas_login')
           .select(['chave', (eb) => eb.fn.countAll<string>().as('total')])
-          .where('chave', 'in', chaves)
-          .where('criado_em', '>', desde)
+          .where('chave', 'in', keys)
+          .where('criado_em', '>', since)
           .groupBy('chave')
           .execute();
-        for (const l of linhas) contagem[l.chave] = Number(l.total);
-        return contagem;
+        for (const l of rows) counts[l.chave] = Number(l.total);
+        return counts;
       },
-      async record(chaves) {
-        if (chaves.length === 0) return;
+      async record(keys) {
+        if (keys.length === 0) return;
         await db
           .insertInto('tentativas_login')
-          .values(chaves.map((chave) => ({ chave })))
+          .values(keys.map((key) => ({ chave: key })))
           .execute();
       },
-      async clear(chave) {
-        await db.deleteFrom('tentativas_login').where('chave', '=', chave).execute();
+      async clear(key) {
+        await db.deleteFrom('tentativas_login').where('chave', '=', key).execute();
       },
-      async recordAndCount(chave, desde) {
+      async recordAndCount(key, since) {
         return db.transaction().execute(async (trx) => {
           await trx
             .deleteFrom('tentativas_login')
-            .where('chave', '=', chave)
-            .where('criado_em', '<=', desde)
+            .where('chave', '=', key)
+            .where('criado_em', '<=', since)
             .execute();
-          await trx.insertInto('tentativas_login').values({ chave }).execute();
-          const linha = await trx
+          await trx.insertInto('tentativas_login').values({ chave: key }).execute();
+          const row = await trx
             .selectFrom('tentativas_login')
             .select((eb) => eb.fn.countAll<string>().as('total'))
-            .where('chave', '=', chave)
-            .where('criado_em', '>', desde)
+            .where('chave', '=', key)
+            .where('criado_em', '>', since)
             .executeTakeFirstOrThrow();
-          return Number(linha.total);
+          return Number(row.total);
         });
       },
     },
-    publicReader: leituraPublica(db),
-    billing: repositorioDaCobranca(db),
+    publicReader: publicReaderFor(db),
+    billing: billingRepository(db),
 
     async createAccount(c: NewAccount) {
       try {
-        await comEmpresa(
+        await withCompany(
           { companyId: c.companyId, userId: c.userId },
           async (trx) => {
             await trx
@@ -128,15 +126,15 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Data {
           db,
         );
         return 'criada';
-      } catch (erro) {
-        // 23505 = violação de unicidade: o e-mail já tem conta.
-        if ((erro as { code?: string }).code === '23505') return 'email_em_uso';
-        throw erro;
+      } catch (error) {
+        // 23505 = unique violation: the email already has an account.
+        if ((error as { code?: string }).code === '23505') return 'email_em_uso';
+        throw error;
       }
     },
 
     async companiesOfUser(userId) {
-      const linhas = await comUsuario(
+      const rows = await withUser(
         userId,
         (trx) =>
           trx
@@ -147,25 +145,25 @@ export function criarDadosPostgres(db: Kysely<BancoObramed>): Data {
             .execute(),
         db,
       );
-      return linhas.map((l) => l.empresa_id);
+      return rows.map((l) => l.empresa_id);
     },
 
     async forCompany(ctx, fn) {
       try {
-        return await comEmpresa(ctx, (trx) => fn(repositoriosDaEmpresa(trx, ctx.companyId, ctx.userId)), db);
-      } catch (erro) {
-        // Fora da transação: depois de um erro, o Postgres não aceita mais nada nela.
-        throw errosDoPlano(erro);
+        return await withCompany(ctx, (trx) => fn(companyRepositories(trx, ctx.companyId, ctx.userId)), db);
+      } catch (error) {
+        // Outside the transaction: after an error, Postgres accepts nothing else in it.
+        throw planErrors(error);
       }
     },
   };
 }
 
-function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): CompanyRepositories {
-  // O filtro por empresa_id aqui é a segunda camada. A primeira é o RLS, que
-  // barra mesmo que este WHERE seja esquecido. As duas juntas deixam o
-  // adaptador correto até num banco sem RLS.
-  function selecionarObras() {
+function companyRepositories(trx: Trx, companyId: string, userId: string): CompanyRepositories {
+  // The empresa_id filter here is the second layer. The first is RLS, which blocks
+  // even if this WHERE is forgotten. Together they keep the adapter correct even on
+  // a database without RLS.
+  function selectProjects() {
     return trx
       .selectFrom('obras')
       .leftJoin('usuarios', 'usuarios.id', 'obras.criada_por')
@@ -184,19 +182,19 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
       .where('obras.empresa_id', '=', companyId);
   }
 
-  async function buscar(id: string): Promise<Project | undefined> {
+  async function find(id: string): Promise<Project | undefined> {
     if (!UUID.test(id)) return undefined;
-    const linha = await selecionarObras().where('obras.id', '=', id).executeTakeFirst();
-    return linha && paraObra(linha);
+    const row = await selectProjects().where('obras.id', '=', id).executeTakeFirst();
+    return row && toProject(row);
   }
 
-  function selecionarLancamentos() {
+  function selectEntries() {
     return (
       trx
         .selectFrom('lancamentos')
         .leftJoin('usuarios as criador', 'criador.id', 'lancamentos.criado_por')
         .leftJoin('usuarios as alterador', 'alterador.id', 'lancamentos.alterado_por')
-        // Etapa arquivada continua com nome: a despesa não perde a etapa (issue 105).
+        // An archived stage keeps its name: the expense does not lose its stage (issue 105).
         .leftJoin('etapas as etapa', (j) =>
           j
             .onRef('etapa.id', '=', 'lancamentos.etapa_id')
@@ -225,40 +223,40 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
     );
   }
 
-  async function buscarLancamento(id: string): Promise<Entry | undefined> {
+  async function findEntry(id: string): Promise<Entry | undefined> {
     if (!UUID.test(id)) return undefined;
-    const linha = await selecionarLancamentos().where('lancamentos.id', '=', id).executeTakeFirst();
-    return linha && paraLancamento(linha);
+    const row = await selectEntries().where('lancamentos.id', '=', id).executeTakeFirst();
+    return row && toEntry(row);
   }
 
   /**
-   * A etapa é da obra (ativa ou arquivada)? A chave estrangeira composta da
-   * 0012 também barraria, mas o erro derrubaria a transação inteira.
+   * Does the stage belong to the project (active or archived)? The composite foreign
+   * key from 0012 would also block it, but the error would abort the whole transaction.
    */
-  async function etapaEhDaObra(etapaId: string, obraId: string): Promise<boolean> {
-    if (!UUID.test(etapaId)) return false;
-    const etapa = await trx
+  async function stageBelongsToProject(stageId: string, projectId: string): Promise<boolean> {
+    if (!UUID.test(stageId)) return false;
+    const stage = await trx
       .selectFrom('etapas')
       .select('id')
-      .where('id', '=', etapaId)
-      .where('obra_id', '=', obraId)
+      .where('id', '=', stageId)
+      .where('obra_id', '=', projectId)
       .where('empresa_id', '=', companyId)
       .executeTakeFirst();
-    return etapa !== undefined;
+    return stage !== undefined;
   }
 
   return {
     projects: {
       async list(): Promise<Project[]> {
-        const linhas = await selecionarObras().orderBy('obras.criado_em', 'desc').execute();
-        return linhas.map(paraObra);
+        const rows = await selectProjects().orderBy('obras.criado_em', 'desc').execute();
+        return rows.map(toProject);
       },
       async listActive(): Promise<Project[]> {
-        const linhas = await selecionarObras()
+        const rows = await selectProjects()
           .where('obras.arquivada_em', 'is', null)
           .orderBy('obras.criado_em', 'desc')
           .execute();
-        return linhas.map(paraObra);
+        return rows.map(toProject);
       },
       async countActive(): Promise<number> {
         const r = await trx
@@ -269,7 +267,7 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
           .executeTakeFirstOrThrow();
         return Number(r.total);
       },
-      find: buscar,
+      find: find,
       async create(d): Promise<Project> {
         const { id } = await trx
           .insertInto('obras')
@@ -282,28 +280,28 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
           })
           .returning('id')
           .executeTakeFirstOrThrow();
-        const obra = await buscar(id);
-        if (!obra) throw new Error('obra criada não encontrada');
-        return obra;
+        const project = await find(id);
+        if (!project) throw new Error('obra criada não encontrada');
+        return project;
       },
       async update(id, d): Promise<Project | undefined> {
         if (!UUID.test(id)) return undefined;
-        const mudancas = {
+        const changes = {
           ...(d.name !== undefined && { nome: d.name }),
           ...(d.address !== undefined && { endereco: d.address }),
           ...(d.startDate !== undefined && { inicio: d.startDate }),
           ...(d.plannedValueCents !== undefined && { valor_previsto_centavos: d.plannedValueCents }),
         };
-        if (Object.keys(mudancas).length > 0) {
+        if (Object.keys(changes).length > 0) {
           const r = await trx
             .updateTable('obras')
-            .set(mudancas)
+            .set(changes)
             .where('id', '=', id)
             .where('empresa_id', '=', companyId)
             .executeTakeFirst();
           if (r.numUpdatedRows === 0n) return undefined;
         }
-        return buscar(id);
+        return find(id);
       },
       async archive(id): Promise<boolean> {
         if (!UUID.test(id)) return false;
@@ -319,29 +317,29 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
     },
 
     entries: {
-      async list(filtro): Promise<Entry[]> {
-        if (!UUID.test(filtro.projectId)) return [];
-        const linhas = await selecionarLancamentos()
-          .where(condicaoDoFiltro(filtro))
+      async list(filter): Promise<Entry[]> {
+        if (!UUID.test(filter.projectId)) return [];
+        const rows = await selectEntries()
+          .where(filterCondition(filter))
           .orderBy('lancamentos.data', 'desc')
           .orderBy('lancamentos.criado_em', 'desc')
           .execute();
-        return linhas.map(paraLancamento);
+        return rows.map(toEntry);
       },
-      find: buscarLancamento,
+      find: findEntry,
       async create(d): Promise<Entry | undefined> {
-        // Confere a obra antes de gravar. A chave estrangeira composta também
-        // barraria, mas o erro derrubaria a transação inteira.
+        // Check the project before writing. The composite foreign key would also
+        // block it, but the error would abort the whole transaction.
         if (!UUID.test(d.projectId)) return undefined;
-        const obra = await trx
+        const project = await trx
           .selectFrom('obras')
           .select('id')
           .where('id', '=', d.projectId)
           .where('empresa_id', '=', companyId)
           .executeTakeFirst();
-        if (!obra) return undefined;
-        const etapaId = d.stageId ?? null;
-        if (etapaId !== null && !(await etapaEhDaObra(etapaId, d.projectId))) return undefined;
+        if (!project) return undefined;
+        const stageId = d.stageId ?? null;
+        if (stageId !== null && !(await stageBelongsToProject(stageId, d.projectId))) return undefined;
         const { id } = await trx
           .insertInto('lancamentos')
           .values({
@@ -352,19 +350,19 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
             valor_centavos: d.amountCents,
             data: d.date,
             descricao: d.description ?? null,
-            etapa_id: etapaId,
+            etapa_id: stageId,
           })
           .returning('id')
           .executeTakeFirstOrThrow();
-        return buscarLancamento(id);
+        return findEntry(id);
       },
       async update(id, d): Promise<Entry | undefined> {
         if (!UUID.test(id)) return undefined;
         if (d.stageId !== undefined && d.stageId !== null) {
-          const atual = await buscarLancamento(id);
-          if (!atual || !(await etapaEhDaObra(d.stageId, atual.projectId))) return undefined;
+          const current = await findEntry(id);
+          if (!current || !(await stageBelongsToProject(d.stageId, current.projectId))) return undefined;
         }
-        const mudancas = {
+        const changes = {
           ...(d.type !== undefined && { tipo: d.type }),
           ...(d.category !== undefined && { categoria: d.category }),
           ...(d.amountCents !== undefined && { valor_centavos: d.amountCents }),
@@ -372,16 +370,16 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
           ...(d.description !== undefined && { descricao: d.description }),
           ...(d.stageId !== undefined && { etapa_id: d.stageId }),
         };
-        if (Object.keys(mudancas).length === 0) return buscarLancamento(id);
+        if (Object.keys(changes).length === 0) return findEntry(id);
         const r = await trx
           .updateTable('lancamentos')
-          .set({ ...mudancas, alterado_por: sql<string>`usuario_atual()`, alterado_em: sql<Date>`now()` })
+          .set({ ...changes, alterado_por: sql<string>`usuario_atual()`, alterado_em: sql<Date>`now()` })
           .where('id', '=', id)
           .where('empresa_id', '=', companyId)
           .where('excluido_em', 'is', null)
           .executeTakeFirst();
         if (r.numUpdatedRows === 0n) return undefined;
-        return buscarLancamento(id);
+        return findEntry(id);
       },
       async delete(id): Promise<boolean> {
         if (!UUID.test(id)) return false;
@@ -394,9 +392,9 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
           .executeTakeFirst();
         return r.numUpdatedRows > 0n;
       },
-      async totalsByCategory(filtro) {
-        if (!UUID.test(filtro.projectId)) return [];
-        const linhas = await trx
+      async totalsByCategory(filter) {
+        if (!UUID.test(filter.projectId)) return [];
+        const rows = await trx
           .selectFrom('lancamentos')
           .select((eb) => [
             'lancamentos.tipo',
@@ -406,21 +404,21 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
           ])
           .where('lancamentos.empresa_id', '=', companyId)
           .where('lancamentos.excluido_em', 'is', null)
-          .where(condicaoDoFiltro(filtro))
+          .where(filterCondition(filter))
           .groupBy(['lancamentos.tipo', 'lancamentos.categoria'])
           .orderBy('lancamentos.tipo')
           .orderBy('lancamentos.categoria')
           .execute();
-        return linhas.map((l) => ({
+        return rows.map((l) => ({
           type: l.tipo,
           category: l.categoria as Category,
           count: Number(l.quantidade),
           totalCents: Number(l.total),
         }));
       },
-      async totalsByStage(filtro) {
-        if (!UUID.test(filtro.projectId)) return [];
-        const linhas = await trx
+      async totalsByStage(filter) {
+        if (!UUID.test(filter.projectId)) return [];
+        const rows = await trx
           .selectFrom('lancamentos')
           .leftJoin('etapas as etapa', (j) =>
             j
@@ -437,10 +435,10 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
           ])
           .where('lancamentos.empresa_id', '=', companyId)
           .where('lancamentos.excluido_em', 'is', null)
-          .where(condicaoDoFiltro({ ...filtro, type: 'despesa' }))
+          .where(filterCondition({ ...filter, type: 'despesa' }))
           .groupBy(['lancamentos.etapa_id', 'etapa.nome', 'etapa.ordem', 'etapa.arquivada_em'])
           .execute();
-        return linhas
+        return rows
           .map((l) => ({
             stageId: l.etapa_id,
             name: l.nome,
@@ -451,9 +449,9 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
           }))
           .sort(orderOfTotalsByStage);
       },
-      async lastExpenseStage(obraId) {
-        if (!UUID.test(obraId)) return null;
-        const ultima = await trx
+      async lastExpenseStage(projectId) {
+        if (!UUID.test(projectId)) return null;
+        const last = await trx
           .selectFrom('lancamentos')
           .leftJoin('etapas as etapa', (j) =>
             j
@@ -462,28 +460,28 @@ function repositoriosDaEmpresa(trx: Trx, companyId: string, userId: string): Com
           )
           .select(['lancamentos.etapa_id', 'etapa.arquivada_em'])
           .where('lancamentos.empresa_id', '=', companyId)
-          .where('lancamentos.obra_id', '=', obraId)
+          .where('lancamentos.obra_id', '=', projectId)
           .where('lancamentos.tipo', '=', 'despesa')
           .where('lancamentos.excluido_em', 'is', null)
           .orderBy('lancamentos.criado_em', 'desc')
           .limit(1)
           .executeTakeFirst();
-        if (!ultima || ultima.arquivada_em !== null) return null;
-        return ultima.etapa_id;
+        if (!last || last.arquivada_em !== null) return null;
+        return last.etapa_id;
       },
     },
-    stages: repositorioDeEtapas(trx, companyId),
-    diary: repositorioDoDiario(trx, companyId),
-    crew: repositorioDaEquipe(trx, companyId),
-    photos: repositorioDeArquivos(trx, companyId),
-    ownerLinks: repositorioDeLinksDoDono(trx, companyId),
-    subscription: repositorioDeAssinaturas(trx, companyId),
-    members: repositorioDeMembros(trx, companyId, userId),
+    stages: stagesRepository(trx, companyId),
+    diary: diaryRepository(trx, companyId),
+    crew: crewRepository(trx, companyId),
+    photos: filesRepository(trx, companyId),
+    ownerLinks: ownerLinksRepository(trx, companyId),
+    subscription: subscriptionsRepository(trx, companyId),
+    members: membersRepository(trx, companyId, userId),
   };
 }
 
-function repositorioDeEtapas(trx: Trx, companyId: string): StagesRepository {
-  function selecionarEtapas() {
+function stagesRepository(trx: Trx, companyId: string): StagesRepository {
+  function selectStages() {
     return trx
       .selectFrom('etapas')
       .leftJoin('usuarios as alterador', 'alterador.id', 'etapas.alterado_por')
@@ -503,92 +501,92 @@ function repositorioDeEtapas(trx: Trx, companyId: string): StagesRepository {
       .where('etapas.arquivada_em', 'is', null);
   }
 
-  async function listar(obraId: string): Promise<Stage[]> {
-    if (!UUID.test(obraId)) return [];
-    const linhas = await selecionarEtapas()
-      .where('etapas.obra_id', '=', obraId)
+  async function list(projectId: string): Promise<Stage[]> {
+    if (!UUID.test(projectId)) return [];
+    const rows = await selectStages()
+      .where('etapas.obra_id', '=', projectId)
       .orderBy('etapas.ordem')
       .orderBy('etapas.criado_em')
       .execute();
-    return linhas.map(paraEtapa);
+    return rows.map(toStage);
   }
 
-  async function buscar(id: string): Promise<Stage | undefined> {
+  async function find(id: string): Promise<Stage | undefined> {
     if (!UUID.test(id)) return undefined;
-    const linha = await selecionarEtapas().where('etapas.id', '=', id).executeTakeFirst();
-    return linha && paraEtapa(linha);
+    const row = await selectStages().where('etapas.id', '=', id).executeTakeFirst();
+    return row && toStage(row);
   }
 
   return {
-    list: listar,
-    find: buscar,
-    async saveList(obraId, lista) {
-      if (!UUID.test(obraId)) return undefined;
-      const obra = await trx
+    list: list,
+    find: find,
+    async saveList(projectId, items) {
+      if (!UUID.test(projectId)) return undefined;
+      const project = await trx
         .selectFrom('obras')
         .select('id')
-        .where('id', '=', obraId)
+        .where('id', '=', projectId)
         .where('empresa_id', '=', companyId)
         .executeTakeFirst();
-      if (!obra) return undefined;
+      if (!project) return undefined;
 
-      // Trava as etapas da obra até o fim da transação: duas pessoas salvando
-      // a lista ao mesmo tempo ficam uma depois da outra.
-      const atuais = await trx
+      // Lock the project's stages until the end of the transaction: two people saving
+      // the list at the same time run one after the other.
+      const existing = await trx
         .selectFrom('etapas')
         .select(['id', 'nome', 'peso', 'ordem'])
-        .where('obra_id', '=', obraId)
+        .where('obra_id', '=', projectId)
         .where('empresa_id', '=', companyId)
         .where('arquivada_em', 'is', null)
         .forUpdate()
         .execute();
-      const porId = new Map(atuais.map((e) => [e.id, e] as const));
+      const byId = new Map(existing.map((e) => [e.id, e] as const));
 
-      // Confere tudo antes de mudar qualquer coisa.
-      const mantidas = lista.flatMap((e) => (e.id === undefined ? [] : [e.id]));
-      if (new Set(mantidas).size !== mantidas.length) return undefined;
-      if (mantidas.some((id) => !porId.has(id))) return undefined;
+      // Check everything before changing anything.
+      const kept = items.flatMap((e) => (e.id === undefined ? [] : [e.id]));
+      if (new Set(kept).size !== kept.length) return undefined;
+      if (kept.some((id) => !byId.has(id))) return undefined;
 
-      const tirar = atuais.map((e) => e.id).filter((id) => !mantidas.includes(id));
-      if (tirar.length > 0) {
+      const removed = existing.map((e) => e.id).filter((id) => !kept.includes(id));
+      if (removed.length > 0) {
         await trx
           .updateTable('etapas')
           .set({ arquivada_por: sql<string>`usuario_atual()`, arquivada_em: sql<Date>`now()` })
           .where('empresa_id', '=', companyId)
-          .where('id', 'in', tirar)
+          .where('id', 'in', removed)
           .execute();
       }
 
-      for (const [ordem, e] of lista.entries()) {
-        const atual = e.id === undefined ? undefined : porId.get(e.id);
-        if (!atual) {
+      for (const [order, e] of items.entries()) {
+        const current = e.id === undefined ? undefined : byId.get(e.id);
+        if (!current) {
           await trx
             .insertInto('etapas')
-            .values({ empresa_id: companyId, obra_id: obraId, nome: e.name, ordem, peso: e.weight })
+            .values({ empresa_id: companyId, obra_id: projectId, nome: e.name, ordem: order, peso: e.weight })
             .execute();
-        } else if (atual.nome !== e.name || atual.peso !== e.weight || atual.ordem !== ordem) {
+        } else if (current.nome !== e.name || current.peso !== e.weight || current.ordem !== order) {
           await trx
             .updateTable('etapas')
             .set({
               nome: e.name,
               peso: e.weight,
-              ordem,
+              ordem: order,
               alterado_por: sql<string>`usuario_atual()`,
               alterado_em: sql<Date>`now()`,
             })
-            .where('id', '=', atual.id)
+            .where('id', '=', current.id)
             .where('empresa_id', '=', companyId)
             .execute();
         }
       }
-      return listar(obraId);
+      return list(projectId);
     },
 
-    async updateProgress(id, percentual, esperado) {
+    async updateProgress(id, percent, expected) {
       if (!UUID.test(id)) return undefined;
-      // "for update": a leitura do valor de antes e a gravação ficam juntas,
-      // sem outra pessoa mudar a etapa no meio.
-      const antes = await trx
+      // "for update": reading the previous value and writing stay together, with no
+      // one else changing the stage in between.
+      const before = await trx
         .selectFrom('etapas')
         .select('percentual_concluido')
         .where('id', '=', id)
@@ -596,14 +594,14 @@ function repositorioDeEtapas(trx: Trx, companyId: string): StagesRepository {
         .where('arquivada_em', 'is', null)
         .forUpdate()
         .executeTakeFirst();
-      if (!antes) return undefined;
-      const de = antes.percentual_concluido;
+      if (!before) return undefined;
+      const previousPercent = before.percentual_concluido;
 
-      if ((esperado === undefined || esperado === de) && de !== percentual) {
+      if ((expected === undefined || expected === previousPercent) && previousPercent !== percent) {
         await trx
           .updateTable('etapas')
           .set({
-            percentual_concluido: percentual,
+            percentual_concluido: percent,
             alterado_por: sql<string>`usuario_atual()`,
             alterado_em: sql<Date>`now()`,
           })
@@ -612,24 +610,24 @@ function repositorioDeEtapas(trx: Trx, companyId: string): StagesRepository {
           .execute();
         await trx
           .insertInto('etapas_historico')
-          .values({ empresa_id: companyId, etapa_id: id, de, para: percentual })
+          .values({ empresa_id: companyId, etapa_id: id, de: previousPercent, para: percent })
           .execute();
       }
 
-      const etapa = await buscar(id);
-      if (!etapa) return undefined;
-      const situacao =
-        esperado !== undefined && esperado !== de
+      const stage = await find(id);
+      if (!stage) return undefined;
+      const status =
+        expected !== undefined && expected !== previousPercent
           ? 'mudou_antes'
-          : de === percentual
+          : previousPercent === percent
             ? 'sem_mudanca'
             : 'salvo';
-      return { status: situacao, stage: etapa };
+      return { status: status, stage: stage };
     },
 
-    async history(etapaId) {
-      if (!UUID.test(etapaId)) return [];
-      const linhas = await trx
+    async history(stageId) {
+      if (!UUID.test(stageId)) return [];
+      const rows = await trx
         .selectFrom('etapas_historico')
         .leftJoin('usuarios', 'usuarios.id', 'etapas_historico.criado_por')
         .select([
@@ -642,10 +640,10 @@ function repositorioDeEtapas(trx: Trx, companyId: string): StagesRepository {
           'etapas_historico.criado_em',
         ])
         .where('etapas_historico.empresa_id', '=', companyId)
-        .where('etapas_historico.etapa_id', '=', etapaId)
+        .where('etapas_historico.etapa_id', '=', stageId)
         .orderBy('etapas_historico.criado_em', 'desc')
         .execute();
-      return linhas.map((l) => ({
+      return rows.map((l) => ({
         id: l.id,
         stageId: l.etapa_id,
         from: l.de,
@@ -658,22 +656,22 @@ function repositorioDeEtapas(trx: Trx, companyId: string): StagesRepository {
   };
 }
 
-// Obra, período, tipo e categoria, para a lista e os totais. Cada valor vai
-// como parâmetro; nada do filtro entra no texto do SQL.
-function condicaoDoFiltro(filtro: EntryFilter) {
-  const partes = [sql`lancamentos.obra_id = ${filtro.projectId}`];
-  if (filtro.from !== undefined) partes.push(sql`lancamentos.data >= ${filtro.from}`);
-  if (filtro.to !== undefined) partes.push(sql`lancamentos.data <= ${filtro.to}`);
-  if (filtro.type !== undefined) partes.push(sql`lancamentos.tipo = ${filtro.type}`);
-  if (filtro.category !== undefined) partes.push(sql`lancamentos.categoria = ${filtro.category}`);
-  return sql<boolean>`${sql.join(partes, sql` and `)}`;
+// Project, period, type and category, for the list and the totals. Every value goes
+// as a parameter; nothing from the filter enters the SQL text.
+function filterCondition(filter: EntryFilter) {
+  const parts = [sql`lancamentos.obra_id = ${filter.projectId}`];
+  if (filter.from !== undefined) parts.push(sql`lancamentos.data >= ${filter.from}`);
+  if (filter.to !== undefined) parts.push(sql`lancamentos.data <= ${filter.to}`);
+  if (filter.type !== undefined) parts.push(sql`lancamentos.tipo = ${filter.type}`);
+  if (filter.category !== undefined) parts.push(sql`lancamentos.categoria = ${filter.category}`);
+  return sql<boolean>`${sql.join(parts, sql` and `)}`;
 }
 
-// Ids vêm de URL e formulário: um texto que não é uuid faria o Postgres
-// lançar erro de sintaxe. Tratamos como "não existe".
+// Ids come from the URL and forms: a text that is not a uuid would make Postgres
+// throw a syntax error. We treat it as "does not exist".
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface LinhaObra {
+interface ProjectRow {
   id: string;
   empresa_id: string;
   nome: string;
@@ -686,7 +684,7 @@ interface LinhaObra {
   arquivada_em: Date | null;
 }
 
-function paraObra(l: LinhaObra): Project {
+function toProject(l: ProjectRow): Project {
   return {
     id: l.id,
     companyId: l.empresa_id,
@@ -701,7 +699,7 @@ function paraObra(l: LinhaObra): Project {
   };
 }
 
-interface LinhaLancamento {
+interface EntryRow {
   id: string;
   empresa_id: string;
   obra_id: string;
@@ -720,13 +718,13 @@ interface LinhaLancamento {
   alterado_em: Date | null;
 }
 
-function paraLancamento(l: LinhaLancamento): Entry {
+function toEntry(l: EntryRow): Entry {
   return {
     id: l.id,
     companyId: l.empresa_id,
     projectId: l.obra_id,
     type: l.tipo,
-    // O banco só aceita as categorias do tipo (check na migração 0003).
+    // The database only accepts the categories of the type (check in migration 0003).
     category: l.categoria as Category,
     amountCents: Number(l.valor_centavos),
     date: l.data,
@@ -742,7 +740,7 @@ function paraLancamento(l: LinhaLancamento): Entry {
   };
 }
 
-interface LinhaEtapa {
+interface StageRow {
   id: string;
   empresa_id: string;
   obra_id: string;
@@ -755,7 +753,7 @@ interface LinhaEtapa {
   alterado_em: Date | null;
 }
 
-function paraEtapa(l: LinhaEtapa): Stage {
+function toStage(l: StageRow): Stage {
   return {
     id: l.id,
     companyId: l.empresa_id,
@@ -770,8 +768,8 @@ function paraEtapa(l: LinhaEtapa): Stage {
   };
 }
 
-// Usado nos testes para conferir que o contexto não vaza entre transações.
-export async function empresaAtualForaDeTransacao(db: Kysely<BancoObramed>): Promise<string | null> {
+// Used in tests to check that the context does not leak between transactions.
+export async function currentCompanyOutsideTransaction(db: Kysely<ObramedDatabase>): Promise<string | null> {
   const r = await sql<{ empresa: string | null }>`select empresa_atual() as empresa`.execute(db);
   return r.rows[0]?.empresa ?? null;
 }

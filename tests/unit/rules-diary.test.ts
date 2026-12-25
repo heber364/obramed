@@ -12,11 +12,11 @@ import {
   weatherLabel,
   crewText,
 } from '@/domain/rules/diary';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 const HOJE = '2026-12-16';
 
-async function conta(d: ReturnType<typeof criarDadosEmMemoria>) {
+async function conta(d: ReturnType<typeof createMemoryData>) {
   const userId = randomUUID();
   const companyId = randomUUID();
   await d.createAccount({
@@ -31,7 +31,7 @@ async function conta(d: ReturnType<typeof criarDadosEmMemoria>) {
 }
 
 async function empresaComObra() {
-  const d = criarDadosEmMemoria();
+  const d = createMemoryData();
   const ctx = await conta(d);
   const obra = await d.forCompany(ctx, (r) => r.projects.create({ name: 'Casa Teste' }));
   return { d, ctx, obra };

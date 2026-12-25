@@ -9,11 +9,11 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { projectPercent } from '@/domain/rules/stages';
 import { todayInSaoPaulo } from '@/lib/dates';
-import { criarBanco } from '@/infra/postgres/client';
-import { comEmpresa, type Trx } from '@/infra/postgres/context';
+import { createDb } from '@/infra/postgres/client';
+import { withCompany, type Trx } from '@/infra/postgres/context';
 import { ligarPro } from './test-plan';
 
-const db = criarBanco(process.env.DATABASE_URL!);
+const db = createDb(process.env.DATABASE_URL!);
 
 const empresaA = randomUUID();
 const empresaB = randomUUID();
@@ -47,7 +47,7 @@ const DESPESA_EXCLUIDA = 999_997;
 const RECEITA = 5_555_551;
 
 async function criarEmpresa(companyId: string, userId: string, nome: string): Promise<void> {
-  await comEmpresa(
+  await withCompany(
     { companyId, userId },
     async (trx) => {
       await trx
@@ -164,7 +164,7 @@ beforeAll(async () => {
   await criarEmpresa(empresaA, usuarioA, 'Lima Construções');
   await criarEmpresa(empresaB, usuarioB, 'Outra Empresa');
 
-  await comEmpresa(
+  await withCompany(
     ctxA,
     async (trx) => {
       obraA = await criarObra(trx, 'Casa da Rua 7');
@@ -290,7 +290,7 @@ beforeAll(async () => {
     db,
   );
 
-  await comEmpresa(
+  await withCompany(
     ctxB,
     async (trx) => {
       obraB = await criarObra(trx, 'Obra da B');
@@ -316,8 +316,8 @@ describe('obra_do_link: quem não tem um link válido não vê nada', () => {
   });
 
   it('link vencido devolve null', async () => {
-    const obraNova = await comEmpresa(ctxA, (trx) => criarObra(trx, 'Obra do link vencido'), db);
-    await comEmpresa(
+    const obraNova = await withCompany(ctxA, (trx) => criarObra(trx, 'Obra do link vencido'), db);
+    await withCompany(
       ctxA,
       (trx) =>
         trx
@@ -335,8 +335,8 @@ describe('obra_do_link: quem não tem um link válido não vê nada', () => {
   });
 
   it('link revogado devolve null', async () => {
-    const obraNova = await comEmpresa(ctxA, (trx) => criarObra(trx, 'Obra do link revogado'), db);
-    await comEmpresa(
+    const obraNova = await withCompany(ctxA, (trx) => criarObra(trx, 'Obra do link revogado'), db);
+    await withCompany(
       ctxA,
       async (trx) => {
         await criarLink(trx, obraNova, tokenRevogado);
@@ -353,7 +353,7 @@ describe('obra_do_link: quem não tem um link válido não vê nada', () => {
 
   it('obra arquivada devolve null, e a foto também some', async () => {
     const token = novoToken();
-    const { obra, foto } = await comEmpresa(
+    const { obra, foto } = await withCompany(
       ctxA,
       async (trx) => {
         const obra = await criarObra(trx, 'Obra que vai ser arquivada');
@@ -365,7 +365,7 @@ describe('obra_do_link: quem não tem um link válido não vê nada', () => {
     );
     expect(await obraDoLink(token)).not.toBeNull();
     expect(await fotoDoLink(token, foto)).not.toBeNull();
-    await comEmpresa(
+    await withCompany(
       ctxA,
       (trx) => trx.updateTable('obras').set({ arquivada_em: new Date() }).where('id', '=', obra).execute(),
       db,
@@ -442,7 +442,7 @@ describe('obra_do_link: o que o dono vê', () => {
 
   it('o % não chega a 100 enquanto falta etapa, nem conta etapa arquivada', async () => {
     const token = novoToken();
-    await comEmpresa(
+    await withCompany(
       ctxA,
       async (trx) => {
         const obra = await criarObra(trx, 'Obra quase pronta');
@@ -515,7 +515,7 @@ describe('foto_do_link', () => {
 
 describe('as funções não abrem outra porta', () => {
   it('quem chama continua com a própria empresa depois da função', async () => {
-    await comEmpresa(
+    await withCompany(
       ctxB,
       async (trx) => {
         expect((await obraDoLink(tokenA, null, trx))?.obra).toBe('Casa da Rua 7');
@@ -594,7 +594,7 @@ describe('isolamento da tabela links_do_dono', () => {
   });
 
   it('a empresa B não vê os links da A', async () => {
-    const vistos = await comEmpresa(
+    const vistos = await withCompany(
       ctxB,
       (trx) => trx.selectFrom('links_do_dono').select('obra_id').execute(),
       db,
@@ -603,9 +603,9 @@ describe('isolamento da tabela links_do_dono', () => {
   });
 
   it('a empresa B não gera link na obra da A, nem em nome da A', async () => {
-    await expect(comEmpresa(ctxB, (trx) => criarLink(trx, obraA, novoToken()), db)).rejects.toThrow();
+    await expect(withCompany(ctxB, (trx) => criarLink(trx, obraA, novoToken()), db)).rejects.toThrow();
     await expect(
-      comEmpresa(
+      withCompany(
         ctxB,
         (trx) =>
           sql`insert into links_do_dono (empresa_id, obra_id, token_hash, vale_ate)
@@ -616,7 +616,7 @@ describe('isolamento da tabela links_do_dono', () => {
   });
 
   it('a empresa B não revoga o link da A', async () => {
-    const r = await comEmpresa(
+    const r = await withCompany(
       ctxB,
       (trx) =>
         trx
@@ -637,26 +637,26 @@ describe('isolamento da tabela links_do_dono', () => {
       sql`update links_do_dono set vale_ate = now() + interval '300 days' where obra_id = ${obraA}`,
       sql`update links_do_dono set obra_id = ${outraObraA} where obra_id = ${obraA}`,
     ]) {
-      await expect(comEmpresa(ctxA, (trx) => comando.execute(trx), db)).rejects.toThrow(/permission denied/);
+      await expect(withCompany(ctxA, (trx) => comando.execute(trx), db)).rejects.toThrow(/permission denied/);
     }
   });
 
   it('só um link ativo por obra', async () => {
-    await expect(comEmpresa(ctxA, (trx) => criarLink(trx, obraA, novoToken()), db)).rejects.toThrow(
+    await expect(withCompany(ctxA, (trx) => criarLink(trx, obraA, novoToken()), db)).rejects.toThrow(
       /links_do_dono_um_ativo/,
     );
   });
 
   it('validade acima de 1 ano, no passado ou hash fora de 32 bytes é recusado', async () => {
-    const obra = await comEmpresa(ctxA, (trx) => criarObra(trx, 'Obra das regras do link'), db);
+    const obra = await withCompany(ctxA, (trx) => criarObra(trx, 'Obra das regras do link'), db);
     await expect(
-      comEmpresa(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() + 400 * DIA)), db),
+      withCompany(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() + 400 * DIA)), db),
     ).rejects.toThrow(/links_do_dono_validade/);
     await expect(
-      comEmpresa(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() - DIA)), db),
+      withCompany(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() - DIA)), db),
     ).rejects.toThrow(/links_do_dono_validade/);
     await expect(
-      comEmpresa(
+      withCompany(
         ctxA,
         (trx) =>
           trx
@@ -667,6 +667,6 @@ describe('isolamento da tabela links_do_dono', () => {
       ),
     ).rejects.toThrow(/token_hash/);
     // Um ano certinho entra.
-    await comEmpresa(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() + 365 * DIA)), db);
+    await withCompany(ctxA, (trx) => criarLink(trx, obra, novoToken(), new Date(Date.now() + 365 * DIA)), db);
   });
 });

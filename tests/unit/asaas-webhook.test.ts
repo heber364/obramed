@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { criarGatewayEmMemoria, type GatewayEmMemoria } from '@/infra/memory/memory-gateway';
+import { createMemoryGateway, type MemoryGateway } from '@/infra/memory/memory-gateway';
 
 // Token de mentira, só para o teste (32+ caracteres, como o webhook exige).
 const TOKEN = 'a'.repeat(40);
@@ -8,9 +8,9 @@ const ambiente = vi.hoisted(() => ({ env: { ASAAS_WEBHOOK_TOKEN: undefined as st
 const estado = vi.hoisted(() => ({ gateway: undefined as unknown, aplicarEvento: vi.fn() }));
 
 vi.mock('@/lib/env', () => ambiente);
-vi.mock('@/infra/billing', () => ({ gatewayDeCobranca: () => estado.gateway }));
+vi.mock('@/infra/billing', () => ({ billingGateway: () => estado.gateway }));
 vi.mock('@/infra/data', () => ({
-  dados: () => ({ billing: { applyEvent: estado.aplicarEvento } }),
+  data: () => ({ billing: { applyEvent: estado.aplicarEvento } }),
 }));
 
 const { POST } = await import('@/app/api/cobranca/asaas/route');
@@ -25,10 +25,10 @@ function pedido(corpo: unknown, token: string | null = TOKEN): Request {
   });
 }
 
-let g: GatewayEmMemoria;
+let g: MemoryGateway;
 
 beforeEach(() => {
-  g = criarGatewayEmMemoria();
+  g = createMemoryGateway();
   estado.gateway = g;
   estado.aplicarEvento.mockReset().mockResolvedValue('aplicado');
   ambiente.env.ASAAS_WEBHOOK_TOKEN = TOKEN;
@@ -70,7 +70,7 @@ describe('webhook do Asaas (#79)', () => {
   });
 
   it('aviso real: confere na API e aplica, com o id do evento', async () => {
-    g.assinaturas.set('sub_1', {
+    g.subscriptions.set('sub_1', {
       id: 'sub_1',
       customerId: 'cus_1',
       checkoutId: 'chk_1',
@@ -81,7 +81,7 @@ describe('webhook do Asaas (#79)', () => {
       nextChargeDate: '2026-12-18',
       active: true,
     });
-    g.cobrancas.set('pay_1', {
+    g.charges.set('pay_1', {
       id: 'pay_1',
       subscriptionId: 'sub_1',
       checkoutId: null,
@@ -114,7 +114,7 @@ describe('webhook do Asaas (#79)', () => {
   });
 
   it('gateway fora do ar: 503, para o Asaas mandar de novo', async () => {
-    g.foraDoAr = true;
+    g.down = true;
     const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
     const r = await POST(pedido({ id: 'evt_1', event: 'PAYMENT_CONFIRMED', payment: { id: 'pay_1' } }));
     expect(r.status).toBe(503);

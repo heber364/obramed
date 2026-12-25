@@ -2,8 +2,8 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { requireSession } from '@/auth/require-session';
 import { countPhotoUpload, uploadPhoto, canUploadPhoto } from '@/domain/rules/photos';
-import { armazenamento } from '@/infra/storage';
-import { dados } from '@/infra/data';
+import { storage } from '@/infra/storage';
+import { data } from '@/infra/data';
 import { todayInSaoPaulo } from '@/lib/dates';
 import {
   CORPO_MAXIMO,
@@ -35,10 +35,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const tamanho = Number(request.headers.get('content-length') ?? NaN);
   if (!Number.isFinite(tamanho) || tamanho > CORPO_MAXIMO) return erro(MENSAGENS_DAS_FOTOS.grande, 413);
 
-  const loja = armazenamento();
+  const loja = storage();
   if (!loja) return erro(MENSAGENS_DAS_FOTOS.desligado, 503);
 
-  const tentativas = dados().loginAttempts;
+  const tentativas = data().loginAttempts;
   if (!(await canUploadPhoto(tentativas, sessao.userId))) return erro(MENSAGENS_DAS_FOTOS.limite, 429);
 
   let formulario: FormData;
@@ -70,7 +70,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     photo: foto.image,
     thumbnail: miniatura.image,
   };
-  const r = await dados().forCompany(sessao, (repos) =>
+  const r = await data().forCompany(sessao, (repos) =>
     uploadPhoto(repos, loja, envio, novaChave, (m) => console.warn(m)),
   );
   switch (r.status) {

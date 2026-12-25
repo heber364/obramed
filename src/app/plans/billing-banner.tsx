@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireSession } from '@/auth/require-session';
 import { returnNotice, planBand, type PlanBand, type GatewayReturn } from '@/domain/rules/plan-notices';
 import { canChangePlan } from '@/domain/rules/plans';
-import { dados } from '@/infra/data';
+import { data } from '@/infra/data';
 import { IconeAlerta, IconeOk, IconeRelogio } from '@/app/icons';
 import { plans as T } from '@/i18n/pt-BR/plans';
 import { ROTA_DO_PLANO } from './helpers';
@@ -19,7 +19,7 @@ export function lerVolta(valor: string | undefined): GatewayReturn | null {
 
 async function carregar() {
   const sessao = await requireSession();
-  return dados().forCompany(sessao, async (repos) => ({
+  return data().forCompany(sessao, async (repos) => ({
     assinatura: await repos.subscription.forCompany(),
     cobranca: await repos.subscription.billing(),
     podeAssinar: canChangePlan(await repos.members.myRole()),

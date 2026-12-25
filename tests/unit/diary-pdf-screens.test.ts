@@ -21,7 +21,7 @@ import {
 import { CONVITES } from '@/app/plans/helpers';
 import { resolvePdfPeriod, type PdfPeriod } from '@/domain/rules/diary-pdf';
 import { countPdfOptions } from '@/domain/rules/pdf-options';
-import { criarDadosEmMemoria } from '@/infra/memory/memory-data';
+import { createMemoryData } from '@/infra/memory/memory-data';
 
 const OBRA = '11111111-1111-4111-8111-111111111111';
 
@@ -63,7 +63,7 @@ describe('textos do PDF do diário', () => {
 
 describe('contar as opções do período', () => {
   async function cenario() {
-    const d = criarDadosEmMemoria();
+    const d = createMemoryData();
     const userId = randomUUID();
     const companyId = randomUUID();
     await d.createAccount({

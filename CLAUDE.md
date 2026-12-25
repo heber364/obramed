@@ -14,8 +14,8 @@ every agent on the team.
   table and column names) and do not rename them in an unrelated PR. New
   files, functions and variables use English names from the glossary in
   [CONTRIBUTING.md](CONTRIBUTING.md).
-- Labels keep their current names (`precisa-heber`, `ci-falhou`, `seguranca`)
-  until the workflows that read them are updated in one PR.
+- `precisa-heber` is now `needs-human-review`. `ci-falhou` and `seguranca`
+  keep their names until the workflows that read them are updated in one PR.
 
 ## The product
 
@@ -213,7 +213,7 @@ Full list, with the glossary and examples, in
      `preview` (auto-merged with a merge commit).
    - The auto-merge never merges into `main`.
 6. **CI and agent rules wait for Héber.** A PR that touches CI (`.github/`)
-   or the agents' rules (`CLAUDE.md`, `.claude/`) gets the `precisa-heber`
+   or the agents' rules (`CLAUDE.md`, `.claude/`) gets the `needs-human-review`
    label and lands only with his merge. The same label, set by hand, holds any
    PR. Migrations, login, isolation, scripts, dependencies, `next.config` and
    `src/lib/env.ts` go to `preview` on their own, but still get the
@@ -246,5 +246,5 @@ works in its own channel, outside the repository.
 - CI is green.
 - The security rules above are followed.
 - Docs are updated when a decision changed.
-- Reviewed by the architect. With the `precisa-heber` label, approved and
+- Reviewed by the architect. With the `needs-human-review` label, approved and
   merged by Héber.

@@ -51,7 +51,7 @@
    and the `preview` environment (only `preview`), and there is no database
    secret in the repository (#139). Since #149, `auto-merge.yml` merges
    only into `preview`, with green CI, and holds CI and agent rules with the
-   `precisa-heber` label; `main` gets code only through release or hotfix PRs
+   `needs-human-review` label; `main` gets code only through release or hotfix PRs
    that Héber merges. Neither branch blocks a direct push. Accepted risk: a
    direct push to `preview` runs its code with the test database secrets,
    which never reach production (two endpoint guards in `preview.yml` and

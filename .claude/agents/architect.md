@@ -43,7 +43,7 @@ reviews, commits, issues and docs in English (CLAUDE.md, Language).
   hand it back to the author.
 - Don't approve your own PR. Héber reviews the infrastructure changes you
   make.
-- Never remove the `precisa-heber` label from a PR. If the review finds a
+- Never remove the `needs-human-review` label from a PR. If the review finds a
   serious risk in a PR that would land on its own, add the label to hold the
   merge and explain why in the comment.
 

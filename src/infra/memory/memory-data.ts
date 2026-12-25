@@ -156,6 +156,12 @@ export function createMemoryData(): MemoryData {
         const user = users.get(userId);
         if (user) user.emailVerifiedAt = at;
       },
+      async resetPassword(userId, passwordHash, at) {
+        const user = users.get(userId);
+        if (!user) return;
+        user.passwordHash = passwordHash;
+        user.emailVerifiedAt ??= at;
+      },
     },
     emailCodes: {
       async issue(code, now) {
@@ -205,6 +211,9 @@ export function createMemoryData(): MemoryData {
       },
       async remove(idHash) {
         sessions.delete(idHash);
+      },
+      async removeAllOfUser(userId) {
+        for (const [key, s] of sessions) if (s.userId === userId) sessions.delete(key);
       },
     },
     loginAttempts: {

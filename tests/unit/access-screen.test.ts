@@ -20,6 +20,14 @@ import { TopNotice, SubmitButton, PasswordField, TextField } from '@/app/access-
 import { ProjectSign } from '@/app/project-sign';
 
 vi.mock('@/auth/actions', () => ({ signIn: async () => ({}), signUp: async () => ({}) }));
+const flag = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/env', () => ({
+  env: {
+    get EMAIL_VERIFICATION_REQUIRED() {
+      return flag.on;
+    },
+  },
+}));
 
 const { default: SignInPage } = await import('@/app/entrar/page');
 const { default: SignUpPage } = await import('@/app/cadastro/page');
@@ -215,6 +223,14 @@ describe('pages', () => {
     expect(input(output, 'senha')).toContain('autoComplete="current-password"');
     expect(output).toContain('Ainda não tem conta?');
     expect(output).toContain('<a class="botao botao--secundario" href="/cadastro">Criar conta</a>');
+  });
+
+  it('login: "Esqueci minha senha" shows only with the email flow on (issue 212)', () => {
+    flag.on = false;
+    expect(html(createElement(SignInPage))).not.toContain('Esqueci minha senha');
+    flag.on = true;
+    expect(html(createElement(SignInPage))).toContain('href="/esqueci-a-senha"');
+    flag.on = false;
   });
 
   it('sign-up: compact sign, h1 "Criar conta", password help and "Já tem conta? Entrar"', () => {

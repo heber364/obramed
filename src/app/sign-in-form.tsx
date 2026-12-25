@@ -16,7 +16,14 @@ type Action = (previous: FormState, form: FormData) => Promise<FormState>;
 
 const ORDER: readonly SignInField[] = ['email', 'senha'];
 
-export function SignInFormView({ action: action }: { action: Action }) {
+export function SignInFormView({
+  action: action,
+  forgotPasswordLink = false,
+}: {
+  action: Action;
+  /** Shows "Esqueci minha senha" (issue 212), only when the email flow is on. */
+  forgotPasswordLink?: boolean;
+}) {
   const id = useId();
   const idOf = (field: SignInField) => `${id}-${field}`;
   const [email, setEmail] = useState('');
@@ -108,6 +115,20 @@ export function SignInFormView({ action: action }: { action: Action }) {
           disabled={blocked}
         />
       </form>
+      {forgotPasswordLink && (
+        <p>
+          <Link
+            href="/esqueci-a-senha"
+            aria-disabled={sending || undefined}
+            tabIndex={sending ? -1 : undefined}
+            onClick={(e) => {
+              if (sending) e.preventDefault();
+            }}
+          >
+            {T.signIn.forgotPassword}
+          </Link>
+        </p>
+      )}
       <div className="acesso__outra-conta">
         <p>{T.signIn.noAccount}</p>
         <Link

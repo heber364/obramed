@@ -18,6 +18,7 @@ export const auth = {
     submitting: 'Entrando…',
     noAccount: 'Ainda não tem conta?',
     createAccount: 'Criar conta',
+    forgotPassword: 'Esqueci minha senha',
   },
 
   signUp: {

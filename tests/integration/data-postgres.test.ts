@@ -3,6 +3,7 @@ import { createDb } from '@/infra/postgres/client';
 import { createPostgresData } from '@/infra/postgres/data-postgres';
 import { testDataContract } from '../contract/data.contract';
 import { testEmailCodesContract } from '../contract/email-codes.contract';
+import { testPasswordResetContract } from '../contract/password-reset.contract';
 import { changeSubscription } from './test-plan';
 
 // Same contract as the in-memory adapter, now against real Postgres,
@@ -23,3 +24,4 @@ testDataContract(
 );
 
 testEmailCodesContract('Postgres', () => createPostgresData(db));
+testPasswordResetContract('Postgres', () => createPostgresData(db));

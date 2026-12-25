@@ -74,14 +74,21 @@ export async function sendEmailCode(options: SendOptions): Promise<SendResult> {
     now,
   );
 
-  const T = emails.confirmation;
+  const reset = purpose === 'reset_password';
+  const T = reset ? emails.passwordReset : emails.confirmation;
   const { html, text } = renderEmail({
     title: T.title,
     paragraphs: [T.intro, code, T.validFor(CODE_TTL_MS / 60_000)],
     ignoreNote: true,
   });
   try {
-    await sender.send({ type: 'email-confirmation', to: user.email, subject: T.subject, html, text });
+    await sender.send({
+      type: reset ? 'password-reset' : 'email-confirmation',
+      to: user.email,
+      subject: T.subject,
+      html,
+      text,
+    });
   } catch (error) {
     if (error instanceof EmailUnavailable) return 'unavailable';
     throw error;

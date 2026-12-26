@@ -111,7 +111,9 @@ function topSentence(s: MyPlanStatus, a: Subscription, now: Date, c: MyPlanBilli
       const end = a.trialEndsAt as Date;
       const billing = pix
         ? T.sentence.trialPix(dateInSaoPaulo(end), price)
-        : T.sentence.trialCard(price, dateInSaoPaulo(end));
+        : c.paymentMethod === 'cartao'
+          ? T.sentence.trialCard(price, dateInSaoPaulo(end))
+          : T.sentence.trialNoCard(dateInSaoPaulo(end));
       const days = daysUntil(end, now);
       if (days <= 0) return T.sentence.trialEndsToday(billing);
       return T.sentence.trialDays(days, billing);

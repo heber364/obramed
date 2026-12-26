@@ -93,16 +93,10 @@ export function CycleChoice({ marked: marked = 'anual' }: { marked?: ProBillingC
 }
 
 /** The dark card with the trial summary. */
-export function TestSummary({
-  cycle: cycle,
-  lines: lines,
-}: {
-  cycle: ProBillingCycle;
-  lines: [string, string][];
-}) {
+export function TestSummary({ title, lines }: { title: string; lines: [string, string][] }) {
   return (
     <section className="card card--destaque resumo-da-cobranca" aria-label={T.summary}>
-      <p className="card__rotulo">{T.summaryTitle(cycle)}</p>
+      <p className="card__rotulo">{title}</p>
       <dl>
         {lines.map(([label, amount]) => (
           <div key={label}>

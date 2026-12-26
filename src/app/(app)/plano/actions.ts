@@ -22,8 +22,6 @@ const checkoutRequest = z.object({
   tela: z.enum(['assinar', 'pagar']).catch('assinar'),
 });
 
-const onlyCycle = z.object({ ciclo: z.enum(['mensal', 'anual']) });
-
 /** The app address, for Asaas to send the person back. */
 async function appOrigin(): Promise<string> {
   const h = await headers();
@@ -63,13 +61,11 @@ export async function goToPayment(form: FormData): Promise<void> {
   redirect(link);
 }
 
-/** Starts the 14 days with Pix, no card and without going through Asaas. */
-export async function startPixTrial(form: FormData): Promise<void> {
+/** Starts the 14 days of Pro, no card and no payment. The company comes only from the session. */
+export async function startProTrial(): Promise<void> {
   const session = await requireSession();
-  const readOne = onlyCycle.safeParse({ ciclo: form.get('ciclo') });
-  if (!readOne.success) redirect('/plano');
   try {
-    await data().forCompany(session, (repos) => repos.subscription.startPixTrial(readOne.data.ciclo));
+    await data().forCompany(session, (repos) => repos.subscription.startTrial());
   } catch (error) {
     if (error instanceof TrialAlreadyUsed) redirect('/plano/assinar');
     if (error instanceof OnlyOwnerChangesPlan || error instanceof SubscriptionInOtherStatus)
@@ -77,7 +73,7 @@ export async function startPixTrial(form: FormData): Promise<void> {
     throw error;
   }
   planChanged();
-  redirect('/obras?plano=teste-pix');
+  redirect('/obras?plano=teste');
 }
 
 /** Cancela o teste ou a assinatura. */

@@ -48,6 +48,8 @@ export const billing = {
       `Seu Pix de ${price} está pronto. Pague até ${date} para continuar no Pro.`,
     trialEndsPix: (end: string, price: string) =>
       `Seu teste do Pro termina em ${end}. Nesse dia aparece aqui o Pix de ${price} para continuar no Pro.`,
+    trialEndsNoCard: (end: string) =>
+      `Seu teste do Pro termina em ${end}. Para continuar no Pro, assine antes. Sem isso, sua conta volta para o grátis, sem cobrança.`,
     trialEndsCard: (end: string, price: string) =>
       `Seu teste do Pro termina em ${end}. Nesse dia cobramos ${price} no cartão que você cadastrou.`,
   },
@@ -74,6 +76,8 @@ export const billing = {
       free: 'Você está no plano grátis.',
       trialPix: (date: string, price: string) =>
         `Em ${date} aparece aqui o Pix de ${price} para continuar no Pro.`,
+      trialNoCard: (date: string) =>
+        `Você não será cobrado. Em ${date} sua conta volta para o grátis, a não ser que você assine o Pro.`,
       trialCard: (price: string, date: string) => `A primeira cobrança de ${price} é em ${date}.`,
       trialEndsToday: (charge: string) => `O teste do Pro termina hoje. ${charge}`,
       trialDays: (days: number, charge: string) =>

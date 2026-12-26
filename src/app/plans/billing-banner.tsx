@@ -10,7 +10,7 @@ import { PLAN_ROUTE } from './helpers';
 // Billing strip at the top of the project Home and the Asaas return notice
 // (issue 79, designs of the strips and notices).
 
-const RETURNS: ReadonlySet<string> = new Set<GatewayReturn>(['feito', 'sem-concluir', 'teste-pix']);
+const RETURNS: ReadonlySet<string> = new Set<GatewayReturn>(['feito', 'sem-concluir', 'teste']);
 
 /** The URL `plano` value, if it is a known return. */
 export function readReturn(amount: string | undefined): GatewayReturn | null {

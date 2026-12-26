@@ -33,7 +33,7 @@ export default async function ContinueOnProPage({
   return (
     <main>
       <BillingHeader title={T.continueTitle} goBack="/plano" />
-      <form className="pilha" action={goToPayment}>
+      <form className="pilha" action={goToPayment} noValidate>
         <input type="hidden" name="tela" value="continuar" />
         <ErrorNotice error={error} />
         <fieldset className="pilha grupo-escolhas">
@@ -53,7 +53,7 @@ export default async function ContinueOnProPage({
             </span>
           </label>
         </fieldset>
-        <fieldset className="pilha dados-do-pix">
+        <fieldset className="pilha pix-payer-fields">
           <legend>{T.pixData.title}</legend>
           <p className="texto-suave">{T.pixData.note}</p>
           <div className="campo">

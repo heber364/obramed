@@ -2339,9 +2339,9 @@ button.foto-miniatura:focus-visible {
   font-weight: var(--fonte-peso-forte);
 }
 
-/* "Continuar no Pro" (issue 244): os dados de quem paga só valem para o Pix; com cartão ficam escondidos
-   (e sem JavaScript: o :has() lê o radio marcado). O servidor ignora esses campos no cartão. */
-form:has(input[name='forma'][value='cartao']:checked) .dados-do-pix {
+/* "Continuar no Pro" (issue 244): the payer data only matters for Pix; with Card selected it is hidden
+   (no JavaScript: :has() reads the checked radio). The server ignores these fields for Card. */
+form:has(input[name='forma'][value='cartao']:checked) .pix-payer-fields {
   display: none;
 }
 

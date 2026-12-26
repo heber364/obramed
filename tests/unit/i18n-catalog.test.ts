@@ -40,6 +40,7 @@ const MIGRATED = [
   'src/app/(app)/obras/[id]/dados',
   'src/app/(app)/sign-out-button.tsx',
   'src/app/confirmar-email',
+  'src/app/landing',
 ];
 const TEXT_ATTRIBUTES = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 const LETTER = /\p{L}/u;

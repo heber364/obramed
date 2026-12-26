@@ -43,6 +43,8 @@ alter function iniciar_checkout_do_pro(text, text, boolean) owner to obramed_cob
 alter function iniciar_teste_com_pix(text) owner to obramed_cobranca;
 alter function cancelar_o_pro() owner to obramed_cobranca;
 alter function aplicar_evento_de_cobranca(text, text, text, text, text, text, jsonb) owner to obramed_cobranca;
+-- E a do teste do Pro sem cartão (migração 0014).
+alter function start_pro_trial() owner to obramed_cobranca;
 revoke create on schema public from obramed_cobranca;
 SQL
 echo "restaurado em banco novo; confira antes de apontar a aplicação para ele"

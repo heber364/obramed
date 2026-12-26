@@ -1,22 +1,41 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { CHOICE } from '@/domain/rules/plan-notices';
-import { BillingBar, BillingHeader, loadForOwner, CycleChoice } from '../billing-screens';
+import { dateInText, trialSummary } from '@/domain/rules/plan-notices';
+import { plans } from '@/i18n/pt-BR/plans';
+import { startProTrial } from '../actions';
+import { BillingBar, BillingHeader, TestSummary, loadForOwner } from '../billing-screens';
 
-// Try Pro for 14 days (issue 79), step 1: yearly or monthly. The form is a
-// GET: the choice only goes to the next screen, nothing changes yet.
+const T = plans.trial;
+
+// Try Pro for 14 days (issue 202): starts right away, no card and no payment.
+// The dates are the ones the database will set: the end on day 14, reminders on days 10 and 13.
 export default async function TrialPage() {
-  const { subscription: assinatura } = await loadForOwner();
-  if (assinatura.trialEndsAt !== null || assinatura.plan === 'pro') redirect('/plano/assinar');
+  const { subscription } = await loadForOwner();
+  if (subscription.trialEndsAt !== null || subscription.plan === 'pro') redirect('/plano/continuar');
+  const summary = trialSummary(new Date());
 
   return (
     <main>
-      <BillingHeader title={CHOICE.title} goBack="/plano" />
-      <form className="pilha" action="/plano/testar/cartao" method="get">
-        <CycleChoice />
+      <BillingHeader title={T.title} goBack="/plano" />
+      <form className="pilha" action={startProTrial}>
+        <p>{T.intro}</p>
+        <TestSummary
+          title={T.summary}
+          lines={[
+            [T.today, T.todayAmount],
+            [T.trialUntil, dateInText(summary.endsAt)],
+            [T.card, T.cardNotNeeded],
+            [T.reminders, T.remindersDates(summary.firstReminder, summary.secondReminder)],
+          ]}
+        />
+        <p>{T.remindersNote}</p>
         <BillingBar>
           <button className="botao" type="submit">
-            {CHOICE.button}
+            {T.start}
           </button>
+          <Link className="botao botao--secundario" href="/plano">
+            {plans.notNow}
+          </Link>
         </BillingBar>
       </form>
     </main>

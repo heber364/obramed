@@ -30,7 +30,7 @@ vi.mock('@/auth/require-session', () => ({ requireSession: async () => state.ses
 vi.mock('@/infra/data', () => ({ data: () => state.dados }));
 vi.mock('@/infra/billing', () => ({ billingGateway: () => undefined }));
 
-const { cancelProAction, startPixTrial } = await import('@/app/(app)/plano/actions');
+const { cancelProAction, startProTrial } = await import('@/app/(app)/plano/actions');
 const { companyPlan: companyPlan } = await import('@/domain/rules/projects');
 
 async function destinationFrom(action: Promise<unknown>): Promise<string> {
@@ -40,12 +40,6 @@ async function destinationFrom(action: Promise<unknown>): Promise<string> {
   );
   if (!(error instanceof Redirected)) throw error;
   return error.destination;
-}
-
-function formElement(fields: Record<string, string>): FormData {
-  const form = new FormData();
-  for (const [name, amount] of Object.entries(fields)) form.append(name, amount);
-  return form;
 }
 
 const plan = () => state.dados.forCompany(state.sessao, (r) => companyPlan(r));
@@ -64,16 +58,27 @@ beforeEach(async () => {
 });
 
 describe('changing the plan redoes the project bar', () => {
-  it('starting the Pix trial', async () => {
-    expect(await destinationFrom(startPixTrial(formElement({ ciclo: 'mensal' })))).toBe(
-      '/obras?plano=teste-pix',
-    );
+  it('starting the trial without card', async () => {
+    expect(await destinationFrom(startProTrial())).toBe('/obras?plano=teste');
     expect((await plan()).plan).toBe('pro');
     expect(state.revalidados).toContainEqual(['/obras', 'layout']);
   });
 
+  it('a second start goes to the subscribe screen', async () => {
+    await destinationFrom(startProTrial());
+    state.revalidados = [];
+    expect(await destinationFrom(startProTrial())).toBe('/plano/continuar');
+    expect(state.revalidados).toEqual([]);
+  });
+
+  it('a member who is not the owner cannot start the trial and goes back to the plan', async () => {
+    state.sessao = { companyId: state.sessao.companyId, userId: randomUUID() };
+    expect(await destinationFrom(startProTrial())).toBe('/plano');
+    expect((await plan()).plan).toBe('free');
+  });
+
   it('cancelling the trial', async () => {
-    await destinationFrom(startPixTrial(formElement({ ciclo: 'mensal' })));
+    await destinationFrom(startProTrial());
     state.revalidados = [];
     expect(await destinationFrom(cancelProAction())).toBe('/plano?cancelado=1');
     expect(state.revalidados).toContainEqual(['/obras', 'layout']);

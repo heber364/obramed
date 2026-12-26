@@ -1,7 +1,7 @@
 import type { Subscription, ProBillingCycle, BillingData } from '../entities';
 import { formatDate, todayInSaoPaulo } from '@/lib/dates';
 import { billing as T } from '@/i18n/pt-BR/billing';
-import { endOfDay, addDays } from './billing';
+import { endOfDay, addDays, trialEndsAt } from './billing';
 import { GRACE_DAYS, TRIAL_DAYS, currentPlan } from './plans';
 
 // Texts of the Pro billing screens and bands (#79). They are the marketing ones
@@ -23,6 +23,19 @@ export function dateInText(instant: Date): string {
 /** The trial end date if it starts now. */
 export function trialEndStartingNow(now: Date): Date {
   return endOfDay(addDays(todayInSaoPaulo(now), TRIAL_DAYS));
+}
+
+/** What the "Teste o Pro" screen shows if the trial starts now: the end and the two reminders (day 10 and day 13). */
+export interface TrialSummary {
+  endsAt: Date;
+  firstReminder: string;
+  secondReminder: string;
+}
+
+export function trialSummary(now: Date): TrialSummary {
+  const today = todayInSaoPaulo(now);
+  const dayMonth = (days: number) => formatDate(addDays(today, days)).slice(0, 5);
+  return { endsAt: trialEndsAt(now), firstReminder: dayMonth(9), secondReminder: dayMonth(12) };
 }
 
 /** Until when it is possible to pay without leaving Pro: the end of the paid period plus the grace. */
@@ -68,13 +81,6 @@ export function cancelConfirmation(until: Date): string {
   return T.cancel.confirmation(dateInText(until));
 }
 
-export const PIX = {
-  title: T.pix.title,
-  text: T.pix.text,
-  copy: T.pix.copy,
-  copied: T.pix.copied,
-} as const;
-
 export type BandType = 'fim-do-teste' | 'pix-pronto' | 'atrasado' | 'voltou-ao-gratis';
 
 export interface PlanBand {
@@ -84,7 +90,9 @@ export interface PlanBand {
   action: 'pagar' | 'ver' | null;
 }
 
-type Billing = Pick<BillingData, 'cycle' | 'paymentMethod' | 'pendingChargeId'>;
+type Billing = Pick<BillingData, 'cycle' | 'paymentMethod' | 'pendingChargeId'> & {
+  nextChargeAt?: Date | null;
+};
 
 /**
  * The band at the top of the project Home, if any. The ones asking for payment
@@ -135,14 +143,18 @@ export function planBand(a: Subscription, c: Billing, canSubscribe: boolean, now
     return {
       type: 'fim-do-teste',
       text:
-        c.paymentMethod === 'pix' ? T.banner.trialEndsPix(end, price) : T.banner.trialEndsCard(end, price),
+        c.paymentMethod === 'pix'
+          ? T.banner.trialEndsPix(end, price)
+          : c.paymentMethod === 'cartao'
+            ? T.banner.trialEndsCard(end, price)
+            : T.banner.trialEndsNoCard(end),
       action: 'ver',
     };
   }
   return null;
 }
 
-export type GatewayReturn = 'feito' | 'sem-concluir' | 'teste-pix';
+export type GatewayReturn = 'feito' | 'sem-concluir' | 'teste';
 
 export interface ReturnNotice {
   tone: 'sucesso' | 'alerta';
@@ -171,7 +183,19 @@ export function returnNotice(
           tryAgain: true,
         };
   }
-  if (a.status === 'teste' && a.trialEndsAt && a.trialEndsAt.getTime() > now.getTime()) {
+  const onTrial = a.status === 'teste' && a.trialEndsAt && a.trialEndsAt.getTime() > now.getTime();
+  // Back from the Asaas page during the trial: its page says "Pagamento confirmado", but nothing
+  // is charged now, so we say the card was saved and when the first charge is.
+  if (returnState === 'feito' && onTrial) {
+    return c.paymentMethod === 'cartao' && c.nextChargeAt
+      ? {
+          tone: 'sucesso',
+          text: T.comeBack.cardSaved(priceInText(c.cycle), dateInText(c.nextChargeAt)),
+          tryAgain: false,
+        }
+      : { tone: 'sucesso', text: T.comeBack.waiting, tryAgain: false };
+  }
+  if (onTrial && a.trialEndsAt) {
     return {
       tone: 'sucesso',
       text: T.comeBack.trialStarted(dateInText(a.trialEndsAt)),

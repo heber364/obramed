@@ -34,7 +34,7 @@ export async function loadForOwner(): Promise<BillingStatus> {
 }
 
 const urlCycle = z.enum(['mensal', 'anual']).catch('anual');
-const urlError = z.enum(['asaas', 'desligado']).optional().catch(undefined);
+const urlError = z.enum(['asaas', 'desligado', 'payer']).optional().catch(undefined);
 
 export function readCycle(amount: unknown): ProBillingCycle {
   return urlCycle.parse(amount);
@@ -49,6 +49,7 @@ export function readError(amount: unknown): BillingError {
 export const ERROR_TEXT: Record<NonNullable<BillingError>, string> = {
   asaas: T.errors.asaas,
   desligado: T.errors.off,
+  payer: T.errors.payer,
 };
 
 export function ErrorNotice({ error: error }: { error: BillingError }) {
@@ -93,16 +94,10 @@ export function CycleChoice({ marked: marked = 'anual' }: { marked?: ProBillingC
 }
 
 /** The dark card with the trial summary. */
-export function TestSummary({
-  cycle: cycle,
-  lines: lines,
-}: {
-  cycle: ProBillingCycle;
-  lines: [string, string][];
-}) {
+export function TestSummary({ title, lines }: { title: string; lines: [string, string][] }) {
   return (
     <section className="card card--destaque resumo-da-cobranca" aria-label={T.summary}>
-      <p className="card__rotulo">{T.summaryTitle(cycle)}</p>
+      <p className="card__rotulo">{title}</p>
       <dl>
         {lines.map(([label, amount]) => (
           <div key={label}>

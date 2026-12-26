@@ -83,10 +83,10 @@ const charge = z.object({
   invoiceUrl: z.string().nullish(),
 });
 
-const pix = z.object({
-  encodedImage: z.string().min(1),
-  payload: z.string().min(1).max(2000),
-  expirationDate: z.string().nullish(),
+const createdCustomer = z.object({ id: text });
+const createdSubscription = z.object({ id: text });
+const subscriptionPayments = z.object({
+  data: z.array(z.object({ invoiceUrl: z.string().nullish() })),
 });
 
 const cents = (reais: number) => Math.round(reais * 100);
@@ -177,6 +177,36 @@ export function createAsaasGateway(key: string, find: Fetch = fetch): BillingGat
       return parse(createdCheckout, body);
     },
 
+    async createPixSubscription(request) {
+      const customerBody = await call('POST', '/customers', {
+        name: request.payer.name,
+        cpfCnpj: request.payer.document,
+        email: request.payer.email,
+        notificationDisabled: true,
+      });
+      if (customerBody === null) throw new GatewayUnavailable('HTTP 404');
+      const customer = parse(createdCustomer, customerBody);
+
+      const subscriptionBody = await call('POST', '/subscriptions', {
+        customer: customer.id,
+        billingType: 'PIX',
+        cycle: request.cycle === 'anual' ? 'YEARLY' : 'MONTHLY',
+        value: request.amountCents / 100,
+        nextDueDate: request.firstChargeDate,
+        description: request.cycle === 'anual' ? billing.checkoutItem.yearly : billing.checkoutItem.monthly,
+      });
+      if (subscriptionBody === null) throw new GatewayUnavailable('HTTP 404');
+      const created = parse(createdSubscription, subscriptionBody);
+      if (!ID.test(created.id)) throw new GatewayUnavailable('resposta fora do formato');
+
+      const paymentsBody = await call('GET', `/subscriptions/${created.id}/payments`);
+      if (paymentsBody === null) throw new GatewayUnavailable('HTTP 404');
+      const first = parse(subscriptionPayments, paymentsBody).data[0];
+      const link = asaasLink.safeParse(first?.invoiceUrl);
+      if (!link.success) throw new GatewayUnavailable('resposta fora do formato');
+      return { customerId: customer.id, subscriptionId: created.id, firstInvoiceUrl: link.data };
+    },
+
     async findSubscription(id): Promise<GatewaySubscription | null> {
       if (!ID.test(id)) return null;
       const body = await call('GET', `/subscriptions/${id}`);
@@ -196,22 +226,6 @@ export function createAsaasGateway(key: string, find: Fetch = fetch): BillingGat
     },
 
     findCharge: findCharge,
-
-    async chargePix(id) {
-      const c = await findCharge(id);
-      if (!c || c.removed || c.method !== 'pix' || c.status === 'paga' || c.status === 'estornada') {
-        return null;
-      }
-      const body = await call('GET', `/payments/${id}/pixQrCode`);
-      if (body === null) return null;
-      const p = parse(pix, body);
-      const expires = p.expirationDate ? new Date(`${p.expirationDate.replace(' ', 'T')}-03:00`) : null;
-      return {
-        copyPaste: p.payload,
-        qrCodePngBase64: p.encodedImage,
-        expiresAt: expires && !Number.isNaN(expires.getTime()) ? expires : null,
-      };
-    },
 
     async cancelSubscription(id) {
       if (!ID.test(id)) throw new GatewayUnavailable('assinatura inválida');

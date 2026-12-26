@@ -13,12 +13,15 @@ export interface BillingGateway {
   readonly name: string;
   /** Gateway payment page to subscribe to Pro. */
   createCheckout(request: CheckoutRequest): Promise<CreatedCheckout>;
+  /**
+   * Pix subscription made by the server (issue 233): customer, subscription and the first
+   * charge. The person is sent to the first charge page; the app shows no Pix code.
+   */
+  createPixSubscription(request: PixSubscriptionRequest): Promise<CreatedPixSubscription>;
   /** null if it does not exist at the gateway. */
   findSubscription(id: string): Promise<GatewaySubscription | null>;
   /** null if it does not exist at the gateway. */
   findCharge(id: string): Promise<GatewayCharge | null>;
-  /** The Pix of an open charge. null if it is not Pix or is already paid. */
-  chargePix(id: string): Promise<ChargePix | null>;
   /** Ends the subscription at the gateway: nothing else is charged. */
   cancelSubscription(id: string): Promise<void>;
 }
@@ -31,6 +34,29 @@ export interface CheckoutRequest {
   firstChargeDate: string;
   /** Where the gateway sends the person back to. */
   returnUrls: { success: string; cancelled: string; expired: string };
+}
+
+/** Who pays by Pix. Goes only to the gateway: never stored here and never logged. */
+export interface PixPayer {
+  name: string;
+  /** Only digits: CPF (11) or CNPJ (14). */
+  document: string;
+  email: string;
+}
+
+export interface PixSubscriptionRequest {
+  payer: PixPayer;
+  cycle: ProBillingCycle;
+  amountCents: number;
+  /** Day of the first charge (YYYY-MM-DD): the day after the trial ends, or today. */
+  firstChargeDate: string;
+}
+
+export interface CreatedPixSubscription {
+  customerId: string;
+  subscriptionId: string;
+  /** Page of the first charge, on the gateway's domain. */
+  firstInvoiceUrl: string;
 }
 
 export interface CreatedCheckout {
@@ -69,13 +95,6 @@ export interface GatewayCharge {
   /** Gateway page to pay this charge (Pix or card), on its own domain. */
   invoiceUrl: string | null;
   removed: boolean;
-}
-
-export interface ChargePix {
-  copyPaste: string;
-  /** PNG in base64, without the data: prefix. */
-  qrCodePngBase64: string;
-  expiresAt: Date | null;
 }
 
 /** The gateway answered with an error or did not answer. The webhook asks for a resend. */

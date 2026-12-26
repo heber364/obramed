@@ -1,4 +1,4 @@
-import type { BillingGateway, CheckoutRequest } from '../billing';
+import type { BillingGateway, CheckoutRequest, GatewayCharge, PixPayer } from '../billing';
 import type {
   Subscription,
   ProBillingCycle,
@@ -59,14 +59,34 @@ export function endOfDay(data: string): Date {
   return new Date(`${data}T23:59:59.999-03:00`);
 }
 
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+/**
+ * End of the Pro trial that starts at `now`: the last instant of day 14 in São Paulo
+ * (today counts as day 1, so today + 13). The first charge, if any, is on day 15.
+ * The same calculation as start_pro_trial in the database (migration 0014).
+ */
+export function trialEndsAt(now: Date): Date {
+  return endOfDay(addDays(todayInSaoPaulo(now), TRIAL_DAYS - 1));
+}
+
+/** True while the Pro trial is still running (not started, expired or cancelled: false). */
+export function isTrialRunning(a: Subscription, now: Date): boolean {
+  return a.status === 'teste' && a.trialEndsAt !== null && a.trialEndsAt.getTime() > now.getTime();
 }
 
 /**
- * The payment page request. With trial: card only, and the first charge
- * is left for the end of the 14 days (the gateway keeps the card and only charges that day).
- * Without trial: card or Pix, charged today. `origin` is the app address
+ * The day of the first charge of a new subscription (São Paulo date). During the Pro trial it is
+ * day 15, the day after the trial ends: the card is saved now and charged only that day. With
+ * no trial running (never started, over, or cancelled) it is today.
+ */
+export function firstChargeDate(a: Subscription, now: Date): string {
+  const today = todayInSaoPaulo(now);
+  return isTrialRunning(a, now) ? addDays(todayInSaoPaulo(a.trialEndsAt as Date), 1) : today;
+}
+
+/**
+ * The payment page request. Card only: Asaas refuses Pix in a recurring checkout (issue 200). The first
+ * charge is `firstChargeOn` (see `firstChargeDate`); the old trial through the gateway (`withTrial`,
+ * 14 days from today) stays only until the contract migration (issue 208). `origin` is the app address
  * (https://...), where the gateway sends the person back to.
  */
 export function checkoutRequest(
@@ -74,6 +94,7 @@ export function checkoutRequest(
   withTrial: boolean,
   origin: string,
   now: Date = new Date(),
+  firstChargeOn: string = todayInSaoPaulo(now),
 ): CheckoutRequest {
   const url = new URL(origin);
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
@@ -85,8 +106,8 @@ export function checkoutRequest(
   return {
     cycle: cycle,
     amountCents: PRO_PRICES[cycle],
-    methods: withTrial ? ['cartao'] : ['cartao', 'pix'],
-    firstChargeDate: withTrial ? addDays(today, TRIAL_DAYS) : today,
+    methods: ['cartao'],
+    firstChargeDate: withTrial ? addDays(today, TRIAL_DAYS) : firstChargeOn,
     returnUrls: {
       success: `${base}/plano/retorno?pagamento=feito`,
       cancelled: `${base}/plano/retorno?pagamento=cancelado`,
@@ -155,17 +176,17 @@ export async function eventFromNotice(
       paymentMethod: subscription.method,
       nextChargeAt: subscription.nextChargeDate ? endOfDay(subscription.nextChargeDate) : null,
     };
-    // New subscription with the first charge at the end of the trial: starts the trial
-    // with a card. Pro holds until the first charge; if it fails, the grace period
-    // counts from there.
+    // Subscription created with the first charge in the future: the person chose how to continue
+    // during the Pro trial (day 15 is the first charge). It never starts or moves the trial (the
+    // database also keeps teste_ate). Pro holds until the end of day 14; if the first charge
+    // fails, the grace period counts from there.
     if (
       notice.type === 'SUBSCRIPTION_CREATED' &&
       subscription.createdOn &&
       subscription.nextChargeDate &&
-      daysBetween(subscription.createdOn, subscription.nextChargeDate) >= TRIAL_DAYS - 1
+      subscription.nextChargeDate > subscription.createdOn
     ) {
-      const end = endOfDay(subscription.nextChargeDate);
-      Object.assign(change, { plan: 'pro', status: 'teste', trialEndsAt: end, paidUntil: end });
+      change.paidUntil = endOfDay(addDays(subscription.nextChargeDate, -1));
     }
     return { ...base, change };
   }
@@ -246,11 +267,17 @@ export async function openCheckout(
     if (request.withTrial && (subscription.trialEndsAt !== null || subscription.plan === 'pro')) {
       throw new TrialAlreadyUsed();
     }
-    if (!canOpenCheckout(subscription, billing.paymentMethod, now)) {
+    if (!canOpenCheckout(subscription, billing, now)) {
       throw new SubscriptionInOtherStatus();
     }
     const created = await gateway.createCheckout(
-      checkoutRequest(request.cycle, request.withTrial, request.origin, now),
+      checkoutRequest(
+        request.cycle,
+        request.withTrial,
+        request.origin,
+        now,
+        firstChargeDate(subscription, now),
+      ),
     );
     await repos.subscription.startCheckout(gateway.name, created.id, request.withTrial);
     return created.link;
@@ -258,14 +285,18 @@ export async function openCheckout(
 }
 
 /**
- * May go to the payment page: on Free, with Pro canceled, or during the
- * Pix trial (it is the payment at the end of the trial). With Pro up to date or overdue
- * on the card, no: it would open a second subscription.
+ * May go to the payment page: on Free, with Pro canceled, or during the Pro trial when there is
+ * no live subscription at the gateway yet (or it is the old Pix trial). With Pro up to date or
+ * overdue, or a subscription already created in the trial, no: it would open a second one.
  */
-export function canOpenCheckout(a: Subscription, method: PaymentMethod | null, now: Date): boolean {
+export function canOpenCheckout(
+  a: Subscription,
+  billing: { paymentMethod: PaymentMethod | null; gatewaySubscriptionId: string | null },
+  now: Date,
+): boolean {
   if (a.plan !== 'pro' || currentPlan(a, now) === 'free') return true;
   if (a.status === 'cancelada') return true;
-  return a.status === 'teste' && method === 'pix';
+  return a.status === 'teste' && billing.gatewaySubscriptionId === null;
 }
 
 /**
@@ -292,3 +323,49 @@ export async function cancelPro(
 }
 
 const CANCELLING_STATUSES = new Set<Subscription['status']>(['teste', 'ativa', 'atrasada']);
+
+/**
+ * Where "Pagar agora" goes (issue 205): the Asaas page of the open charge, whether it
+ * is Pix or card. With no open charge or no link, the checkout screen.
+ */
+export function payNowTarget(
+  charge: Pick<GatewayCharge, 'status' | 'removed' | 'invoiceUrl'> | null,
+): string {
+  const open =
+    charge !== null && !charge.removed && (charge.status === 'pendente' || charge.status === 'atrasada');
+  return open && charge.invoiceUrl ? charge.invoiceUrl : '/plano/continuar';
+}
+
+/**
+ * The owner pays by Pix (issue 233): the server creates the customer and the subscription at the
+ * gateway, stores only their ids and returns the page of the first charge, where the person pays.
+ * The payer data goes only to the gateway. The first charge is the day after the trial ends, or
+ * today when there is no trial running.
+ */
+export async function openPixSubscription(
+  data: Pick<Data, 'forCompany'>,
+  context: CompanyContext,
+  gateway: BillingGateway,
+  request: { cycle: ProBillingCycle; payer: PixPayer },
+  now: Date = new Date(),
+): Promise<string> {
+  return data.forCompany(context, async (repos) => {
+    if (!canChangePlan(await repos.members.myRole())) throw new OnlyOwnerChangesPlan();
+    const subscription = await repos.subscription.forCompany();
+    const billing = await repos.subscription.billing();
+    if (!canOpenCheckout(subscription, billing, now)) throw new SubscriptionInOtherStatus();
+    const created = await gateway.createPixSubscription({
+      payer: request.payer,
+      cycle: request.cycle,
+      amountCents: PRO_PRICES[request.cycle],
+      firstChargeDate: firstChargeDate(subscription, now),
+    });
+    await repos.subscription.linkPixSubscription(
+      gateway.name,
+      created.customerId,
+      created.subscriptionId,
+      request.cycle,
+    );
+    return created.firstInvoiceUrl;
+  });
+}

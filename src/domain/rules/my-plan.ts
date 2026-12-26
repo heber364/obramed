@@ -97,7 +97,10 @@ export function myPlanStatus(a: Subscription, now: Date): MyPlanStatus {
 }
 
 /** Cycle and payment method: they change the price and the Pix text (#79). */
-export type MyPlanBilling = Pick<BillingData, 'cycle' | 'paymentMethod'>;
+export type MyPlanBilling = Pick<BillingData, 'cycle' | 'paymentMethod'> & {
+  /** Day of the first/next charge. With a card saved in the trial it is day 15. */
+  nextChargeAt?: Date | null;
+};
 
 const NO_BILLING: MyPlanBilling = { cycle: null, paymentMethod: null };
 
@@ -111,7 +114,9 @@ function topSentence(s: MyPlanStatus, a: Subscription, now: Date, c: MyPlanBilli
       const end = a.trialEndsAt as Date;
       const billing = pix
         ? T.sentence.trialPix(dateInSaoPaulo(end), price)
-        : T.sentence.trialCard(price, dateInSaoPaulo(end));
+        : c.paymentMethod === 'cartao'
+          ? T.sentence.trialCard(price, dateInSaoPaulo(c.nextChargeAt ?? end))
+          : T.sentence.trialNoCard(dateInSaoPaulo(end));
       const days = daysUntil(end, now);
       if (days <= 0) return T.sentence.trialEndsToday(billing);
       return T.sentence.trialDays(days, billing);

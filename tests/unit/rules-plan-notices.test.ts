@@ -6,6 +6,8 @@ import {
   returnNotice,
   planBand,
   trialEndStartingNow,
+  trialSummary,
+  dateInText,
   payBy,
   cancelScreen,
   priceInText,
@@ -73,6 +75,10 @@ describe('project Home strip', () => {
       text: expect.stringContaining('cobramos R$ 79,90 no cartão'),
     });
     expect(planBand(trial(2), pix, true, NOW)?.text).toContain('aparece aqui o Pix de R$ 799');
+    const noCard = { cycle: null, paymentMethod: null, pendingChargeId: null };
+    const text = planBand(trial(2), noCard, true, NOW)?.text;
+    expect(text).toContain('Para continuar no Pro, assine antes');
+    expect(text).not.toContain('cartão');
   });
 
   it('a Pix trial that ended: the Pix is ready to pay', () => {
@@ -124,8 +130,12 @@ describe('Asaas return notice', () => {
   });
 
   it('trial started', () => {
-    expect(returnNotice('feito', trial(14), card, NOW).text).toContain('o teste do Pro começou');
-    expect(returnNotice('teste-pix', trial(14), pix, NOW).tone).toBe('sucesso');
+    expect(returnNotice('teste', trial(14), card, NOW).text).toContain('o teste do Pro começou');
+    const saved = { ...card, nextChargeAt: new Date('2026-12-31T12:00:00Z') };
+    expect(returnNotice('feito', trial(14), saved, NOW).text).toContain('Cartão salvo');
+    expect(returnNotice('feito', trial(14), card, NOW)).toMatchObject({ tone: 'sucesso' });
+    expect(returnNotice('feito', trial(14), card, NOW).text).not.toContain('Cartão salvo');
+    expect(returnNotice('teste', trial(14), pix, NOW).tone).toBe('sucesso');
   });
 
   it('Pro active, on Pix and card', () => {
@@ -135,5 +145,20 @@ describe('Asaas return notice', () => {
 
   it('the Asaas notice has not arrived yet', () => {
     expect(returnNotice('feito', free, card, NOW).text).toContain('Assim que ele confirmar');
+  });
+});
+
+describe('trial summary without card', () => {
+  it('ends on day 14 and warns on days 10 and 13, in the São Paulo day', () => {
+    const summary = trialSummary(NOW);
+    expect(dateInText(summary.endsAt)).toBe('31/12/2026');
+    expect(summary.firstReminder).toBe('27/12');
+    expect(summary.secondReminder).toBe('30/12');
+  });
+
+  it('late at night in São Paulo still counts that day', () => {
+    const summary = trialSummary(new Date('2026-12-19T01:30:00Z'));
+    expect(dateInText(summary.endsAt)).toBe('31/12/2026');
+    expect(summary.firstReminder).toBe('27/12');
   });
 });

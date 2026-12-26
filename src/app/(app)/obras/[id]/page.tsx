@@ -51,7 +51,7 @@ export default async function ProjectHome({
           <SettingsIcon />
         </Link>
       </header>
-      {readOnly ? <ReadOnlyBanner /> : <BillingBanner />}
+      {readOnly ? <ReadOnlyBanner /> : <BillingBanner projectId={project.id} />}
 
       <div className="pilha">
         {back && <AsaasReturnNotice back={back} />}

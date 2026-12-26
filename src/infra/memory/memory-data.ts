@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { orderOfTotalsByStage } from '@/domain/rules/expense-by-stage';
 import { projectPercent } from '@/domain/rules/stages';
+import { trialEndsAt } from '@/domain/rules/billing';
 import { todayInSaoPaulo } from '@/lib/dates';
 import {
   SubscriptionInOtherStatus,
@@ -133,7 +134,11 @@ export function createMemoryData(): MemoryData {
         if (e.customerId !== null) c.customerId = e.customerId;
         if (m.plan !== undefined) a.plan = m.plan;
         if (m.status !== undefined) a.status = m.status;
-        if (m.trialEndsAt !== undefined) a.trialEndsAt = m.trialEndsAt;
+        // Same as the SQL (0014): a trial end that is already set is never pushed later or erased.
+        if (m.trialEndsAt !== undefined) {
+          const dates = [a.trialEndsAt, m.trialEndsAt].filter((d): d is Date => d !== null);
+          a.trialEndsAt = dates.length === 0 ? null : new Date(Math.min(...dates.map((d) => d.getTime())));
+        }
         if (m.paidUntil !== undefined) a.paidUntil = m.paidUntil;
         if (m.nextChargeAt !== undefined) c.nextChargeAt = m.nextChargeAt;
         if (m.cycle !== undefined) c.cycle = m.cycle;
@@ -810,6 +815,39 @@ export function createMemoryData(): MemoryData {
             const c = billingOf(companyId);
             c.gateway = gateway;
             c.checkoutId = checkoutId;
+          },
+          // Mirror of link_pix_subscription (migration 0015).
+          async linkPixSubscription(gateway, customerId, subscriptionId, cycle) {
+            requireOwner();
+            const sub = companySubscription();
+            const status = sub.status;
+            if (status === 'ativa' || status === 'atrasada') throw new SubscriptionInOtherStatus();
+            const c = billingOf(companyId);
+            const trialRunning = sub.trialEndsAt !== null && sub.trialEndsAt.getTime() > Date.now();
+            if (status === 'teste' && trialRunning && c.gatewaySubscriptionId !== null) {
+              throw new SubscriptionInOtherStatus();
+            }
+            c.gateway = gateway;
+            c.customerId = customerId;
+            c.gatewaySubscriptionId = subscriptionId;
+            c.cycle = cycle;
+            c.paymentMethod = 'pix';
+          },
+          async startTrial() {
+            requireOwner();
+            const a = companySubscription();
+            if (a.trialEndsAt !== null) throw new TrialAlreadyUsed();
+            if (currentPlan(a, new Date()) === 'pro') throw new SubscriptionInOtherStatus();
+            const end = trialEndsAt(new Date());
+            subscriptions.set(companyId, { plan: 'pro', status: 'teste', trialEndsAt: end, paidUntil: null });
+            Object.assign(billingOf(companyId), {
+              nextChargeAt: null,
+              cycle: null,
+              paymentMethod: null,
+              cardLast4: null,
+              pendingChargeId: null,
+            });
+            return end;
           },
           async startPixTrial(cycle) {
             requireOwner();

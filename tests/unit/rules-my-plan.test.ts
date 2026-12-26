@@ -38,8 +38,31 @@ describe('myPlan: sentence and button of each status', () => {
     const p = myPlan(trial('2026-12-21T04:00:00Z'), usage, 'dono', NOW);
     expect(p.status).toBe('teste');
     expect(p.badge).toBe('Em teste');
-    expect(p.sentence).toBe('Teste do Pro: faltam 3 dias. A primeira cobrança de R$ 79,90 é em 21/12/2026.');
+    expect(p.sentence).toBe(
+      'Teste do Pro: faltam 3 dias. Você não será cobrado. Em 21/12/2026 sua conta volta para o grátis, a não ser que você assine o Pro.',
+    );
     expect(p.button).toEqual({ action: 'cancelar-teste', label: 'Cancelar o teste', danger: true });
+  });
+
+  it('a trial with a card still says when the first charge is', () => {
+    const p = myPlan(trial('2026-12-21T04:00:00Z'), usage, 'dono', NOW, {
+      cycle: 'mensal',
+      paymentMethod: 'cartao',
+    });
+    expect(p.sentence).toBe('Teste do Pro: faltam 3 dias. A primeira cobrança de R$ 79,90 é em 21/12/2026.');
+  });
+
+  it('a trial with a saved card says the first charge is on the saved charge date (day 15)', () => {
+    const p = myPlan(trial('2026-12-21T04:00:00Z'), usage, 'dono', NOW, {
+      cycle: 'mensal',
+      paymentMethod: 'cartao',
+      nextChargeAt: new Date('2026-12-22T04:00:00Z'),
+    });
+    expect(p.sentence).toContain('22/12/2026');
+  });
+
+  it('a trial with no card never mentions a charge', () => {
+    expect(myPlan(trial('2026-12-21T04:00:00Z'), usage, 'dono', NOW).sentence).not.toContain('cobrança');
   });
 
   it('a trial with 1 day speaks in the singular', () => {
@@ -51,7 +74,9 @@ describe('myPlan: sentence and button of each status', () => {
   it('on the last day, the trial ends today', () => {
     // 11:30 pm in São Paulo: still 18/12 there, already 19/12 in UTC.
     const p = myPlan(trial('2026-12-19T02:30:00Z'), usage, 'dono', NOW);
-    expect(p.sentence).toBe('O teste do Pro termina hoje. A primeira cobrança de R$ 79,90 é em 18/12/2026.');
+    expect(p.sentence).toBe(
+      'O teste do Pro termina hoje. Você não será cobrado. Em 18/12/2026 sua conta volta para o grátis, a não ser que você assine o Pro.',
+    );
   });
 
   it('active Pro shows the next charge', () => {

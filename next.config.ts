@@ -44,6 +44,12 @@ const nextConfig: NextConfig = {
     // primeira aparece, nem pelo voltar.
     staleTimes: { dynamic: 30 },
   },
+  async redirects() {
+    return [
+      { source: '/plano/testar/cartao', destination: '/plano/testar', permanent: true },
+      { source: '/plano/testar/pix', destination: '/plano/testar', permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: [...cabecalhosDeSeguranca, ...previewRobotsHeaders()] },

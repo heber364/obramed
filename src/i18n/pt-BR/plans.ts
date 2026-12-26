@@ -13,6 +13,32 @@ export const plans = {
   notNow: 'Agora não',
   subscribePro: 'Assinar o Pro',
   startTrial: (days: number) => `Testar o Pro por ${days} dias`,
+  trialNotice: {
+    label: 'Teste do Pro',
+    close: 'Fechar aviso',
+    continueOnPro: 'Continuar no Pro',
+    subscribe: 'Assinar o Pro',
+    day10: {
+      title: (days: number) => `Faltam ${days} dias`,
+      text: 'No Pro você toca quantas obras quiser, guarda mais fotos, liga cada despesa a uma etapa e ajusta etapas e pesos.',
+    },
+    day13: {
+      title: (date: string) => `Acaba amanhã, ${date}`,
+      text: 'Amanhã sua conta volta para o grátis. Continue no Pro para seguir com obras sem limite, mais fotos, despesas por etapa e etapas do seu jeito.',
+    },
+    day14: {
+      title: 'Acaba hoje',
+      text: 'Hoje é o último dia do Pro. Amanhã sua conta volta para o grátis, sem apagar nada.',
+    },
+    ended: {
+      title: 'Seu teste do Pro acabou',
+      text: 'Sua conta voltou para o grátis. Nada foi apagado.',
+    },
+    beyondFree: (count: number, limit: number) =>
+      limit === 1
+        ? `Você tem ${count} obras. No grátis, só a mais antiga segue editável. As outras ficam só para consulta, sem apagar nada.`
+        : `Você tem ${count} obras. No grátis, só as ${limit} mais antigas seguem editáveis. As outras ficam só para consulta, sem apagar nada.`,
+  },
   invites: {
     projects: {
       title: (limit: number) => `Você já tem ${limit} obras ativas`,
@@ -62,12 +88,29 @@ export const plans = {
   billing: {
     back: 'Voltar',
     summary: 'Resumo',
-    summaryTitle: (cycle: string) => `Resumo · ${cycle}`,
     errors: {
       asaas: 'Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.',
       off: 'O pagamento ainda não está ligado nesta versão do app.',
+      payer: 'Confira os dados de quem paga: nome, CPF ou CNPJ e e-mail.',
     },
     continueToPayment: 'Continuar para o pagamento',
+    continueTitle: 'Continuar no Pro',
+    payHow: 'Como você quer pagar?',
+    payCard: 'Cartão de crédito',
+    payCardText: 'Cobra sozinho a cada período. Cancele quando quiser.',
+    payPix: 'Pix',
+    payPixText: 'Você paga o Pix na página segura do Asaas. A cobrança chega a cada período.',
+    pixData: {
+      title: 'Dados de quem paga',
+      note: 'O Asaas pede esses dados para emitir a cobrança. Eles não ficam guardados no OBRAMED.',
+      name: 'Nome completo',
+      document: 'CPF ou CNPJ',
+      email: 'E-mail',
+    },
+    howLong: 'Por quanto tempo?',
+    continueNotice: 'Você paga na página segura do Asaas, nosso parceiro de pagamento.',
+    continueNoticeTrial: (date: string) =>
+      `Você paga na página segura do Asaas, nosso parceiro de pagamento. O cartão fica salvo e a primeira cobrança só acontece em ${date}.`,
     subscribeNotice: 'Você paga na página segura do Asaas, nosso parceiro de pagamento, com cartão ou Pix.',
     keepPro: 'Manter o Pro',
     cancelTrial: 'Cancelar o teste',
@@ -75,21 +118,21 @@ export const plans = {
     payTitle: 'Pagar o Pro',
     payNotice: (price: string) =>
       `Você paga ${price} na página segura do Asaas, nosso parceiro de pagamento, com Pix ou cartão. Lá ele pede o seu CPF ou CNPJ para a cobrança.`,
-    pixQrAlt: 'QR code do Pix',
-    validUntil: (date: string) => `Vale até ${date}.`,
   },
   trial: {
-    cardTitle: 'Teste o Pro por 14 dias',
-    pixTitle: 'Teste o Pro com Pix',
-    preferPix: 'Prefiro pagar por Pix',
-    preferCard: 'Prefiro cartão',
-    start: 'Começar o teste',
+    title: 'Teste o Pro por 14 dias',
+    intro:
+      'Você começa agora, sem cartão e sem pagar nada. No fim dos 14 dias você escolhe como continuar, com cartão ou Pix. Se não continuar, sua conta volta para o grátis, sem perder nada.',
+    summary: 'Resumo do teste',
     today: 'Hoje',
     todayAmount: 'R$ 0,00',
     trialUntil: 'Teste até',
-    firstCharge: 'Primeira cobrança',
-    firstPix: 'Primeiro Pix',
-    payUntil: 'Pague até',
-    priceOn: (price: string, date: string) => `${price} em ${date}`,
+    card: 'Cartão',
+    cardNotNeeded: 'Não precisa',
+    reminders: 'Avisos',
+    remindersDates: (first: string, second: string) => `${first} e ${second}`,
+    // Only the app: the e-mail reminder is not sent yet, so the text does not promise it.
+    remindersNote: 'Avisamos aqui no app 4 dias antes e 1 dia antes do fim.',
+    start: 'Começar o teste',
   },
 } as const;

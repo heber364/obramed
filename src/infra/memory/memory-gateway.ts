@@ -3,7 +3,7 @@ import type {
   GatewayCharge,
   BillingGateway,
   CheckoutRequest,
-  ChargePix,
+  PixSubscriptionRequest,
 } from '@/domain/billing';
 import { GatewayUnavailable } from '@/domain/billing';
 
@@ -14,9 +14,9 @@ import { GatewayUnavailable } from '@/domain/billing';
  */
 export interface MemoryGateway extends BillingGateway {
   readonly checkouts: Map<string, CheckoutRequest>;
+  readonly pixSubscriptions: Map<string, PixSubscriptionRequest>;
   readonly subscriptions: Map<string, GatewaySubscription>;
   readonly charges: Map<string, GatewayCharge>;
-  readonly pix: Map<string, ChargePix>;
   readonly canceled: string[];
   /** Next calls fail as if the gateway were down. */
   down: boolean;
@@ -27,9 +27,9 @@ export function createMemoryGateway(): MemoryGateway {
   const g: MemoryGateway = {
     name: 'asaas',
     checkouts: new Map(),
+    pixSubscriptions: new Map(),
     subscriptions: new Map(),
     charges: new Map(),
-    pix: new Map(),
     canceled: [],
     down: false,
 
@@ -38,6 +38,17 @@ export function createMemoryGateway(): MemoryGateway {
       const id = `chk_memoria_${++n}`;
       g.checkouts.set(id, structuredClone(request));
       return { id, link: `https://sandbox.asaas.com/checkoutSession/show?id=${id}` };
+    },
+
+    async createPixSubscription(request) {
+      if (g.down) throw new GatewayUnavailable('fora do ar');
+      const subscriptionId = `sub_memoria_${++n}`;
+      g.pixSubscriptions.set(subscriptionId, structuredClone(request));
+      return {
+        customerId: `cus_memoria_${n}`,
+        subscriptionId,
+        firstInvoiceUrl: `https://sandbox.asaas.com/i/${subscriptionId}`,
+      };
     },
 
     async findSubscription(id) {
@@ -50,13 +61,6 @@ export function createMemoryGateway(): MemoryGateway {
       if (g.down) throw new GatewayUnavailable('fora do ar');
       const c = g.charges.get(id);
       return c ? { ...c } : null;
-    },
-
-    async chargePix(id) {
-      if (g.down) throw new GatewayUnavailable('fora do ar');
-      const c = g.charges.get(id);
-      if (!c || c.method !== 'pix' || c.status === 'paga') return null;
-      return g.pix.get(id) ?? null;
     },
 
     async cancelSubscription(id) {

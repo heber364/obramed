@@ -6,7 +6,8 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
 import { GatewayUnavailable } from '@/domain/billing';
-import { openCheckout, cancelPro } from '@/domain/rules/billing';
+import { openCheckout, openPixSubscription, cancelPro } from '@/domain/rules/billing';
+import { readPixPayer } from '@/domain/rules/payer';
 import { SubscriptionInOtherStatus, OnlyOwnerChangesPlan, TrialAlreadyUsed } from '@/domain/rules/plans';
 import { billingGateway } from '@/infra/billing';
 import { data } from '@/infra/data';
@@ -17,12 +18,11 @@ import { data } from '@/infra/data';
 
 const checkoutRequest = z.object({
   ciclo: z.enum(['mensal', 'anual']),
-  comTeste: z.enum(['0', '1']).transform((v) => v === '1'),
   // Which screen it came from, to go back to it with the error notice.
-  tela: z.enum(['assinar', 'pagar']).catch('assinar'),
+  tela: z.enum(['continuar', 'pagar']).catch('continuar'),
+  // Only card for now: Asaas refuses Pix in a recurring checkout (issue 200). Pix comes in its own PR.
+  forma: z.enum(['cartao', 'pix']).catch('cartao'),
 });
-
-const onlyCycle = z.object({ ciclo: z.enum(['mensal', 'anual']) });
 
 /** The app address, for Asaas to send the person back. */
 async function appOrigin(): Promise<string> {
@@ -37,25 +37,38 @@ export async function goToPayment(form: FormData): Promise<void> {
   const session = await requireSession();
   const readOne = checkoutRequest.safeParse({
     ciclo: form.get('ciclo'),
-    comTeste: form.get('comTeste'),
     tela: form.get('tela'),
+    forma: form.get('forma'),
   });
   if (!readOne.success) redirect('/plano');
-  const { ciclo, comTeste, tela } = readOne.data;
-  const back = comTeste ? `/plano/testar/cartao?ciclo=${ciclo}&` : `/plano/${tela}?`;
+  const { ciclo, tela, forma } = readOne.data;
+  const back = `/plano/${tela}?`;
   const gateway = billingGateway();
   if (!gateway) redirect(`${back}erro=desligado`);
 
+  // Pix: the payer data goes only to the gateway (issue 233). It is never stored or logged.
+  const payer =
+    forma === 'pix'
+      ? readPixPayer({
+          name: form.get('name'),
+          document: form.get('document'),
+          email: form.get('email'),
+        })
+      : null;
+  if (forma === 'pix' && !payer) redirect(`${back}erro=payer`);
+
   let link: string;
   try {
-    link = await openCheckout(data(), session, gateway, {
-      cycle: ciclo,
-      withTrial: comTeste,
-      origin: await appOrigin(),
-    });
+    link = payer
+      ? await openPixSubscription(data(), session, gateway, { cycle: ciclo, payer })
+      : await openCheckout(data(), session, gateway, {
+          cycle: ciclo,
+          withTrial: false,
+          origin: await appOrigin(),
+        });
   } catch (error) {
     if (error instanceof GatewayUnavailable) redirect(`${back}erro=asaas`);
-    if (error instanceof TrialAlreadyUsed) redirect('/plano/assinar');
+    if (error instanceof TrialAlreadyUsed) redirect('/plano/continuar');
     if (error instanceof OnlyOwnerChangesPlan || error instanceof SubscriptionInOtherStatus)
       redirect('/plano');
     throw error;
@@ -63,21 +76,19 @@ export async function goToPayment(form: FormData): Promise<void> {
   redirect(link);
 }
 
-/** Starts the 14 days with Pix, no card and without going through Asaas. */
-export async function startPixTrial(form: FormData): Promise<void> {
+/** Starts the 14 days of Pro, no card and no payment. The company comes only from the session. */
+export async function startProTrial(): Promise<void> {
   const session = await requireSession();
-  const readOne = onlyCycle.safeParse({ ciclo: form.get('ciclo') });
-  if (!readOne.success) redirect('/plano');
   try {
-    await data().forCompany(session, (repos) => repos.subscription.startPixTrial(readOne.data.ciclo));
+    await data().forCompany(session, (repos) => repos.subscription.startTrial());
   } catch (error) {
-    if (error instanceof TrialAlreadyUsed) redirect('/plano/assinar');
+    if (error instanceof TrialAlreadyUsed) redirect('/plano/continuar');
     if (error instanceof OnlyOwnerChangesPlan || error instanceof SubscriptionInOtherStatus)
       redirect('/plano');
     throw error;
   }
   planChanged();
-  redirect('/obras?plano=teste-pix');
+  redirect('/obras?plano=teste');
 }
 
 /** Cancela o teste ou a assinatura. */
@@ -110,9 +121,9 @@ function planChanged(): void {
 const withoutGateway = {
   name: 'nenhum',
   createCheckout: failure,
+  createPixSubscription: failure,
   findSubscription: failure,
   findCharge: failure,
-  chargePix: failure,
   cancelSubscription: failure,
 };
 

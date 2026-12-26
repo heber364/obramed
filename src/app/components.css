@@ -2339,6 +2339,12 @@ button.foto-miniatura:focus-visible {
   font-weight: var(--fonte-peso-forte);
 }
 
+/* "Continuar no Pro" (issue 244): the payer data only matters for Pix; with Card selected it is hidden
+   (no JavaScript: :has() reads the checked radio). The server ignores these fields for Card. */
+form:has(input[name='forma'][value='cartao']:checked) .pix-payer-fields {
+  display: none;
+}
+
 /* Radio grande: o próprio rótulo é o alvo de toque. */
 .escolha-radio {
   display: flex;
@@ -3645,30 +3651,6 @@ button.opcao-de-compartilhar:focus-visible {
   gap: var(--espaco-1);
 }
 
-/* Pix: QR code e copia e cola. */
-.pix__qr {
-  justify-self: center;
-  width: 240px;
-  max-width: 100%;
-  height: auto;
-  padding: var(--espaco-3);
-  border: var(--borda-grossa) solid var(--cor-borda-forte);
-  border-radius: var(--raio-medio);
-  background: var(--cor-superficie);
-}
-
-.pix__codigo {
-  margin: 0;
-  padding: var(--espaco-3);
-  border: var(--borda-grossa) dashed var(--cor-borda-forte);
-  border-radius: var(--raio-medio);
-  background: var(--cor-superficie);
-  font-family: var(--fonte-base);
-  font-size: var(--fonte-tamanho-pequeno);
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
 /* Campo Etapa da despesa (issue 105): linha de 52 px em amarelo-claro, logo
    abaixo da Data. No Grátis, tracejada e cinza, com cadeado e selo PRO. */
 .campo-da-etapa {
@@ -3920,4 +3902,115 @@ button.opcao-de-compartilhar:focus-visible {
   padding-top: var(--espaco-3);
   border-top: var(--borda-grossa) solid var(--cor-borda-forte);
   font-style: italic;
+}
+
+/* ---------- Avisos do teste do Pro no Início (issue 204): placa de obra ---------- */
+.placa-do-teste {
+  overflow: hidden;
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  margin: var(--espaco-3) var(--espaco-4) 0;
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.placa-do-teste__faixa {
+  height: var(--espaco-3);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--cor-primaria) 0 var(--espaco-4),
+    var(--cor-tinta) var(--espaco-4) var(--espaco-8)
+  );
+}
+
+.placa-do-teste__corpo {
+  display: grid;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4) var(--espaco-4);
+}
+
+.placa-do-teste__corpo p {
+  margin: 0;
+}
+
+.placa-do-teste__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.placa-do-teste__rotulo {
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-titulo);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cor-destaque-sobre-tinta);
+}
+
+.placa-do-teste .botao-icone {
+  color: inherit;
+}
+
+.placa-do-teste__titulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--fonte-tamanho-titulo);
+  font-weight: var(--fonte-peso-titulo);
+  line-height: 1.1;
+}
+
+.placa-do-teste__extra {
+  padding-left: var(--espaco-3);
+  border-left: var(--espaco-2) solid var(--cor-primaria);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.placa-do-teste__botao {
+  justify-self: stretch;
+  min-height: var(--alvo-de-toque);
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
+}
+
+/* Último dia: placa toda amarela, faixa mais alta e botão escuro maior. */
+.placa-do-teste--day14 {
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
+}
+
+.placa-do-teste--day14 .placa-do-teste__faixa {
+  height: var(--espaco-4);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--cor-tinta) 0 var(--espaco-4),
+    var(--cor-primaria) var(--espaco-4) var(--espaco-8)
+  );
+}
+
+.placa-do-teste--day14 .placa-do-teste__rotulo {
+  color: var(--cor-texto-sobre-primaria);
+}
+
+.placa-do-teste--day14 .placa-do-teste__extra {
+  border-left-color: var(--cor-tinta);
+}
+
+.placa-do-teste--day14 .placa-do-teste__botao {
+  min-height: var(--alvo-principal);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+/* Teste acabou: cartão simples. */
+.placa-do-teste--ended {
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+}
+
+.placa-do-teste--ended .placa-do-teste__faixa {
+  display: none;
+}
+
+.placa-do-teste--ended .placa-do-teste__rotulo {
+  color: var(--cor-texto-suave);
 }

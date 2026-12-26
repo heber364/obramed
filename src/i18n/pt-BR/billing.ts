@@ -33,13 +33,6 @@ export const billing = {
     confirmation: (date: string) => `Assinatura cancelada. O Pro vale até ${date}.`,
   },
 
-  pix: {
-    title: 'Pague com Pix',
-    text: 'Copie o código ou leia o QR code no app do seu banco. Quando o pagamento for confirmado, o Pro continua sem você fazer mais nada.',
-    copy: 'Copiar código Pix',
-    copied: 'Código copiado',
-  },
-
   banner: {
     backToFree: 'Sua conta voltou para o plano grátis. Nada foi apagado.',
     overdue: (date: string) =>
@@ -48,6 +41,8 @@ export const billing = {
       `Seu Pix de ${price} está pronto. Pague até ${date} para continuar no Pro.`,
     trialEndsPix: (end: string, price: string) =>
       `Seu teste do Pro termina em ${end}. Nesse dia aparece aqui o Pix de ${price} para continuar no Pro.`,
+    trialEndsNoCard: (end: string) =>
+      `Seu teste do Pro termina em ${end}. Para continuar no Pro, assine antes. Sem isso, sua conta volta para o grátis, sem cobrança.`,
     trialEndsCard: (end: string, price: string) =>
       `Seu teste do Pro termina em ${end}. Nesse dia cobramos ${price} no cartão que você cadastrou.`,
   },
@@ -56,6 +51,8 @@ export const billing = {
     unfinishedPro: 'O pagamento não foi concluído. Nada mudou no seu plano.',
     unfinishedFree: 'O cartão não foi cadastrado, então o teste não começou. Você continua no plano grátis.',
     trialStarted: (date: string) => `Pronto, o teste do Pro começou. Ele vai até ${date}.`,
+    cardSaved: (price: string, date: string) =>
+      `Cartão salvo. A primeira cobrança de ${price} é em ${date}, depois do fim do teste.`,
     paidPix: (date: string) => `Pagamento recebido. Seu Pro está ativo até ${date}.`,
     activeCard: (price: string, date: string) =>
       `Sua assinatura do Pro está ativa. A próxima cobrança de ${price} é em ${date}.`,
@@ -73,13 +70,15 @@ export const billing = {
     sentence: {
       free: 'Você está no plano grátis.',
       trialPix: (date: string, price: string) =>
-        `Em ${date} aparece aqui o Pix de ${price} para continuar no Pro.`,
+        `Pix: aguardando pagamento. O Pix de ${price} vence depois do teste, que termina em ${date}.`,
+      trialNoCard: (date: string) =>
+        `Você não será cobrado. Em ${date} sua conta volta para o grátis, a não ser que você assine o Pro.`,
       trialCard: (price: string, date: string) => `A primeira cobrança de ${price} é em ${date}.`,
       trialEndsToday: (charge: string) => `O teste do Pro termina hoje. ${charge}`,
       trialDays: (days: number, charge: string) =>
         `Teste do Pro: ${days === 1 ? 'falta 1 dia' : `faltam ${days} dias`}. ${charge}`,
       proPix: (date: string, price: string) =>
-        `Você está no Pro. Em ${date} aparece aqui o Pix de ${price} da próxima cobrança.`,
+        `Você está no Pro. O próximo Pix de ${price} vence em ${date}.`,
       proCard: (price: string, date: string) => `Você está no Pro. Próxima cobrança de ${price} em ${date}.`,
       overdue: (date: string) =>
         `Não conseguimos receber o pagamento do Pro. Pague até ${date} para continuar no Pro.`,

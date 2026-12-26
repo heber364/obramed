@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { execSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import type { GatewaySubscription, GatewayCharge } from '@/domain/billing';
 import { GatewayUnavailable } from '@/domain/billing';
@@ -13,6 +14,11 @@ import {
   processNotice,
   addCycle,
   addDays,
+  canOpenCheckout,
+  payNowTarget,
+  firstChargeDate,
+  isTrialRunning,
+  trialEndsAt,
   type GatewayNotice,
 } from '@/domain/rules/billing';
 import {
@@ -28,6 +34,7 @@ import { createMemoryGateway, type MemoryGateway } from '@/infra/memory/memory-g
 const ORIGIN = 'https://obramed.teste';
 const DAY = 24 * 60 * 60 * 1000;
 const todayValue = todayInSaoPaulo();
+const NOW_FOR_RULES = new Date('2026-12-18T15:00:00Z');
 
 async function scenario() {
   const d = createMemoryData();
@@ -96,7 +103,10 @@ async function subscribed(
   withTrial: boolean,
   a: Partial<GatewaySubscription> = {},
 ) {
-  await openCheckout(d, ctx, g, { cycle: a.cycle ?? 'mensal', withTrial: withTrial, origin: ORIGIN });
+  // withTrial: the person is in the new Pro trial (issue 201) and chooses how to continue; the first
+  // charge is day 15 (issue 203). Without it, the first charge is today.
+  if (withTrial) await d.forCompany(ctx, (r) => r.subscription.startTrial());
+  await openCheckout(d, ctx, g, { cycle: a.cycle ?? 'mensal', withTrial: false, origin: ORIGIN });
   const checkoutId = [...g.checkouts.keys()].at(-1) as string;
   const sub = subscriptionAtGateway(checkoutId, {
     nextChargeDate: withTrial ? addDays(todayValue, 14) : todayValue,
@@ -137,9 +147,9 @@ describe('pedido da página de pagamento (#79)', () => {
     expect(p.returnUrls.success).toBe('https://obramed.teste/plano/retorno?pagamento=feito');
   });
 
-  it('sem teste: cartão ou Pix, cobrança hoje; anual R$ 799', () => {
+  it('sem teste: só cartão (o Asaas recusa Pix na recorrência), cobrança hoje; anual R$ 799', () => {
     expect(checkoutRequest('anual', false, ORIGIN, now)).toMatchObject({
-      methods: ['cartao', 'pix'],
+      methods: ['cartao'],
       firstChargeDate: '2026-12-18',
       amountCents: 79900,
     });
@@ -185,19 +195,79 @@ describe('abrir o checkout (#79)', () => {
     expect(g.checkouts.size).toBe(1);
   });
 
-  it('no teste com Pix, o pagamento do fim do teste abre o checkout', async () => {
+  it('trial on Pix: the payment at the end of the trial opens a card-only checkout', async () => {
     const { d, g, ctx } = await scenario();
     await d.forCompany(ctx, (r) => r.subscription.startPixTrial('mensal'));
     await openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: false, origin: ORIGIN });
-    expect([...g.checkouts.values()][0]?.methods).toEqual(['cartao', 'pix']);
+    expect([...g.checkouts.values()][0]?.methods).toEqual(['cartao']);
+  });
+
+  it('new trial: first charge on day 15; with no trial running it is today', async () => {
+    const { d, g, ctx } = await scenario();
+    await openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: false, origin: ORIGIN });
+    expect([...g.checkouts.values()].at(-1)?.firstChargeDate).toBe(todayValue);
+    await d.forCompany(ctx, (r) => r.subscription.startTrial());
+    await openCheckout(d, ctx, g, { cycle: 'anual', withTrial: false, origin: ORIGIN });
+    expect([...g.checkouts.values()].at(-1)).toMatchObject({
+      firstChargeDate: addDays(todayValue, 14),
+      methods: ['cartao'],
+      amountCents: 79900,
+    });
+  });
+
+  it('an expired trial is not a running trial, so the first charge is today', () => {
+    const expired = {
+      plan: 'pro',
+      status: 'teste',
+      trialEndsAt: new Date(NOW_FOR_RULES.getTime() - DAY),
+      paidUntil: null,
+    } as const;
+    expect(isTrialRunning(expired, NOW_FOR_RULES)).toBe(false);
+    expect(firstChargeDate(expired, NOW_FOR_RULES)).toBe(todayInSaoPaulo(NOW_FOR_RULES));
+  });
+
+  it('new trial: checkout opens only when there is no live gateway subscription', () => {
+    const inTrial = {
+      plan: 'pro',
+      status: 'teste',
+      trialEndsAt: new Date(NOW_FOR_RULES.getTime() + 5 * DAY),
+      paidUntil: null,
+    } as const;
+    const none = { paymentMethod: null, gatewaySubscriptionId: null };
+    expect(canOpenCheckout(inTrial, none, NOW_FOR_RULES)).toBe(true);
+    expect(
+      canOpenCheckout(inTrial, { paymentMethod: 'cartao', gatewaySubscriptionId: 'sub_1' }, NOW_FOR_RULES),
+    ).toBe(false);
+    const free = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null } as const;
+    expect(canOpenCheckout(free, none, NOW_FOR_RULES)).toBe(true);
+  });
+});
+
+describe('firstChargeDate (issue 203)', () => {
+  const at = (iso: string) => new Date(iso);
+  const trialUntil = (iso: string) =>
+    ({ plan: 'pro', status: 'teste', trialEndsAt: at(iso), paidUntil: null }) as const;
+  const free = { plan: 'free', status: null, trialEndsAt: null, paidUntil: null } as const;
+
+  it('during the trial it is the day after the end (day 15), on day 10, day 14 and the last minute', () => {
+    const end = '2027-01-01T02:59:59.999Z'; // end of day 14: 31/12 in São Paulo
+    expect(firstChargeDate(trialUntil(end), at('2026-12-27T15:00:00Z'))).toBe('2027-01-01'); // day 10
+    expect(firstChargeDate(trialUntil(end), at('2026-12-31T15:00:00Z'))).toBe('2027-01-01'); // day 14
+    expect(firstChargeDate(trialUntil(end), at('2027-01-01T02:59:00Z'))).toBe('2027-01-01'); // 23:59
+  });
+
+  it('after the trial, or with no trial, it is today', () => {
+    const end = '2027-01-01T02:59:59.999Z';
+    expect(firstChargeDate(trialUntil(end), at('2027-01-01T03:00:00Z'))).toBe('2027-01-01'); // already day 15
+    expect(firstChargeDate(free, at('2026-12-18T15:00:00Z'))).toBe('2026-12-18');
   });
 });
 
 describe('avisos do webhook (#79)', () => {
-  it('assinatura com cartão no teste: Pro por 14 dias; o mesmo aviso de novo não muda nada', async () => {
+  it('assinatura criada no teste: o teste não muda (fim do dia 14), o Pro vale até lá; o mesmo aviso de novo não muda nada', async () => {
     const { d, g, ctx } = await scenario();
     const sub = await subscribed(d, g, ctx, true);
-    const endValue = endOfDay(addDays(todayValue, 14));
+    const endValue = trialEndsAt(new Date());
     expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toEqual({
       plan: 'pro',
       status: 'teste',
@@ -343,7 +413,7 @@ describe('cancel Pro (issue 79)', () => {
     const sub = await subscribed(d, g, ctx, true);
     const to = await cancelPro(d, ctx, g);
     expect(g.canceled).toEqual([sub.id]);
-    expect(to).toEqual(endOfDay(addDays(todayValue, 14)));
+    expect(to).toEqual(trialEndsAt(new Date()));
     expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toMatchObject({
       status: 'cancelada',
       paidUntil: to,
@@ -374,5 +444,45 @@ describe('cancel Pro (issue 79)', () => {
     const outside = { companyId: a.ctx.companyId, userId: b.ctx.userId };
     await expect(cancelPro(a.d, outside, a.g)).rejects.toBeInstanceOf(OnlyOwnerChangesPlan);
     expect(a.g.canceled).toEqual([]);
+  });
+});
+
+describe('trialEndsAt (issue 201)', () => {
+  // São Paulo is UTC-3 all year (no DST since 2019).
+  it('day 1 is today: the trial ends at the end of day 14, São Paulo', () => {
+    const end = trialEndsAt(new Date('2026-03-10T15:00:00Z')); // 12:00 in SP
+    expect(end.toISOString()).toBe('2026-03-24T02:59:59.999Z'); // 23:59:59.999 of 23/03 in SP
+  });
+
+  it('23:30 and 00:30 in São Paulo fall on different days', () => {
+    const late = trialEndsAt(new Date('2026-03-11T02:30:00Z')); // 23:30 of 10/03 in SP
+    const early = trialEndsAt(new Date('2026-03-10T03:30:00Z')); // 00:30 of 10/03 in SP
+    expect(late.toISOString()).toBe('2026-03-24T02:59:59.999Z');
+    expect(early.toISOString()).toBe('2026-03-24T02:59:59.999Z');
+    const next = trialEndsAt(new Date('2026-03-11T03:30:00Z')); // 00:30 of 11/03 in SP
+    expect(next.toISOString()).toBe('2026-03-25T02:59:59.999Z');
+  });
+});
+
+describe('payNowTarget (issue 205)', () => {
+  const link = 'https://sandbox.asaas.com/i/pay1';
+  it('opens the Asaas page of an open charge, Pix or card', () => {
+    expect(payNowTarget({ status: 'pendente', removed: false, invoiceUrl: link })).toBe(link);
+    expect(payNowTarget({ status: 'atrasada', removed: false, invoiceUrl: link })).toBe(link);
+  });
+
+  it('goes to "Continuar no Pro" with no link, no open charge or no charge', () => {
+    const next = '/plano/continuar';
+    expect(payNowTarget({ status: 'pendente', removed: false, invoiceUrl: null })).toBe(next);
+    expect(payNowTarget({ status: 'paga', removed: false, invoiceUrl: link })).toBe(next);
+    expect(payNowTarget({ status: 'pendente', removed: true, invoiceUrl: link })).toBe(next);
+    expect(payNowTarget(null)).toBe(next);
+  });
+});
+
+describe('no in-app Pix QR code (issue 205)', () => {
+  it('nothing in src/ calls the pixQrCode endpoint', () => {
+    const hits = execSync("grep -rIl 'pixQrCode' src || true", { encoding: 'utf8' });
+    expect(hits.trim()).toBe('');
   });
 });

@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { todayInSaoPaulo } from '@/lib/dates';
+import { trialEndsAt } from '@/domain/rules/billing';
 import type {
   Photo,
   Subscription,
@@ -1573,6 +1574,135 @@ export function testDataContract(
         expect(await d.billing.applyEvent(e)).toBe('sem_empresa');
         expect(await d.billing.applyEvent(e)).toBe('repetido');
         expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({ plan: 'free' });
+      });
+
+      it('Pro trial with no card: 14 days ending on the last instant of day 14, only once, owner only', async () => {
+        const d = create();
+        const { ctx } = await company(d);
+        const endValue = await d.forCompany(ctx, (r) => r.subscription.startTrial());
+        expect(endValue.getTime()).toBe(trialEndsAt(new Date()).getTime());
+        expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toEqual({
+          plan: 'pro',
+          status: 'teste',
+          trialEndsAt: endValue,
+          paidUntil: null,
+        });
+        expect(await d.forCompany(ctx, (r) => r.subscription.billing())).toMatchObject({
+          cycle: null,
+          paymentMethod: null,
+          nextChargeAt: null,
+        });
+        await expect(d.forCompany(ctx, (r) => r.subscription.startTrial())).rejects.toBeInstanceOf(
+          TrialAlreadyUsed,
+        );
+      });
+
+      it('Pix subscription: links the gateway ids, the webhook then finds the company and PAYMENT_RECEIVED turns Pro on', async () => {
+        const d = create();
+        const a = await company(d);
+        await d.forCompany(a.ctx, (r) => r.subscription.startTrial());
+        const subscription = `sub_${randomUUID()}`;
+        await d.forCompany(a.ctx, (r) =>
+          r.subscription.linkPixSubscription('asaas', 'cus_teste', subscription, 'mensal'),
+        );
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
+          cycle: 'mensal',
+          paymentMethod: 'pix',
+          gateway: 'asaas',
+          gatewaySubscriptionId: subscription,
+        });
+        // Linking never changes the plan: the trial keeps running.
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({
+          plan: 'pro',
+          status: 'teste',
+        });
+        // A second link during the trial would overwrite the first one: refused.
+        await expect(
+          d.forCompany(a.ctx, (r) =>
+            r.subscription.linkPixSubscription('asaas', 'cus_other', `sub_${randomUUID()}`, 'anual'),
+          ),
+        ).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
+          gatewaySubscriptionId: subscription,
+        });
+        const paidUntil = new Date(Date.now() + 30 * DAY);
+        expect(
+          await d.billing.applyEvent(
+            event({
+              type: 'PAYMENT_RECEIVED',
+              subscriptionId: subscription,
+              change: {
+                plan: 'pro',
+                status: 'ativa',
+                paidUntil,
+                nextChargeAt: paidUntil,
+                cycle: 'mensal',
+                paymentMethod: 'pix',
+                pendingChargeId: null,
+              },
+            }),
+          ),
+        ).toBe('aplicado');
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({
+          plan: 'pro',
+          status: 'ativa',
+          paidUntil,
+        });
+        // With Pro running, a second Pix subscription is refused.
+        await expect(
+          d.forCompany(a.ctx, (r) =>
+            r.subscription.linkPixSubscription('asaas', 'cus_2', `sub_${randomUUID()}`, 'anual'),
+          ),
+        ).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
+      });
+
+      it('Pix link: after a trial that ended without payment, a new link replaces the old one', async () => {
+        const d = create();
+        const a = await company(d);
+        await d.forCompany(a.ctx, (r) => r.subscription.startTrial());
+        await d.forCompany(a.ctx, (r) =>
+          r.subscription.linkPixSubscription('asaas', 'cus_old', `sub_${randomUUID()}`, 'mensal'),
+        );
+        const ended = new Date(Date.now() - 2 * DAY);
+        await changeSubscription(d, a.account.companyId, {
+          plan: 'pro',
+          status: 'teste',
+          trialEndsAt: ended,
+          paidUntil: ended,
+        });
+        const next = `sub_${randomUUID()}`;
+        await d.forCompany(a.ctx, (r) =>
+          r.subscription.linkPixSubscription('asaas', 'cus_new', next, 'anual'),
+        );
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
+          gatewaySubscriptionId: next,
+          cycle: 'anual',
+        });
+      });
+
+      it('an event never pushes later or erases a trial end that is already set', async () => {
+        const d = create();
+        const { ctx } = await company(d);
+        const endValue = await d.forCompany(ctx, (r) => r.subscription.startTrial());
+        const checkoutId = `chk_${randomUUID()}`;
+        await d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', checkoutId, false));
+        const apply = (change: { trialEndsAt: Date | null }) =>
+          d.billing.applyEvent({
+            gateway: 'asaas',
+            eventId: `evt_${randomUUID()}`,
+            type: 'SUBSCRIPTION_CREATED',
+            checkoutId,
+            subscriptionId: null,
+            customerId: null,
+            change,
+          });
+        expect(await apply({ trialEndsAt: new Date(endValue.getTime() + 30 * DAY) })).toBe('aplicado');
+        expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).trialEndsAt).toEqual(endValue);
+        expect(await apply({ trialEndsAt: null })).toBe('aplicado');
+        expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).trialEndsAt).toEqual(endValue);
+        const earlier = new Date(endValue.getTime() - 2 * DAY);
+        await apply({ trialEndsAt: earlier });
+        expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).trialEndsAt).toEqual(earlier);
       });
 
       it('Pix trial: 14 days of Pro, only once; cancelling holds until the end of the trial', async () => {

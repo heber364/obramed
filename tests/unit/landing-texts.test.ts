@@ -37,6 +37,7 @@ describe('landing texts (issue 78)', () => {
     expect(other.plans.pro.price).toBe('R$ 99,90');
     expect(other.plans.note).toContain('R$ 999 e economiza R$ 199,80');
     expect(other.plans.free.items[0]).toBe('Até 5 obras ativas');
+    expect(other.features.proItems[1]).toBe('Mais de 50 fotos por obra');
     expect(other.trial.title).toBe('Teste o Pro por 7 dias');
     expect(other.faq.items[6]!.answer).toContain('além da 5ª');
   });

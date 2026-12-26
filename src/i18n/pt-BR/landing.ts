@@ -108,7 +108,7 @@ export function landing(f: LandingFigures) {
       proBadge: 'PRO',
       proItems: [
         'Obras sem limite',
-        'Mais de 30 fotos por obra',
+        `Mais de ${f.freePhotos} fotos por obra`,
         'Diário em PDF (em breve)',
         'Etapas do seu jeito',
       ],

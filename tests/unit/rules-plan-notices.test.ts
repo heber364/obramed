@@ -6,6 +6,8 @@ import {
   returnNotice,
   planBand,
   trialEndStartingNow,
+  trialSummary,
+  dateInText,
   payBy,
   cancelScreen,
   priceInText,
@@ -125,7 +127,7 @@ describe('Asaas return notice', () => {
 
   it('trial started', () => {
     expect(returnNotice('feito', trial(14), card, NOW).text).toContain('o teste do Pro começou');
-    expect(returnNotice('teste-pix', trial(14), pix, NOW).tone).toBe('sucesso');
+    expect(returnNotice('teste', trial(14), pix, NOW).tone).toBe('sucesso');
   });
 
   it('Pro active, on Pix and card', () => {
@@ -135,5 +137,20 @@ describe('Asaas return notice', () => {
 
   it('the Asaas notice has not arrived yet', () => {
     expect(returnNotice('feito', free, card, NOW).text).toContain('Assim que ele confirmar');
+  });
+});
+
+describe('trial summary without card', () => {
+  it('ends on day 14 and warns on days 10 and 13, in the São Paulo day', () => {
+    const summary = trialSummary(NOW);
+    expect(dateInText(summary.endsAt)).toBe('31/12/2026');
+    expect(summary.firstReminder).toBe('27/12');
+    expect(summary.secondReminder).toBe('30/12');
+  });
+
+  it('late at night in São Paulo still counts that day', () => {
+    const summary = trialSummary(new Date('2026-12-19T01:30:00Z'));
+    expect(dateInText(summary.endsAt)).toBe('31/12/2026');
+    expect(summary.firstReminder).toBe('27/12');
   });
 });

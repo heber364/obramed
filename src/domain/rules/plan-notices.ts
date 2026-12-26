@@ -1,7 +1,7 @@
 import type { Subscription, ProBillingCycle, BillingData } from '../entities';
 import { formatDate, todayInSaoPaulo } from '@/lib/dates';
 import { billing as T } from '@/i18n/pt-BR/billing';
-import { endOfDay, addDays } from './billing';
+import { endOfDay, addDays, trialEndsAt } from './billing';
 import { GRACE_DAYS, TRIAL_DAYS, currentPlan } from './plans';
 
 // Texts of the Pro billing screens and bands (#79). They are the marketing ones
@@ -23,6 +23,19 @@ export function dateInText(instant: Date): string {
 /** The trial end date if it starts now. */
 export function trialEndStartingNow(now: Date): Date {
   return endOfDay(addDays(todayInSaoPaulo(now), TRIAL_DAYS));
+}
+
+/** What the "Teste o Pro" screen shows if the trial starts now: the end and the two reminders (day 10 and day 13). */
+export interface TrialSummary {
+  endsAt: Date;
+  firstReminder: string;
+  secondReminder: string;
+}
+
+export function trialSummary(now: Date): TrialSummary {
+  const today = todayInSaoPaulo(now);
+  const dayMonth = (days: number) => formatDate(addDays(today, days)).slice(0, 5);
+  return { endsAt: trialEndsAt(now), firstReminder: dayMonth(9), secondReminder: dayMonth(12) };
 }
 
 /** Until when it is possible to pay without leaving Pro: the end of the paid period plus the grace. */
@@ -142,7 +155,7 @@ export function planBand(a: Subscription, c: Billing, canSubscribe: boolean, now
   return null;
 }
 
-export type GatewayReturn = 'feito' | 'sem-concluir' | 'teste-pix';
+export type GatewayReturn = 'feito' | 'sem-concluir' | 'teste';
 
 export interface ReturnNotice {
   tone: 'sucesso' | 'alerta';

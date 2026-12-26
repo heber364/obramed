@@ -62,7 +62,6 @@ export const plans = {
   billing: {
     back: 'Voltar',
     summary: 'Resumo',
-    summaryTitle: (cycle: string) => `Resumo · ${cycle}`,
     errors: {
       asaas: 'Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.',
       off: 'O pagamento ainda não está ligado nesta versão do app.',
@@ -79,17 +78,19 @@ export const plans = {
     validUntil: (date: string) => `Vale até ${date}.`,
   },
   trial: {
-    cardTitle: 'Teste o Pro por 14 dias',
-    pixTitle: 'Teste o Pro com Pix',
-    preferPix: 'Prefiro pagar por Pix',
-    preferCard: 'Prefiro cartão',
-    start: 'Começar o teste',
+    title: 'Teste o Pro por 14 dias',
+    intro:
+      'Você começa agora, sem cartão e sem pagar nada. No fim dos 14 dias você escolhe como continuar, com cartão ou Pix. Se não continuar, sua conta volta para o grátis, sem perder nada.',
+    summary: 'Resumo do teste',
     today: 'Hoje',
     todayAmount: 'R$ 0,00',
     trialUntil: 'Teste até',
-    firstCharge: 'Primeira cobrança',
-    firstPix: 'Primeiro Pix',
-    payUntil: 'Pague até',
-    priceOn: (price: string, date: string) => `${price} em ${date}`,
+    card: 'Cartão',
+    cardNotNeeded: 'Não precisa',
+    reminders: 'Avisos',
+    remindersDates: (first: string, second: string) => `${first} e ${second}`,
+    // Only the app: the e-mail reminder is not sent yet, so the text does not promise it.
+    remindersNote: 'Avisamos aqui no app 4 dias antes e 1 dia antes do fim.',
+    start: 'Começar o teste',
   },
 } as const;

@@ -28,9 +28,9 @@ describe('billing screens', () => {
 
   it('the summary shows each line', () => {
     const html = renderToStaticMarkup(
-      createElement(TestSummary, { cycle: 'mensal', lines: [['Hoje', 'R$ 0,00']] }),
+      createElement(TestSummary, { title: 'Resumo do teste', lines: [['Hoje', 'R$ 0,00']] }),
     );
-    expect(html).toContain('Resumo · mensal');
+    expect(html).toContain('Resumo do teste');
     expect(html).toContain('<dt>Hoje</dt><dd>R$ 0,00</dd>');
   });
 

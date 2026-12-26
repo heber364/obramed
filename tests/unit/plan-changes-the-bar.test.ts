@@ -71,6 +71,12 @@ describe('changing the plan redoes the project bar', () => {
     expect(state.revalidados).toEqual([]);
   });
 
+  it('a member who is not the owner cannot start the trial and goes back to the plan', async () => {
+    state.sessao = { companyId: state.sessao.companyId, userId: randomUUID() };
+    expect(await destinationFrom(startProTrial())).toBe('/plano');
+    expect((await plan()).plan).toBe('free');
+  });
+
   it('cancelling the trial', async () => {
     await destinationFrom(startProTrial());
     state.revalidados = [];

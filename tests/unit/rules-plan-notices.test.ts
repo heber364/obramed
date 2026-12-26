@@ -75,6 +75,10 @@ describe('project Home strip', () => {
       text: expect.stringContaining('cobramos R$ 79,90 no cartão'),
     });
     expect(planBand(trial(2), pix, true, NOW)?.text).toContain('aparece aqui o Pix de R$ 799');
+    const noCard = { cycle: null, paymentMethod: null, pendingChargeId: null };
+    const text = planBand(trial(2), noCard, true, NOW)?.text;
+    expect(text).toContain('Para continuar no Pro, assine antes');
+    expect(text).not.toContain('cartão');
   });
 
   it('a Pix trial that ended: the Pix is ready to pay', () => {

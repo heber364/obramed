@@ -148,7 +148,11 @@ export function planBand(a: Subscription, c: Billing, canSubscribe: boolean, now
     return {
       type: 'fim-do-teste',
       text:
-        c.paymentMethod === 'pix' ? T.banner.trialEndsPix(end, price) : T.banner.trialEndsCard(end, price),
+        c.paymentMethod === 'pix'
+          ? T.banner.trialEndsPix(end, price)
+          : c.paymentMethod === 'cartao'
+            ? T.banner.trialEndsCard(end, price)
+            : T.banner.trialEndsNoCard(end),
       action: 'ver',
     };
   }

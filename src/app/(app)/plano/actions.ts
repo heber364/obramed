@@ -6,7 +6,8 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/auth/require-session';
 import { GatewayUnavailable } from '@/domain/billing';
-import { openCheckout, cancelPro } from '@/domain/rules/billing';
+import { openCheckout, openPixSubscription, cancelPro } from '@/domain/rules/billing';
+import { readPixPayer } from '@/domain/rules/payer';
 import { SubscriptionInOtherStatus, OnlyOwnerChangesPlan, TrialAlreadyUsed } from '@/domain/rules/plans';
 import { billingGateway } from '@/infra/billing';
 import { data } from '@/infra/data';
@@ -20,7 +21,7 @@ const checkoutRequest = z.object({
   // Which screen it came from, to go back to it with the error notice.
   tela: z.enum(['continuar', 'pagar']).catch('continuar'),
   // Only card for now: Asaas refuses Pix in a recurring checkout (issue 200). Pix comes in its own PR.
-  forma: z.enum(['cartao']).catch('cartao'),
+  forma: z.enum(['cartao', 'pix']).catch('cartao'),
 });
 
 /** The app address, for Asaas to send the person back. */
@@ -40,18 +41,31 @@ export async function goToPayment(form: FormData): Promise<void> {
     forma: form.get('forma'),
   });
   if (!readOne.success) redirect('/plano');
-  const { ciclo, tela } = readOne.data;
+  const { ciclo, tela, forma } = readOne.data;
   const back = `/plano/${tela}?`;
   const gateway = billingGateway();
   if (!gateway) redirect(`${back}erro=desligado`);
 
+  // Pix: the payer data goes only to the gateway (issue 233). It is never stored or logged.
+  const payer =
+    forma === 'pix'
+      ? readPixPayer({
+          name: form.get('nome'),
+          document: form.get('documento'),
+          email: form.get('email'),
+        })
+      : null;
+  if (forma === 'pix' && !payer) redirect(`${back}erro=pagador`);
+
   let link: string;
   try {
-    link = await openCheckout(data(), session, gateway, {
-      cycle: ciclo,
-      withTrial: false,
-      origin: await appOrigin(),
-    });
+    link = payer
+      ? await openPixSubscription(data(), session, gateway, { cycle: ciclo, payer })
+      : await openCheckout(data(), session, gateway, {
+          cycle: ciclo,
+          withTrial: false,
+          origin: await appOrigin(),
+        });
   } catch (error) {
     if (error instanceof GatewayUnavailable) redirect(`${back}erro=asaas`);
     if (error instanceof TrialAlreadyUsed) redirect('/plano/continuar');
@@ -107,6 +121,7 @@ function planChanged(): void {
 const withoutGateway = {
   name: 'nenhum',
   createCheckout: failure,
+  createPixSubscription: failure,
   findSubscription: failure,
   findCharge: failure,
   cancelSubscription: failure,

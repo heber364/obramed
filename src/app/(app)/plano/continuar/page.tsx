@@ -45,6 +45,58 @@ export default async function ContinueOnProPage({
               <span className="escolha__detalhe">{T.payCardText}</span>
             </span>
           </label>
+          <label className="escolha-radio escolha-radio--alta">
+            <input type="radio" name="forma" value="pix" />
+            <span className="escolha-do-ciclo__texto">
+              <span className="escolha-do-ciclo__rotulo">{T.payPix}</span>
+              <span className="escolha__detalhe">{T.payPixText}</span>
+            </span>
+          </label>
+        </fieldset>
+        <fieldset className="pilha">
+          <legend>{T.pixData.title}</legend>
+          <p className="texto-suave">{T.pixData.note}</p>
+          <div className="campo">
+            <label className="campo__rotulo" htmlFor="pix-nome">
+              {T.pixData.name}
+            </label>
+            <input
+              id="pix-nome"
+              className="campo__entrada"
+              name="nome"
+              type="text"
+              autoComplete="name"
+              minLength={2}
+              maxLength={100}
+            />
+          </div>
+          <div className="campo">
+            <label className="campo__rotulo" htmlFor="pix-documento">
+              {T.pixData.document}
+            </label>
+            <input
+              id="pix-documento"
+              className="campo__entrada"
+              name="documento"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={18}
+            />
+          </div>
+          <div className="campo">
+            <label className="campo__rotulo" htmlFor="pix-email">
+              {T.pixData.email}
+            </label>
+            <input
+              id="pix-email"
+              className="campo__entrada"
+              name="email"
+              type="email"
+              autoComplete="email"
+              maxLength={254}
+            />
+          </div>
         </fieldset>
         <h2 className="texto-suave">{T.howLong}</h2>
         <CycleChoice marked={billing.cycle ?? 'anual'} />

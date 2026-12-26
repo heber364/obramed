@@ -91,12 +91,22 @@ export const plans = {
     errors: {
       asaas: 'Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.',
       off: 'O pagamento ainda não está ligado nesta versão do app.',
+      payer: 'Confira os dados de quem paga: nome, CPF ou CNPJ e e-mail.',
     },
     continueToPayment: 'Continuar para o pagamento',
     continueTitle: 'Continuar no Pro',
     payHow: 'Como você quer pagar?',
     payCard: 'Cartão de crédito',
     payCardText: 'Cobra sozinho a cada período. Cancele quando quiser.',
+    payPix: 'Pix',
+    payPixText: 'Você paga o Pix na página segura do Asaas. A cobrança chega a cada período.',
+    pixData: {
+      title: 'Dados de quem paga',
+      note: 'O Asaas pede esses dados para emitir a cobrança. Eles não ficam guardados no OBRAMED.',
+      name: 'Nome completo',
+      document: 'CPF ou CNPJ',
+      email: 'E-mail',
+    },
     howLong: 'Por quanto tempo?',
     continueNotice: 'Você paga na página segura do Asaas, nosso parceiro de pagamento.',
     continueNoticeTrial: (date: string) =>

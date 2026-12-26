@@ -168,3 +168,56 @@ describe('Asaas sandbox gateway (issue 79)', () => {
     ]);
   });
 });
+
+describe('Asaas Pix subscription (issue 233)', () => {
+  const pix = {
+    payer: { name: 'Pessoa de Teste', document: '52998224725', email: 'pessoa@exemplo.invalid' },
+    cycle: 'mensal' as const,
+    amountCents: 9900,
+    firstChargeDate: '2026-12-30',
+  };
+  const responses = (invoiceUrl: string | null) => ({
+    'POST /customers': { body: { id: 'cus_1' } },
+    'POST /subscriptions': { body: { id: 'sub_1' } },
+    'GET /subscriptions/sub_1/payments': { body: { data: [{ invoiceUrl }] } },
+  });
+
+  it('creates customer, Pix subscription and reads the first charge page', async () => {
+    const { search, calls } = fake(responses('https://sandbox.asaas.com/i/abc'));
+    const created = await createAsaasGateway(KEY, search).createPixSubscription(pix);
+    expect(created).toEqual({
+      customerId: 'cus_1',
+      subscriptionId: 'sub_1',
+      firstInvoiceUrl: 'https://sandbox.asaas.com/i/abc',
+    });
+    expect(calls.map((c) => `${c.init.method} ${c.url.replace(SANDBOX_BASE, '')}`)).toEqual([
+      'POST /customers',
+      'POST /subscriptions',
+      'GET /subscriptions/sub_1/payments',
+    ]);
+    expect(JSON.parse(calls[1]!.init.body as string)).toMatchObject({
+      customer: 'cus_1',
+      billingType: 'PIX',
+      cycle: 'MONTHLY',
+      value: 99,
+      nextDueDate: '2026-12-30',
+    });
+    expect(calls.some((c) => c.url.includes('pixQrCode'))).toBe(false);
+  });
+
+  it('refuses a first charge page outside the Asaas domain', async () => {
+    const { search } = fake(responses('https://asaas.com.exemplo.invalid/i/abc'));
+    await expect(createAsaasGateway(KEY, search).createPixSubscription(pix)).rejects.toBeInstanceOf(
+      GatewayUnavailable,
+    );
+  });
+
+  it('fails as unavailable on a non-2xx answer, without the document in the message', async () => {
+    const { search } = fake({ 'POST /customers': { status: 400, body: {} } });
+    const error = await createAsaasGateway(KEY, search)
+      .createPixSubscription(pix)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(GatewayUnavailable);
+    expect(String((error as Error).message)).not.toContain(pix.payer.document);
+  });
+});

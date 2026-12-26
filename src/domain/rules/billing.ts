@@ -1,4 +1,4 @@
-import type { BillingGateway, CheckoutRequest, GatewayCharge } from '../billing';
+import type { BillingGateway, CheckoutRequest, GatewayCharge, PixPayer } from '../billing';
 import type {
   Subscription,
   ProBillingCycle,
@@ -296,7 +296,7 @@ export function canOpenCheckout(
 ): boolean {
   if (a.plan !== 'pro' || currentPlan(a, now) === 'free') return true;
   if (a.status === 'cancelada') return true;
-  return a.status === 'teste' && (billing.paymentMethod === 'pix' || billing.gatewaySubscriptionId === null);
+  return a.status === 'teste' && billing.gatewaySubscriptionId === null;
 }
 
 /**
@@ -334,4 +334,38 @@ export function payNowTarget(
   const open =
     charge !== null && !charge.removed && (charge.status === 'pendente' || charge.status === 'atrasada');
   return open && charge.invoiceUrl ? charge.invoiceUrl : '/plano/continuar';
+}
+
+/**
+ * The owner pays by Pix (issue 233): the server creates the customer and the subscription at the
+ * gateway, stores only their ids and returns the page of the first charge, where the person pays.
+ * The payer data goes only to the gateway. The first charge is the day after the trial ends, or
+ * today when there is no trial running.
+ */
+export async function openPixSubscription(
+  data: Pick<Data, 'forCompany'>,
+  context: CompanyContext,
+  gateway: BillingGateway,
+  request: { cycle: ProBillingCycle; payer: PixPayer },
+  now: Date = new Date(),
+): Promise<string> {
+  return data.forCompany(context, async (repos) => {
+    if (!canChangePlan(await repos.members.myRole())) throw new OnlyOwnerChangesPlan();
+    const subscription = await repos.subscription.forCompany();
+    const billing = await repos.subscription.billing();
+    if (!canOpenCheckout(subscription, billing, now)) throw new SubscriptionInOtherStatus();
+    const created = await gateway.createPixSubscription({
+      payer: request.payer,
+      cycle: request.cycle,
+      amountCents: PRO_PRICES[request.cycle],
+      firstChargeDate: firstChargeDate(subscription, now),
+    });
+    await repos.subscription.linkPixSubscription(
+      gateway.name,
+      created.customerId,
+      created.subscriptionId,
+      request.cycle,
+    );
+    return created.firstInvoiceUrl;
+  });
 }

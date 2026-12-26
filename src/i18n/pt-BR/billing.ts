@@ -70,7 +70,7 @@ export const billing = {
     sentence: {
       free: 'Você está no plano grátis.',
       trialPix: (date: string, price: string) =>
-        `Em ${date} aparece aqui o Pix de ${price} para continuar no Pro.`,
+        `Pix: aguardando pagamento. O Pix de ${price} vence depois do teste, que termina em ${date}.`,
       trialNoCard: (date: string) =>
         `Você não será cobrado. Em ${date} sua conta volta para o grátis, a não ser que você assine o Pro.`,
       trialCard: (price: string, date: string) => `A primeira cobrança de ${price} é em ${date}.`,
@@ -78,7 +78,7 @@ export const billing = {
       trialDays: (days: number, charge: string) =>
         `Teste do Pro: ${days === 1 ? 'falta 1 dia' : `faltam ${days} dias`}. ${charge}`,
       proPix: (date: string, price: string) =>
-        `Você está no Pro. Em ${date} aparece aqui o Pix de ${price} da próxima cobrança.`,
+        `Você está no Pro. O próximo Pix de ${price} vence em ${date}.`,
       proCard: (price: string, date: string) => `Você está no Pro. Próxima cobrança de ${price} em ${date}.`,
       overdue: (date: string) =>
         `Não conseguimos receber o pagamento do Pro. Pague até ${date} para continuar no Pro.`,

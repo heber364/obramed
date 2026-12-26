@@ -816,6 +816,18 @@ export function createMemoryData(): MemoryData {
             c.gateway = gateway;
             c.checkoutId = checkoutId;
           },
+          // Mirror of link_pix_subscription (migration 0015).
+          async linkPixSubscription(gateway, customerId, subscriptionId, cycle) {
+            requireOwner();
+            const status = companySubscription().status;
+            if (status === 'ativa' || status === 'atrasada') throw new SubscriptionInOtherStatus();
+            const c = billingOf(companyId);
+            c.gateway = gateway;
+            c.customerId = customerId;
+            c.gatewaySubscriptionId = subscriptionId;
+            c.cycle = cycle;
+            c.paymentMethod = 'pix';
+          },
           async startTrial() {
             requireOwner();
             const a = companySubscription();

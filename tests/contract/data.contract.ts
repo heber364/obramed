@@ -1597,6 +1597,56 @@ export function testDataContract(
         );
       });
 
+      it('Pix subscription: links the gateway ids, the webhook then finds the company and PAYMENT_RECEIVED turns Pro on', async () => {
+        const d = create();
+        const a = await company(d);
+        await d.forCompany(a.ctx, (r) => r.subscription.startTrial());
+        const subscription = `sub_${randomUUID()}`;
+        await d.forCompany(a.ctx, (r) =>
+          r.subscription.linkPixSubscription('asaas', 'cus_teste', subscription, 'mensal'),
+        );
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
+          cycle: 'mensal',
+          paymentMethod: 'pix',
+          gateway: 'asaas',
+          gatewaySubscriptionId: subscription,
+        });
+        // Linking never changes the plan: the trial keeps running.
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({
+          plan: 'pro',
+          status: 'teste',
+        });
+        const paidUntil = new Date(Date.now() + 30 * DAY);
+        expect(
+          await d.billing.applyEvent(
+            event({
+              type: 'PAYMENT_RECEIVED',
+              subscriptionId: subscription,
+              change: {
+                plan: 'pro',
+                status: 'ativa',
+                paidUntil,
+                nextChargeAt: paidUntil,
+                cycle: 'mensal',
+                paymentMethod: 'pix',
+                pendingChargeId: null,
+              },
+            }),
+          ),
+        ).toBe('aplicado');
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({
+          plan: 'pro',
+          status: 'ativa',
+          paidUntil,
+        });
+        // With Pro running, a second Pix subscription is refused.
+        await expect(
+          d.forCompany(a.ctx, (r) =>
+            r.subscription.linkPixSubscription('asaas', 'cus_2', `sub_${randomUUID()}`, 'anual'),
+          ),
+        ).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
+      });
+
       it('an event never pushes later or erases a trial end that is already set', async () => {
         const d = create();
         const { ctx } = await company(d);

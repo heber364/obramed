@@ -39,21 +39,21 @@ export default async function ContinueOnProPage({
         <fieldset className="pilha grupo-escolhas">
           <legend>{T.payHow}</legend>
           <label className="escolha-radio escolha-radio--alta">
-            <input type="radio" name="forma" value="cartao" defaultChecked />
+            <input type="radio" name="forma" value="cartao" defaultChecked={error !== 'payer'} />
             <span className="escolha-do-ciclo__texto">
               <span className="escolha-do-ciclo__rotulo">{T.payCard}</span>
               <span className="escolha__detalhe">{T.payCardText}</span>
             </span>
           </label>
           <label className="escolha-radio escolha-radio--alta">
-            <input type="radio" name="forma" value="pix" />
+            <input type="radio" name="forma" value="pix" defaultChecked={error === 'payer'} />
             <span className="escolha-do-ciclo__texto">
               <span className="escolha-do-ciclo__rotulo">{T.payPix}</span>
               <span className="escolha__detalhe">{T.payPixText}</span>
             </span>
           </label>
         </fieldset>
-        <fieldset className="pilha">
+        <fieldset className="pilha dados-do-pix">
           <legend>{T.pixData.title}</legend>
           <p className="texto-suave">{T.pixData.note}</p>
           <div className="campo">

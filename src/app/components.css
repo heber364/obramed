@@ -2339,6 +2339,12 @@ button.foto-miniatura:focus-visible {
   font-weight: var(--fonte-peso-forte);
 }
 
+/* "Continuar no Pro" (issue 244): os dados de quem paga só valem para o Pix; com cartão ficam escondidos
+   (e sem JavaScript: o :has() lê o radio marcado). O servidor ignora esses campos no cartão. */
+form:has(input[name='forma'][value='cartao']:checked) .dados-do-pix {
+  display: none;
+}
+
 /* Radio grande: o próprio rótulo é o alvo de toque. */
 .escolha-radio {
   display: flex;

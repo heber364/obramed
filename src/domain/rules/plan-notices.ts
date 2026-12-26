@@ -81,13 +81,6 @@ export function cancelConfirmation(until: Date): string {
   return T.cancel.confirmation(dateInText(until));
 }
 
-export const PIX = {
-  title: T.pix.title,
-  text: T.pix.text,
-  copy: T.pix.copy,
-  copied: T.pix.copied,
-} as const;
-
 export type BandType = 'fim-do-teste' | 'pix-pronto' | 'atrasado' | 'voltou-ao-gratis';
 
 export interface PlanBand {

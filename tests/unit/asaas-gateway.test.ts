@@ -140,26 +140,21 @@ describe('Asaas sandbox gateway (issue 79)', () => {
     );
   });
 
-  it('Pix of an open charge; a paid charge has no Pix', async () => {
-    const base = { subscription: 'sub_1', value: 79.9, billingType: 'PIX', dueDate: '2027-01-01' };
+  it('an invoice link outside the Asaas domain does not pass', async () => {
     const { search } = fake({
-      'GET /payments/pay_1': { body: { id: 'pay_1', status: 'PENDING', ...base } },
-      'GET /payments/pay_1/pixQrCode': {
-        body: { encodedImage: 'iVBOR', payload: '00020126', expirationDate: '2027-01-01 23:59:59' },
-      },
       'GET /payments/pay_2': {
-        body: { id: 'pay_2', status: 'RECEIVED', invoiceUrl: 'https://exemplo.invalid/fatura', ...base },
+        body: {
+          id: 'pay_2',
+          status: 'PENDING',
+          subscription: 'sub_1',
+          value: 79.9,
+          billingType: 'PIX',
+          dueDate: '2027-01-01',
+          invoiceUrl: 'https://exemplo.invalid/fatura',
+        },
       },
     });
-    const g = createAsaasGateway(KEY, search);
-    expect(await g.chargePix('pay_1')).toEqual({
-      copyPaste: '00020126',
-      qrCodePngBase64: 'iVBOR',
-      expiresAt: new Date('2027-01-02T02:59:59Z'),
-    });
-    expect(await g.chargePix('pay_2')).toBeNull();
-    // An invoice link outside the Asaas domain does not pass.
-    expect((await g.findCharge('pay_2'))?.invoiceUrl).toBeNull();
+    expect((await createAsaasGateway(KEY, search).findCharge('pay_2'))?.invoiceUrl).toBeNull();
   });
 
   it('cancelling removes the subscription; if it no longer exists, that is fine', async () => {

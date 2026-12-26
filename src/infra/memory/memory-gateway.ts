@@ -1,10 +1,4 @@
-import type {
-  GatewaySubscription,
-  GatewayCharge,
-  BillingGateway,
-  CheckoutRequest,
-  ChargePix,
-} from '@/domain/billing';
+import type { GatewaySubscription, GatewayCharge, BillingGateway, CheckoutRequest } from '@/domain/billing';
 import { GatewayUnavailable } from '@/domain/billing';
 
 /**
@@ -16,7 +10,6 @@ export interface MemoryGateway extends BillingGateway {
   readonly checkouts: Map<string, CheckoutRequest>;
   readonly subscriptions: Map<string, GatewaySubscription>;
   readonly charges: Map<string, GatewayCharge>;
-  readonly pix: Map<string, ChargePix>;
   readonly canceled: string[];
   /** Next calls fail as if the gateway were down. */
   down: boolean;
@@ -29,7 +22,6 @@ export function createMemoryGateway(): MemoryGateway {
     checkouts: new Map(),
     subscriptions: new Map(),
     charges: new Map(),
-    pix: new Map(),
     canceled: [],
     down: false,
 
@@ -50,13 +42,6 @@ export function createMemoryGateway(): MemoryGateway {
       if (g.down) throw new GatewayUnavailable('fora do ar');
       const c = g.charges.get(id);
       return c ? { ...c } : null;
-    },
-
-    async chargePix(id) {
-      if (g.down) throw new GatewayUnavailable('fora do ar');
-      const c = g.charges.get(id);
-      if (!c || c.method !== 'pix' || c.status === 'paga') return null;
-      return g.pix.get(id) ?? null;
     },
 
     async cancelSubscription(id) {

@@ -83,12 +83,6 @@ const charge = z.object({
   invoiceUrl: z.string().nullish(),
 });
 
-const pix = z.object({
-  encodedImage: z.string().min(1),
-  payload: z.string().min(1).max(2000),
-  expirationDate: z.string().nullish(),
-});
-
 const cents = (reais: number) => Math.round(reais * 100);
 
 export function createAsaasGateway(key: string, find: Fetch = fetch): BillingGateway {
@@ -196,22 +190,6 @@ export function createAsaasGateway(key: string, find: Fetch = fetch): BillingGat
     },
 
     findCharge: findCharge,
-
-    async chargePix(id) {
-      const c = await findCharge(id);
-      if (!c || c.removed || c.method !== 'pix' || c.status === 'paga' || c.status === 'estornada') {
-        return null;
-      }
-      const body = await call('GET', `/payments/${id}/pixQrCode`);
-      if (body === null) return null;
-      const p = parse(pix, body);
-      const expires = p.expirationDate ? new Date(`${p.expirationDate.replace(' ', 'T')}-03:00`) : null;
-      return {
-        copyPaste: p.payload,
-        qrCodePngBase64: p.encodedImage,
-        expiresAt: expires && !Number.isNaN(expires.getTime()) ? expires : null,
-      };
-    },
 
     async cancelSubscription(id) {
       if (!ID.test(id)) throw new GatewayUnavailable('assinatura inválida');

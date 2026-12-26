@@ -1,4 +1,4 @@
-import type { BillingGateway, CheckoutRequest } from '../billing';
+import type { BillingGateway, CheckoutRequest, GatewayCharge } from '../billing';
 import type {
   Subscription,
   ProBillingCycle,
@@ -323,3 +323,15 @@ export async function cancelPro(
 }
 
 const CANCELLING_STATUSES = new Set<Subscription['status']>(['teste', 'ativa', 'atrasada']);
+
+/**
+ * Where "Pagar agora" goes (issue 205): the Asaas page of the open charge, whether it
+ * is Pix or card. With no open charge or no link, the checkout screen.
+ */
+export function payNowTarget(
+  charge: Pick<GatewayCharge, 'status' | 'removed' | 'invoiceUrl'> | null,
+): string {
+  const open =
+    charge !== null && !charge.removed && (charge.status === 'pendente' || charge.status === 'atrasada');
+  return open && charge.invoiceUrl ? charge.invoiceUrl : '/plano/continuar';
+}

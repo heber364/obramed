@@ -819,10 +819,14 @@ export function createMemoryData(): MemoryData {
           // Mirror of link_pix_subscription (migration 0015).
           async linkPixSubscription(gateway, customerId, subscriptionId, cycle) {
             requireOwner();
-            const status = companySubscription().status;
+            const sub = companySubscription();
+            const status = sub.status;
             if (status === 'ativa' || status === 'atrasada') throw new SubscriptionInOtherStatus();
             const c = billingOf(companyId);
-            if (status === 'teste' && c.gatewaySubscriptionId !== null) throw new SubscriptionInOtherStatus();
+            const trialRunning = sub.trialEndsAt !== null && sub.trialEndsAt.getTime() > Date.now();
+            if (status === 'teste' && trialRunning && c.gatewaySubscriptionId !== null) {
+              throw new SubscriptionInOtherStatus();
+            }
             c.gateway = gateway;
             c.customerId = customerId;
             c.gatewaySubscriptionId = subscriptionId;

@@ -64,8 +64,8 @@ export function subscriptionsRepository(trx: Trx, companyId: string): Subscripti
     },
 
     async startTrial() {
-      const r = await withBillingErrors(sql<{ fim: Date }>`select start_pro_trial() as fim`.execute(trx));
-      return r.rows[0]!.fim;
+      const r = await withBillingErrors(sql<{ end: Date }>`select start_pro_trial() as "end"`.execute(trx));
+      return r.rows[0]!.end;
     },
 
     async startPixTrial(cycle) {

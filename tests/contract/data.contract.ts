@@ -1597,6 +1597,31 @@ export function testDataContract(
         );
       });
 
+      it('an event never pushes later or erases a trial end that is already set', async () => {
+        const d = create();
+        const { ctx } = await company(d);
+        const endValue = await d.forCompany(ctx, (r) => r.subscription.startTrial());
+        const checkoutId = `chk_${randomUUID()}`;
+        await d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', checkoutId, false));
+        const apply = (change: { trialEndsAt: Date | null }) =>
+          d.billing.applyEvent({
+            gateway: 'asaas',
+            eventId: `evt_${randomUUID()}`,
+            type: 'SUBSCRIPTION_CREATED',
+            checkoutId,
+            subscriptionId: null,
+            customerId: null,
+            change,
+          });
+        expect(await apply({ trialEndsAt: new Date(endValue.getTime() + 30 * DAY) })).toBe('aplicado');
+        expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).trialEndsAt).toEqual(endValue);
+        expect(await apply({ trialEndsAt: null })).toBe('aplicado');
+        expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).trialEndsAt).toEqual(endValue);
+        const earlier = new Date(endValue.getTime() - 2 * DAY);
+        await apply({ trialEndsAt: earlier });
+        expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).trialEndsAt).toEqual(earlier);
+      });
+
       it('Pix trial: 14 days of Pro, only once; cancelling holds until the end of the trial', async () => {
         const d = create();
         const { ctx } = await company(d);

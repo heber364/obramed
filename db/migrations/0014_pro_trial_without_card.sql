@@ -14,22 +14,22 @@ create function start_pro_trial()
   set search_path = pg_catalog, public, pg_temp
 as $$
 declare
-  v_empresa uuid := public.exigir_dono_da_empresa();
-  v_teste_ate timestamptz;
+  v_company uuid := public.exigir_dono_da_empresa();
+  v_trial_ends_at timestamptz;
   v_end timestamptz :=
     ((now() at time zone 'America/Sao_Paulo')::date + 13 + time '23:59:59.999') at time zone 'America/Sao_Paulo';
 begin
-  select a.teste_ate into v_teste_ate
+  select a.teste_ate into v_trial_ends_at
     from public.assinaturas a
-   where a.empresa_id = v_empresa
+   where a.empresa_id = v_company
      for update;
   if not found then
     raise exception 'company without subscription' using errcode = 'OB005';
   end if;
-  if v_teste_ate is not null then
+  if v_trial_ends_at is not null then
     raise exception 'the Pro trial was already used' using errcode = 'OB004';
   end if;
-  if public.plano_vigente(v_empresa) = 'pro' then
+  if public.plano_vigente(v_company) = 'pro' then
     raise exception 'the account is already on Pro' using errcode = 'OB005';
   end if;
 
@@ -44,7 +44,7 @@ begin
          final_do_cartao = null,
          cobranca_pendente_id = null,
          atualizado_em = now()
-   where empresa_id = v_empresa;
+   where empresa_id = v_company;
   return v_end;
 end
 $$;
@@ -67,7 +67,7 @@ create or replace function aplicar_evento_de_cobranca(
   set search_path = pg_catalog, public, pg_temp
 as $$
 declare
-  v_empresa uuid;
+  v_company uuid;
   v_inseridos integer;
   v_chave text;
 begin
@@ -82,26 +82,26 @@ begin
   end loop;
 
   if p_assinatura_id is not null then
-    select a.empresa_id into v_empresa
+    select a.empresa_id into v_company
       from public.assinaturas a
      where a.gateway = p_gateway and a.gateway_assinatura_id = p_assinatura_id
        for update;
   end if;
-  if v_empresa is null and p_checkout_id is not null then
-    select a.empresa_id into v_empresa
+  if v_company is null and p_checkout_id is not null then
+    select a.empresa_id into v_company
       from public.assinaturas a
      where a.gateway = p_gateway and a.gateway_checkout_id = p_checkout_id
        for update;
   end if;
 
   insert into public.eventos_de_cobranca (gateway, evento_id, empresa_id, tipo)
-  values (p_gateway, p_evento_id, v_empresa, p_tipo)
+  values (p_gateway, p_evento_id, v_company, p_tipo)
   on conflict (gateway, evento_id) do nothing;
   get diagnostics v_inseridos = row_count;
   if v_inseridos = 0 then
     return 'repetido';
   end if;
-  if v_empresa is null then
+  if v_company is null then
     return 'sem_empresa';
   end if;
 
@@ -128,7 +128,7 @@ begin
          cobranca_pendente_id = case when p_mudanca ? 'cobranca_pendente_id'
                                      then p_mudanca ->> 'cobranca_pendente_id' else a.cobranca_pendente_id end,
          atualizado_em = now()
-   where a.empresa_id = v_empresa;
+   where a.empresa_id = v_company;
   return 'aplicado';
 end
 $$;

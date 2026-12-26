@@ -134,7 +134,11 @@ export function createMemoryData(): MemoryData {
         if (e.customerId !== null) c.customerId = e.customerId;
         if (m.plan !== undefined) a.plan = m.plan;
         if (m.status !== undefined) a.status = m.status;
-        if (m.trialEndsAt !== undefined) a.trialEndsAt = m.trialEndsAt;
+        // Same as the SQL (0014): a trial end that is already set is never pushed later or erased.
+        if (m.trialEndsAt !== undefined) {
+          const dates = [a.trialEndsAt, m.trialEndsAt].filter((d): d is Date => d !== null);
+          a.trialEndsAt = dates.length === 0 ? null : new Date(Math.min(...dates.map((d) => d.getTime())));
+        }
         if (m.paidUntil !== undefined) a.paidUntil = m.paidUntil;
         if (m.nextChargeAt !== undefined) c.nextChargeAt = m.nextChargeAt;
         if (m.cycle !== undefined) c.cycle = m.cycle;

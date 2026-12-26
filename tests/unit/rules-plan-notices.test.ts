@@ -133,7 +133,8 @@ describe('Asaas return notice', () => {
     expect(returnNotice('teste', trial(14), card, NOW).text).toContain('o teste do Pro começou');
     const saved = { ...card, nextChargeAt: new Date('2026-12-31T12:00:00Z') };
     expect(returnNotice('feito', trial(14), saved, NOW).text).toContain('Cartão salvo');
-    expect(returnNotice('feito', trial(14), card, NOW).tone).not.toBe('erro');
+    expect(returnNotice('feito', trial(14), card, NOW)).toMatchObject({ tone: 'sucesso' });
+    expect(returnNotice('feito', trial(14), card, NOW).text).not.toContain('Cartão salvo');
     expect(returnNotice('teste', trial(14), pix, NOW).tone).toBe('sucesso');
   });
 

@@ -68,6 +68,11 @@ export function trialEndsAt(now: Date): Date {
   return endOfDay(addDays(todayInSaoPaulo(now), TRIAL_DAYS - 1));
 }
 
+/** True while the Pro trial is still running (not started, expired or cancelled: false). */
+export function isTrialRunning(a: Subscription, now: Date): boolean {
+  return a.status === 'teste' && a.trialEndsAt !== null && a.trialEndsAt.getTime() > now.getTime();
+}
+
 /**
  * The day of the first charge of a new subscription (São Paulo date). During the Pro trial it is
  * day 15, the day after the trial ends: the card is saved now and charged only that day. With
@@ -75,8 +80,7 @@ export function trialEndsAt(now: Date): Date {
  */
 export function firstChargeDate(a: Subscription, now: Date): string {
   const today = todayInSaoPaulo(now);
-  const onTrial = a.status === 'teste' && a.trialEndsAt !== null && a.trialEndsAt.getTime() > now.getTime();
-  return onTrial ? addDays(todayInSaoPaulo(a.trialEndsAt as Date), 1) : today;
+  return isTrialRunning(a, now) ? addDays(todayInSaoPaulo(a.trialEndsAt as Date), 1) : today;
 }
 
 /**

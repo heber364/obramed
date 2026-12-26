@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { formatDate } from '@/lib/dates';
-import { canOpenCheckout, firstChargeDate } from '@/domain/rules/billing';
+import { canOpenCheckout, firstChargeDate, isTrialRunning } from '@/domain/rules/billing';
 import { LockIcon } from '@/app/icons';
 import { plans } from '@/i18n/pt-BR/plans';
 import { goToPayment } from '../actions';
@@ -27,14 +27,13 @@ export default async function ContinueOnProPage({
   const now = new Date();
   if (!canOpenCheckout(subscription, billing, now)) redirect('/plano');
   const error = readError((await searchParams).erro);
-  const onTrial = subscription.status === 'teste';
+  const onTrial = isTrialRunning(subscription, now);
   const firstCharge = formatDate(firstChargeDate(subscription, now));
 
   return (
     <main>
       <BillingHeader title={T.continueTitle} goBack="/plano" />
       <form className="pilha" action={goToPayment}>
-        <input type="hidden" name="comTeste" value="0" />
         <input type="hidden" name="tela" value="continuar" />
         <ErrorNotice error={error} />
         <fieldset className="pilha grupo-escolhas">

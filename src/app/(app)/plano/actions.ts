@@ -17,7 +17,6 @@ import { data } from '@/infra/data';
 
 const checkoutRequest = z.object({
   ciclo: z.enum(['mensal', 'anual']),
-  comTeste: z.enum(['0', '1']).transform((v) => v === '1'),
   // Which screen it came from, to go back to it with the error notice.
   tela: z.enum(['continuar', 'pagar']).catch('continuar'),
   // Only card for now: Asaas refuses Pix in a recurring checkout (issue 200). Pix comes in its own PR.
@@ -37,12 +36,11 @@ export async function goToPayment(form: FormData): Promise<void> {
   const session = await requireSession();
   const readOne = checkoutRequest.safeParse({
     ciclo: form.get('ciclo'),
-    comTeste: form.get('comTeste'),
     tela: form.get('tela'),
     forma: form.get('forma'),
   });
   if (!readOne.success) redirect('/plano');
-  const { ciclo, comTeste, tela } = readOne.data;
+  const { ciclo, tela } = readOne.data;
   const back = `/plano/${tela}?`;
   const gateway = billingGateway();
   if (!gateway) redirect(`${back}erro=desligado`);
@@ -51,7 +49,7 @@ export async function goToPayment(form: FormData): Promise<void> {
   try {
     link = await openCheckout(data(), session, gateway, {
       cycle: ciclo,
-      withTrial: comTeste,
+      withTrial: false,
       origin: await appOrigin(),
     });
   } catch (error) {

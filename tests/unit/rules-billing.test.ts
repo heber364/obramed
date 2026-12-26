@@ -15,6 +15,7 @@ import {
   addDays,
   canOpenCheckout,
   firstChargeDate,
+  isTrialRunning,
   trialEndsAt,
   type GatewayNotice,
 } from '@/domain/rules/billing';
@@ -192,14 +193,14 @@ describe('abrir o checkout (#79)', () => {
     expect(g.checkouts.size).toBe(1);
   });
 
-  it('no teste com Pix, o pagamento do fim do teste abre o checkout', async () => {
+  it('trial on Pix: the payment at the end of the trial opens a card-only checkout', async () => {
     const { d, g, ctx } = await scenario();
     await d.forCompany(ctx, (r) => r.subscription.startPixTrial('mensal'));
     await openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: false, origin: ORIGIN });
     expect([...g.checkouts.values()][0]?.methods).toEqual(['cartao']);
   });
 
-  it('no novo teste, a primeira cobrança é no dia 15; sem teste rodando, é hoje', async () => {
+  it('new trial: first charge on day 15; with no trial running it is today', async () => {
     const { d, g, ctx } = await scenario();
     await openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: false, origin: ORIGIN });
     expect([...g.checkouts.values()].at(-1)?.firstChargeDate).toBe(todayValue);
@@ -212,7 +213,18 @@ describe('abrir o checkout (#79)', () => {
     });
   });
 
-  it('no novo teste só abre o checkout se ainda não há assinatura viva no gateway', () => {
+  it('an expired trial is not a running trial, so the first charge is today', () => {
+    const expired = {
+      plan: 'pro',
+      status: 'teste',
+      trialEndsAt: new Date(NOW_FOR_RULES.getTime() - DAY),
+      paidUntil: null,
+    } as const;
+    expect(isTrialRunning(expired, NOW_FOR_RULES)).toBe(false);
+    expect(firstChargeDate(expired, NOW_FOR_RULES)).toBe(todayInSaoPaulo(NOW_FOR_RULES));
+  });
+
+  it('new trial: checkout opens only when there is no live gateway subscription', () => {
     const inTrial = {
       plan: 'pro',
       status: 'teste',

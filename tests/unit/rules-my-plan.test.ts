@@ -52,6 +52,15 @@ describe('myPlan: sentence and button of each status', () => {
     expect(p.sentence).toBe('Teste do Pro: faltam 3 dias. A primeira cobrança de R$ 79,90 é em 21/12/2026.');
   });
 
+  it('a trial with a saved card says the first charge is on the saved charge date (day 15)', () => {
+    const p = myPlan(trial('2026-12-21T04:00:00Z'), usage, 'dono', NOW, {
+      cycle: 'mensal',
+      paymentMethod: 'cartao',
+      nextChargeAt: new Date('2026-12-22T04:00:00Z'),
+    });
+    expect(p.sentence).toContain('22/12/2026');
+  });
+
   it('a trial with no card never mentions a charge', () => {
     expect(myPlan(trial('2026-12-21T04:00:00Z'), usage, 'dono', NOW).sentence).not.toContain('cobrança');
   });

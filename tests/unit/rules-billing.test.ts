@@ -13,6 +13,7 @@ import {
   processNotice,
   addCycle,
   addDays,
+  trialEndsAt,
   type GatewayNotice,
 } from '@/domain/rules/billing';
 import {
@@ -374,5 +375,22 @@ describe('cancel Pro (issue 79)', () => {
     const outside = { companyId: a.ctx.companyId, userId: b.ctx.userId };
     await expect(cancelPro(a.d, outside, a.g)).rejects.toBeInstanceOf(OnlyOwnerChangesPlan);
     expect(a.g.canceled).toEqual([]);
+  });
+});
+
+describe('trialEndsAt (issue 201)', () => {
+  // São Paulo is UTC-3 all year (no DST since 2019).
+  it('day 1 is today: the trial ends at the end of day 14, São Paulo', () => {
+    const end = trialEndsAt(new Date('2026-03-10T15:00:00Z')); // 12:00 in SP
+    expect(end.toISOString()).toBe('2026-03-24T02:59:59.999Z'); // 23:59:59.999 of 23/03 in SP
+  });
+
+  it('23:30 and 00:30 in São Paulo fall on different days', () => {
+    const late = trialEndsAt(new Date('2026-03-11T02:30:00Z')); // 23:30 of 10/03 in SP
+    const early = trialEndsAt(new Date('2026-03-10T03:30:00Z')); // 00:30 of 10/03 in SP
+    expect(late.toISOString()).toBe('2026-03-24T02:59:59.999Z');
+    expect(early.toISOString()).toBe('2026-03-24T02:59:59.999Z');
+    const next = trialEndsAt(new Date('2026-03-11T03:30:00Z')); // 00:30 of 11/03 in SP
+    expect(next.toISOString()).toBe('2026-03-25T02:59:59.999Z');
   });
 });

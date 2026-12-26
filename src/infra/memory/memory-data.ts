@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { orderOfTotalsByStage } from '@/domain/rules/expense-by-stage';
 import { projectPercent } from '@/domain/rules/stages';
+import { trialEndsAt } from '@/domain/rules/billing';
 import { todayInSaoPaulo } from '@/lib/dates';
 import {
   SubscriptionInOtherStatus,
@@ -810,6 +811,22 @@ export function createMemoryData(): MemoryData {
             const c = billingOf(companyId);
             c.gateway = gateway;
             c.checkoutId = checkoutId;
+          },
+          async startTrial() {
+            requireOwner();
+            const a = companySubscription();
+            if (a.trialEndsAt !== null) throw new TrialAlreadyUsed();
+            if (currentPlan(a, new Date()) === 'pro') throw new SubscriptionInOtherStatus();
+            const end = trialEndsAt(new Date());
+            subscriptions.set(companyId, { plan: 'pro', status: 'teste', trialEndsAt: end, paidUntil: null });
+            Object.assign(billingOf(companyId), {
+              nextChargeAt: null,
+              cycle: null,
+              paymentMethod: null,
+              cardLast4: null,
+              pendingChargeId: null,
+            });
+            return end;
           },
           async startPixTrial(cycle) {
             requireOwner();

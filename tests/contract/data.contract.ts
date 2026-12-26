@@ -7,6 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { todayInSaoPaulo } from '@/lib/dates';
+import { trialEndsAt } from '@/domain/rules/billing';
 import type {
   Photo,
   Subscription,
@@ -1573,6 +1574,27 @@ export function testDataContract(
         expect(await d.billing.applyEvent(e)).toBe('sem_empresa');
         expect(await d.billing.applyEvent(e)).toBe('repetido');
         expect(await d.forCompany(a.ctx, (r) => r.subscription.forCompany())).toMatchObject({ plan: 'free' });
+      });
+
+      it('Pro trial with no card: 14 days ending on the last instant of day 14, only once, owner only', async () => {
+        const d = create();
+        const { ctx } = await company(d);
+        const endValue = await d.forCompany(ctx, (r) => r.subscription.startTrial());
+        expect(endValue.getTime()).toBe(trialEndsAt(new Date()).getTime());
+        expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toEqual({
+          plan: 'pro',
+          status: 'teste',
+          trialEndsAt: endValue,
+          paidUntil: null,
+        });
+        expect(await d.forCompany(ctx, (r) => r.subscription.billing())).toMatchObject({
+          cycle: null,
+          paymentMethod: null,
+          nextChargeAt: null,
+        });
+        await expect(d.forCompany(ctx, (r) => r.subscription.startTrial())).rejects.toBeInstanceOf(
+          TrialAlreadyUsed,
+        );
       });
 
       it('Pix trial: 14 days of Pro, only once; cancelling holds until the end of the trial', async () => {

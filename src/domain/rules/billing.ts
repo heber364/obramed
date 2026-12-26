@@ -59,6 +59,15 @@ export function endOfDay(data: string): Date {
   return new Date(`${data}T23:59:59.999-03:00`);
 }
 
+/**
+ * End of the Pro trial that starts at `now`: the last instant of day 14 in São Paulo
+ * (today counts as day 1, so today + 13). The first charge, if any, is on day 15.
+ * The same calculation as start_pro_trial in the database (migration 0014).
+ */
+export function trialEndsAt(now: Date): Date {
+  return endOfDay(addDays(todayInSaoPaulo(now), TRIAL_DAYS - 1));
+}
+
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }

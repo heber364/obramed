@@ -43,6 +43,10 @@ body:has(.landing) {
   color: var(--cor-texto-sobre-tinta);
 }
 
+.landing__ink :focus-visible {
+  outline-color: var(--cor-destaque-sobre-tinta);
+}
+
 .landing__white {
   background: var(--cor-superficie);
   border-block: var(--borda-grossa) solid var(--cor-borda-forte);

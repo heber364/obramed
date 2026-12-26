@@ -10,9 +10,9 @@ const actions = readFileSync(path.join(root, 'src/app/(app)/plano/actions.ts'), 
 
 describe('payer fields on "Continuar no Pro"', () => {
   it('hides the payer fieldset while Card is selected', () => {
-    expect(page).toContain('dados-do-pix');
+    expect(page).toContain('pix-payer-fields');
     expect(css).toMatch(
-      /form:has\(input\[name='forma'\]\[value='cartao'\]:checked\) \.dados-do-pix\s*\{\s*display: none;/,
+      /form:has\(input\[name='forma'\]\[value='cartao'\]:checked\) \.pix-payer-fields\s*\{\s*display: none;/,
     );
   });
 
@@ -22,8 +22,12 @@ describe('payer fields on "Continuar no Pro"', () => {
   });
 
   it('has no required payer field that could block the card submit', () => {
-    const fieldset = page.slice(page.indexOf('dados-do-pix'), page.indexOf('T.howLong'));
+    const fieldset = page.slice(page.indexOf('pix-payer-fields'), page.indexOf('T.howLong'));
     expect(fieldset).not.toMatch(/\brequired\b/);
+  });
+
+  it('turns off browser validation so hidden Pix inputs cannot block a Card submit', () => {
+    expect(page).toMatch(/<form[^>]*action=\{goToPayment\}[^>]*noValidate/);
   });
 
   it('reads the payer fields only on the Pix path', () => {

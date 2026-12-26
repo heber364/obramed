@@ -61,7 +61,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
     );
   }
 
-  if (!canOpenCheckout(assinatura, cobranca.paymentMethod, new Date())) {
+  if (!canOpenCheckout(assinatura, cobranca, new Date())) {
     if (error) {
       return (
         <main>
@@ -84,7 +84,6 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
       <BillingHeader title={T.payTitle} goBack="/plano" />
       <form className="pilha" action={goToPayment}>
         <input type="hidden" name="ciclo" value={cycle} />
-        <input type="hidden" name="comTeste" value="0" />
         <input type="hidden" name="tela" value="pagar" />
         <ErrorNotice error={error} />
         <p>{T.payNotice(priceInText(cycle))}</p>

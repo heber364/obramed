@@ -1,66 +1,67 @@
 import { redirect } from 'next/navigation';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { lerPrimeirosPassos } from '@/dominio/regras/primeiros-passos';
-import { dados } from '@/infra/dados';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { planoDaTela } from '@/app/planos/carregar';
-import { lerVolta } from '@/app/planos/faixa-da-cobranca';
-import { ListaDePrimeirosPassos } from '../primeiros-passos/lista';
-import { rotasDosPassos } from '../primeiros-passos/textos';
-import { SairDaConta } from '../sair-da-conta';
-import { FormularioDeObra } from './formulario-obra';
+import { requireSession } from '@/auth/require-session';
+import { readFirstSteps } from '@/domain/rules/first-steps';
+import { data } from '@/infra/data';
+import { todayInSaoPaulo } from '@/lib/dates';
+import { screenPlan } from '@/app/plans/load';
+import { readReturn } from '@/app/plans/billing-banner';
+import { FirstStepsList } from '../primeiros-passos/list';
+import { stepRoutes } from '../primeiros-passos/routes';
+import { SignOutOfAccount } from '../sign-out-button';
+import { ProjectForm } from './project-form';
+import { projects as T } from '@/i18n/pt-BR/projects';
 
-// /obras: com obra ativa, vai direto para ela. Sem nenhuma obra ainda (o
-// primeiro login), abre as boas-vindas com os primeiros passos (#77, board
-// P-boas-vindas); o "Criar obra" delas abre o formulário. Com obras só
-// arquivadas, abre direto "Nova obra".
-export default async function PaginaObras({
+// /obras: with an active project, goes straight to it. With no project yet (the
+// first login), opens the welcome with the first steps (#77, board
+// P-boas-vindas); its "Criar obra" opens the form. With only archived
+// projects, opens "Nova obra" directly.
+export default async function ProjectsPage({
   searchParams,
 }: {
   searchParams: Promise<{ arquivada?: string; nova?: string; plano?: string }>;
 }) {
-  const sessao = await exigirSessao();
-  const { arquivada, nova, plano: volta } = await searchParams;
-  // A página só conhece a interface. Quem garante que vêm só obras da empresa
-  // ativa é o adaptador de dados (no Postgres, com RLS e filtro).
-  const achado = await dados().naEmpresa(sessao, async (repos) => {
-    const [ativa] = await repos.obras.listarAtivas();
-    if (ativa) return { tipo: 'ativa' as const, obraId: ativa.id };
-    const boasVindas = nova !== '1' && arquivada !== '1' && (await repos.obras.listar()).length === 0;
+  const session = await requireSession();
+  const { arquivada: archived, nova: isNew, plano: back } = await searchParams;
+  //   // The page only knows the interface. What guarantees that only projects of the active
+  //   // company come is the data adapter (in Postgres, with RLS and a filter).
+  const found = await data().forCompany(session, async (repos) => {
+    const [active] = await repos.projects.listActive();
+    if (active) return { tipo: 'ativa' as const, obraId: active.id };
+    const welcome = isNew !== '1' && archived !== '1' && (await repos.projects.list()).length === 0;
     return {
       tipo: 'nova' as const,
-      boasVindas: boasVindas ? await lerPrimeirosPassos(repos) : undefined,
-      plano: await planoDaTela(repos),
+      boasVindas: welcome ? await readFirstSteps(repos) : undefined,
+      plano: await screenPlan(repos),
     };
   });
-  // A volta do Asaas (#79) segue para o Início da obra, que mostra o aviso.
-  const voltaDoAsaas = lerVolta(volta);
-  if (achado.tipo === 'ativa') {
-    redirect(`/obras/${achado.obraId}${voltaDoAsaas ? `?plano=${voltaDoAsaas}` : ''}`);
+  //   // The return from Asaas (#79) goes on to the project Home, which shows the notice.
+  const backFromAsaas = readReturn(back);
+  if (found.tipo === 'ativa') {
+    redirect(`/obras/${found.obraId}${backFromAsaas ? `?plano=${backFromAsaas}` : ''}`);
   }
 
-  if (achado.boasVindas) {
+  if (found.boasVindas) {
     return (
       <main>
         <header className="cabecalho-tela cabecalho-tela--com-acao">
           <div className="cabecalho-tela__texto">
-            <h1>Olá!</h1>
+            <h1>{T.welcome.title}</h1>
           </div>
-          <SairDaConta formato="cabecalho" />
+          <SignOutOfAccount format="cabecalho" />
         </header>
         <div className="pilha">
-          <ListaDePrimeirosPassos passos={achado.boasVindas} rotas={rotasDosPassos(null)} />
+          <FirstStepsList steps={found.boasVindas} routes={stepRoutes(null)} />
         </div>
       </main>
     );
   }
 
   return (
-    <FormularioDeObra
-      modo="criar"
-      avisoArquivada={arquivada === '1'}
-      plano={{ testeUsado: achado.plano.testeUsado, podeAssinar: achado.plano.podeAssinar }}
-      valoresIniciais={{ nome: '', inicio: hojeEmSaoPaulo(), endereco: '', valorPrevisto: '' }}
+    <ProjectForm
+      mode="criar"
+      noticeArchived={archived === '1'}
+      plan={{ trialUsed: found.plano.trialUsed, canSubscribe: found.plano.canSubscribe }}
+      initialAmounts={{ nome: '', inicio: todayInSaoPaulo(), endereco: '', valorPrevisto: '' }}
     />
   );
 }

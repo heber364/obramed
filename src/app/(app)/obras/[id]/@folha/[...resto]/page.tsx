@@ -1,5 +1,5 @@
-// Sem folha aberta. Com o espaço @folha casando com toda rota da obra, ir para
-// qualquer outra tela (salvar, tocar numa aba) fecha a folha.
-export default function SemFolha() {
+// No sheet open. Since the @folha slot matches every project route, going to
+// any other screen (save, tap a tab) closes the sheet.
+export default function NoSheet() {
   return null;
 }

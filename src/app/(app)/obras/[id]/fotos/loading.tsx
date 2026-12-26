@@ -1,23 +1,24 @@
-import { IconeVoltar } from '@/app/icones';
-import { IconeParado, SubDaObra } from '../esqueleto-da-obra';
+import { BackIcon } from '@/app/icons';
+import { photos as T } from '@/i18n/pt-BR/photos';
+import { StoppedIcon, ProjectSubtitle } from '../project-skeleton';
 
-// Mesmo cabeçalho das Fotos (issue 129).
+// Same header as Fotos (issue 129).
 
-export default function CarregandoFotos() {
+export default function LoadingPhotos() {
   return (
     <main aria-busy="true">
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <IconeParado>
-          <IconeVoltar />
-        </IconeParado>
+        <StoppedIcon>
+          <BackIcon />
+        </StoppedIcon>
         <div className="cabecalho-tela__texto">
-          <h1>Fotos</h1>
-          <SubDaObra />
+          <h1>{T.title}</h1>
+          <ProjectSubtitle />
         </div>
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">
-          Carregando fotos…
+          {T.loading}
         </p>
         <span className="esqueleto esqueleto--rotulo" aria-hidden="true" />
         <ul className="fotos-grade" aria-hidden="true">

@@ -98,7 +98,7 @@ jobs:
           done
           $pg psql -U obramed_admin -d obramed_restaurado -Atc \
             "select count(*) from pg_class where relname in ('empresas','membros','obras','lancamentos','etapas','etapas_historico','diario_registros','arquivos','links_do_dono','equipe_pessoas','diario_presencas','assinaturas','eventos_de_cobranca') and relrowsecurity and relforcerowsecurity" | grep -qx 13
-          # O mesmo passo de scripts/restaurar.sh: as funções do link voltam para obramed_link.
+          # O mesmo passo de scripts/restore.sh: as funções do link voltam para obramed_link.
           $pg psql -U obramed_admin -d obramed_restaurado -v ON_ERROR_STOP=1 -qc \
             "grant create on schema public to obramed_link; alter function obra_do_link(bytea, date) owner to obramed_link; alter function foto_do_link(bytea, uuid) owner to obramed_link; revoke create on schema public from obramed_link;"
           $pg psql -U obramed_admin -d obramed_restaurado -Atc \
@@ -172,7 +172,7 @@ jobs:
         run: npm run db:migrar
 
       - name: Duas empresas de teste
-        run: npx tsx tests/e2e/preparar-contas.ts
+        run: npx tsx tests/e2e/prepare-accounts.ts
 
       - name: Build
         run: npm run build

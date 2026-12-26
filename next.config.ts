@@ -1,9 +1,10 @@
 import type { NextConfig } from 'next';
-import { CABECALHOS_DO_LINK } from './src/dominio/regras/link-do-dono';
+import { LINK_HEADERS } from './src/domain/rules/owner-link';
+import { previewRobotsHeaders } from './src/lib/preview';
 
 // Cabeçalhos de segurança aplicados a todas as respostas.
 // A CSP ainda permite scripts inline porque o Next.js precisa deles sem nonce.
-// Trocar para CSP com nonce está registrado como próximo passo em docs/seguranca.md.
+// Trocar para CSP com nonce está registrado como próximo passo em docs/security.md.
 const cabecalhosDeSeguranca = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -45,12 +46,12 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: '/:path*', headers: cabecalhosDeSeguranca },
+      { source: '/:path*', headers: [...cabecalhosDeSeguranca, ...previewRobotsHeaders()] },
       // Página do dono da obra (#15): o token está na URL. Vem depois, então
       // vale sobre o Referrer-Policy geral.
       {
         source: '/d/:path*',
-        headers: Object.entries(CABECALHOS_DO_LINK).map(([key, value]) => ({ key, value })),
+        headers: Object.entries(LINK_HEADERS).map(([key, value]) => ({ key, value })),
       },
     ];
   },

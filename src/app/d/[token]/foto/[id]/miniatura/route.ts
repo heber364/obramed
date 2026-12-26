@@ -1,10 +1,10 @@
-import { lerFotoDoLink } from '../../ler-foto-do-link';
+import { readLinkPhoto } from '../../read-link-photo';
 
-// GET /d/[token]/foto/[id]/miniatura: a miniatura, para quem tem o link da obra.
+// GET /d/[token]/foto/[id]/miniatura: the thumbnail, for whoever has the project link.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(_pedido: Request, { params }: { params: Promise<{ token: string; id: string }> }) {
   const { token, id } = await params;
-  return lerFotoDoLink(token, id, 'miniatura');
+  return readLinkPhoto(token, id, 'miniatura');
 }

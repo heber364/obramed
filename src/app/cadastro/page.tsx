@@ -1,15 +1,18 @@
-import { cadastrar } from '@/auth/acoes';
-import { FormularioCadastro } from '../formulario-cadastro';
-import { PlacaDeObra } from '../placa-de-obra';
+import { signUp } from '@/auth/actions';
+import { SignUpFormView } from '../sign-up-form';
+import { ProjectSign } from '../project-sign';
+import { auth } from '@/i18n/pt-BR/auth';
 
-// Cadastro com a placa compacta (issue #67).
-export default function PaginaCadastro() {
+const T = auth.signUp;
+
+// Sign-up with the compact plate (issue 67).
+export default function SignUpPage() {
   return (
     <>
-      <PlacaDeObra compacta />
+      <ProjectSign compact />
       <main className="acesso">
-        <h1>Criar conta</h1>
-        <FormularioCadastro acao={cadastrar} />
+        <h1>{T.title}</h1>
+        <SignUpFormView action={signUp} />
       </main>
     </>
   );

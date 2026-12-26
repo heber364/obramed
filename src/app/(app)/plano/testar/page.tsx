@@ -1,28 +1,23 @@
 import { redirect } from 'next/navigation';
-import { ESCOLHA } from '@/dominio/regras/avisos-do-plano';
-import {
-  BarraDaCobranca,
-  CabecalhoDaCobranca,
-  carregarParaODono,
-  EscolhaDoCiclo,
-} from '../telas-da-cobranca';
+import { CHOICE } from '@/domain/rules/plan-notices';
+import { BillingBar, BillingHeader, loadForOwner, CycleChoice } from '../billing-screens';
 
-// Testar o Pro por 14 dias (#79), passo 1: anual ou mensal. O formulário é um
-// GET: a escolha só vai para a tela seguinte, nada muda ainda.
-export default async function PaginaTestar() {
-  const { assinatura } = await carregarParaODono();
-  if (assinatura.testeAte !== null || assinatura.plano === 'pro') redirect('/plano/assinar');
+// Try Pro for 14 days (issue 79), step 1: yearly or monthly. The form is a
+// GET: the choice only goes to the next screen, nothing changes yet.
+export default async function TrialPage() {
+  const { subscription: assinatura } = await loadForOwner();
+  if (assinatura.trialEndsAt !== null || assinatura.plan === 'pro') redirect('/plano/assinar');
 
   return (
     <main>
-      <CabecalhoDaCobranca titulo={ESCOLHA.titulo} voltar="/plano" />
+      <BillingHeader title={CHOICE.title} goBack="/plano" />
       <form className="pilha" action="/plano/testar/cartao" method="get">
-        <EscolhaDoCiclo />
-        <BarraDaCobranca>
+        <CycleChoice />
+        <BillingBar>
           <button className="botao" type="submit">
-            {ESCOLHA.botao}
+            {CHOICE.button}
           </button>
-        </BarraDaCobranca>
+        </BillingBar>
       </form>
     </main>
   );

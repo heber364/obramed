@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { dayAndMonth, timeInSaoPaulo, shortDayLabel, longDayLabel } from '@/lib/dates';
+
+describe('diary dates', () => {
+  it('day and month', () => {
+    expect(dayAndMonth('2026-12-05')).toBe('05/12');
+  });
+
+  it('short timeline label', () => {
+    expect(shortDayLabel('2026-12-15')).toBe('Ter · 15/12');
+    expect(shortDayLabel('2026-12-13')).toBe('Dom · 13/12');
+  });
+
+  it('long label of the date button', () => {
+    expect(longDayLabel('2026-12-16', '2026-12-16')).toBe('Hoje · Quarta, 16/12');
+    expect(longDayLabel('2026-12-15', '2026-12-16')).toBe('Ontem · Terça, 15/12');
+    expect(longDayLabel('2026-12-12', '2026-12-16')).toBe('Sábado, 12/12');
+    // New year's turn.
+    expect(longDayLabel('2026-12-31', '2027-01-01')).toBe('Ontem · Quinta, 31/12');
+  });
+
+  it('time in the São Paulo zone, from any server zone', () => {
+    expect(timeInSaoPaulo(new Date('2026-12-16T20:40:00Z'))).toBe('17h40');
+    expect(timeInSaoPaulo(new Date('2026-12-17T02:05:00Z'))).toBe('23h05');
+    expect(timeInSaoPaulo(new Date('2026-12-16T03:00:00Z'))).toBe('00h00');
+  });
+});

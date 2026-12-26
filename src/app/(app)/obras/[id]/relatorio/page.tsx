@@ -1,50 +1,56 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icones';
-import { planoDaTela } from '@/app/planos/carregar';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { dados } from '@/infra/dados';
-import { deslocarMes, hojeEmSaoPaulo, mesDe, nomeDoMes, nomeDoMesMinusculo } from '@/lib/datas';
-import { buscarObraAtiva } from '../buscar-obra';
-import { GerarRelatorio, type OpcaoDePeriodo } from './gerar-relatorio';
+import { BackIcon } from '@/app/icons';
+import { screenPlan } from '@/app/plans/load';
+import { requireSession } from '@/auth/require-session';
+import { data } from '@/infra/data';
+import { report as T } from '@/i18n/pt-BR/report';
+import { shiftMonth, todayInSaoPaulo, monthOf, monthName, lowercaseMonthName } from '@/lib/dates';
+import { findActiveProject } from '../find-project';
+import { GenerateReport, type PeriodOption } from './generate-report';
 
-// Relatório em PDF (issue #12): escolher o período e gerar. O PDF sai da rota
-// ./pdf, no servidor.
+// PDF report (issue #12): choose the period and generate. The PDF comes from the
+// ./pdf route, on the server.
 
-export default async function Relatorio({ params }: { params: Promise<{ id: string }> }) {
+export default async function Report({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const obra = await buscarObraAtiva(id);
-  const sessao = await exigirSessao();
-  const plano = await dados().naEmpresa(sessao, (repos) => planoDaTela(repos, obra.id));
-  const hoje = hojeEmSaoPaulo();
-  const mes = mesDe(hoje);
-  const anterior = deslocarMes(mes, -1);
-  const opcoes: OpcaoDePeriodo[] = [
-    { valor: 'mes', rotulo: nomeDoMes(mes), detalhe: 'este mês', noAviso: `de ${nomeDoMesMinusculo(mes)}` },
-    { valor: 'mes-anterior', rotulo: nomeDoMes(anterior), noAviso: `de ${nomeDoMesMinusculo(anterior)}` },
-    { valor: 'inicio', rotulo: 'Desde o início da obra', noAviso: 'da obra inteira' },
-    { valor: 'datas', rotulo: 'Escolher datas', noAviso: 'do período' },
+  const project = await findActiveProject(id);
+  const session = await requireSession();
+  const plan = await data().forCompany(session, (repos) => screenPlan(repos, project.id));
+  const today = todayInSaoPaulo();
+  const month = monthOf(today);
+  const previous = shiftMonth(month, -1);
+  const options: PeriodOption[] = [
+    {
+      amount: 'mes',
+      label: monthName(month),
+      detail: T.options.thisMonthDetail,
+      inNotice: T.options.ofMonth(lowercaseMonthName(month)),
+    },
+    {
+      amount: 'mes-anterior',
+      label: monthName(previous),
+      inNotice: T.options.ofMonth(lowercaseMonthName(previous)),
+    },
+    { amount: 'inicio', label: T.options.sinceStart, inNotice: T.options.wholeProject },
+    { amount: 'datas', label: T.options.pickDates, inNotice: T.options.thePeriod },
   ];
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link
-          className="botao-icone"
-          href={`/obras/${obra.id}/financeiro`}
-          aria-label="Voltar para Financeiro"
-        >
-          <IconeVoltar />
+        <Link className="botao-icone" href={`/obras/${project.id}/financeiro`} aria-label={T.backToFinance}>
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Relatório</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <h1>{T.title}</h1>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
       </header>
-      <GerarRelatorio
-        obraId={obra.id}
-        opcoes={opcoes}
-        hoje={hoje}
-        plano={{ pro: plano.plano === 'pro', testeUsado: plano.testeUsado, podeAssinar: plano.podeAssinar }}
+      <GenerateReport
+        projectId={project.id}
+        options={options}
+        today={today}
+        plan={{ pro: plan.plan === 'pro', trialUsed: plan.trialUsed, canSubscribe: plan.canSubscribe }}
       />
     </main>
   );

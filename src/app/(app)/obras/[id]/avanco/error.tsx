@@ -1,23 +1,24 @@
 'use client';
 
-import { IconeErro } from '@/app/icones';
+import { ErrorIcon } from '@/app/icons';
+import { progress as T } from '@/i18n/pt-BR/progress';
 
-export default function ErroNoAvanco({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ProgressError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main>
       <header className="cabecalho-tela">
-        <h1>Avanço</h1>
+        <h1>{T.title}</h1>
       </header>
       <div className="pilha">
         <div className="aviso aviso--erro" role="alert">
-          <IconeErro />
+          <ErrorIcon />
           <div>
-            <p className="aviso__titulo">Não deu para carregar o avanço</p>
-            <p>Pode ser a internet. As etapas continuam guardadas.</p>
+            <p className="aviso__titulo">{T.loadError.title}</p>
+            <p>{T.loadError.hint}</p>
           </div>
         </div>
         <button type="button" className="botao" onClick={reset}>
-          Tentar de novo
+          {T.loadError.retry}
         </button>
       </div>
     </main>

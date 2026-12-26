@@ -6,36 +6,34 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // Arquitetura por interfaces: o app (src/app, src/auth, src/dominio) não
-    // conhece o banco. Ele usa as portas de src/dominio e pega a implementação
-    // em @/infra/dados. Só src/infra, scripts/ e tests/ falam com o banco.
+    // Arquitetura por interfaces: o app (src/app, src/auth, src/domain) não
+    // conhece o banco. Ele usa as portas de src/domain e pega a implementação
+    // em @/infra/data. Só src/infra, scripts/ e tests/ falam com o banco.
     rules: {
       'no-restricted-imports': [
         'error',
         {
           paths: [
-            { name: 'pg', message: 'Acesso ao banco só em src/infra. Use dados() de @/infra/dados.' },
-            { name: 'kysely', message: 'Acesso ao banco só em src/infra. Use dados() de @/infra/dados.' },
+            { name: 'pg', message: 'Acesso ao banco só em src/infra. Use data() de @/infra/data.' },
+            { name: 'kysely', message: 'Acesso ao banco só em src/infra. Use data() de @/infra/data.' },
             {
               name: '@vercel/blob',
-              message:
-                'Fotos só pela porta de @/dominio/armazenamento. Use armazenamento() de @/infra/armazenamento.',
+              message: 'Fotos só pela porta de @/domain/storage. Use storage() de @/infra/storage.',
             },
           ],
           patterns: [
             {
               group: [
                 '@/infra/postgres/*',
-                '@/infra/memoria/*',
+                '@/infra/memory/*',
                 '@/infra/vercel-blob/*',
                 '@/infra/asaas/*',
                 '**/infra/postgres/*',
-                '**/infra/memoria/*',
+                '**/infra/memory/*',
                 '**/infra/vercel-blob/*',
                 '**/infra/asaas/*',
               ],
-              message:
-                'Dependa das interfaces de @/dominio e de dados() em @/infra/dados, não de um adaptador.',
+              message: 'Dependa das interfaces de @/domain e de data() em @/infra/data, não de um adaptador.',
             },
           ],
         },

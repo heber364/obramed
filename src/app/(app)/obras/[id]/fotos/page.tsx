@@ -1,28 +1,39 @@
 import Link from 'next/link';
-import { IconeVoltar } from '@/app/icones';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { FaixaSoConsulta } from '@/app/planos/so-consulta';
-import { carregarFotos } from './carregar';
-import { FotosDaObra } from './fotos-da-obra';
+import { BackIcon } from '@/app/icons';
+import { photos as T } from '@/i18n/pt-BR/photos';
+import { todayInSaoPaulo } from '@/lib/dates';
+import { ReadOnlyBanner } from '@/app/plans/read-only';
+import { loadPhotos } from './load';
+import { ProjectPhotos } from './project-photos';
 
-export default async function Fotos({ params }: { params: Promise<{ id: string }> }) {
+export default async function Photos({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { obra, fotos, plano } = await carregarFotos(id);
+  const { project, photos, plan } = await loadPhotos(id);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label="Voltar para o início da obra">
-          <IconeVoltar />
+        <Link className="botao-icone" href={`/obras/${project.id}`} aria-label={T.backToProject}>
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Fotos</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <h1>{T.title}</h1>
+          <p className="cabecalho-tela__sub">{project.name}</p>
         </div>
       </header>
-      {plano.soConsulta && <FaixaSoConsulta />}
+      {plan.readOnly && <ReadOnlyBanner />}
 
-      <FotosDaObra obraId={obra.id} hoje={hojeEmSaoPaulo()} fotos={fotos} plano={plano} />
+      <ProjectPhotos
+        projectId={project.id}
+        today={todayInSaoPaulo()}
+        photos={photos}
+        plan={{
+          photoLimit: plan.photoLimit,
+          trialUsed: plan.trialUsed,
+          canSubscribe: plan.canSubscribe,
+          readOnly: plan.readOnly,
+        }}
+      />
     </main>
   );
 }

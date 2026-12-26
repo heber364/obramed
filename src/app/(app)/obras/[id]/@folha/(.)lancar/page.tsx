@@ -1,12 +1,12 @@
-import { EscolhaDeCategoria } from '@/app/(app)/obras/[id]/lancar/escolha-de-categoria';
-import { carregarEscolha } from '@/app/(app)/obras/[id]/lancar/carregar-telas';
-import { FolhaDoLancar } from '@/app/(app)/obras/[id]/lancar/folha-do-lancar';
-import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/textos-da-folha';
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
+import { CategoryChoice } from '@/app/(app)/obras/[id]/lancar/category-picker';
+import { loadChoice } from '@/app/(app)/obras/[id]/lancar/load-screens';
+import { PostSheet } from '@/app/(app)/obras/[id]/lancar/entry-sheet';
+import { sheetTitle } from '@/app/(app)/obras/[id]/lancar/sheet-format';
+import { requireEditableProject } from '@/app/plans/read-only';
 
-// Folha do Lançar, passo 1 (tipo e categoria), aberta na própria tela.
+// Post sheet, step 1 (type and category), opened over the current screen.
 
-export default async function FolhaDaCategoria({
+export default async function CategorySheet({
   params,
   searchParams,
 }: {
@@ -14,11 +14,16 @@ export default async function FolhaDaCategoria({
   searchParams: Promise<{ tipo?: string; editar?: string }>;
 }) {
   const { id } = await params;
-  const { obra, lancamento, destino, tipoInicial } = await carregarEscolha(id, await searchParams);
-  await exigirObraEditavel(obra.id);
+  const {
+    project: project,
+    entry: entry,
+    destination: destination,
+    initialType: initialType,
+  } = await loadChoice(id, await searchParams);
+  await requireEditableProject(project.id);
   return (
-    <FolhaDoLancar titulo={tituloDaFolha(lancamento ? 'trocar' : 'categoria')} sub={obra.nome}>
-      <EscolhaDeCategoria destino={destino} tipoInicial={tipoInicial} />
-    </FolhaDoLancar>
+    <PostSheet title={sheetTitle(entry ? 'trocar' : 'categoria')} sub={project.name}>
+      <CategoryChoice destination={destination} initialType={initialType} />
+    </PostSheet>
   );
 }

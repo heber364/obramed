@@ -1,30 +1,30 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { resumoDasDespesas } from '@/dominio/regras/relatorio';
-import { dados } from '@/infra/dados';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { pedidoDoRelatorio } from '../validacao';
+import { requireSession } from '@/auth/require-session';
+import { expensesSummary } from '@/domain/rules/report';
+import { data } from '@/infra/data';
+import { todayInSaoPaulo } from '@/lib/dates';
+import { reportRequest } from '../validation';
 
 // GET /obras/[id]/relatorio/resumo?periodo=mes|mes-anterior|inicio|datas&de=&ate=
-// O card "Despesas de [mês]" da tela do relatório (issue 105), em JSON. Só com
-// dados da empresa da sessão; a soma por etapa só vem no Pro (a regra decide).
+// The "Despesas de [mês]" card of the report screen (issue 105), in JSON. Only with
+// data of the session's company; the per-stage sum only comes on Pro (the rule decides).
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SEM_CACHE = { 'Cache-Control': 'private, no-store' };
+const NO_CACHE = { 'Cache-Control': 'private, no-store' };
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await exigirSessao();
+  const session = await requireSession();
   const { id } = await params;
-  const pedido = pedidoDoRelatorio.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-  if (!pedido.success) return Response.json({ erro: 'periodo' }, { status: 400, headers: SEM_CACHE });
+  const parsedQuery = reportRequest.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!parsedQuery.success) return Response.json({ erro: 'periodo' }, { status: 400, headers: NO_CACHE });
 
-  const { periodo: escolha, de, ate } = pedido.data;
-  const resumo = await dados().naEmpresa(sessao, (repos) =>
-    resumoDasDespesas(repos, id, { escolha, de, ate }, hojeEmSaoPaulo(), new Date()),
+  const { periodo: choice, de: from, ate: to } = parsedQuery.data;
+  const summary = await data().forCompany(session, (repos) =>
+    expensesSummary(repos, id, { choice, from, to }, todayInSaoPaulo(), new Date()),
   );
-  if (!resumo) return Response.json({ erro: 'obra' }, { status: 404, headers: SEM_CACHE });
-  if ('erro' in resumo) return Response.json({ erro: 'periodo' }, { status: 400, headers: SEM_CACHE });
-  return Response.json(resumo, { headers: SEM_CACHE });
+  if (!summary) return Response.json({ erro: 'obra' }, { status: 404, headers: NO_CACHE });
+  if ('error' in summary) return Response.json({ erro: 'periodo' }, { status: 400, headers: NO_CACHE });
+  return Response.json(summary, { headers: NO_CACHE });
 }

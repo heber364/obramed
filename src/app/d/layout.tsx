@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { IconeCadeado } from '@/app/icones';
+import { LockIcon } from '@/app/icons';
 
-// Página do dono da obra (#15): pública, só leitura, sem barra inferior nem
-// menu. O mesmo topo e rodapé para a obra, o link inválido e a espera.
+// Project owner page (issue 15): public, read-only, with no bottom bar or menu.
+// The same header and footer for the project, the invalid link and the wait.
 
 export const metadata: Metadata = {
   title: 'OBRAMED',
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   referrer: 'no-referrer',
 };
 
-export default function LayoutDaPaginaPublica({ children }: { children: React.ReactNode }) {
+export default function PublicPageLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="pagina-publica">
       <header className="pagina-publica__topo">
@@ -20,7 +20,7 @@ export default function LayoutDaPaginaPublica({ children }: { children: React.Re
           OBRAMED
         </span>
         <span className="pagina-publica__so-leitura">
-          <IconeCadeado />
+          <LockIcon />
           Só leitura
         </span>
       </header>

@@ -1,59 +1,52 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
-  dataNoTexto,
-  fimDoTesteQueComecaAgora,
-  pagueAte,
-  precoNoTexto,
-  textoDoTesteComPix,
-} from '@/dominio/regras/avisos-do-plano';
-import { comecarOTesteComPix } from '../../acoes';
-import {
-  BarraDaCobranca,
-  CabecalhoDaCobranca,
-  carregarParaODono,
-  lerCiclo,
-  ResumoDoTeste,
-} from '../../telas-da-cobranca';
+  dateInText,
+  trialEndStartingNow,
+  payBy,
+  priceInText,
+  pixTrialText,
+} from '@/domain/rules/plan-notices';
+import { plans } from '@/i18n/pt-BR/plans';
+import { startPixTrial } from '../../actions';
+import { BillingBar, BillingHeader, loadForOwner, readCycle, TestSummary } from '../../billing-screens';
 
-// Testar o Pro com Pix (#79, design Pl-teste-pix): começa já, sem cartão. No
-// fim do teste aparece o Pix para continuar.
-export default async function PaginaTesteComPix({
-  searchParams,
-}: {
-  searchParams: Promise<{ ciclo?: string }>;
-}) {
-  const { assinatura } = await carregarParaODono();
-  if (assinatura.testeAte !== null || assinatura.plano === 'pro') redirect('/plano/assinar');
-  const ciclo = lerCiclo((await searchParams).ciclo);
-  const fim = fimDoTesteQueComecaAgora(new Date());
+const T = plans.trial;
+
+// Try Pro with Pix (issue 79, design Pl-teste-pix): starts right away, no card. At the
+// end of the trial the Pix to continue appears.
+export default async function PixTestPage({ searchParams }: { searchParams: Promise<{ ciclo?: string }> }) {
+  const { subscription: assinatura } = await loadForOwner();
+  if (assinatura.trialEndsAt !== null || assinatura.plan === 'pro') redirect('/plano/assinar');
+  const cycle = readCycle((await searchParams).ciclo);
+  const endValue = trialEndStartingNow(new Date());
 
   return (
     <main>
-      <CabecalhoDaCobranca titulo="Teste o Pro com Pix" voltar={`/plano/testar/cartao?ciclo=${ciclo}`} />
-      <form className="pilha" action={comecarOTesteComPix}>
-        <input type="hidden" name="ciclo" value={ciclo} />
-        <p>{textoDoTesteComPix(ciclo, fim)}</p>
-        <ResumoDoTeste
-          ciclo={ciclo}
-          linhas={[
-            ['Hoje', 'R$ 0,00'],
-            ['Teste até', dataNoTexto(fim)],
-            ['Primeiro Pix', `${precoNoTexto(ciclo)} em ${dataNoTexto(fim)}`],
-            ['Pague até', dataNoTexto(pagueAte(fim))],
+      <BillingHeader title={T.pixTitle} goBack={`/plano/testar/cartao?ciclo=${cycle}`} />
+      <form className="pilha" action={startPixTrial}>
+        <input type="hidden" name="ciclo" value={cycle} />
+        <p>{pixTrialText(cycle, endValue)}</p>
+        <TestSummary
+          cycle={cycle}
+          lines={[
+            [T.today, T.todayAmount],
+            [T.trialUntil, dateInText(endValue)],
+            [T.firstPix, T.priceOn(priceInText(cycle), dateInText(endValue))],
+            [T.payUntil, dateInText(payBy(endValue))],
           ]}
         />
-        <Link className="link-forte" href={`/plano/testar/cartao?ciclo=${ciclo}`}>
-          Prefiro cartão
+        <Link className="link-forte" href={`/plano/testar/cartao?ciclo=${cycle}`}>
+          {T.preferCard}
         </Link>
-        <BarraDaCobranca>
+        <BillingBar>
           <button className="botao" type="submit">
-            Começar o teste
+            {T.start}
           </button>
           <Link className="botao botao--secundario" href="/plano">
-            Agora não
+            {plans.notNow}
           </Link>
-        </BarraDaCobranca>
+        </BillingBar>
       </form>
     </main>
   );

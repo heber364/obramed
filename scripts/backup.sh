@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Backup lógico do banco em formato custom do pg_dump (comprimido, permite
-# restaurar tabelas específicas). Veja docs/backup-e-restauracao.md.
+# restaurar tabelas específicas). Veja docs/backup-and-restore.md.
 #
 # Uso: BACKUP_DATABASE_URL=postgres://... scripts/backup.sh [pasta-destino]
 set -euo pipefail

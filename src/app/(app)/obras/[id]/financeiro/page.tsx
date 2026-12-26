@@ -1,38 +1,39 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeAvancar, IconeOk, IconeRelatorio, IconeVoltar } from '@/app/icones';
-import type { Lancamento } from '@/dominio/entidades';
-import { rotuloDaCategoria } from '@/dominio/regras/lancamentos';
+import { ReadOnlyBanner, projectIsReadOnly } from '@/app/plans/read-only';
+import { ForwardIcon, CheckIcon, ReportIcon, BackIcon } from '@/app/icons';
+import type { Entry } from '@/domain/entities';
+import { categoryLabel } from '@/domain/rules/entries';
 import {
-  deslocarMes,
-  ehMesValido,
-  hojeEmSaoPaulo,
-  mesDe,
-  nomeDoMes,
-  nomeDoMesMinusculo,
-  rotuloDoDia,
-} from '@/lib/datas';
-import { formatarReais } from '@/lib/dinheiro';
-import { AvisoDeLancado } from './aviso-de-lancado';
-import { carregarDinheiro, lerFiltro, textoDoFiltro, type Filtro } from './carregar';
+  shiftMonth,
+  isValidMonth,
+  todayInSaoPaulo,
+  monthOf,
+  monthName,
+  lowercaseMonthName,
+  dayGroupLabel,
+} from '@/lib/dates';
+import { formatReais } from '@/lib/money';
+import { PostedNotice } from './entry-saved-notice';
+import { loadMoney, readFilter, filterText, type Filter } from './load';
+import { money as T } from '@/i18n/pt-BR/money';
 import { CHIPS } from './chips';
-import { textoDoLancado, valorComSinal } from './textos';
+import { postedText, signedAmount } from './entry-format';
 
-// Lista do mês (Financeiro), especificação na issue #12. Os chips e as setas
-// do mês são links (mudam a URL), então o chip escolhido usa aria-current, e
-// não aria-pressed, que só vale para botão.
+// Month list (Financeiro), specified in issue #12. The chips and the month arrows
+// are links (they change the URL), so the chosen chip uses aria-current, not
+// aria-pressed, which only applies to a button.
 
-function rotuloDoFiltro(f: Filtro): string {
-  return CHIPS.find((c) => textoDoFiltro(c.filtro) === textoDoFiltro(f))?.rotulo ?? '';
+function filterLabel(f: Filter): string {
+  return CHIPS.find((c) => filterText(c.filter) === filterText(f))?.label ?? '';
 }
 
-function agruparPorDia(lancamentos: Lancamento[]): [string, Lancamento[]][] {
-  const grupos = new Map<string, Lancamento[]>();
-  for (const l of lancamentos) grupos.set(l.data, [...(grupos.get(l.data) ?? []), l]);
-  return [...grupos.entries()];
+function groupByDay(entries: Entry[]): [string, Entry[]][] {
+  const groups = new Map<string, Entry[]>();
+  for (const l of entries) groups.set(l.date, [...(groups.get(l.date) ?? []), l]);
+  return [...groups.entries()];
 }
 
-export default async function Financeiro({
+export default async function Finance({
   params,
   searchParams,
 }: {
@@ -46,165 +47,175 @@ export default async function Financeiro({
   }>;
 }) {
   const { id } = await params;
-  const busca = await searchParams;
-  const hoje = hojeEmSaoPaulo();
-  const mesAtual = mesDe(hoje);
-  const mes = busca.mes && ehMesValido(busca.mes) && busca.mes <= mesAtual ? busca.mes : mesAtual;
-  const filtro = lerFiltro(busca.categoria);
-  const tela = await carregarDinheiro(id, mes, filtro, busca.lancado);
-  const soConsulta = await obraEstaSoConsulta(id);
-  const { obra, resumo, lancamentos } = tela;
+  const search = await searchParams;
+  const today = todayInSaoPaulo();
+  const currentMonth = monthOf(today);
+  const month =
+    search.mes && isValidMonth(search.mes) && search.mes <= currentMonth ? search.mes : currentMonth;
+  const filter = readFilter(search.categoria);
+  const screen = await loadMoney(id, month, filter, search.lancado);
+  const readOnly = await projectIsReadOnly(id);
+  const { project, summary, entries } = screen;
 
-  const base = `/obras/${obra.id}/financeiro`;
-  const url = (m: string, f?: Filtro) => {
+  const base = `/obras/${project.id}/financeiro`;
+  const url = (m: string, f?: Filter) => {
     const p = new URLSearchParams({ mes: m });
-    if (f) p.set('categoria', textoDoFiltro(f));
+    if (f) p.set('categoria', filterText(f));
     return `${base}?${p}`;
   };
-  const saldoNegativo = resumo.saldoCentavos < 0;
-  const nomeMes = nomeDoMesMinusculo(mes);
+  const balanceNegative = summary.balanceCents < 0;
+  const monthLabel = lowercaseMonthName(month);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>Financeiro</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <h1>{T.list.title}</h1>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
-        <Link className="botao-icone" href={`/obras/${obra.id}/relatorio`} aria-label="Relatório em PDF">
-          <IconeRelatorio />
+        <Link className="botao-icone" href={`/obras/${project.id}/relatorio`} aria-label={T.list.reportAria}>
+          <ReportIcon />
         </Link>
       </header>
-      {soConsulta && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
-        {tela.lancado && (
-          <AvisoDeLancado
-            id={tela.lancado.id}
-            texto={textoDoLancado(tela.lancado)}
-            urlSemAviso={url(mes, filtro)}
+        {screen.posted && (
+          <PostedNotice
+            id={screen.posted.id}
+            text={postedText(screen.posted)}
+            urlNoNotice={url(month, filter)}
           />
         )}
-        {(busca.excluido === '1' || busca.desfeito === '1') && (
+        {(search.excluido === '1' || search.desfeito === '1') && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
-            <p>{busca.desfeito === '1' ? 'Lançamento desfeito.' : 'Lançamento excluído.'}</p>
+            <CheckIcon />
+            <p>{search.desfeito === '1' ? T.list.undone : T.list.deleted}</p>
           </div>
         )}
 
-        <nav className="seletor-mes" aria-label="Mês">
+        <nav className="seletor-mes" aria-label={T.list.month}>
           <Link
             className="seletor-mes__seta"
-            href={url(deslocarMes(mes, -1), filtro)}
-            aria-label="Mês anterior"
+            href={url(shiftMonth(month, -1), filter)}
+            aria-label={T.list.previousMonth}
           >
-            <IconeVoltar />
+            <BackIcon />
           </Link>
           <p className="seletor-mes__nome" aria-live="polite">
-            {nomeDoMes(mes)}
+            {monthName(month)}
           </p>
-          {mes < mesAtual ? (
+          {month < currentMonth ? (
             <Link
               className="seletor-mes__seta"
-              href={url(deslocarMes(mes, 1), filtro)}
-              aria-label="Próximo mês"
+              href={url(shiftMonth(month, 1), filter)}
+              aria-label={T.list.nextMonth}
             >
-              <IconeAvancar />
+              <ForwardIcon />
             </Link>
           ) : (
-            <span className="seletor-mes__seta" role="link" aria-disabled="true" aria-label="Próximo mês">
-              <IconeAvancar />
+            <span
+              className="seletor-mes__seta"
+              role="link"
+              aria-disabled="true"
+              aria-label={T.list.nextMonth}
+            >
+              <ForwardIcon />
             </span>
           )}
         </nav>
 
-        <section className="totais-mes" aria-label="Totais do mês">
+        <section className="totais-mes" aria-label={T.list.monthTotals}>
           <div className="totais-mes__item">
-            <p className="card__rotulo">Entrou</p>
+            <p className="card__rotulo">{T.list.entered}</p>
             <p className="totais-mes__numero lancamento__valor--entrada">
-              +R$ {formatarReais(resumo.entrouCentavos)}
+              {T.signedAmount(true, formatReais(summary.incomeCents))}
             </p>
           </div>
           <div className="totais-mes__item">
-            <p className="card__rotulo">Saiu</p>
-            <p className="totais-mes__numero">−R$ {formatarReais(resumo.saiuCentavos)}</p>
+            <p className="card__rotulo">{T.list.left}</p>
+            <p className="totais-mes__numero">{T.signedAmount(false, formatReais(summary.expenseCents))}</p>
           </div>
           <div className="totais-mes__item totais-mes__item--saldo">
-            <p className="card__rotulo">Saldo</p>
+            <p className="card__rotulo">{T.list.balance}</p>
             <p
               className="totais-mes__numero"
-              aria-label={`${saldoNegativo ? 'menos ' : ''}R$ ${formatarReais(resumo.saldoCentavos)}`}
+              aria-label={T.list.balanceAria(balanceNegative, formatReais(summary.balanceCents))}
             >
-              {saldoNegativo && '−'}R$ {formatarReais(resumo.saldoCentavos)}
+              {T.list.balanceText(balanceNegative, formatReais(summary.balanceCents))}
             </p>
           </div>
         </section>
 
-        <div className="chips" role="group" aria-label="Filtrar por categoria">
-          <Link className="chips__chip" href={url(mes)} aria-current={!filtro ? 'true' : undefined}>
-            {!filtro && <IconeOk />}
-            Todas
+        <div className="chips" role="group" aria-label={T.list.filterByCategory}>
+          <Link className="chips__chip" href={url(month)} aria-current={!filter ? 'true' : undefined}>
+            {!filter && <CheckIcon />}
+            {T.list.all}
           </Link>
           {CHIPS.map((c) => {
-            const ativo = filtro !== undefined && textoDoFiltro(filtro) === textoDoFiltro(c.filtro);
+            const active = filter !== undefined && filterText(filter) === filterText(c.filter);
             return (
               <Link
-                key={textoDoFiltro(c.filtro)}
+                key={filterText(c.filter)}
                 className="chips__chip"
-                href={url(mes, c.filtro)}
-                aria-current={ativo ? 'true' : undefined}
+                href={url(month, c.filter)}
+                aria-current={active ? 'true' : undefined}
               >
-                {ativo && <IconeOk />}
-                {c.rotulo}
+                {active && <CheckIcon />}
+                {c.label}
               </Link>
             );
           })}
         </div>
 
-        {filtro && lancamentos.length > 0 && (
+        {filter && entries.length > 0 && (
           <p className="resumo-filtro">
-            {rotuloDoFiltro(filtro)} em {nomeMes}: R$ {formatarReais(tela.totalDoFiltroCentavos)} em{' '}
-            {lancamentos.length === 1 ? '1 lançamento' : `${lancamentos.length} lançamentos`}
+            {T.list.filterSummary(
+              filterLabel(filter),
+              monthLabel,
+              formatReais(screen.filterTotalCents),
+              entries.length,
+            )}
           </p>
         )}
 
-        {lancamentos.length === 0 ? (
-          filtro ? (
+        {entries.length === 0 ? (
+          filter ? (
             <div className="vazio">
-              <p className="vazio__titulo">Nada em {rotuloDoFiltro(filtro)} neste mês.</p>
-              <Link className="botao botao--secundario" href={url(mes)}>
-                Ver todas
+              <p className="vazio__titulo">{T.list.nothingIn(filterLabel(filter))}</p>
+              <Link className="botao botao--secundario" href={url(month)}>
+                {T.list.seeAll}
               </Link>
             </div>
           ) : (
             <div className="vazio">
-              <p className="vazio__titulo">Nada lançado em {nomeMes}</p>
-              <p>Toque em Lançar para registrar a primeira despesa ou receita do mês. Leva três toques.</p>
+              <p className="vazio__titulo">{T.list.nothingLogged(monthLabel)}</p>
+              <p>{T.list.emptyHint}</p>
             </div>
           )
         ) : (
-          agruparPorDia(lancamentos).map(([dia, doDia]) => (
-            <section key={dia} className="grupo-dia" aria-labelledby={`dia-${dia}`}>
-              <h2 id={`dia-${dia}`} className="grupo-dia__titulo">
-                {rotuloDoDia(dia, hoje)}
+          groupByDay(entries).map(([day, forDay]) => (
+            <section key={day} className="grupo-dia" aria-labelledby={`dia-${day}`}>
+              <h2 id={`dia-${day}`} className="grupo-dia__titulo">
+                {dayGroupLabel(day, today)}
               </h2>
               <ul className="lista lista--colada">
-                {doDia.map((l) => (
+                {forDay.map((l) => (
                   <li key={l.id}>
                     <Link
                       className="lancamento lancamento--link"
-                      href={`/obras/${obra.id}/financeiro/${l.id}`}
+                      href={`/obras/${project.id}/financeiro/${l.id}`}
                     >
                       <div className="lancamento__texto">
-                        <p className="lancamento__titulo">{rotuloDaCategoria(l.tipo, l.categoria)}</p>
+                        <p className="lancamento__titulo">{categoryLabel(l.type, l.category)}</p>
                         <p className="lancamento__sub">
-                          {[l.descricao, l.criadoPorNome].filter(Boolean).join(' · ')}
+                          {[l.description, l.createdByName].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                       <p
-                        className={`lancamento__valor lancamento__valor--${l.tipo === 'receita' ? 'entrada' : 'saida'}`}
+                        className={`lancamento__valor lancamento__valor--${l.type === 'receita' ? 'entrada' : 'saida'}`}
                       >
-                        {valorComSinal(l)}
+                        {signedAmount(l)}
                       </p>
                     </Link>
                   </li>

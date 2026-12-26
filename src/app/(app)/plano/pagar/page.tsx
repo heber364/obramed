@@ -1,78 +1,75 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { GatewayIndisponivel, type CobrancaNoGateway, type PixDaCobranca } from '@/dominio/cobranca';
-import { dataNoTexto, PIX, precoNoTexto } from '@/dominio/regras/avisos-do-plano';
-import { podeAbrirCheckout } from '@/dominio/regras/cobranca';
-import { gatewayDeCobranca } from '@/infra/cobranca';
-import { IconeCadeado } from '@/app/icones';
-import { irParaOPagamento } from '../acoes';
-import {
-  AvisoDeErro,
-  BarraDaCobranca,
-  CabecalhoDaCobranca,
-  carregarParaODono,
-  lerErro,
-} from '../telas-da-cobranca';
-import { CodigoPix } from './codigo-pix';
+import { GatewayUnavailable, type GatewayCharge, type ChargePix } from '@/domain/billing';
+import { dateInText, PIX, priceInText } from '@/domain/rules/plan-notices';
+import { canOpenCheckout } from '@/domain/rules/billing';
+import { billingGateway } from '@/infra/billing';
+import { LockIcon } from '@/app/icons';
+import { plans } from '@/i18n/pt-BR/plans';
+import { goToPayment } from '../actions';
+import { ErrorNotice, BillingBar, BillingHeader, loadForOwner, readError } from '../billing-screens';
+import { PixCode } from './pix-code';
 
-const EM_ABERTO = new Set<CobrancaNoGateway['situacao']>(['pendente', 'atrasada']);
+const T = plans.billing;
 
-// Pagar agora (#79). Três casos:
-// - Pix do mês em aberto: o QR code e o copia e cola, aqui no app;
-// - cartão recusado: a fatura do Asaas, para pagar com outro cartão ou Pix;
-// - fim do teste com Pix: a página de pagamento do Asaas (ele pede o CPF).
-export default async function PaginaPagar({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const { assinatura, cobranca } = await carregarParaODono();
-  let erro = lerErro((await searchParams).erro);
-  const gateway = gatewayDeCobranca();
+const OPEN = new Set<GatewayCharge['status']>(['pendente', 'atrasada']);
 
-  let pix: PixDaCobranca | null = null;
-  if (cobranca.cobrancaPendenteId && gateway) {
-    let fatura: string | null = null;
+// Pay now (issue 79). Three cases:
+// - open monthly Pix: the QR code and the copy-and-paste code, here in the app;
+// - declined card: the Asaas invoice, to pay with another card or Pix;
+// - end of the Pix trial: the Asaas payment page (it asks for the CPF).
+export default async function PayPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+  const { subscription: assinatura, billing: cobranca } = await loadForOwner();
+  let error = readError((await searchParams).erro);
+  const gateway = billingGateway();
+
+  let pix: ChargePix | null = null;
+  if (cobranca.pendingChargeId && gateway) {
+    let invoice: string | null = null;
     try {
-      const pendente = await gateway.buscarCobranca(cobranca.cobrancaPendenteId);
-      if (pendente && !pendente.removida && EM_ABERTO.has(pendente.situacao)) {
-        if (pendente.forma === 'pix') pix = await gateway.pixDaCobranca(pendente.id);
-        else fatura = pendente.linkDaFatura;
+      const pending = await gateway.findCharge(cobranca.pendingChargeId);
+      if (pending && !pending.removed && OPEN.has(pending.status)) {
+        if (pending.method === 'pix') pix = await gateway.chargePix(pending.id);
+        else invoice = pending.invoiceUrl;
       }
     } catch (e) {
-      if (!(e instanceof GatewayIndisponivel)) throw e;
-      erro = 'asaas';
+      if (!(e instanceof GatewayUnavailable)) throw e;
+      error = 'asaas';
     }
-    if (fatura) redirect(fatura);
+    if (invoice) redirect(invoice);
   }
 
   if (pix) {
     return (
       <main>
-        <CabecalhoDaCobranca titulo={PIX.titulo} voltar="/plano" />
+        <BillingHeader title={PIX.title} goBack="/plano" />
         <div className="pilha">
-          <p>{PIX.texto}</p>
+          <p>{PIX.text}</p>
           {/* O QR code vem do Asaas como PNG; o CSP já aceita imagem data:. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             className="pix__qr"
-            src={`data:image/png;base64,${pix.imagemPngBase64}`}
-            alt="QR code do Pix"
+            src={`data:image/png;base64,${pix.qrCodePngBase64}`}
+            alt={T.pixQrAlt}
             width={240}
             height={240}
           />
-          {pix.expiraEm && <p className="texto-suave">Vale até {dataNoTexto(pix.expiraEm)}.</p>}
-          <CodigoPix codigo={pix.copiaECola} />
+          {pix.expiresAt && <p className="texto-suave">{T.validUntil(dateInText(pix.expiresAt))}</p>}
+          <PixCode code={pix.copyPaste} />
         </div>
       </main>
     );
   }
 
-  if (!podeAbrirCheckout(assinatura, cobranca.formaDePagamento, new Date())) {
-    if (erro) {
+  if (!canOpenCheckout(assinatura, cobranca.paymentMethod, new Date())) {
+    if (error) {
       return (
         <main>
-          <CabecalhoDaCobranca titulo="Pagar o Pro" voltar="/plano" />
+          <BillingHeader title={T.payTitle} goBack="/plano" />
           <div className="pilha">
-            <AvisoDeErro erro={erro} />
+            <ErrorNotice error={error} />
             <Link className="botao botao--secundario" href="/plano/pagar">
-              Tentar de novo
+              {plans.tryAgain}
             </Link>
           </div>
         </main>
@@ -81,25 +78,22 @@ export default async function PaginaPagar({ searchParams }: { searchParams: Prom
     redirect('/plano');
   }
 
-  const ciclo = cobranca.ciclo ?? 'mensal';
+  const cycle = cobranca.cycle ?? 'mensal';
   return (
     <main>
-      <CabecalhoDaCobranca titulo="Pagar o Pro" voltar="/plano" />
-      <form className="pilha" action={irParaOPagamento}>
-        <input type="hidden" name="ciclo" value={ciclo} />
+      <BillingHeader title={T.payTitle} goBack="/plano" />
+      <form className="pilha" action={goToPayment}>
+        <input type="hidden" name="ciclo" value={cycle} />
         <input type="hidden" name="comTeste" value="0" />
         <input type="hidden" name="tela" value="pagar" />
-        <AvisoDeErro erro={erro} />
-        <p>
-          Você paga {precoNoTexto(ciclo)} na página segura do Asaas, nosso parceiro de pagamento, com Pix ou
-          cartão. Lá ele pede o seu CPF ou CNPJ para a cobrança.
-        </p>
-        <BarraDaCobranca>
+        <ErrorNotice error={error} />
+        <p>{T.payNotice(priceInText(cycle))}</p>
+        <BillingBar>
           <button className="botao" type="submit">
-            <IconeCadeado />
-            Continuar para o pagamento
+            <LockIcon />
+            {T.continueToPayment}
           </button>
-        </BarraDaCobranca>
+        </BillingBar>
       </form>
     </main>
   );

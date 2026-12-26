@@ -1,12 +1,12 @@
-import { carregarValor } from '@/app/(app)/obras/[id]/lancar/carregar-telas';
-import { FolhaDoLancar } from '@/app/(app)/obras/[id]/lancar/folha-do-lancar';
-import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/textos-da-folha';
-import { FormularioDeValor } from '@/app/(app)/obras/[id]/lancar/valor/formulario-valor';
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
+import { loadAmount } from '@/app/(app)/obras/[id]/lancar/load-screens';
+import { PostSheet } from '@/app/(app)/obras/[id]/lancar/entry-sheet';
+import { sheetTitle } from '@/app/(app)/obras/[id]/lancar/sheet-format';
+import { AmountForm } from '@/app/(app)/obras/[id]/lancar/valor/amount-form';
+import { requireEditableProject } from '@/app/plans/read-only';
 
-// Folha do Lançar, passo 2 (o valor), aberta na própria tela.
+// Post sheet, step 2 (the amount), opened over the current screen.
 
-export default async function FolhaDoValor({
+export default async function AmountSheet({
   params,
   searchParams,
 }: {
@@ -14,11 +14,11 @@ export default async function FolhaDoValor({
   searchParams: Promise<{ tipo?: string; categoria?: string }>;
 }) {
   const { id } = await params;
-  const { obra, props } = await carregarValor(id, await searchParams);
-  await exigirObraEditavel(obra.id);
+  const { project: project, props } = await loadAmount(id, await searchParams);
+  await requireEditableProject(project.id);
   return (
-    <FolhaDoLancar titulo={tituloDaFolha('valor')} sub={obra.nome} alta>
-      <FormularioDeValor {...props} />
-    </FolhaDoLancar>
+    <PostSheet title={sheetTitle('valor')} sub={project.name} high>
+      <AmountForm {...props} />
+    </PostSheet>
   );
 }

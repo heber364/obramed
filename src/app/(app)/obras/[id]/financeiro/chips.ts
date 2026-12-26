@@ -1,16 +1,17 @@
-import { CATEGORIAS } from '@/dominio/regras/lancamentos';
-import type { Filtro } from './carregar';
+import { CATEGORIES } from '@/domain/rules/entries';
+import { money as T } from '@/i18n/pt-BR/money';
+import type { Filter } from './load';
 
-// Chips de categoria do Financeiro, depois do "Todas". Ficam aqui para a tela e
-// o esqueleto de carregamento mostrarem os mesmos (issue 129).
+// Category chips of Financeiro, after "Todas". They live here so the screen and
+// the loading skeleton show the same ones (issue 129).
 
-export const CHIPS: { filtro: Filtro; rotulo: string }[] = [
-  ...CATEGORIAS.despesa.map((c) => ({
-    filtro: { tipo: 'despesa' as const, categoria: c.valor },
-    rotulo: c.valor === 'outros' ? 'Outras despesas' : c.rotulo,
+export const CHIPS: { filter: Filter; label: string }[] = [
+  ...CATEGORIES.despesa.map((c) => ({
+    filter: { type: 'despesa' as const, category: c.value },
+    label: c.value === 'outros' ? T.chips.otherExpenses : c.label,
   })),
-  ...CATEGORIAS.receita.map((c) => ({
-    filtro: { tipo: 'receita' as const, categoria: c.valor },
-    rotulo: c.valor === 'outros' ? 'Outras receitas' : c.rotulo,
+  ...CATEGORIES.receita.map((c) => ({
+    filter: { type: 'receita' as const, category: c.value },
+    label: c.value === 'outros' ? T.chips.otherIncome : c.label,
   })),
 ];

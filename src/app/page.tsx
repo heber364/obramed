@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
-import { sessaoAtual } from '@/auth/sessao';
+import { currentSession } from '@/auth/session';
 
-export default async function Inicio() {
-  const sessao = await sessaoAtual();
-  redirect(sessao ? '/obras' : '/entrar');
+export default async function Home() {
+  const session = await currentSession();
+  redirect(session ? '/obras' : '/entrar');
 }

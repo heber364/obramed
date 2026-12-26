@@ -1,22 +1,22 @@
-import { carregarPessoa } from '../carregar';
-import { FormularioDaPessoa } from '../formulario-da-pessoa';
-import { lerOrigem } from '../textos';
+import { loadMember } from '../load';
+import { MemberForm } from '../person-form';
+import { readOrigin } from '../crew-helpers';
 
-export default async function EditarPessoa({
+export default async function EditMember({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string; pessoaId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { id, pessoaId } = await params;
-  const { obra, pessoa } = await carregarPessoa(id, pessoaId);
+  const { id, pessoaId: memberId } = await params;
+  const { project, member } = await loadMember(id, memberId);
   return (
-    <FormularioDaPessoa
-      obraId={obra.id}
-      obraNome={obra.nome}
-      de={lerOrigem((await searchParams).de)}
-      pessoa={{ id: pessoa.id, nome: pessoa.nome, funcao: pessoa.funcao }}
+    <MemberForm
+      projectId={project.id}
+      projectName={project.name}
+      from={readOrigin((await searchParams).de)}
+      member={{ id: member.id, name: member.name, jobTitle: member.jobTitle }}
     />
   );
 }

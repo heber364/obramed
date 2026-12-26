@@ -1,100 +1,101 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeOk, IconeVoltar } from '@/app/icones';
-import { rotuloDaCategoria } from '@/dominio/regras/lancamentos';
-import { formatarData, mesDe } from '@/lib/datas';
-import { formatarReais } from '@/lib/dinheiro';
-import { IconeDaCategoria } from '../../icone-da-categoria';
-import { carregarLancamento } from '../carregar';
-import { nomeDoTipo, quemEQuando, resumoDoLancamento } from '../textos';
-import { ExcluirLancamento } from './excluir-lancamento';
+import { ReadOnlyBanner, EditLink, projectIsReadOnly } from '@/app/plans/read-only';
+import { CheckIcon, BackIcon } from '@/app/icons';
+import { categoryLabel } from '@/domain/rules/entries';
+import { formatDate, monthOf } from '@/lib/dates';
+import { formatReais } from '@/lib/money';
+import { money as T } from '@/i18n/pt-BR/money';
+import { CategoryIcon } from '../../category-icon';
+import { loadEntry } from '../load';
+import { typeName, whoAndWhen, entrySummary } from '../entry-format';
+import { DeleteEntry } from './delete-entry';
 
-// Detalhe do lançamento (issue #12). O comprovante entra depois da feature 3.
+// Entry detail (issue #12). The receipt comes after feature 3.
 
-export default async function DetalheDoLancamento({
+export default async function EntryDetail({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string; lancamentoId: string }>;
   searchParams: Promise<{ salvo?: string }>;
 }) {
-  const { id, lancamentoId } = await params;
-  const { obra, lancamento: l } = await carregarLancamento(id, lancamentoId);
-  const { salvo } = await searchParams;
-  const soConsulta = await obraEstaSoConsulta(obra.id);
-  const categoria = rotuloDaCategoria(l.tipo, l.categoria);
-  const tipo = nomeDoTipo(l);
+  const { id, lancamentoId: entryId } = await params;
+  const { project, entry: l } = await loadEntry(id, entryId);
+  const { salvo: saved } = await searchParams;
+  const readOnly = await projectIsReadOnly(project.id);
+  const category = categoryLabel(l.type, l.category);
+  const type = typeName(l);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <Link
           className="botao-icone"
-          href={`/obras/${obra.id}/financeiro?mes=${mesDe(l.data)}`}
-          aria-label="Voltar para os lançamentos"
+          href={`/obras/${project.id}/financeiro?mes=${monthOf(l.date)}`}
+          aria-label={T.detail.backAria}
         >
-          <IconeVoltar />
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{tipo}</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <h1>{type}</h1>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
       </header>
-      {soConsulta && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
-        {salvo === '1' && (
+        {saved === '1' && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
-            <p>Alteração salva.</p>
+            <CheckIcon />
+            <p>{T.detail.changeSaved}</p>
           </div>
         )}
 
         <div className="pilha pilha--estreita">
-          <p className={`valor-saida${l.tipo === 'receita' ? ' valor-saida--entrada' : ''}`}>
-            <span aria-hidden="true">{l.tipo === 'receita' ? '+' : '−'}</span>
-            <span className="so-leitor">{tipo} de </span>
-            <span className="card__cifrao">R$</span>
-            {formatarReais(l.valorCentavos)}
+          <p className={`valor-saida${l.type === 'receita' ? ' valor-saida--entrada' : ''}`}>
+            <span aria-hidden="true">{l.type === 'receita' ? '+' : '−'}</span>
+            <span className="so-leitor">{T.detail.amountOf(type)} </span>
+            <span className="card__cifrao">{T.currency}</span>
+            {formatReais(l.amountCents)}
           </p>
           <p className="chip-escolhido">
-            <IconeDaCategoria categoria={l.categoria} />
-            <span>{categoria}</span>
+            <CategoryIcon category={l.category} />
+            <span>{category}</span>
           </p>
         </div>
 
         <dl className="dados">
           <div>
-            <dt>Data</dt>
-            <dd>{formatarData(l.data)}</dd>
+            <dt>{T.detail.date}</dt>
+            <dd>{formatDate(l.date)}</dd>
           </div>
           <div>
-            <dt>Descrição</dt>
-            <dd>{l.descricao ?? 'Sem descrição'}</dd>
+            <dt>{T.detail.description}</dt>
+            <dd>{l.description ?? T.detail.noDescription}</dd>
           </div>
           <div>
-            <dt>Lançado por</dt>
-            <dd>{quemEQuando(l.criadoPorNome, l.criadoEm)}</dd>
+            <dt>{T.detail.loggedBy}</dt>
+            <dd>{whoAndWhen(l.createdByName, l.createdAt)}</dd>
           </div>
           <div>
-            <dt>Última alteração</dt>
-            <dd>{l.alteradoEm ? quemEQuando(l.alteradoPorNome, l.alteradoEm) : 'Nenhuma'}</dd>
+            <dt>{T.detail.lastChange}</dt>
+            <dd>{l.updatedAt ? whoAndWhen(l.updatedByName, l.updatedAt) : T.detail.none}</dd>
           </div>
         </dl>
 
-        <LinkDeEditar
-          soConsulta={soConsulta}
+        <EditLink
+          readOnly={readOnly}
           className="botao botao--secundario"
-          href={`/obras/${obra.id}/financeiro/${l.id}/editar`}
+          href={`/obras/${project.id}/financeiro/${l.id}/editar`}
         >
-          Editar
-        </LinkDeEditar>
+          {T.detail.edit}
+        </EditLink>
 
-        {!soConsulta && (
+        {!readOnly && (
           <section className="zona-perigo" aria-labelledby="excluir-titulo">
-            <h2 id="excluir-titulo">Excluir {tipo.toLowerCase()}</h2>
-            <p>O saldo e o total gasto mudam na hora. Fica registrado quem excluiu e quando.</p>
-            <ExcluirLancamento id={l.id} tipo={l.tipo} resumo={resumoDoLancamento(l)} />
+            <h2 id="excluir-titulo">{T.detail.deleteTitle(type.toLowerCase())}</h2>
+            <p>{T.detail.deleteHint}</p>
+            <DeleteEntry id={l.id} type={l.type} summary={entrySummary(l)} />
           </section>
         )}
       </div>

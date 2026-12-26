@@ -1,47 +1,48 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { relatorioDaObra } from '@/dominio/regras/relatorio';
-import { dados } from '@/infra/dados';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { gerarPdfFinanceiro } from '../pdf-financeiro';
-import { pedidoDoRelatorio } from '../validacao';
+import { requireSession } from '@/auth/require-session';
+import { projectReport } from '@/domain/rules/report';
+import { report as T } from '@/i18n/pt-BR/report';
+import { data } from '@/infra/data';
+import { todayInSaoPaulo } from '@/lib/dates';
+import { generatePdfFinance } from '../financial-pdf';
+import { reportRequest } from '../validation';
 
 // GET /obras/[id]/relatorio/pdf?periodo=mes|mes-anterior|inicio|datas&de=&ate=
-// Gera o PDF no servidor, só com dados da empresa da sessão (issue #12). Obra
-// de outra empresa, arquivada ou que não existe dão o mesmo 404.
+// Generates the PDF on the server, only with data of the session's company (issue #12). A project
+// from another company, archived or nonexistent gives the same 404.
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function texto(mensagem: string, status: number): Response {
-  return new Response(mensagem, {
+function text(message: string, status: number): Response {
+  return new Response(message, {
     status,
     headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
   });
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await exigirSessao();
+  const session = await requireSession();
   const { id } = await params;
-  const busca = Object.fromEntries(new URL(request.url).searchParams);
-  const pedido = pedidoDoRelatorio.safeParse(busca);
-  if (!pedido.success) return texto('Período inválido.', 400);
+  const search = Object.fromEntries(new URL(request.url).searchParams);
+  const parsedQuery = reportRequest.safeParse(search);
+  if (!parsedQuery.success) return text(T.errors.invalidPeriod, 400);
 
-  const { periodo: escolha, de, ate } = pedido.data;
-  const achado = await dados().naEmpresa(sessao, (repos) =>
-    relatorioDaObra(repos, id, { escolha, de, ate }, hojeEmSaoPaulo(), new Date()),
+  const { periodo: choice, de: from, ate: to } = parsedQuery.data;
+  const found = await data().forCompany(session, (repos) =>
+    projectReport(repos, id, { choice, from, to }, todayInSaoPaulo(), new Date()),
   );
-  if (!achado) return texto('Essa obra não está mais aqui.', 404);
-  if ('erro' in achado) return texto('Período inválido.', 400);
+  if (!found) return text(T.errors.noProject, 404);
+  if ('error' in found) return text(T.errors.invalidPeriod, 400);
 
-  const pdf = await gerarPdfFinanceiro(achado.relatorio);
-  const nome = `obramed-relatorio-${achado.periodo.sufixoDoArquivo}.pdf`;
+  const pdf = await generatePdfFinance(found.report);
+  const name = `obramed-relatorio-${found.period.fileSuffix}.pdf`;
   return new Response(Buffer.from(pdf.bytes), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${nome}"`,
+      'Content-Disposition': `attachment; filename="${name}"`,
       'Cache-Control': 'private, no-store',
-      'X-Paginas': String(pdf.paginas),
+      'X-Paginas': String(pdf.pages),
     },
   });
 }

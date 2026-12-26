@@ -1,22 +1,22 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
-import { formatarReais } from '@/lib/dinheiro';
-import { FormularioDeObra } from '../../../formulario-obra';
-import { buscarObraAtiva } from '../../buscar-obra';
+import { requireEditableProject } from '@/app/plans/read-only';
+import { formatReais } from '@/lib/money';
+import { ProjectForm } from '../../../project-form';
+import { findActiveProject } from '../../find-project';
 
-export default async function EditarObra({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditProject({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const obra = await buscarObraAtiva(id);
-  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
-  await exigirObraEditavel(obra.id);
+  const project = await findActiveProject(id);
+  // Read-only project on Free (#75): this screen only serves to change.
+  await requireEditableProject(project.id);
   return (
-    <FormularioDeObra
-      modo="editar"
-      obraId={obra.id}
-      valoresIniciais={{
-        nome: obra.nome,
-        inicio: obra.inicio ?? '',
-        endereco: obra.endereco ?? '',
-        valorPrevisto: obra.valorPrevistoCentavos ? formatarReais(obra.valorPrevistoCentavos) : '',
+    <ProjectForm
+      mode="editar"
+      projectId={project.id}
+      initialAmounts={{
+        nome: project.name,
+        inicio: project.startDate ?? '',
+        endereco: project.address ?? '',
+        valorPrevisto: project.plannedValueCents ? formatReais(project.plannedValueCents) : '',
       }}
     />
   );

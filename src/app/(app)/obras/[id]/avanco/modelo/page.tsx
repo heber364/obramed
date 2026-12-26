@@ -1,49 +1,49 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
+import { requireEditableProject } from '@/app/plans/read-only';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { IconeVoltar } from '@/app/icones';
-import { MODELO_CASA_TERREA, somaDosPesos } from '@/dominio/regras/etapas';
-import { carregarAvanco } from '../carregar';
-import { UsarModelo } from './usar-modelo';
+import { BackIcon } from '@/app/icons';
+import { SINGLE_STOREY_HOUSE_TEMPLATE, weightSum } from '@/domain/rules/stages';
+import { progress as T } from '@/i18n/pt-BR/progress';
+import { loadProgress } from '../load';
+import { UseTemplate } from './use-template';
 
-// Prévia do modelo de casa térrea (issue #16). "Usar estas etapas" cria as 12
-// etapas com 0% e volta para o avanço.
+// Preview of the single-story house template (issue #16). "Usar estas etapas" creates the 12
+// stages at 0% and goes back to progress.
 
-export default async function ModeloDeCasaTerrea({ params }: { params: Promise<{ id: string }> }) {
+export default async function SingleStoryHouseTemplate({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { obra, etapas } = await carregarAvanco(id, undefined, undefined);
-  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
-  await exigirObraEditavel(obra.id);
-  const base = `/obras/${obra.id}/avanco`;
-  // Obra que já tem etapas não usa o modelo de novo.
-  if (etapas.length > 0) redirect(base);
+  const { project, stages } = await loadProgress(id, undefined, undefined);
+  // Read-only project on Free (#75): this screen only serves to change.
+  await requireEditableProject(project.id);
+  const base = `/obras/${project.id}/avanco`;
+  // A project that already has stages does not use the template again.
+  if (stages.length > 0) redirect(base);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={base} aria-label="Voltar para o avanço">
-          <IconeVoltar />
+        <Link className="botao-icone" href={base} aria-label={T.backToProgress}>
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Casa térrea</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <h1>{T.template.title}</h1>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
       </header>
 
       <div className="pilha">
         <p>
-          {MODELO_CASA_TERREA.length} etapas com pesos que somam {somaDosPesos(MODELO_CASA_TERREA)}%. Todas
-          começam em 0%, e dá para mudar nomes, ordem e pesos depois.
+          {T.template.intro(SINGLE_STOREY_HOUSE_TEMPLATE.length, weightSum(SINGLE_STOREY_HOUSE_TEMPLATE))}
         </p>
         <ol className="etapas etapas--previa">
-          {MODELO_CASA_TERREA.map((e) => (
-            <li key={e.nome} className="etapas__linha etapas__item--previa">
-              <span className="etapas__nome">{e.nome}</span>
-              <span className="etapas__peso">peso {e.peso}%</span>
+          {SINGLE_STOREY_HOUSE_TEMPLATE.map((e) => (
+            <li key={e.name} className="etapas__linha etapas__item--previa">
+              <span className="etapas__nome">{e.name}</span>
+              <span className="etapas__peso">{T.weight(e.weight)}</span>
             </li>
           ))}
         </ol>
-        <UsarModelo obraId={obra.id} />
+        <UseTemplate projectId={project.id} />
       </div>
     </main>
   );

@@ -1,99 +1,100 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeEditar, IconeEquipe, IconeVoltar } from '@/app/icones';
-import { rotuloDoClima, textoDaEquipe } from '@/dominio/regras/diario';
-import { diaEMes, rotuloCurtoDoDia } from '@/lib/datas';
-import { carregarDiaAberto } from '../carregar';
-import { CompartilharODiario } from '../compartilhar-o-diario';
-import { FotosDoDiaAberto } from '../fotos-do-dia-aberto';
-import { IconeDoClima } from '../icone-do-clima';
-import { rodapeDoDia, semCadastro } from '../textos';
+import { ReadOnlyBanner, EditLink, projectIsReadOnly } from '@/app/plans/read-only';
+import { EditIcon, CrewIcon, BackIcon } from '@/app/icons';
+import { weatherLabel, crewText } from '@/domain/rules/diary';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
+import { dayAndMonth, shortDayLabel } from '@/lib/dates';
+import { loadDayOpen } from '../load';
+import { ShareDiary } from '../share-diary';
+import { OpenDayPhotos } from '../day-photos-open';
+import { WeatherIcon } from '../weather-icon';
+import { dayFooter, noSignup } from '../diary-helpers';
 
-export default async function DiaDoDiario({ params }: { params: Promise<{ id: string; data: string }> }) {
+export default async function DiaryDay({ params }: { params: Promise<{ id: string; data: string }> }) {
   const { id, data } = await params;
-  const { obra, registro, quem, fotos, compartilhar } = await carregarDiaAberto(id, data);
-  const avulsos = Math.max(0, registro.equipe - quem.length);
-  const soConsulta = await obraEstaSoConsulta(obra.id);
+  const { project, diaryEntry, who, photos, share } = await loadDayOpen(id, data);
+  const oneOff = Math.max(0, diaryEntry.crewSize - who.length);
+  const readOnly = await projectIsReadOnly(project.id);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}/diario`} aria-label="Voltar para o diário">
-          <IconeVoltar />
+        <Link className="botao-icone" href={`/obras/${project.id}/diario`} aria-label={T.day.backToDiary}>
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>{rotuloCurtoDoDia(registro.data)}</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <h1>{shortDayLabel(diaryEntry.date)}</h1>
+          <p className="cabecalho-tela__sub">{project.name}</p>
         </div>
-        <CompartilharODiario
-          obraId={obra.id}
-          data={registro.data}
-          diaCurto={diaEMes(registro.data)}
-          {...compartilhar}
+        <ShareDiary
+          projectId={project.id}
+          date={diaryEntry.date}
+          shortDay={dayAndMonth(diaryEntry.date)}
+          {...share}
         />
       </header>
-      {soConsulta && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
         <div className="dia-resumo">
-          <section className="card" aria-label="Clima">
-            <p className="card__rotulo">Clima</p>
+          <section className="card" aria-label={T.weather}>
+            <p className="card__rotulo">{T.weather}</p>
             <p className="dia-resumo__valor">
-              <IconeDoClima clima={registro.clima} />
-              {rotuloDoClima(registro.clima)}
+              <WeatherIcon weather={diaryEntry.weather} />
+              {weatherLabel(diaryEntry.weather)}
             </p>
           </section>
-          <section className="card" aria-label="Equipe">
-            <p className="card__rotulo">Equipe</p>
+          <section className="card" aria-label={T.crew}>
+            <p className="card__rotulo">{T.crew}</p>
             <p className="dia-resumo__valor">
-              <IconeEquipe />
-              {textoDaEquipe(registro.equipe)}
+              <CrewIcon />
+              {crewText(diaryEntry.crewSize)}
             </p>
           </section>
         </div>
 
-        {quem.length > 0 && (
+        {who.length > 0 && (
           <section className="pilha pilha--estreita" aria-labelledby="dia-quem">
             <h2 id="dia-quem" className="grupo-dia__titulo">
-              Quem esteve na obra
+              {T.day.whoWasOnSite}
             </h2>
             <ul className="quem-esteve">
-              {quem.map((p, i) => (
+              {who.map((p, i) => (
                 <li key={i}>
-                  <strong>{p.nome}</strong>
-                  <span>{p.funcao}</span>
+                  <strong>{p.name}</strong>
+                  <span>{p.jobTitle}</span>
                 </li>
               ))}
-              {avulsos > 0 && (
+              {oneOff > 0 && (
                 <li>
-                  <strong>{semCadastro(avulsos)}</strong>
-                  <span>{avulsos === 1 ? 'avulso' : 'avulsos'}</span>
+                  <strong>{noSignup(oneOff)}</strong>
+                  <span>{T.day.casualWorker(oneOff)}</span>
                 </li>
               )}
             </ul>
           </section>
         )}
 
-        {fotos.length > 0 && <FotosDoDiaAberto obraId={obra.id} fotos={fotos} podeApagar={!soConsulta} />}
+        {photos.length > 0 && <OpenDayPhotos projectId={project.id} photos={photos} canDelete={!readOnly} />}
 
         <section className="pilha pilha--estreita" aria-labelledby="dia-feito">
           <h2 id="dia-feito" className="grupo-dia__titulo">
-            O que foi feito
+            {T.whatWasDone}
           </h2>
-          <p className="texto-do-dia">{registro.servicos}</p>
+          <p className="texto-do-dia">{diaryEntry.services}</p>
         </section>
 
-        <p className="campo__ajuda">{rodapeDoDia(registro)}</p>
+        <p className="campo__ajuda">{dayFooter(diaryEntry)}</p>
 
         <div className="barra-acoes">
-          <LinkDeEditar
-            soConsulta={soConsulta}
+          <EditLink
+            readOnly={readOnly}
             className="botao botao--secundario"
-            href={`/obras/${obra.id}/diario/${registro.data}/editar`}
+            href={`/obras/${project.id}/diario/${diaryEntry.date}/editar`}
           >
-            <IconeEditar />
-            Editar este dia
-          </LinkDeEditar>
+            <EditIcon />
+            {T.day.edit}
+          </EditLink>
         </div>
       </div>
     </main>

@@ -1,16 +1,20 @@
 import Link from 'next/link';
-import { IconeAjustes, IconeCamera, IconeCompartilhar, IconeOk } from '@/app/icones';
-import { AvisoDaVoltaDoAsaas, FaixaDaCobranca, lerVolta } from '@/app/planos/faixa-da-cobranca';
-import { FaixaSoConsulta, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { percentualDaObra, textoDasProntas } from '@/dominio/regras/etapas';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { numeroLongo, saldo, subtituloDaObra, totalGasto } from '../resumo';
-import { buscarObraAtivaComResumo } from './buscar-obra';
-import { carregarPrimeirosPassos } from '../../primeiros-passos/carregar';
-import { ListaDePrimeirosPassos } from '../../primeiros-passos/lista';
-import { rotasDosPassos, TEXTOS_DOS_PASSOS } from '../../primeiros-passos/textos';
+import { SettingsIcon, CameraIcon, ShareIcon, CheckIcon } from '@/app/icons';
+import { AsaasReturnNotice, BillingBanner, readReturn } from '@/app/plans/billing-banner';
+import { ReadOnlyBanner, projectIsReadOnly } from '@/app/plans/read-only';
+import { projectPercent, readyStagesText } from '@/domain/rules/stages';
+import { todayInSaoPaulo } from '@/lib/dates';
+import { longNumber, balance, projectSubtitle, totalSpent } from '../summary';
+import { findActiveProjectWithSummary } from './find-project';
+import { loadFirstSteps } from '../../primeiros-passos/load';
+import { FirstStepsList } from '../../primeiros-passos/list';
+import { firstSteps } from '@/i18n/pt-BR/first-steps';
+import { stepRoutes } from '../../primeiros-passos/routes';
+import { projects } from '@/i18n/pt-BR/projects';
 
-export default async function InicioDaObra({
+const T = projects.home;
+
+export default async function ProjectHome({
   params,
   searchParams,
 }: {
@@ -18,116 +22,114 @@ export default async function InicioDaObra({
   searchParams: Promise<{ criada?: string; passos?: string; plano?: string }>;
 }) {
   const { id } = await params;
-  const { obra, resumo, etapas, fotos } = await buscarObraAtivaComResumo(id);
-  const { criada, passos: avisoDosPassos, plano } = await searchParams;
-  const volta = lerVolta(plano);
-  const soConsulta = await obraEstaSoConsulta(obra.id);
-  const passos = await carregarPrimeirosPassos();
+  const { project, summary, stages, photos: photoCount } = await findActiveProjectWithSummary(id);
+  const { criada: created, passos: stepsNotice, plano: planReturn } = await searchParams;
+  const back = readReturn(planReturn);
+  const readOnly = await projectIsReadOnly(project.id);
+  const steps = await loadFirstSteps();
 
-  const subtitulo = subtituloDaObra(obra.inicio, hojeEmSaoPaulo());
-  const gasto = totalGasto(resumo.saiuCentavos, obra.valorPrevistoCentavos);
-  const caixa = saldo(resumo.entrouCentavos, resumo.saiuCentavos);
-  const avanco = percentualDaObra(etapas);
+  const subtitle = projectSubtitle(project.startDate, todayInSaoPaulo());
+  const spent = totalSpent(summary.expenseCents, project.plannedValueCents);
+  const box = balance(summary.incomeCents, summary.expenseCents);
+  const progress = projectPercent(stages);
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1 className="cabecalho-tela__titulo-curto">{obra.nome}</h1>
-          {subtitulo && <p className="cabecalho-tela__sub">{subtitulo}</p>}
+          <h1 className="cabecalho-tela__titulo-curto">{project.name}</h1>
+          {subtitle && <p className="cabecalho-tela__sub">{subtitle}</p>}
         </div>
         <Link
           className="botao-icone"
-          href={`/obras/${obra.id}/link-do-dono`}
-          aria-label="Compartilhar com o dono"
+          href={`/obras/${project.id}/link-do-dono`}
+          aria-label={T.shareWithOwner}
         >
-          <IconeCompartilhar />
+          <ShareIcon />
         </Link>
-        <Link className="botao-icone" href={`/obras/${obra.id}/dados`} aria-label="Ficha da obra">
-          <IconeAjustes />
+        <Link className="botao-icone" href={`/obras/${project.id}/dados`} aria-label={T.projectSheet}>
+          <SettingsIcon />
         </Link>
       </header>
-      {soConsulta ? <FaixaSoConsulta /> : <FaixaDaCobranca />}
+      {readOnly ? <ReadOnlyBanner /> : <BillingBanner />}
 
       <div className="pilha">
-        {volta && <AvisoDaVoltaDoAsaas volta={volta} />}
+        {back && <AsaasReturnNotice back={back} />}
 
-        {passos && (
-          <ListaDePrimeirosPassos passos={passos} rotas={rotasDosPassos(obra.id)} obraId={obra.id} />
-        )}
+        {steps && <FirstStepsList steps={steps} routes={stepRoutes(project.id)} projectId={project.id} />}
 
-        {!passos && avisoDosPassos === 'fechada' && (
+        {!steps && stepsNotice === 'fechada' && (
           <div className="aviso" role="status">
-            <IconeOk />
+            <CheckIcon />
             <div>
               <p>
-                <strong>{TEXTOS_DOS_PASSOS.fechada}</strong>
+                <strong>{firstSteps.dismissed}</strong>
               </p>
-              <p>{TEXTOS_DOS_PASSOS.ondeVer}</p>
+              <p>{firstSteps.whereToReopen}</p>
             </div>
           </div>
         )}
 
-        {criada === '1' && (
+        {created === '1' && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
-            <p>Obra criada. Agora é só lançar.</p>
+            <CheckIcon />
+            <p>{T.created}</p>
           </div>
         )}
 
-        {avanco === null ? (
-          <section className="card" aria-label="Avanço da obra">
-            <p className="card__rotulo">Avanço da obra</p>
-            <p className="card__numero" aria-label="sem medição">
+        {progress === null ? (
+          <section className="card" aria-label={T.progress}>
+            <p className="card__rotulo">{T.progress}</p>
+            <p className="card__numero" aria-label={T.noMeasurement}>
               —
             </p>
-            <p className="card__legenda">O avanço aparece quando as etapas forem cadastradas.</p>
-            <Link className="card__link" href={`/obras/${obra.id}/avanco`}>
-              Cadastrar etapas
+            <p className="card__legenda">{T.progressEmpty}</p>
+            <Link className="card__link" href={`/obras/${project.id}/avanco`}>
+              {T.addStages}
             </Link>
           </section>
         ) : (
-          <Link className="card" href={`/obras/${obra.id}/avanco`} aria-label={`Avanço da obra, ${avanco}%`}>
-            <p className="card__rotulo">Avanço da obra</p>
-            <p className="card__numero">{avanco}%</p>
+          <Link className="card" href={`/obras/${project.id}/avanco`} aria-label={T.progressLink(progress)}>
+            <p className="card__rotulo">{T.progress}</p>
+            <p className="card__numero">{progress}%</p>
             <span className="progresso" aria-hidden="true">
-              <span className="progresso__barra" style={{ width: `${avanco}%` }} />
+              <span className="progresso__barra" style={{ width: `${progress}%` }} />
             </span>
-            <p className="card__legenda">{textoDasProntas(etapas)}</p>
+            <p className="card__legenda">{readyStagesText(stages)}</p>
           </Link>
         )}
 
-        <section className="card" aria-label="Total gasto">
+        <section className="card" aria-label={T.totalSpent}>
           <div className="card__topo">
-            <p className="card__rotulo">Total gasto</p>
-            {gasto.acimaDoPrevisto && <span className="etiqueta etiqueta--alerta">Acima do previsto</span>}
+            <p className="card__rotulo">{T.totalSpent}</p>
+            {spent.aboveExpected && <span className="etiqueta etiqueta--alerta">{T.overExpected}</span>}
           </div>
-          <p className={`card__numero${numeroLongo(gasto.numero) ? ' card__numero--longo' : ''}`}>
-            <span className="card__cifrao">R$</span>
-            {gasto.numero}
+          <p className={`card__numero${longNumber(spent.number) ? ' card__numero--longo' : ''}`}>
+            <span className="card__cifrao">{T.currency}</span>
+            {spent.number}
           </p>
-          <p className="card__legenda">{gasto.legenda}</p>
+          <p className="card__legenda">{spent.caption}</p>
         </section>
 
-        <section className="card card--destaque" aria-label="Saldo">
+        <section className="card card--destaque" aria-label={T.balance}>
           <div className="card__topo">
-            <p className="card__rotulo">Saldo</p>
-            {caixa.negativo && <span className="etiqueta">Negativo</span>}
+            <p className="card__rotulo">{T.balance}</p>
+            {box.negative && <span className="etiqueta">{T.negative}</span>}
           </div>
           <p
-            className={`card__numero${numeroLongo(caixa.numero) ? ' card__numero--longo' : ''}`}
-            aria-label={caixa.rotuloAcessivel}
+            className={`card__numero${longNumber(box.number) ? ' card__numero--longo' : ''}`}
+            aria-label={box.labelAccessible}
           >
-            {caixa.negativo && '−'}
-            <span className="card__cifrao">R$</span>
-            {caixa.numero}
+            {box.negative && '−'}
+            <span className="card__cifrao">{T.currency}</span>
+            {box.number}
           </p>
-          <p className="card__legenda">{caixa.legenda}</p>
+          <p className="card__legenda">{box.caption}</p>
         </section>
 
-        <Link className="card__link" href={`/obras/${obra.id}/fotos`}>
-          <IconeCamera />
-          {fotos === 0 ? 'Fotos da obra' : `Todas as fotos · ${fotos}`}
+        <Link className="card__link" href={`/obras/${project.id}/fotos`}>
+          <CameraIcon />
+          {photoCount === 0 ? T.photos : T.allPhotos(photoCount)}
         </Link>
       </div>
     </main>

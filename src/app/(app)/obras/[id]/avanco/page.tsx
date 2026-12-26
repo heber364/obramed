@@ -1,16 +1,17 @@
 import Link from 'next/link';
-import { IconeAvanco, IconeEditar, IconeOk } from '@/app/icones';
-import { BotaoDoPro } from '@/app/planos/botao-do-pro';
-import { FaixaSoConsulta } from '@/app/planos/so-consulta';
-import { textoDasProntas } from '@/dominio/regras/etapas';
-import { carregarAvanco, idDaUrl } from './carregar';
-import { FolhaDaEtapa } from './folha-da-etapa';
-import { avisoDeAtualizada, rotuloDaEtapa } from './textos';
+import { ProgressIcon, EditIcon, CheckIcon } from '@/app/icons';
+import { ProButton } from '@/app/plans/pro-button';
+import { ReadOnlyBanner } from '@/app/plans/read-only';
+import { readyStagesText } from '@/domain/rules/stages';
+import { progress as T } from '@/i18n/pt-BR/progress';
+import { loadProgress, urlId } from './load';
+import { StageSheet } from './stage-sheet';
+import { updatedNotice, stageLabel } from './notices';
 
-// Avanço físico da obra (issue #16). A folha de atualizar abre com
-// ?etapa=[id], para o Voltar do celular fechar a folha.
+// Physical progress of the project (issue #16). The update sheet opens with
+// ?etapa=[id], so the phone's Back button closes the sheet.
 
-export default async function Avanco({
+export default async function Progress({
   params,
   searchParams,
 }: {
@@ -18,138 +19,134 @@ export default async function Avanco({
   searchParams: Promise<{ etapa?: string; atualizada?: string; criadas?: string; salvas?: string }>;
 }) {
   const { id } = await params;
-  const busca = await searchParams;
-  const { obra, etapas, percentual, aberta, atualizada, variacao, plano } = await carregarAvanco(
+  const search = await searchParams;
+  const { project, stages, percent, open, updated, variation, plan } = await loadProgress(
     id,
-    idDaUrl(busca.etapa),
-    idDaUrl(busca.atualizada),
+    urlId(search.etapa),
+    urlId(search.atualizada),
   );
-  const base = `/obras/${obra.id}/avanco`;
+  const base = `/obras/${project.id}/avanco`;
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
         <div className="cabecalho-tela__texto">
-          <h1>Avanço</h1>
-          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{obra.nome}</p>
+          <h1>{T.title}</h1>
+          <p className="cabecalho-tela__sub cabecalho-tela__titulo-curto">{project.name}</p>
         </div>
-        {etapas.length > 0 && !plano.soConsulta && (
+        {stages.length > 0 && !plan.readOnly && (
           <Link
             className="botao-icone"
             href={`${base}/etapas`}
-            aria-label={plano.plano === 'pro' ? 'Editar etapas' : 'Ver etapas'}
+            aria-label={plan.plan === 'pro' ? T.editStages : T.viewStages}
           >
-            <IconeEditar />
+            <EditIcon />
           </Link>
         )}
       </header>
-      {plano.soConsulta && <FaixaSoConsulta />}
+      {plan.readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
-        {busca.criadas && etapas.length > 0 && (
+        {search.criadas && stages.length > 0 && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
-            <p>{etapas.length} etapas criadas. Toque numa etapa para dizer quanto já foi feito.</p>
+            <CheckIcon />
+            <p>{T.stagesCreated(stages.length)}</p>
           </div>
         )}
-        {busca.salvas === '1' && (
+        {search.salvas === '1' && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
-            <p>Etapas salvas.</p>
+            <CheckIcon />
+            <p>{T.stagesSaved}</p>
           </div>
         )}
-        {atualizada && (
+        {updated && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
-            <p>{avisoDeAtualizada(atualizada.nome, atualizada.percentualConcluido, percentual)}</p>
+            <CheckIcon />
+            <p>{updatedNotice(updated.name, updated.percentComplete, percent)}</p>
           </div>
         )}
 
-        {etapas.length === 0 ? (
+        {stages.length === 0 ? (
           <div className="vazio vazio--avanco">
             <span className="vazio__icone">
-              <IconeAvanco />
+              <ProgressIcon />
             </span>
-            <p className="vazio__titulo">Ainda sem etapas</p>
-            <p>O % da obra sai das etapas: cada uma tem um peso, e você diz quanto dela já foi feito.</p>
-            <p>
-              {plano.plano === 'pro'
-                ? 'Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos. Dá para mudar tudo depois.'
-                : 'Comece pelo modelo de casa térrea, com 12 etapas e pesos prontos.'}
-            </p>
-            {!plano.soConsulta && (
+            <p className="vazio__titulo">{T.empty.title}</p>
+            <p>{T.empty.intro}</p>
+            <p>{plan.plan === 'pro' ? T.empty.startPro : T.empty.startFree}</p>
+            {!plan.readOnly && (
               <Link className="botao" href={`${base}/modelo`}>
-                Usar modelo de casa térrea
+                {T.empty.useTemplate}
               </Link>
             )}
-            {plano.soConsulta ? null : plano.plano === 'pro' ? (
+            {plan.readOnly ? null : plan.plan === 'pro' ? (
               <Link className="botao botao--secundario" href={`${base}/etapas`}>
-                Criar do zero
+                {T.empty.fromScratch}
               </Link>
             ) : (
-              <BotaoDoPro
-                motivo="etapas"
-                rotulo="Criar do zero"
-                testeUsado={plano.testeUsado}
-                podeAssinar={plano.podeAssinar}
+              <ProButton
+                reason="etapas"
+                label={T.empty.fromScratch}
+                trialUsed={plan.trialUsed}
+                canSubscribe={plan.canSubscribe}
               />
             )}
           </div>
         ) : (
           <>
-            <section className="card" aria-label="Avanço da obra">
+            <section className="card" aria-label={T.card.label}>
               <div className="card__topo">
-                <p className="card__rotulo">Obra pronta</p>
-                <p className="card__legenda">{textoDasProntas(etapas)}</p>
+                <p className="card__rotulo">{T.card.ready}</p>
+                <p className="card__legenda">{readyStagesText(stages)}</p>
               </div>
-              <p className="card__numero card__numero--avanco">{percentual ?? 0}%</p>
+              <p className="card__numero card__numero--avanco">{percent ?? 0}%</p>
               <div
                 className="progresso progresso--grossa"
                 role="progressbar"
-                aria-label="Obra pronta"
+                aria-label={T.card.ready}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={percentual ?? 0}
+                aria-valuenow={percent ?? 0}
               >
-                <div className="progresso__barra" style={{ width: `${percentual ?? 0}%` }} />
+                <div className="progresso__barra" style={{ width: `${percent ?? 0}%` }} />
               </div>
-              {variacao && <p className="card__legenda">{variacao}</p>}
+              {variation && <p className="card__legenda">{variation}</p>}
             </section>
 
             <ul className="etapas">
-              {etapas.map((e) => {
-                const pronta = e.percentualConcluido === 100;
-                const classes = ['etapas__item', e.id === atualizada?.id ? 'etapas__item--destaque' : '']
+              {stages.map((e) => {
+                const ready = e.percentComplete === 100;
+                const classes = ['etapas__item', e.id === updated?.id ? 'etapas__item--destaque' : '']
                   .filter(Boolean)
                   .join(' ');
-                const conteudo = (
+                const content = (
                   <>
                     <span className="etapas__linha">
                       <span className="etapas__texto">
-                        <span className="etapas__nome">{e.nome}</span>
-                        <span className="etapas__peso">peso {e.peso}%</span>
+                        <span className="etapas__nome">{e.name}</span>
+                        <span className="etapas__peso">{T.weight(e.weight)}</span>
                       </span>
-                      {pronta ? (
+                      {ready ? (
                         <span className="etiqueta etiqueta--sucesso">
-                          <IconeOk />
-                          Pronta
+                          <CheckIcon />
+                          {T.card.stageReady}
                         </span>
                       ) : (
-                        <span className="etapas__valor">{e.percentualConcluido}%</span>
+                        <span className="etapas__valor">{e.percentComplete}%</span>
                       )}
                     </span>
-                    {!pronta && (
+                    {!ready && (
                       <span className="progresso progresso--fina" aria-hidden="true">
-                        <span className="progresso__barra" style={{ width: `${e.percentualConcluido}%` }} />
+                        <span className="progresso__barra" style={{ width: `${e.percentComplete}%` }} />
                       </span>
                     )}
                   </>
                 );
                 return (
                   <li key={e.id}>
-                    {plano.soConsulta ? (
+                    {plan.readOnly ? (
                       <div id={`etapa-${e.id}`} className={classes}>
-                        {conteudo}
+                        {content}
                       </div>
                     ) : (
                       <Link
@@ -157,9 +154,9 @@ export default async function Avanco({
                         className={classes}
                         href={`${base}?etapa=${e.id}`}
                         scroll={false}
-                        aria-label={rotuloDaEtapa(e.nome, e.percentualConcluido, e.peso)}
+                        aria-label={stageLabel(e.name, e.percentComplete, e.weight)}
                       >
-                        {conteudo}
+                        {content}
                       </Link>
                     )}
                   </li>
@@ -170,17 +167,17 @@ export default async function Avanco({
         )}
       </div>
 
-      {aberta && !plano.soConsulta && (
-        <FolhaDaEtapa
-          key={`${aberta.id}-${aberta.percentualConcluido}`}
-          obraId={obra.id}
-          etapa={{
-            id: aberta.id,
-            nome: aberta.nome,
-            peso: aberta.peso,
-            percentualConcluido: aberta.percentualConcluido,
+      {open && !plan.readOnly && (
+        <StageSheet
+          key={`${open.id}-${open.percentComplete}`}
+          projectId={project.id}
+          stage={{
+            id: open.id,
+            name: open.name,
+            weight: open.weight,
+            percentComplete: open.percentComplete,
           }}
-          etapas={etapas.map((e) => ({ id: e.id, peso: e.peso, percentualConcluido: e.percentualConcluido }))}
+          stages={stages.map((e) => ({ id: e.id, weight: e.weight, percentComplete: e.percentComplete }))}
         />
       )}
     </main>

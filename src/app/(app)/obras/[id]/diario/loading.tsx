@@ -1,17 +1,18 @@
-import { SubDaObra } from '../esqueleto-da-obra';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
+import { ProjectSubtitle } from '../project-skeleton';
 
-// Mesmo cabeçalho do Diário (issue 129).
+// Same header as the Diary (issue 129).
 
-export default function CarregandoDiario() {
+export default function LoadingDiary() {
   return (
     <main aria-busy="true">
       <header className="cabecalho-tela">
-        <h1>Diário</h1>
-        <SubDaObra />
+        <h1>{T.title}</h1>
+        <ProjectSubtitle />
       </header>
       <div className="pilha">
         <p className="so-leitor" role="status">
-          Carregando o diário…
+          {T.loading}
         </p>
         <ol className="linha-tempo" aria-hidden="true">
           {[1, 2, 3].map((n) => (

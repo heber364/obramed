@@ -1,78 +1,73 @@
 import 'server-only';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import {
-  lerFotosDoPdf,
-  montarDiarioEmPdf,
-  resolverPeriodoDoPdf,
-  type FotoParaOPdf,
-} from '@/dominio/regras/diario-em-pdf';
-import { armazenamento } from '@/infra/armazenamento';
-import { dados } from '@/infra/dados';
-import { gerarPdfDoDiario, nomeDoArquivo } from '../pdf-do-diario';
-import { MENSAGENS_DO_PDF, pedidoDoPdfDoDiario } from '../validacao';
+import { requireSession } from '@/auth/require-session';
+import { readPdfPhotos, buildPdfDiary, resolvePdfPeriod, type PdfPhoto } from '@/domain/rules/diary-pdf';
+import { storage } from '@/infra/storage';
+import { data } from '@/infra/data';
+import { generateDiaryPdf, fileName } from '../diary-pdf';
+import { PDF_MESSAGES, diaryPdfRequest } from '../validation';
 
 // GET /obras/[id]/diario/pdf/arquivo?periodo=dia|semana|mes|datas&dia=&de=&ate=&fotos=1&nomes=1
-// Gera o PDF do diário no servidor (#74), só com dados da empresa da sessão.
-// Só do Pro: o Grátis recebe 403 mesmo chamando a rota direto. Obra de outra
-// empresa, arquivada ou que não existe dão o mesmo 404.
+// Generates the diary PDF on the server (#74), only with data of the session's company.
+// Pro only: Free gets 403 even when calling the route directly. A project of another
+// company, archived or missing gives the same 404.
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-// As fotos pesam: dá tempo de ler até 124 miniaturas e montar o PDF.
+// Photos are heavy: there is time to read up to 124 thumbnails and build the PDF.
 export const maxDuration = 60;
 
-function texto(mensagem: string, status: number): Response {
-  return new Response(mensagem, {
+function text(message: string, status: number): Response {
+  return new Response(message, {
     status,
     headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
   });
 }
 
-const ERROS_DO_PERIODO = {
-  'datas-invalidas': MENSAGENS_DO_PDF.periodoInvalido,
-  'datas-invertidas': MENSAGENS_DO_PDF.periodoInvertido,
-  'periodo-longo': MENSAGENS_DO_PDF.periodoLongo,
+const PERIOD_ERRORS = {
+  'datas-invalidas': PDF_MESSAGES.periodoInvalido,
+  'datas-invertidas': PDF_MESSAGES.periodoInvertido,
+  'periodo-longo': PDF_MESSAGES.periodoLongo,
 } as const;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const sessao = await exigirSessao();
+  const session = await requireSession();
   const { id } = await params;
-  const busca = Object.fromEntries(new URL(request.url).searchParams);
-  const pedido = pedidoDoPdfDoDiario.safeParse(busca);
-  if (!pedido.success) return texto(MENSAGENS_DO_PDF.periodoInvalido, 400);
+  const search = Object.fromEntries(new URL(request.url).searchParams);
+  const parsedQuery = diaryPdfRequest.safeParse(search);
+  if (!parsedQuery.success) return text(PDF_MESSAGES.periodoInvalido, 400);
 
-  const { periodo: escolha, dia, de, ate } = pedido.data;
-  const periodo = resolverPeriodoDoPdf({ escolha, dia, de, ate });
-  if ('erro' in periodo) return texto(ERROS_DO_PERIODO[periodo.erro], 400);
-  const opcoes = { fotos: pedido.data.fotos === '1', nomes: pedido.data.nomes === '1' };
+  const { periodo: choice, dia: day, de: from, ate: to } = parsedQuery.data;
+  const period = resolvePdfPeriod({ choice, day, from, to });
+  if ('error' in period) return text(PERIOD_ERRORS[period.error], 400);
+  const options = { photos: parsedQuery.data.fotos === '1', names: parsedQuery.data.nomes === '1' };
 
-  const resultado = await dados().naEmpresa(sessao, (repos) =>
-    montarDiarioEmPdf(repos, id, periodo, opcoes, new Date()),
+  const result = await data().forCompany(session, (repos) =>
+    buildPdfDiary(repos, id, period, options, new Date()),
   );
-  if (resultado.situacao === 'so_pro') return texto(MENSAGENS_DO_PDF.soPro, 403);
-  if (resultado.situacao === 'sem_obra') return texto(MENSAGENS_DO_PDF.semObra, 404);
+  if (result.status === 'so_pro') return text(PDF_MESSAGES.soPro, 403);
+  if (result.status === 'sem_obra') return text(PDF_MESSAGES.semObra, 404);
 
-  const { diario } = resultado;
-  let fotos = new Map<string, FotoParaOPdf>();
-  if (diario.totalDeFotos > 0) {
-    const loja = armazenamento();
-    // Sem o armazenamento ligado, o PDF sai com o quadro "Foto indisponível".
-    if (loja)
-      fotos = await lerFotosDoPdf(
-        loja,
-        diario.dias.flatMap((d) => d.fotos),
+  const { diary } = result;
+  let photos = new Map<string, PdfPhoto>();
+  if (diary.totalPhotos > 0) {
+    const store = storage();
+    // Without storage turned on, the PDF comes out with the "Foto indisponível" box.
+    if (store)
+      photos = await readPdfPhotos(
+        store,
+        diary.days.flatMap((d) => d.photos),
       );
   }
 
-  const pdf = await gerarPdfDoDiario(diario, fotos);
+  const pdf = await generateDiaryPdf(diary, photos);
   return new Response(Buffer.from(pdf.bytes), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${nomeDoArquivo(diario.obra, periodo.sufixoDoArquivo)}"`,
+      'Content-Disposition': `attachment; filename="${fileName(diary.project, period.fileSuffix)}"`,
       'Cache-Control': 'private, no-store',
-      'X-Paginas': String(pdf.paginas),
-      'X-Dias': String(diario.dias.length),
-      'X-Fotos': String(diario.totalDeFotos),
+      'X-Paginas': String(pdf.pages),
+      'X-Dias': String(diary.days.length),
+      'X-Fotos': String(diary.totalPhotos),
     },
   });
 }

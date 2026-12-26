@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Teste de ponta a ponta no navegador (issue 130): troca de conta no mesmo
 // celular e a barra parada ao trocar de aba. Roda contra `next start` (o build
-// de produção), com o banco de teste preparado por tests/e2e/preparar-contas.ts.
+// de produção), com o banco de teste preparado por tests/e2e/prepare-accounts.ts.
 // Na CI é o job "Ponta a ponta" do ci.yml.
 
 export default defineConfig({

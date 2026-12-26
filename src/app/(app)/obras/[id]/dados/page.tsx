@@ -1,15 +1,19 @@
 import Link from 'next/link';
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { ROTA_DO_PLANO } from '@/app/planos/textos';
-import { IconeCompartilhar, IconeOk, IconeVoltar } from '@/app/icones';
-import { formatarData, hojeEmSaoPaulo } from '@/lib/datas';
-import { formatarReais } from '@/lib/dinheiro';
-import { buscarObraAtiva } from '../buscar-obra';
-import { SairDaConta } from '../../../sair-da-conta';
-import { ArquivarObra } from './arquivar-obra';
-import { reabrirPrimeirosPassos } from '../../../primeiros-passos/acoes';
+import { ReadOnlyBanner, EditLink, projectIsReadOnly } from '@/app/plans/read-only';
+import { PLAN_ROUTE } from '@/app/plans/helpers';
+import { ShareIcon, CheckIcon, BackIcon } from '@/app/icons';
+import { formatDate, todayInSaoPaulo } from '@/lib/dates';
+import { formatReais } from '@/lib/money';
+import { findActiveProject } from '../find-project';
+import { SignOutOfAccount } from '../../../sign-out-button';
+import { ArchiveProject } from './archive-project';
+import { reopenFirstSteps } from '../../../primeiros-passos/actions';
+import { firstSteps } from '@/i18n/pt-BR/first-steps';
+import { projects } from '@/i18n/pt-BR/projects';
 
-export default async function DadosDaObra({
+const T = projects.data;
+
+export default async function ProjectData({
   params,
   searchParams,
 }: {
@@ -17,95 +21,94 @@ export default async function DadosDaObra({
   searchParams: Promise<{ salvos?: string }>;
 }) {
   const { id } = await params;
-  const obra = await buscarObraAtiva(id);
-  const { salvos } = await searchParams;
-  // criadoEm é um instante em UTC; a data mostrada é a de São Paulo.
-  const soConsulta = await obraEstaSoConsulta(obra.id);
-  const criadaEm = formatarData(hojeEmSaoPaulo(obra.criadoEm));
+  const project = await findActiveProject(id);
+  const { salvos: saved } = await searchParams;
+  // createdAt is an instant in UTC; the date shown is the São Paulo one.
+  const readOnly = await projectIsReadOnly(project.id);
+  const createdAt = formatDate(todayInSaoPaulo(project.createdAt));
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label="Voltar para o início">
-          <IconeVoltar />
+        <Link className="botao-icone" href={`/obras/${project.id}`} aria-label={T.backToHome}>
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Dados da obra</h1>
+          <h1>{T.title}</h1>
         </div>
       </header>
-      {soConsulta && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
-        {salvos === '1' && (
+        {saved === '1' && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
-            <p>Dados da obra salvos.</p>
+            <CheckIcon />
+            <p>{T.saved}</p>
           </div>
         )}
 
         <dl className="dados">
           <div>
-            <dt>Nome</dt>
-            <dd>{obra.nome}</dd>
+            <dt>{T.name}</dt>
+            <dd>{project.name}</dd>
           </div>
           <div>
-            <dt>Endereço</dt>
-            <dd>{obra.endereco ?? 'Não informado'}</dd>
+            <dt>{T.address}</dt>
+            <dd>{project.address ?? T.notInformed}</dd>
           </div>
           <div>
-            <dt>Início</dt>
-            <dd>{obra.inicio ? formatarData(obra.inicio) : 'Não informado'}</dd>
+            <dt>{T.start}</dt>
+            <dd>{project.startDate ? formatDate(project.startDate) : T.notInformed}</dd>
           </div>
           <div>
-            <dt>Valor previsto</dt>
+            <dt>{T.expectedValue}</dt>
             <dd>
-              {obra.valorPrevistoCentavos
-                ? `R$ ${formatarReais(obra.valorPrevistoCentavos)}`
-                : 'Não informado'}
+              {project.plannedValueCents ? `R$ ${formatReais(project.plannedValueCents)}` : T.notInformed}
             </dd>
           </div>
           <div>
-            <dt>Criada por</dt>
-            <dd>{obra.criadaPorNome ? `${obra.criadaPorNome}, em ${criadaEm}` : `Em ${criadaEm}`}</dd>
+            <dt>{T.createdBy}</dt>
+            <dd>
+              {project.createdByName
+                ? T.createdByOn(project.createdByName, createdAt)
+                : T.createdOn(createdAt)}
+            </dd>
           </div>
         </dl>
 
-        <Link className="card__link" href={`/obras/${obra.id}/link-do-dono`}>
-          <IconeCompartilhar />
-          Link do dono
+        <Link className="card__link" href={`/obras/${project.id}/link-do-dono`}>
+          <ShareIcon />
+          {T.ownerLink}
         </Link>
 
-        <form action={reabrirPrimeirosPassos}>
-          <input type="hidden" name="obraId" value={obra.id} />
+        <form action={reopenFirstSteps}>
+          <input type="hidden" name="obraId" value={project.id} />
           <button type="submit" className="card__link botao-texto">
-            Primeiros passos
+            {firstSteps.title}
           </button>
         </form>
 
-        <LinkDeEditar
-          soConsulta={soConsulta}
+        <EditLink
+          readOnly={readOnly}
           className="botao botao--secundario"
-          href={`/obras/${obra.id}/dados/editar`}
+          href={`/obras/${project.id}/dados/editar`}
         >
-          Editar dados
-        </LinkDeEditar>
+          {T.editData}
+        </EditLink>
 
         <section className="secao" aria-labelledby="conta-titulo">
-          <h2 id="conta-titulo">Sua conta</h2>
-          <Link className="botao botao--secundario" href={ROTA_DO_PLANO}>
-            Meu plano
+          <h2 id="conta-titulo">{T.account}</h2>
+          <Link className="botao botao--secundario" href={PLAN_ROUTE}>
+            {T.myPlan}
           </Link>
-          <p>Para entrar com outro login ou deixar o aparelho com outra pessoa.</p>
-          <SairDaConta />
+          <p>{T.accountHelp}</p>
+          <SignOutOfAccount />
         </section>
 
         <section className="zona-perigo" aria-labelledby="arquivar-titulo">
-          <h2 id="arquivar-titulo">Arquivar obra</h2>
-          <p>
-            Use quando a obra terminar. Ela sai da tela inicial e o link do dono deixa de abrir. Nada é
-            apagado.
-          </p>
-          <ArquivarObra obraId={obra.id} nome={obra.nome} />
+          <h2 id="arquivar-titulo">{T.archiveTitle}</h2>
+          <p>{T.archiveHelp}</p>
+          <ArchiveProject projectId={project.id} name={project.name} />
         </section>
       </div>
     </main>

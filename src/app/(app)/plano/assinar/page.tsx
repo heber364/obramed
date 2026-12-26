@@ -1,40 +1,41 @@
 import { redirect } from 'next/navigation';
-import { ESCOLHA } from '@/dominio/regras/avisos-do-plano';
-import { podeAbrirCheckout } from '@/dominio/regras/cobranca';
-import { IconeCadeado } from '@/app/icones';
-import { irParaOPagamento } from '../acoes';
+import { CHOICE } from '@/domain/rules/plan-notices';
+import { canOpenCheckout } from '@/domain/rules/billing';
+import { LockIcon } from '@/app/icons';
+import { plans } from '@/i18n/pt-BR/plans';
+import { goToPayment } from '../actions';
 import {
-  AvisoDeErro,
-  BarraDaCobranca,
-  CabecalhoDaCobranca,
-  carregarParaODono,
-  EscolhaDoCiclo,
-  lerErro,
-} from '../telas-da-cobranca';
+  ErrorNotice,
+  BillingBar,
+  BillingHeader,
+  loadForOwner,
+  CycleChoice,
+  readError,
+} from '../billing-screens';
 
-// Assinar o Pro sem teste, ou voltar a assinar (#79): anual ou mensal e a
-// página de pagamento do Asaas (cartão ou Pix, cobrado hoje).
-export default async function PaginaAssinar({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const { assinatura, cobranca } = await carregarParaODono();
-  if (!podeAbrirCheckout(assinatura, cobranca.formaDePagamento, new Date())) redirect('/plano');
-  const erro = lerErro((await searchParams).erro);
+const T = plans.billing;
+
+// Subscribe to Pro without a trial, or subscribe again (issue 79): yearly or monthly and the
+// Asaas payment page (card or Pix, charged today).
+export default async function SubscribePage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+  const { subscription: assinatura, billing: cobranca } = await loadForOwner();
+  if (!canOpenCheckout(assinatura, cobranca.paymentMethod, new Date())) redirect('/plano');
+  const error = readError((await searchParams).erro);
 
   return (
     <main>
-      <CabecalhoDaCobranca titulo={ESCOLHA.titulo} voltar="/plano" />
-      <form className="pilha" action={irParaOPagamento}>
+      <BillingHeader title={CHOICE.title} goBack="/plano" />
+      <form className="pilha" action={goToPayment}>
         <input type="hidden" name="comTeste" value="0" />
-        <AvisoDeErro erro={erro} />
-        <EscolhaDoCiclo marcado={cobranca.ciclo ?? 'anual'} />
-        <p className="texto-suave">
-          Você paga na página segura do Asaas, nosso parceiro de pagamento, com cartão ou Pix.
-        </p>
-        <BarraDaCobranca>
+        <ErrorNotice error={error} />
+        <CycleChoice marked={cobranca.cycle ?? 'anual'} />
+        <p className="texto-suave">{T.subscribeNotice}</p>
+        <BillingBar>
           <button className="botao" type="submit">
-            <IconeCadeado />
-            Continuar para o pagamento
+            <LockIcon />
+            {T.continueToPayment}
           </button>
-        </BarraDaCobranca>
+        </BillingBar>
       </form>
     </main>
   );

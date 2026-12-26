@@ -1,45 +1,46 @@
 import Link from 'next/link';
-import { exigirSessao } from '@/auth/exigir-sessao';
-import { IconeVoltar } from '@/app/icones';
-import { linkVenceu } from '@/dominio/regras/link-do-dono';
-import { dados } from '@/infra/dados';
+import { requireSession } from '@/auth/require-session';
+import { BackIcon } from '@/app/icons';
+import { linkExpired } from '@/domain/rules/owner-link';
+import { data } from '@/infra/data';
 import { notFound } from 'next/navigation';
-import { LinkDoDono } from './link-do-dono';
+import { ownerLink as T } from '@/i18n/pt-BR/owner-link';
+import { OwnerLink } from './owner-link';
 
-export const metadata = { title: 'Link do dono da obra · OBRAMED' };
+export const metadata = { title: T.metaTitle };
 
-export default async function TelaDoLinkDoDono({ params }: { params: Promise<{ id: string }> }) {
+export default async function OwnerLinkScreen({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sessao = await exigirSessao();
-  const achado = await dados().naEmpresa(sessao, async (repos) => {
-    const obra = await repos.obras.buscar(id);
-    if (!obra || obra.arquivadaEm) return undefined;
-    return { obra, link: await repos.linksDoDono.atual(obra.id) };
+  const session = await requireSession();
+  const found = await data().forCompany(session, async (repos) => {
+    const project = await repos.projects.find(id);
+    if (!project || project.archivedAt) return undefined;
+    return { project, link: await repos.ownerLinks.current(project.id) };
   });
-  if (!achado) notFound();
-  const { obra, link } = achado;
+  if (!found) notFound();
+  const { project, link } = found;
 
   return (
     <main>
       <header className="cabecalho-tela cabecalho-tela--com-acao">
-        <Link className="botao-icone" href={`/obras/${obra.id}`} aria-label="Voltar para o início">
-          <IconeVoltar />
+        <Link className="botao-icone" href={`/obras/${project.id}`} aria-label={T.backHome}>
+          <BackIcon />
         </Link>
         <div className="cabecalho-tela__texto">
-          <h1>Link do dono da obra</h1>
-          <p className="cabecalho-tela__sub">{obra.nome}</p>
+          <h1>{T.title}</h1>
+          <p className="cabecalho-tela__sub">{project.name}</p>
         </div>
       </header>
 
-      <LinkDoDono
-        obraId={obra.id}
-        nomeDaObra={obra.nome}
-        atual={
+      <OwnerLink
+        projectId={project.id}
+        projectName={project.name}
+        current={
           link && {
-            valeAte: link.valeAte.toISOString(),
-            criadoEm: link.criadoEm.toISOString(),
-            criadoPorNome: link.criadoPorNome,
-            vencido: linkVenceu(link),
+            validUntil: link.validUntil.toISOString(),
+            createdAt: link.createdAt.toISOString(),
+            createdByName: link.createdByName,
+            expired: linkExpired(link),
           }
         }
       />

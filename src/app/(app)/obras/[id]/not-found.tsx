@@ -1,20 +1,23 @@
 import Link from 'next/link';
-import { IconeAlerta } from '@/app/icones';
+import { AlertIcon } from '@/app/icons';
+import { projects } from '@/i18n/pt-BR/projects';
 
-export default function ObraNaoEncontrada() {
+const T = projects.notFound;
+
+export default function ProjectNotFound() {
   return (
     <main>
-      <h1 className="so-leitor">Obra não encontrada</h1>
+      <h1 className="so-leitor">{T.heading}</h1>
       <div className="pilha">
         <div className="aviso aviso--alerta" role="alert">
-          <IconeAlerta />
+          <AlertIcon />
           <div>
-            <p className="aviso__titulo">Essa obra não está mais aqui</p>
-            <p>Ela foi arquivada ou o endereço está errado.</p>
+            <p className="aviso__titulo">{T.title}</p>
+            <p>{T.body}</p>
           </div>
         </div>
         <Link className="botao botao--secundario" href="/obras">
-          Ver minhas obras
+          {T.seeProjects}
         </Link>
       </div>
     </main>

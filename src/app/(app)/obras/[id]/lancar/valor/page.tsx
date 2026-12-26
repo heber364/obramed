@@ -1,11 +1,11 @@
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
-import { carregarValor } from '../carregar-telas';
-import { FormularioDeValor } from './formulario-valor';
+import { requireEditableProject } from '@/app/plans/read-only';
+import { loadAmount } from '../load-screens';
+import { AmountForm } from './amount-form';
 
-// Toque 3: o valor. Tipo e categoria vêm da URL e são conferidos aqui e de
-// novo no servidor ao salvar. Página própria; na folha, @folha/(.)lancar/valor.
+// Tap 3: the amount. Type and category come from the URL and are checked here and
+// again on the server on save. Own page; in the sheet, @folha/(.)lancar/valor.
 
-export default async function ValorDoLancamento({
+export default async function EntryAmount({
   params,
   searchParams,
 }: {
@@ -13,8 +13,8 @@ export default async function ValorDoLancamento({
   searchParams: Promise<{ tipo?: string; categoria?: string }>;
 }) {
   const { id } = await params;
-  const { obra, props } = await carregarValor(id, await searchParams);
-  // Obra só para consulta no Grátis (#75): esta tela só serve para mudar.
-  await exigirObraEditavel(obra.id);
-  return <FormularioDeValor {...props} />;
+  const { project, props } = await loadAmount(id, await searchParams);
+  //   // Read-only project on Free (#75): this screen only serves to change.
+  await requireEditableProject(project.id);
+  return <AmountForm {...props} />;
 }

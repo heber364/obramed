@@ -1,8 +1,8 @@
-import { carregarEquipe } from '../carregar';
-import { FormularioDaPessoa } from '../formulario-da-pessoa';
-import { avisoDaEquipe, lerOrigem } from '../textos';
+import { loadCrew } from '../load';
+import { MemberForm } from '../person-form';
+import { crewNotice, readOrigin } from '../crew-helpers';
 
-export default async function NovaPessoa({
+export default async function NewMember({
   params,
   searchParams,
 }: {
@@ -10,15 +10,15 @@ export default async function NovaPessoa({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const busca = await searchParams;
-  const { obra } = await carregarEquipe(id);
-  const aviso = avisoDaEquipe(busca);
+  const search = await searchParams;
+  const { project } = await loadCrew(id);
+  const notice = crewNotice(search);
   return (
-    <FormularioDaPessoa
-      obraId={obra.id}
-      obraNome={obra.nome}
-      de={lerOrigem(busca.de)}
-      {...(aviso && { aviso })}
+    <MemberForm
+      projectId={project.id}
+      projectName={project.name}
+      from={readOrigin(search.de)}
+      {...(notice && { notice })}
     />
   );
 }

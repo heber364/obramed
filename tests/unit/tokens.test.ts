@@ -1,49 +1,49 @@
-// Garante que as telas usam os tokens de design, para que trocar a paleta do
-// designer seja mudar um arquivo só (src/app/tokens.css).
+// Ensures the screens use the design tokens, so that changing the designer's
+// palette means changing a single file (src/app/tokens.css).
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { coresDoPdf, tema, tokensDasCoresDoPdf } from '@/app/tema';
+import { pdfColors, theme, pdfColorTokens } from '@/app/theme';
 
 const SRC = path.resolve(import.meta.dirname, '..', '..', 'src');
 const TOKENS = path.join(SRC, 'app', 'tokens.css');
-const COR_SOLTA = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i;
+const LOOSE_COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i;
 
-function arquivos(pasta: string): string[] {
-  return readdirSync(pasta, { withFileTypes: true }).flatMap((e) => {
-    const caminho = path.join(pasta, e.name);
-    return e.isDirectory() ? arquivos(caminho) : [caminho];
+function files(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((e) => {
+    const entryPath = path.join(folder, e.name);
+    return e.isDirectory() ? files(entryPath) : [entryPath];
   });
 }
 
-function valorDoToken(nome: string): string | undefined {
+function tokenValue(name: string): string | undefined {
   const css = readFileSync(TOKENS, 'utf8');
-  return css.match(new RegExp(`${nome}:\\s*([^;]+);`))?.[1]?.trim();
+  return css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.trim();
 }
 
 // Luminância relativa e contraste como o WCAG 2.1 define.
-function canal(hex: string, inicio: number): number {
-  const c = parseInt(hex.slice(inicio, inicio + 2), 16) / 255;
+function channel(hex: string, start: number): number {
+  const c = parseInt(hex.slice(start, start + 2), 16) / 255;
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-function luminancia(hex: string): number {
-  return 0.2126 * canal(hex, 1) + 0.7152 * canal(hex, 3) + 0.0722 * canal(hex, 5);
+function luminance(hex: string): number {
+  return 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
 }
 
-function contraste(frente: string, fundo: string): number {
-  const [a, b] = [luminancia(frente), luminancia(fundo)];
+function contrast(front: string, background: string): number {
+  const [a, b] = [luminance(front), luminance(background)];
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-function cor(nome: string): string {
-  const valor = valorDoToken(nome);
-  if (!valor || !/^#[0-9a-f]{6}$/i.test(valor)) throw new Error(`${nome} precisa ser hex de 6 dígitos`);
-  return valor;
+function color(name: string): string {
+  const amount = tokenValue(name);
+  if (!amount || !/^#[0-9a-f]{6}$/i.test(amount)) throw new Error(`${name} precisa ser hex de 6 dígitos`);
+  return amount;
 }
 
-// Pares que aparecem nas telas. Texto pede 4,5:1; borda de controle e foco, 3:1.
-const PARES_DE_TEXTO: [string, string][] = [
+// Pairs that appear on the screens. Text needs 4.5:1; control border and focus, 3:1.
+const TEXT_PAIRS: [string, string][] = [
   ['--cor-texto-sobre-primaria', '--cor-primaria'],
   ['--cor-texto-sobre-primaria', '--cor-primaria-pressionada'],
   ['--cor-texto', '--cor-fundo'],
@@ -65,7 +65,7 @@ const PARES_DE_TEXTO: [string, string][] = [
   ['--cor-erro', '--cor-fundo'],
   ['--cor-erro', '--cor-superficie'],
 ];
-const PARES_DE_CONTORNO: [string, string][] = [
+const OUTLINE_PAIRS: [string, string][] = [
   ['--cor-borda', '--cor-fundo'],
   ['--cor-borda', '--cor-superficie'],
   ['--cor-foco', '--cor-fundo'],
@@ -74,36 +74,36 @@ const PARES_DE_CONTORNO: [string, string][] = [
   ['--cor-borda-forte', '--cor-superficie'],
 ];
 
-describe('tokens de design', () => {
-  it('nenhuma cor solta fora de tokens.css e tema.ts', () => {
-    const permitidos = new Set([TOKENS, path.join(SRC, 'app', 'tema.ts')]);
-    const comCorSolta = arquivos(SRC)
-      .filter((a) => /\.(css|tsx?)$/.test(a) && !permitidos.has(a))
-      .filter((a) => COR_SOLTA.test(readFileSync(a, 'utf8')))
+describe('design tokens', () => {
+  it('no loose color outside tokens.css and theme.ts', () => {
+    const allowed = new Set([TOKENS, path.join(SRC, 'app', 'theme.ts')]);
+    const withLooseColor = files(SRC)
+      .filter((a) => /\.(css|tsx?)$/.test(a) && !allowed.has(a))
+      .filter((a) => LOOSE_COLOR.test(readFileSync(a, 'utf8')))
       .map((a) => path.relative(SRC, a));
-    expect(comCorSolta).toEqual([]);
+    expect(withLooseColor).toEqual([]);
   });
 
-  it('tema.ts usa as mesmas cores de tokens.css', () => {
-    expect(tema.corPrimaria).toBe(valorDoToken('--cor-primaria'));
-    expect(tema.corFundo).toBe(valorDoToken('--cor-fundo'));
+  it('theme.ts uses the same colors as tokens.css', () => {
+    expect(theme.corPrimaria).toBe(tokenValue('--cor-primaria'));
+    expect(theme.corFundo).toBe(tokenValue('--cor-fundo'));
   });
 
-  it.each(Object.entries(tokensDasCoresDoPdf))('a cor %s do PDF é igual ao token %s', (cor, token) => {
-    expect(coresDoPdf[cor as keyof typeof coresDoPdf]).toBe(valorDoToken(token));
+  it.each(Object.entries(pdfColorTokens))('a cor %s do PDF é igual ao token %s', (color, token) => {
+    expect(pdfColors[color as keyof typeof pdfColors]).toBe(tokenValue(token));
   });
 
-  it('tokens.css define cor, fonte, espaço e raio', () => {
-    for (const nome of ['--cor-primaria', '--fonte-base', '--espaco-4', '--raio-medio', '--raio-flutuante']) {
-      expect(valorDoToken(nome), nome).toBeTruthy();
+  it('tokens.css defines color, font, space and radius', () => {
+    for (const name of ['--cor-primaria', '--fonte-base', '--espaco-4', '--raio-medio', '--raio-flutuante']) {
+      expect(tokenValue(name), name).toBeTruthy();
     }
   });
 
-  it.each(PARES_DE_TEXTO)('texto %s sobre %s tem contraste de pelo menos 4,5:1', (frente, fundo) => {
-    expect(contraste(cor(frente), cor(fundo))).toBeGreaterThanOrEqual(4.5);
+  it.each(TEXT_PAIRS)('text %s over %s has a contrast of at least 4.5:1', (front, background) => {
+    expect(contrast(color(front), color(background))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(PARES_DE_CONTORNO)('contorno %s sobre %s tem contraste de pelo menos 3:1', (frente, fundo) => {
-    expect(contraste(cor(frente), cor(fundo))).toBeGreaterThanOrEqual(3);
+  it.each(OUTLINE_PAIRS)('outline %s over %s has a contrast of at least 3:1', (front, background) => {
+    expect(contrast(color(front), color(background))).toBeGreaterThanOrEqual(3);
   });
 });

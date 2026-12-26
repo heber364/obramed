@@ -1,11 +1,12 @@
-import { FaixaSoConsulta, LinkDeEditar, obraEstaSoConsulta } from '@/app/planos/so-consulta';
-import { IconeDiario, IconeEditar, IconeMais, IconeOk } from '@/app/icones';
-import { hojeEmSaoPaulo } from '@/lib/datas';
-import { carregarDiario } from './carregar';
-import { LinhaDoTempo } from './linha-do-tempo';
-import { avisoDeSalvo, diaDaLinha } from './textos';
+import { ReadOnlyBanner, EditLink, projectIsReadOnly } from '@/app/plans/read-only';
+import { DiaryIcon, EditIcon, PlusIcon, CheckIcon } from '@/app/icons';
+import { dailyLog as T } from '@/i18n/pt-BR/daily-log';
+import { todayInSaoPaulo } from '@/lib/dates';
+import { loadDiary } from './load';
+import { Timeline } from './timeline';
+import { savedNotice, rowDay } from './diary-helpers';
 
-export default async function Diario({
+export default async function Diary({
   params,
   searchParams,
 }: {
@@ -13,70 +14,67 @@ export default async function Diario({
   searchParams: Promise<{ registrado?: string; atualizado?: string }>;
 }) {
   const { id } = await params;
-  const { obra, pagina } = await carregarDiario(id);
-  const aviso = avisoDeSalvo(await searchParams);
-  const hoje = hojeEmSaoPaulo();
-  const vazio = pagina.registros.length === 0;
-  const hojeRegistrado = pagina.registros[0]?.data === hoje;
-  const hojeHref = `/obras/${obra.id}/diario/hoje`;
-  const soConsulta = await obraEstaSoConsulta(obra.id);
+  const { project, page: diaryPage } = await loadDiary(id);
+  const notice = savedNotice(await searchParams);
+  const today = todayInSaoPaulo();
+  const empty = diaryPage.entries.length === 0;
+  const todayRecorded = diaryPage.entries[0]?.date === today;
+  const todayHref = `/obras/${project.id}/diario/hoje`;
+  const readOnly = await projectIsReadOnly(project.id);
 
   return (
     <main>
       <header className="cabecalho-tela">
-        <h1>Diário</h1>
-        <p className="cabecalho-tela__sub">{obra.nome}</p>
+        <h1>{T.title}</h1>
+        <p className="cabecalho-tela__sub">{project.name}</p>
       </header>
-      {soConsulta && <FaixaSoConsulta />}
+      {readOnly && <ReadOnlyBanner />}
 
       <div className="pilha">
-        {aviso && (
+        {notice && (
           <div className="aviso aviso--sucesso" role="status">
-            <IconeOk />
-            <p>{aviso}</p>
+            <CheckIcon />
+            <p>{notice}</p>
           </div>
         )}
 
-        {vazio ? (
+        {empty ? (
           <div className="vazio">
             <span className="vazio__icone">
-              <IconeDiario />
+              <DiaryIcon />
             </span>
-            <p className="vazio__titulo">O diário está em branco</p>
-            <p>
-              Registre o clima, quem trabalhou e o que foi feito. Leva um minuto, e o dono da obra acompanha
-              pelo link.
-            </p>
-            <LinkDeEditar soConsulta={soConsulta} className="botao" href={hojeHref}>
-              <IconeMais />
-              Registrar hoje
-            </LinkDeEditar>
+            <p className="vazio__titulo">{T.empty.title}</p>
+            <p>{T.empty.hint}</p>
+            <EditLink readOnly={readOnly} className="botao" href={todayHref}>
+              <PlusIcon />
+              {T.registerToday}
+            </EditLink>
           </div>
         ) : (
           <>
-            {!hojeRegistrado && (
+            {!todayRecorded && (
               <div className="aviso aviso--hoje">
-                <IconeDiario />
-                <p>Hoje ainda não tem registro.</p>
+                <DiaryIcon />
+                <p>{T.noEntryToday}</p>
               </div>
             )}
-            <LinhaDoTempo
-              obraId={obra.id}
-              hoje={hoje}
-              inicio={pagina.registros.map(diaDaLinha)}
-              proximaInicial={pagina.proximaAntesDe}
+            <Timeline
+              projectId={project.id}
+              today={today}
+              initialDays={diaryPage.entries.map(rowDay)}
+              nextInitial={diaryPage.nextBefore}
             />
             <div className="barra-acoes barra-acoes--sobre-barra-inferior">
-              {hojeRegistrado ? (
-                <LinkDeEditar soConsulta={soConsulta} className="botao botao--secundario" href={hojeHref}>
-                  <IconeEditar />
-                  Editar o dia de hoje
-                </LinkDeEditar>
+              {todayRecorded ? (
+                <EditLink readOnly={readOnly} className="botao botao--secundario" href={todayHref}>
+                  <EditIcon />
+                  {T.editToday}
+                </EditLink>
               ) : (
-                <LinkDeEditar soConsulta={soConsulta} className="botao botao--secundario" href={hojeHref}>
-                  <IconeMais />
-                  Registrar hoje
-                </LinkDeEditar>
+                <EditLink readOnly={readOnly} className="botao botao--secundario" href={todayHref}>
+                  <PlusIcon />
+                  {T.registerToday}
+                </EditLink>
               )}
             </div>
           </>

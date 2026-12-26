@@ -1,25 +1,25 @@
-import { carregarEdicao } from '@/app/(app)/obras/[id]/lancar/carregar-telas';
-import { FolhaDoLancar } from '@/app/(app)/obras/[id]/lancar/folha-do-lancar';
-import { tituloDaFolha } from '@/app/(app)/obras/[id]/lancar/textos-da-folha';
-import { FormularioDeValor } from '@/app/(app)/obras/[id]/lancar/valor/formulario-valor';
-import { exigirObraEditavel } from '@/app/planos/so-consulta';
+import { loadEdit } from '@/app/(app)/obras/[id]/lancar/load-screens';
+import { PostSheet } from '@/app/(app)/obras/[id]/lancar/entry-sheet';
+import { sheetTitle } from '@/app/(app)/obras/[id]/lancar/sheet-format';
+import { AmountForm } from '@/app/(app)/obras/[id]/lancar/valor/amount-form';
+import { requireEditableProject } from '@/app/plans/read-only';
 
-// Editar um lançamento na folha do Lançar: o mesmo componente do lançamento
-// novo, já no passo do valor, com tudo preenchido (decisão de 20/12 na issue).
+// Edit an entry in the Post sheet: the same component as a new entry,
+// already on the amount step with everything filled in (decision of 20/12 in the issue).
 
-export default async function FolhaDaEdicao({
+export default async function EditSheet({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string; lancamentoId: string }>;
   searchParams: Promise<{ tipo?: string; categoria?: string }>;
 }) {
-  const { id, lancamentoId } = await params;
-  const { obra, props } = await carregarEdicao(id, lancamentoId, await searchParams);
-  await exigirObraEditavel(obra.id);
+  const { id, lancamentoId: entryId } = await params;
+  const { project, props } = await loadEdit(id, entryId, await searchParams);
+  await requireEditableProject(project.id);
   return (
-    <FolhaDoLancar titulo={tituloDaFolha('editar', props.tipo)} sub={obra.nome} alta>
-      <FormularioDeValor {...props} />
-    </FolhaDoLancar>
+    <PostSheet title={sheetTitle('editar', props.type)} sub={project.name} high>
+      <AmountForm {...props} />
+    </PostSheet>
   );
 }

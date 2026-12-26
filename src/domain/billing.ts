@@ -17,8 +17,6 @@ export interface BillingGateway {
   findSubscription(id: string): Promise<GatewaySubscription | null>;
   /** null if it does not exist at the gateway. */
   findCharge(id: string): Promise<GatewayCharge | null>;
-  /** The Pix of an open charge. null if it is not Pix or is already paid. */
-  chargePix(id: string): Promise<ChargePix | null>;
   /** Ends the subscription at the gateway: nothing else is charged. */
   cancelSubscription(id: string): Promise<void>;
 }
@@ -69,13 +67,6 @@ export interface GatewayCharge {
   /** Gateway page to pay this charge (Pix or card), on its own domain. */
   invoiceUrl: string | null;
   removed: boolean;
-}
-
-export interface ChargePix {
-  copyPaste: string;
-  /** PNG in base64, without the data: prefix. */
-  qrCodePngBase64: string;
-  expiresAt: Date | null;
 }
 
 /** The gateway answered with an error or did not answer. The webhook asks for a resend. */

@@ -108,8 +108,6 @@ export const plans = {
     payTitle: 'Pagar o Pro',
     payNotice: (price: string) =>
       `Você paga ${price} na página segura do Asaas, nosso parceiro de pagamento, com Pix ou cartão. Lá ele pede o seu CPF ou CNPJ para a cobrança.`,
-    pixQrAlt: 'QR code do Pix',
-    validUntil: (date: string) => `Vale até ${date}.`,
   },
   trial: {
     title: 'Teste o Pro por 14 dias',

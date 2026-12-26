@@ -33,13 +33,6 @@ export const billing = {
     confirmation: (date: string) => `Assinatura cancelada. O Pro vale até ${date}.`,
   },
 
-  pix: {
-    title: 'Pague com Pix',
-    text: 'Copie o código ou leia o QR code no app do seu banco. Quando o pagamento for confirmado, o Pro continua sem você fazer mais nada.',
-    copy: 'Copiar código Pix',
-    copied: 'Código copiado',
-  },
-
   banner: {
     backToFree: 'Sua conta voltou para o plano grátis. Nada foi apagado.',
     overdue: (date: string) =>

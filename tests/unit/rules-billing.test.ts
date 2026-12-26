@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { execSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import type { GatewaySubscription, GatewayCharge } from '@/domain/billing';
 import { GatewayUnavailable } from '@/domain/billing';
@@ -14,6 +15,7 @@ import {
   addCycle,
   addDays,
   canOpenCheckout,
+  payNowTarget,
   firstChargeDate,
   isTrialRunning,
   trialEndsAt,
@@ -459,5 +461,28 @@ describe('trialEndsAt (issue 201)', () => {
     expect(early.toISOString()).toBe('2026-03-24T02:59:59.999Z');
     const next = trialEndsAt(new Date('2026-03-11T03:30:00Z')); // 00:30 of 11/03 in SP
     expect(next.toISOString()).toBe('2026-03-25T02:59:59.999Z');
+  });
+});
+
+describe('payNowTarget (issue 205)', () => {
+  const link = 'https://sandbox.asaas.com/i/pay1';
+  it('opens the Asaas page of an open charge, Pix or card', () => {
+    expect(payNowTarget({ status: 'pendente', removed: false, invoiceUrl: link })).toBe(link);
+    expect(payNowTarget({ status: 'atrasada', removed: false, invoiceUrl: link })).toBe(link);
+  });
+
+  it('goes to "Continuar no Pro" with no link, no open charge or no charge', () => {
+    const next = '/plano/continuar';
+    expect(payNowTarget({ status: 'pendente', removed: false, invoiceUrl: null })).toBe(next);
+    expect(payNowTarget({ status: 'paga', removed: false, invoiceUrl: link })).toBe(next);
+    expect(payNowTarget({ status: 'pendente', removed: true, invoiceUrl: link })).toBe(next);
+    expect(payNowTarget(null)).toBe(next);
+  });
+});
+
+describe('no in-app Pix QR code (issue 205)', () => {
+  it('nothing in src/ calls the pixQrCode endpoint', () => {
+    const hits = execSync("grep -rIl 'pixQrCode' src || true", { encoding: 'utf8' });
+    expect(hits.trim()).toBe('');
   });
 });

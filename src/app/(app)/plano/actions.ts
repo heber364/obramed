@@ -109,7 +109,6 @@ const withoutGateway = {
   createCheckout: failure,
   findSubscription: failure,
   findCharge: failure,
-  chargePix: failure,
   cancelSubscription: failure,
 };
 

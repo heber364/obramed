@@ -13,6 +13,11 @@ export interface BillingGateway {
   readonly name: string;
   /** Gateway payment page to subscribe to Pro. */
   createCheckout(request: CheckoutRequest): Promise<CreatedCheckout>;
+  /**
+   * Pix subscription made by the server (issue 233): customer, subscription and the first
+   * charge. The person is sent to the first charge page; the app shows no Pix code.
+   */
+  createPixSubscription(request: PixSubscriptionRequest): Promise<CreatedPixSubscription>;
   /** null if it does not exist at the gateway. */
   findSubscription(id: string): Promise<GatewaySubscription | null>;
   /** null if it does not exist at the gateway. */
@@ -29,6 +34,29 @@ export interface CheckoutRequest {
   firstChargeDate: string;
   /** Where the gateway sends the person back to. */
   returnUrls: { success: string; cancelled: string; expired: string };
+}
+
+/** Who pays by Pix. Goes only to the gateway: never stored here and never logged. */
+export interface PixPayer {
+  name: string;
+  /** Only digits: CPF (11) or CNPJ (14). */
+  document: string;
+  email: string;
+}
+
+export interface PixSubscriptionRequest {
+  payer: PixPayer;
+  cycle: ProBillingCycle;
+  amountCents: number;
+  /** Day of the first charge (YYYY-MM-DD): the day after the trial ends, or today. */
+  firstChargeDate: string;
+}
+
+export interface CreatedPixSubscription {
+  customerId: string;
+  subscriptionId: string;
+  /** Page of the first charge, on the gateway's domain. */
+  firstInvoiceUrl: string;
 }
 
 export interface CreatedCheckout {

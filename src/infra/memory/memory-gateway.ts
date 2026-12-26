@@ -1,4 +1,10 @@
-import type { GatewaySubscription, GatewayCharge, BillingGateway, CheckoutRequest } from '@/domain/billing';
+import type {
+  GatewaySubscription,
+  GatewayCharge,
+  BillingGateway,
+  CheckoutRequest,
+  PixSubscriptionRequest,
+} from '@/domain/billing';
 import { GatewayUnavailable } from '@/domain/billing';
 
 /**
@@ -8,6 +14,7 @@ import { GatewayUnavailable } from '@/domain/billing';
  */
 export interface MemoryGateway extends BillingGateway {
   readonly checkouts: Map<string, CheckoutRequest>;
+  readonly pixSubscriptions: Map<string, PixSubscriptionRequest>;
   readonly subscriptions: Map<string, GatewaySubscription>;
   readonly charges: Map<string, GatewayCharge>;
   readonly canceled: string[];
@@ -20,6 +27,7 @@ export function createMemoryGateway(): MemoryGateway {
   const g: MemoryGateway = {
     name: 'asaas',
     checkouts: new Map(),
+    pixSubscriptions: new Map(),
     subscriptions: new Map(),
     charges: new Map(),
     canceled: [],
@@ -30,6 +38,17 @@ export function createMemoryGateway(): MemoryGateway {
       const id = `chk_memoria_${++n}`;
       g.checkouts.set(id, structuredClone(request));
       return { id, link: `https://sandbox.asaas.com/checkoutSession/show?id=${id}` };
+    },
+
+    async createPixSubscription(request) {
+      if (g.down) throw new GatewayUnavailable('fora do ar');
+      const subscriptionId = `sub_memoria_${++n}`;
+      g.pixSubscriptions.set(subscriptionId, structuredClone(request));
+      return {
+        customerId: `cus_memoria_${n}`,
+        subscriptionId,
+        firstInvoiceUrl: `https://sandbox.asaas.com/i/${subscriptionId}`,
+      };
     },
 
     async findSubscription(id) {

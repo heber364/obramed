@@ -83,6 +83,12 @@ const charge = z.object({
   invoiceUrl: z.string().nullish(),
 });
 
+const createdCustomer = z.object({ id: text });
+const createdSubscription = z.object({ id: text });
+const subscriptionPayments = z.object({
+  data: z.array(z.object({ invoiceUrl: z.string().nullish() })),
+});
+
 const cents = (reais: number) => Math.round(reais * 100);
 
 export function createAsaasGateway(key: string, find: Fetch = fetch): BillingGateway {
@@ -169,6 +175,36 @@ export function createAsaasGateway(key: string, find: Fetch = fetch): BillingGat
       });
       if (body === null) throw new GatewayUnavailable('HTTP 404');
       return parse(createdCheckout, body);
+    },
+
+    async createPixSubscription(request) {
+      const customerBody = await call('POST', '/customers', {
+        name: request.payer.name,
+        cpfCnpj: request.payer.document,
+        email: request.payer.email,
+        notificationDisabled: true,
+      });
+      if (customerBody === null) throw new GatewayUnavailable('HTTP 404');
+      const customer = parse(createdCustomer, customerBody);
+
+      const subscriptionBody = await call('POST', '/subscriptions', {
+        customer: customer.id,
+        billingType: 'PIX',
+        cycle: request.cycle === 'anual' ? 'YEARLY' : 'MONTHLY',
+        value: request.amountCents / 100,
+        nextDueDate: request.firstChargeDate,
+        description: request.cycle === 'anual' ? billing.checkoutItem.yearly : billing.checkoutItem.monthly,
+      });
+      if (subscriptionBody === null) throw new GatewayUnavailable('HTTP 404');
+      const created = parse(createdSubscription, subscriptionBody);
+      if (!ID.test(created.id)) throw new GatewayUnavailable('resposta fora do formato');
+
+      const paymentsBody = await call('GET', `/subscriptions/${created.id}/payments`);
+      if (paymentsBody === null) throw new GatewayUnavailable('HTTP 404');
+      const first = parse(subscriptionPayments, paymentsBody).data[0];
+      const link = asaasLink.safeParse(first?.invoiceUrl);
+      if (!link.success) throw new GatewayUnavailable('resposta fora do formato');
+      return { customerId: customer.id, subscriptionId: created.id, firstInvoiceUrl: link.data };
     },
 
     async findSubscription(id): Promise<GatewaySubscription | null> {

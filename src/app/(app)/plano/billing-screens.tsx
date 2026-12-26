@@ -34,7 +34,7 @@ export async function loadForOwner(): Promise<BillingStatus> {
 }
 
 const urlCycle = z.enum(['mensal', 'anual']).catch('anual');
-const urlError = z.enum(['asaas', 'desligado']).optional().catch(undefined);
+const urlError = z.enum(['asaas', 'desligado', 'pagador']).optional().catch(undefined);
 
 export function readCycle(amount: unknown): ProBillingCycle {
   return urlCycle.parse(amount);
@@ -49,6 +49,7 @@ export function readError(amount: unknown): BillingError {
 export const ERROR_TEXT: Record<NonNullable<BillingError>, string> = {
   asaas: T.errors.asaas,
   desligado: T.errors.off,
+  pagador: T.errors.payer,
 };
 
 export function ErrorNotice({ error: error }: { error: BillingError }) {

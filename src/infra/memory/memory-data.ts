@@ -822,6 +822,7 @@ export function createMemoryData(): MemoryData {
             const status = companySubscription().status;
             if (status === 'ativa' || status === 'atrasada') throw new SubscriptionInOtherStatus();
             const c = billingOf(companyId);
+            if (status === 'teste' && c.gatewaySubscriptionId !== null) throw new SubscriptionInOtherStatus();
             c.gateway = gateway;
             c.customerId = customerId;
             c.gatewaySubscriptionId = subscriptionId;

@@ -57,13 +57,13 @@ export default async function ContinueOnProPage({
           <legend>{T.pixData.title}</legend>
           <p className="texto-suave">{T.pixData.note}</p>
           <div className="campo">
-            <label className="campo__rotulo" htmlFor="pix-nome">
+            <label className="campo__rotulo" htmlFor="pix-name">
               {T.pixData.name}
             </label>
             <input
-              id="pix-nome"
+              id="pix-name"
               className="campo__entrada"
-              name="nome"
+              name="name"
               type="text"
               autoComplete="name"
               minLength={2}
@@ -71,13 +71,13 @@ export default async function ContinueOnProPage({
             />
           </div>
           <div className="campo">
-            <label className="campo__rotulo" htmlFor="pix-documento">
+            <label className="campo__rotulo" htmlFor="pix-document">
               {T.pixData.document}
             </label>
             <input
-              id="pix-documento"
+              id="pix-document"
               className="campo__entrada"
-              name="documento"
+              name="document"
               type="text"
               inputMode="numeric"
               autoComplete="off"

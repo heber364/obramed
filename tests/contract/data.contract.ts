@@ -1616,6 +1616,15 @@ export function testDataContract(
           plan: 'pro',
           status: 'teste',
         });
+        // A second link during the trial would overwrite the first one: refused.
+        await expect(
+          d.forCompany(a.ctx, (r) =>
+            r.subscription.linkPixSubscription('asaas', 'cus_other', `sub_${randomUUID()}`, 'anual'),
+          ),
+        ).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
+          gatewaySubscriptionId: subscription,
+        });
         const paidUntil = new Date(Date.now() + 30 * DAY);
         expect(
           await d.billing.applyEvent(

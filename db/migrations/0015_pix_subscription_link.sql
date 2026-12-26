@@ -21,13 +21,14 @@ as $$
 declare
   v_company uuid := public.exigir_dono_da_empresa();
   v_status public.situacao_assinatura;
+  v_subscription_id text;
 begin
   if p_cycle not in ('mensal', 'anual')
      or p_customer_id is null or length(p_customer_id) not between 1 and 200
      or p_subscription_id is null or length(p_subscription_id) not between 1 and 200 then
     raise exception 'invalid pix subscription' using errcode = 'OB005';
   end if;
-  select a.situacao into v_status
+  select a.situacao, a.gateway_assinatura_id into v_status, v_subscription_id
     from public.assinaturas a
    where a.empresa_id = v_company
      for update;
@@ -36,6 +37,11 @@ begin
   end if;
   if v_status in ('ativa', 'atrasada') then
     raise exception 'the Pro is already running' using errcode = 'OB005';
+  end if;
+  -- A trial with a subscription already linked (card or Pix): a second link would overwrite it
+  -- and the payment of the first one would no longer find the company.
+  if v_status = 'teste' and v_subscription_id is not null then
+    raise exception 'a subscription is already linked' using errcode = 'OB005';
   end if;
 
   update public.assinaturas

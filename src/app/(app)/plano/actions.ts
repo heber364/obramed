@@ -50,12 +50,12 @@ export async function goToPayment(form: FormData): Promise<void> {
   const payer =
     forma === 'pix'
       ? readPixPayer({
-          name: form.get('nome'),
-          document: form.get('documento'),
+          name: form.get('name'),
+          document: form.get('document'),
           email: form.get('email'),
         })
       : null;
-  if (forma === 'pix' && !payer) redirect(`${back}erro=pagador`);
+  if (forma === 'pix' && !payer) redirect(`${back}erro=payer`);
 
   let link: string;
   try {

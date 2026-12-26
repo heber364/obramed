@@ -12,17 +12,6 @@ export const billing = {
     button: 'Continuar',
   },
 
-  trial: {
-    withCard: (price: string, date: string) =>
-      'Você cadastra o cartão agora, na página segura do Asaas, nosso parceiro de pagamento. ' +
-      'O OBRAMED não vê o número do seu cartão. ' +
-      `A primeira cobrança de ${price} só acontece em ${date}. ` +
-      'Cancele antes e não paga nada.',
-    withPix: (price: string, date: string) =>
-      `Você começa agora, sem cartão. Em ${date}, no fim do teste, aparece aqui no app um Pix de ` +
-      `${price} para continuar no Pro. Se não pagar, sua conta volta para o grátis, sem perder nada.`,
-  },
-
   cancel: {
     trialTitle: 'Cancelar o teste do Pro?',
     trialText: (date: string, trialDays: number) =>

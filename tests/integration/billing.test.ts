@@ -44,14 +44,14 @@ describe('Pro billing in the database (issue 79)', () => {
     const { rows } = await sql<{ funcao: string; dono: string; superusuario: boolean; ignora_rls: boolean }>`
       select p.proname as funcao, r.rolname as dono, r.rolsuper as superusuario, r.rolbypassrls as ignora_rls
         from pg_proc p join pg_roles r on r.oid = p.proowner
-       where p.proname in ('iniciar_checkout_do_pro', 'iniciar_teste_com_pix', 'cancelar_o_pro',
-                           'aplicar_evento_de_cobranca', 'start_pro_trial')
+       where p.proname in ('iniciar_checkout_do_pro', 'start_pro_checkout', 'cancelar_o_pro',
+                           'aplicar_evento_de_cobranca', 'start_pro_trial', 'iniciar_teste_com_pix')
        order by 1`.execute(db);
     expect(rows.map((r) => r.funcao)).toEqual([
       'aplicar_evento_de_cobranca',
       'cancelar_o_pro',
       'iniciar_checkout_do_pro',
-      'iniciar_teste_com_pix',
+      'start_pro_checkout',
       'start_pro_trial',
     ]);
     for (const r of rows)
@@ -73,21 +73,24 @@ describe('Pro billing in the database (issue 79)', () => {
     );
     const member = { companyId: owner.companyId, userId: other.userId };
     expect(
+      await errorCode(withCompany(member, (trx) => sql`select start_pro_trial()`.execute(trx), db)),
+    ).toBe('OB003');
+    expect(
       await errorCode(
-        withCompany(member, (trx) => sql`select iniciar_teste_com_pix('mensal')`.execute(trx), db),
+        withCompany(member, (trx) => sql`select start_pro_checkout('asaas', 'chk_x')`.execute(trx), db),
       ),
     ).toBe('OB003');
     expect(await errorCode(withCompany(member, (trx) => sql`select cancelar_o_pro()`.execute(trx), db))).toBe(
       'OB003',
     );
     // With no session at all too.
-    expect(await errorCode(sql`select iniciar_teste_com_pix('mensal')`.execute(db))).toBe('OB003');
+    expect(await errorCode(sql`select start_pro_trial()`.execute(db))).toBe('OB003');
   });
 
   it('the webhook refuses a field outside the list and stores only id, type and company of the event', async () => {
     const account = await newAccount();
     const checkout = `chk_${randomUUID()}`;
-    await payload.forCompany(account, (r) => r.subscription.startCheckout('asaas', checkout, true));
+    await payload.forCompany(account, (r) => r.subscription.startCheckout('asaas', checkout));
 
     const event = `evt_${randomUUID()}`;
     expect(
@@ -195,7 +198,7 @@ describe('Pro trial with no card or Pix (issue 201, migration 0014)', () => {
     const account = await newAccount();
     const end = await payload.forCompany(account, (r) => r.subscription.startTrial());
     const checkout = `chk_${randomUUID()}`;
-    await payload.forCompany(account, (r) => r.subscription.startCheckout('asaas', checkout, false));
+    await payload.forCompany(account, (r) => r.subscription.startCheckout('asaas', checkout));
     const later = new Date(end.getTime() + 30 * 24 * 3600 * 1000);
     const result = await payload.billing.applyEvent({
       gateway: 'asaas',

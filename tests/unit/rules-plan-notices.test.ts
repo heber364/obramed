@@ -130,7 +130,10 @@ describe('Asaas return notice', () => {
   });
 
   it('trial started', () => {
-    expect(returnNotice('feito', trial(14), card, NOW).text).toContain('o teste do Pro começou');
+    expect(returnNotice('teste', trial(14), card, NOW).text).toContain('o teste do Pro começou');
+    const saved = { ...card, nextChargeAt: new Date('2026-12-31T12:00:00Z') };
+    expect(returnNotice('feito', trial(14), saved, NOW).text).toContain('Cartão salvo');
+    expect(returnNotice('feito', trial(14), card, NOW).tone).not.toBe('erro');
     expect(returnNotice('teste', trial(14), pix, NOW).tone).toBe('sucesso');
   });
 

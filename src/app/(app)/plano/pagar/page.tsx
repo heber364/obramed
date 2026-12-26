@@ -61,7 +61,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
     );
   }
 
-  if (!canOpenCheckout(assinatura, cobranca.paymentMethod, new Date())) {
+  if (!canOpenCheckout(assinatura, cobranca, new Date())) {
     if (error) {
       return (
         <main>

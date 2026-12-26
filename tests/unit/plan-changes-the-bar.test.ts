@@ -67,7 +67,7 @@ describe('changing the plan redoes the project bar', () => {
   it('a second start goes to the subscribe screen', async () => {
     await destinationFrom(startProTrial());
     state.revalidados = [];
-    expect(await destinationFrom(startProTrial())).toBe('/plano/assinar');
+    expect(await destinationFrom(startProTrial())).toBe('/plano/continuar');
     expect(state.revalidados).toEqual([]);
   });
 

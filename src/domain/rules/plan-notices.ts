@@ -97,7 +97,9 @@ export interface PlanBand {
   action: 'pagar' | 'ver' | null;
 }
 
-type Billing = Pick<BillingData, 'cycle' | 'paymentMethod' | 'pendingChargeId'>;
+type Billing = Pick<BillingData, 'cycle' | 'paymentMethod' | 'pendingChargeId'> & {
+  nextChargeAt?: Date | null;
+};
 
 /**
  * The band at the top of the project Home, if any. The ones asking for payment
@@ -188,7 +190,19 @@ export function returnNotice(
           tryAgain: true,
         };
   }
-  if (a.status === 'teste' && a.trialEndsAt && a.trialEndsAt.getTime() > now.getTime()) {
+  const onTrial = a.status === 'teste' && a.trialEndsAt && a.trialEndsAt.getTime() > now.getTime();
+  // Back from the Asaas page during the trial: its page says "Pagamento confirmado", but nothing
+  // is charged now, so we say the card was saved and when the first charge is.
+  if (returnState === 'feito' && onTrial) {
+    return c.paymentMethod === 'cartao' && c.nextChargeAt
+      ? {
+          tone: 'sucesso',
+          text: T.comeBack.cardSaved(priceInText(c.cycle), dateInText(c.nextChargeAt)),
+          tryAgain: false,
+        }
+      : { tone: 'sucesso', text: T.comeBack.waiting, tryAgain: false };
+  }
+  if (onTrial && a.trialEndsAt) {
     return {
       tone: 'sucesso',
       text: T.comeBack.trialStarted(dateInText(a.trialEndsAt)),

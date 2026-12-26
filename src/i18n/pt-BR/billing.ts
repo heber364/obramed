@@ -58,6 +58,8 @@ export const billing = {
     unfinishedPro: 'O pagamento não foi concluído. Nada mudou no seu plano.',
     unfinishedFree: 'O cartão não foi cadastrado, então o teste não começou. Você continua no plano grátis.',
     trialStarted: (date: string) => `Pronto, o teste do Pro começou. Ele vai até ${date}.`,
+    cardSaved: (price: string, date: string) =>
+      `Cartão salvo. A primeira cobrança de ${price} é em ${date}, depois do fim do teste.`,
     paidPix: (date: string) => `Pagamento recebido. Seu Pro está ativo até ${date}.`,
     activeCard: (price: string, date: string) =>
       `Sua assinatura do Pro está ativa. A próxima cobrança de ${price} é em ${date}.`,

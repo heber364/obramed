@@ -11,7 +11,7 @@ const T = plans.trial;
 // The dates are the ones the database will set: the end on day 14, reminders on days 10 and 13.
 export default async function TrialPage() {
   const { subscription } = await loadForOwner();
-  if (subscription.trialEndsAt !== null || subscription.plan === 'pro') redirect('/plano/assinar');
+  if (subscription.trialEndsAt !== null || subscription.plan === 'pro') redirect('/plano/continuar');
   const summary = trialSummary(new Date());
 
   return (

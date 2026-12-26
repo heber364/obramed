@@ -2,6 +2,7 @@ import type { Subscription, ProBillingCycle, BillingData } from '../entities';
 import { formatDate, todayInSaoPaulo } from '@/lib/dates';
 import { billing as T } from '@/i18n/pt-BR/billing';
 import { endOfDay, addDays, trialEndsAt } from './billing';
+import { trialNoticeStage } from './trial-notice';
 import { GRACE_DAYS, TRIAL_DAYS, currentPlan } from './plans';
 
 // Texts of the Pro billing screens and bands (#79). They are the marketing ones
@@ -99,6 +100,7 @@ export interface PlanBand {
 
 type Billing = Pick<BillingData, 'cycle' | 'paymentMethod' | 'pendingChargeId'> & {
   nextChargeAt?: Date | null;
+  gatewaySubscriptionId?: string | null;
 };
 
 /**
@@ -106,6 +108,8 @@ type Billing = Pick<BillingData, 'cycle' | 'paymentMethod' | 'pendingChargeId'> 
  * only appear for whoever can pay (the owner); the return to Free, for everyone.
  */
 export function planBand(a: Subscription, c: Billing, canSubscribe: boolean, now: Date): PlanBand | null {
+  // The trial notice of Início (issue 204) speaks for a trial with no card: no strip on top of it.
+  if (trialNoticeStage(a, c, now) !== null) return null;
   const current = currentPlan(a, now);
   if (current === 'free') {
     if (a.plan !== 'pro') return null;

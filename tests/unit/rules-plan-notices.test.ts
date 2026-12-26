@@ -76,9 +76,8 @@ describe('project Home strip', () => {
     });
     expect(planBand(trial(2), pix, true, NOW)?.text).toContain('aparece aqui o Pix de R$ 799');
     const noCard = { cycle: null, paymentMethod: null, pendingChargeId: null };
-    const text = planBand(trial(2), noCard, true, NOW)?.text;
-    expect(text).toContain('Para continuar no Pro, assine antes');
-    expect(text).not.toContain('cartão');
+    // A trial with no card has its own notice at the top of Início (issue 204), not a strip.
+    expect(planBand({ ...trial(2), paidUntil: null }, noCard, true, NOW)).toBeNull();
   });
 
   it('a Pix trial that ended: the Pix is ready to pay', () => {

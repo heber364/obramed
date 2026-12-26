@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SettingsIcon, CameraIcon, ShareIcon, CheckIcon } from '@/app/icons';
 import { AsaasReturnNotice, BillingBanner, readReturn } from '@/app/plans/billing-banner';
+import { TrialNotice } from '@/app/plans/trial-notice';
 import { ReadOnlyBanner, projectIsReadOnly } from '@/app/plans/read-only';
 import { projectPercent, readyStagesText } from '@/domain/rules/stages';
 import { todayInSaoPaulo } from '@/lib/dates';
@@ -54,6 +55,7 @@ export default async function ProjectHome({
       {readOnly ? <ReadOnlyBanner /> : <BillingBanner />}
 
       <div className="pilha">
+        <TrialNotice />
         {back && <AsaasReturnNotice back={back} />}
 
         {steps && <FirstStepsList steps={steps} routes={stepRoutes(project.id)} projectId={project.id} />}

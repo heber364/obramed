@@ -3921,3 +3921,88 @@ button.opcao-de-compartilhar:focus-visible {
   border-top: var(--borda-grossa) solid var(--cor-borda-forte);
   font-style: italic;
 }
+
+/* Aviso do teste do Pro no topo do Início (issue 204): placa de obra, um aviso por vez. */
+.aviso-do-teste {
+  overflow: hidden;
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.aviso-do-teste__faixa {
+  display: block;
+  height: var(--faixa-zebrada);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--cor-primaria) 0 var(--faixa-zebrada),
+    var(--cor-tinta) var(--faixa-zebrada) calc(var(--faixa-zebrada) * 2)
+  );
+}
+
+.aviso-do-teste__corpo {
+  display: grid;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+}
+
+.aviso-do-teste__corpo p {
+  margin: 0;
+}
+
+.aviso-do-teste__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.aviso-do-teste__rotulo {
+  font-weight: var(--fonte-peso-titulo);
+  text-transform: uppercase;
+}
+
+.aviso-do-teste__titulo {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.aviso-do-teste__fechar {
+  min-width: var(--alvo-de-toque);
+  min-height: var(--alvo-de-toque);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 28px;
+}
+
+.aviso-do-teste__extra {
+  padding-left: var(--espaco-3);
+  border-left: var(--espaco-1) solid var(--cor-primaria);
+}
+
+.aviso-do-teste__botao {
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
+}
+
+.aviso-do-teste--ultimo {
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
+}
+
+.aviso-do-teste--ultimo .aviso-do-teste__faixa {
+  height: calc(var(--faixa-zebrada) * 4 / 3);
+}
+
+.aviso-do-teste--ultimo .aviso-do-teste__extra {
+  border-left-color: var(--cor-tinta);
+}
+
+.aviso-do-teste--ultimo .aviso-do-teste__botao {
+  min-height: 56px;
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}

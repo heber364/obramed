@@ -1616,6 +1616,15 @@ export function testDataContract(
           plan: 'pro',
           status: 'teste',
         });
+        // A second link during the trial would overwrite the first one: refused.
+        await expect(
+          d.forCompany(a.ctx, (r) =>
+            r.subscription.linkPixSubscription('asaas', 'cus_other', `sub_${randomUUID()}`, 'anual'),
+          ),
+        ).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
+          gatewaySubscriptionId: subscription,
+        });
         const paidUntil = new Date(Date.now() + 30 * DAY);
         expect(
           await d.billing.applyEvent(
@@ -1645,6 +1654,30 @@ export function testDataContract(
             r.subscription.linkPixSubscription('asaas', 'cus_2', `sub_${randomUUID()}`, 'anual'),
           ),
         ).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
+      });
+
+      it('Pix link: after a trial that ended without payment, a new link replaces the old one', async () => {
+        const d = create();
+        const a = await company(d);
+        await d.forCompany(a.ctx, (r) => r.subscription.startTrial());
+        await d.forCompany(a.ctx, (r) =>
+          r.subscription.linkPixSubscription('asaas', 'cus_old', `sub_${randomUUID()}`, 'mensal'),
+        );
+        const ended = new Date(Date.now() - 2 * DAY);
+        await changeSubscription(d, a.account.companyId, {
+          plan: 'pro',
+          status: 'teste',
+          trialEndsAt: ended,
+          paidUntil: ended,
+        });
+        const next = `sub_${randomUUID()}`;
+        await d.forCompany(a.ctx, (r) =>
+          r.subscription.linkPixSubscription('asaas', 'cus_new', next, 'anual'),
+        );
+        expect(await d.forCompany(a.ctx, (r) => r.subscription.billing())).toMatchObject({
+          gatewaySubscriptionId: next,
+          cycle: 'anual',
+        });
       });
 
       it('an event never pushes later or erases a trial end that is already set', async () => {

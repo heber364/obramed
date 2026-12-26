@@ -16,7 +16,6 @@ import {
   currentPlan,
   canChangePlan,
   OnlyOwnerChangesPlan,
-  TrialAlreadyUsed,
 } from './plans';
 import { PRO_PRICE_CENTS } from './my-plan';
 
@@ -85,13 +84,11 @@ export function firstChargeDate(a: Subscription, now: Date): string {
 
 /**
  * The payment page request. Card only: Asaas refuses Pix in a recurring checkout (issue 200). The first
- * charge is `firstChargeOn` (see `firstChargeDate`); the old trial through the gateway (`withTrial`,
- * 14 days from today) stays only until the contract migration (issue 208). `origin` is the app address
+ * charge is `firstChargeOn` (see `firstChargeDate`). `origin` is the app address
  * (https://...), where the gateway sends the person back to.
  */
 export function checkoutRequest(
   cycle: ProBillingCycle,
-  withTrial: boolean,
   origin: string,
   now: Date = new Date(),
   firstChargeOn: string = todayInSaoPaulo(now),
@@ -102,12 +99,11 @@ export function checkoutRequest(
     throw new Error('origem da app precisa ser https');
   }
   const base = url.origin;
-  const today = todayInSaoPaulo(now);
   return {
     cycle: cycle,
     amountCents: PRO_PRICES[cycle],
     methods: ['cartao'],
-    firstChargeDate: withTrial ? addDays(today, TRIAL_DAYS) : firstChargeOn,
+    firstChargeDate: firstChargeOn,
     returnUrls: {
       success: `${base}/plano/retorno?pagamento=feito`,
       cancelled: `${base}/plano/retorno?pagamento=cancelado`,
@@ -257,29 +253,20 @@ export async function openCheckout(
   data: Pick<Data, 'forCompany'>,
   context: CompanyContext,
   gateway: BillingGateway,
-  request: { cycle: ProBillingCycle; withTrial: boolean; origin: string },
+  request: { cycle: ProBillingCycle; origin: string },
   now: Date = new Date(),
 ): Promise<string> {
   return data.forCompany(context, async (repos) => {
     if (!canChangePlan(await repos.members.myRole())) throw new OnlyOwnerChangesPlan();
     const subscription = await repos.subscription.forCompany();
     const billing = await repos.subscription.billing();
-    if (request.withTrial && (subscription.trialEndsAt !== null || subscription.plan === 'pro')) {
-      throw new TrialAlreadyUsed();
-    }
     if (!canOpenCheckout(subscription, billing, now)) {
       throw new SubscriptionInOtherStatus();
     }
     const created = await gateway.createCheckout(
-      checkoutRequest(
-        request.cycle,
-        request.withTrial,
-        request.origin,
-        now,
-        firstChargeDate(subscription, now),
-      ),
+      checkoutRequest(request.cycle, request.origin, now, firstChargeDate(subscription, now)),
     );
-    await repos.subscription.startCheckout(gateway.name, created.id, request.withTrial);
+    await repos.subscription.startCheckout(gateway.name, created.id);
     return created.link;
   });
 }

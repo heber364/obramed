@@ -21,12 +21,7 @@ import {
   trialEndsAt,
   type GatewayNotice,
 } from '@/domain/rules/billing';
-import {
-  SubscriptionInOtherStatus,
-  currentPlan,
-  OnlyOwnerChangesPlan,
-  TrialAlreadyUsed,
-} from '@/domain/rules/plans';
+import { SubscriptionInOtherStatus, currentPlan, OnlyOwnerChangesPlan } from '@/domain/rules/plans';
 import { todayInSaoPaulo } from '@/lib/dates';
 import { createMemoryData } from '@/infra/memory/memory-data';
 import { createMemoryGateway, type MemoryGateway } from '@/infra/memory/memory-gateway';
@@ -106,7 +101,7 @@ async function subscribed(
   // withTrial: the person is in the new Pro trial (issue 201) and chooses how to continue; the first
   // charge is day 15 (issue 203). Without it, the first charge is today.
   if (withTrial) await d.forCompany(ctx, (r) => r.subscription.startTrial());
-  await openCheckout(d, ctx, g, { cycle: a.cycle ?? 'mensal', withTrial: false, origin: ORIGIN });
+  await openCheckout(d, ctx, g, { cycle: a.cycle ?? 'mensal', origin: ORIGIN });
   const checkoutId = [...g.checkouts.keys()].at(-1) as string;
   const sub = subscriptionAtGateway(checkoutId, {
     nextChargeDate: withTrial ? addDays(todayValue, 14) : todayValue,
@@ -136,8 +131,8 @@ describe('datas da cobrança (#79)', () => {
 describe('pedido da página de pagamento (#79)', () => {
   const now = new Date('2026-12-18T15:00:00Z');
 
-  it('com teste: só cartão, primeira cobrança no fim dos 14 dias', () => {
-    const p = checkoutRequest('mensal', true, ORIGIN, now);
+  it('only card; the first charge is the date the caller gives (day 15 of the trial)', () => {
+    const p = checkoutRequest('mensal', ORIGIN, now, '2027-01-01');
     expect(p).toMatchObject({
       methods: ['cartao'],
       firstChargeDate: '2027-01-01',
@@ -148,7 +143,7 @@ describe('pedido da página de pagamento (#79)', () => {
   });
 
   it('sem teste: só cartão (o Asaas recusa Pix na recorrência), cobrança hoje; anual R$ 799', () => {
-    expect(checkoutRequest('anual', false, ORIGIN, now)).toMatchObject({
+    expect(checkoutRequest('anual', ORIGIN, now)).toMatchObject({
       methods: ['cartao'],
       firstChargeDate: '2026-12-18',
       amountCents: 79900,
@@ -156,8 +151,8 @@ describe('pedido da página de pagamento (#79)', () => {
   });
 
   it('só devolve a pessoa para https (ou localhost em desenvolvimento)', () => {
-    expect(() => checkoutRequest('mensal', false, 'http://obramed.teste', now)).toThrow();
-    expect(checkoutRequest('mensal', false, 'http://localhost:3000/x', now).returnUrls.cancelled).toBe(
+    expect(() => checkoutRequest('mensal', 'http://obramed.teste', now)).toThrow();
+    expect(checkoutRequest('mensal', 'http://localhost:3000/x', now).returnUrls.cancelled).toBe(
       'http://localhost:3000/plano/retorno?pagamento=cancelado',
     );
   });
@@ -166,7 +161,7 @@ describe('pedido da página de pagamento (#79)', () => {
 describe('abrir o checkout (#79)', () => {
   it('guarda o checkout e devolve o link do gateway, sem mudar o plano', async () => {
     const { d, g, ctx } = await scenario();
-    const link = await openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: true, origin: ORIGIN });
+    const link = await openCheckout(d, ctx, g, { cycle: 'mensal', origin: ORIGIN });
     expect(link).toMatch(/^https:\/\/sandbox\.asaas\.com\//);
     expect(g.checkouts.size).toBe(1);
     expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toMatchObject({ plan: 'free' });
@@ -177,37 +172,27 @@ describe('abrir o checkout (#79)', () => {
     const a = await scenario();
     const b = await scenario();
     const outside = { companyId: a.ctx.companyId, userId: b.ctx.userId };
-    await expect(
-      openCheckout(a.d, outside, a.g, { cycle: 'mensal', withTrial: false, origin: ORIGIN }),
-    ).rejects.toBeInstanceOf(OnlyOwnerChangesPlan);
+    await expect(openCheckout(a.d, outside, a.g, { cycle: 'mensal', origin: ORIGIN })).rejects.toBeInstanceOf(
+      OnlyOwnerChangesPlan,
+    );
     expect(a.g.checkouts.size).toBe(0);
   });
 
-  it('o teste é uma vez só, e quem já está no Pro não abre outra assinatura', async () => {
+  it('whoever is already on Pro does not open another subscription', async () => {
     const { d, g, ctx } = await scenario();
     await subscribed(d, g, ctx, true);
-    await expect(
-      openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: true, origin: ORIGIN }),
-    ).rejects.toBeInstanceOf(TrialAlreadyUsed);
-    await expect(
-      openCheckout(d, ctx, g, { cycle: 'anual', withTrial: false, origin: ORIGIN }),
-    ).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
+    await expect(openCheckout(d, ctx, g, { cycle: 'anual', origin: ORIGIN })).rejects.toBeInstanceOf(
+      SubscriptionInOtherStatus,
+    );
     expect(g.checkouts.size).toBe(1);
-  });
-
-  it('trial on Pix: the payment at the end of the trial opens a card-only checkout', async () => {
-    const { d, g, ctx } = await scenario();
-    await d.forCompany(ctx, (r) => r.subscription.startPixTrial('mensal'));
-    await openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: false, origin: ORIGIN });
-    expect([...g.checkouts.values()][0]?.methods).toEqual(['cartao']);
   });
 
   it('new trial: first charge on day 15; with no trial running it is today', async () => {
     const { d, g, ctx } = await scenario();
-    await openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: false, origin: ORIGIN });
+    await openCheckout(d, ctx, g, { cycle: 'mensal', origin: ORIGIN });
     expect([...g.checkouts.values()].at(-1)?.firstChargeDate).toBe(todayValue);
     await d.forCompany(ctx, (r) => r.subscription.startTrial());
-    await openCheckout(d, ctx, g, { cycle: 'anual', withTrial: false, origin: ORIGIN });
+    await openCheckout(d, ctx, g, { cycle: 'anual', origin: ORIGIN });
     expect([...g.checkouts.values()].at(-1)).toMatchObject({
       firstChargeDate: addDays(todayValue, 14),
       methods: ['cartao'],
@@ -281,7 +266,7 @@ describe('avisos do webhook (#79)', () => {
 
   it('aviso falso com o token certo e cobrança que não existe não libera nada', async () => {
     const { d, g, ctx } = await scenario();
-    await openCheckout(d, ctx, g, { cycle: 'mensal', withTrial: false, origin: ORIGIN });
+    await openCheckout(d, ctx, g, { cycle: 'mensal', origin: ORIGIN });
     expect(
       await processNotice(notice({ type: 'PAYMENT_CONFIRMED', chargeId: 'pay_nao_existe' }), g, d.billing),
     ).toBe('ignorado');
@@ -428,10 +413,10 @@ describe('cancel Pro (issue 79)', () => {
     expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).status).toBe('teste');
   });
 
-  it('a Pix trial cancels without going through the gateway; Free has nothing to cancel', async () => {
+  it('a trial with no subscription at the gateway cancels without it; Free has nothing to cancel', async () => {
     const { d, g, ctx } = await scenario();
     await expect(cancelPro(d, ctx, g)).rejects.toBeInstanceOf(SubscriptionInOtherStatus);
-    await d.forCompany(ctx, (r) => r.subscription.startPixTrial('anual'));
+    await d.forCompany(ctx, (r) => r.subscription.startTrial());
     await cancelPro(d, ctx, g);
     expect(g.canceled).toEqual([]);
     expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).status).toBe('cancelada');

@@ -5,7 +5,6 @@ import { trialEndsAt } from '@/domain/rules/billing';
 import { todayInSaoPaulo } from '@/lib/dates';
 import {
   SubscriptionInOtherStatus,
-  TRIAL_DAYS,
   PlanLimit,
   ReadOnlyProject,
   OnlyOwnerChangesPlan,
@@ -809,9 +808,8 @@ export function createMemoryData(): MemoryData {
             return { ...rest };
           },
           // Mirrors of the migration 0011 functions.
-          async startCheckout(gateway, checkoutId, withTrial) {
+          async startCheckout(gateway, checkoutId) {
             requireOwner();
-            if (withTrial && companySubscription().trialEndsAt !== null) throw new TrialAlreadyUsed();
             const c = billingOf(companyId);
             c.gateway = gateway;
             c.checkoutId = checkoutId;
@@ -844,22 +842,6 @@ export function createMemoryData(): MemoryData {
               nextChargeAt: null,
               cycle: null,
               paymentMethod: null,
-              cardLast4: null,
-              pendingChargeId: null,
-            });
-            return end;
-          },
-          async startPixTrial(cycle) {
-            requireOwner();
-            const a = companySubscription();
-            if (a.trialEndsAt !== null) throw new TrialAlreadyUsed();
-            if (currentPlan(a, new Date()) === 'pro') throw new SubscriptionInOtherStatus();
-            const end = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
-            subscriptions.set(companyId, { plan: 'pro', status: 'teste', trialEndsAt: end, paidUntil: end });
-            Object.assign(billingOf(companyId), {
-              nextChargeAt: end,
-              cycle,
-              paymentMethod: 'pix',
               cardLast4: null,
               pendingChargeId: null,
             });

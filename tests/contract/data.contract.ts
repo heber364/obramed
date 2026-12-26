@@ -1504,7 +1504,7 @@ export function testDataContract(
         const b = await company(d);
         const checkout = `chk_${randomUUID()}`;
         const subscription = `sub_${randomUUID()}`;
-        await d.forCompany(a.ctx, (r) => r.subscription.startCheckout('asaas', checkout, true));
+        await d.forCompany(a.ctx, (r) => r.subscription.startCheckout('asaas', checkout));
         const endValue = new Date(Date.now() + 14 * DAY);
         const created = event({
           checkoutId: checkout,
@@ -1685,7 +1685,7 @@ export function testDataContract(
         const { ctx } = await company(d);
         const endValue = await d.forCompany(ctx, (r) => r.subscription.startTrial());
         const checkoutId = `chk_${randomUUID()}`;
-        await d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', checkoutId, false));
+        await d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', checkoutId));
         const apply = (change: { trialEndsAt: Date | null }) =>
           d.billing.applyEvent({
             gateway: 'asaas',
@@ -1705,42 +1705,18 @@ export function testDataContract(
         expect((await d.forCompany(ctx, (r) => r.subscription.forCompany())).trialEndsAt).toEqual(earlier);
       });
 
-      it('Pix trial: 14 days of Pro, only once; cancelling holds until the end of the trial', async () => {
+      it('after a trial is cancelled, subscribing again through the checkout is still possible', async () => {
         const d = create();
         const { ctx } = await company(d);
-        const endValue = await d.forCompany(ctx, (r) => r.subscription.startPixTrial('anual'));
-        expect(Math.round((endValue.getTime() - Date.now()) / DAY)).toBe(14);
-        expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toEqual({
-          plan: 'pro',
-          status: 'teste',
-          trialEndsAt: endValue,
-          paidUntil: endValue,
-        });
-        expect(await d.forCompany(ctx, (r) => r.subscription.billing())).toMatchObject({
-          cycle: 'anual',
-          paymentMethod: 'pix',
-          nextChargeAt: endValue,
-        });
-        await expect(d.forCompany(ctx, (r) => r.subscription.startPixTrial('mensal'))).rejects.toBeInstanceOf(
-          TrialAlreadyUsed,
-        );
-        await expect(
-          d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`, true)),
-        ).rejects.toBeInstanceOf(TrialAlreadyUsed);
-
+        const endValue = await d.forCompany(ctx, (r) => r.subscription.startTrial());
         expect(await d.forCompany(ctx, (r) => r.subscription.cancel())).toEqual(endValue);
         expect(await d.forCompany(ctx, (r) => r.subscription.forCompany())).toMatchObject({
           status: 'cancelada',
-          paidUntil: endValue,
-        });
-        expect(await d.forCompany(ctx, (r) => r.subscription.billing())).toMatchObject({
-          nextChargeAt: null,
         });
         await expect(d.forCompany(ctx, (r) => r.subscription.cancel())).rejects.toBeInstanceOf(
           SubscriptionInOtherStatus,
         );
-        // Subscribing again, without a trial, is still possible.
-        await d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`, false));
+        await d.forCompany(ctx, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`));
       });
 
       it('whoever is not the company owner cannot try, go to checkout or cancel', async () => {
@@ -1748,11 +1724,11 @@ export function testDataContract(
         const a = await company(d);
         const b = await company(d);
         const outside = { companyId: a.account.companyId, userId: b.account.userId };
+        await expect(d.forCompany(outside, (r) => r.subscription.startTrial())).rejects.toBeInstanceOf(
+          OnlyOwnerChangesPlan,
+        );
         await expect(
-          d.forCompany(outside, (r) => r.subscription.startPixTrial('mensal')),
-        ).rejects.toBeInstanceOf(OnlyOwnerChangesPlan);
-        await expect(
-          d.forCompany(outside, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`, true)),
+          d.forCompany(outside, (r) => r.subscription.startCheckout('asaas', `chk_${randomUUID()}`)),
         ).rejects.toBeInstanceOf(OnlyOwnerChangesPlan);
         await expect(d.forCompany(outside, (r) => r.subscription.cancel())).rejects.toBeInstanceOf(
           OnlyOwnerChangesPlan,

@@ -57,10 +57,8 @@ export function subscriptionsRepository(trx: Trx, companyId: string): Subscripti
     // check the owner by the session (app.empresa_id and app.usuario_id). The error
     // comes inside the transaction: the caller receives the domain error and the
     // forCompany transaction is rolled back.
-    async startCheckout(gateway, checkoutId, withTrial) {
-      await withBillingErrors(
-        sql`select iniciar_checkout_do_pro(${gateway}, ${checkoutId}, ${withTrial})`.execute(trx),
-      );
+    async startCheckout(gateway, checkoutId) {
+      await withBillingErrors(sql`select start_pro_checkout(${gateway}, ${checkoutId})`.execute(trx));
     },
 
     async linkPixSubscription(gateway, customerId, subscriptionId, cycle) {
@@ -74,13 +72,6 @@ export function subscriptionsRepository(trx: Trx, companyId: string): Subscripti
     async startTrial() {
       const r = await withBillingErrors(sql<{ end: Date }>`select start_pro_trial() as "end"`.execute(trx));
       return r.rows[0]!.end;
-    },
-
-    async startPixTrial(cycle) {
-      const r = await withBillingErrors(
-        sql<{ fim: Date }>`select iniciar_teste_com_pix(${cycle}) as fim`.execute(trx),
-      );
-      return r.rows[0]!.fim;
     },
 
     async cancel() {

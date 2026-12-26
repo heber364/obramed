@@ -12,8 +12,6 @@ import {
   cancelScreen,
   priceInText,
   cancelText,
-  cardTrialText,
-  pixTrialText,
 } from '@/domain/rules/plan-notices';
 
 const NOW = new Date('2026-12-18T18:00:00Z');
@@ -40,9 +38,6 @@ describe('billing texts', () => {
 
   it('the trial that starts today ends in 14 days, and Pix has 3 days of grace', () => {
     const endValue = trialEndStartingNow(NOW);
-    expect(cardTrialText('mensal', endValue)).toContain('R$ 79,90 só acontece em 01/01/2027');
-    expect(pixTrialText('anual', endValue)).toContain('Em 01/01/2027');
-    expect(pixTrialText('anual', endValue)).toContain('R$ 799');
     expect(payBy(endValue).toISOString()).toBe('2027-01-05T02:59:59.999Z');
   });
 

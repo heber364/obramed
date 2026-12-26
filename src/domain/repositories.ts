@@ -314,6 +314,12 @@ export interface SubscriptionsRepository {
    * used gives TesteJaUsado; a non-owner, SoODonoMudaOPlano.
    */
   startCheckout(gateway: string, checkoutId: string, withTrial: boolean): Promise<void>;
+  /**
+   * Starts the 14 days of Pro with no card and no Pix (issue 201). Returns the end of the
+   * trial (the last instant of day 14, São Paulo). After it the account goes back to Free
+   * with no grace. Once per company (TrialAlreadyUsed); owner only.
+   */
+  startTrial(): Promise<Date>;
   /** Starts the 14 days of Pro without a card. Returns the end of the trial. */
   startPixTrial(cycle: ProBillingCycle): Promise<Date>;
   /**

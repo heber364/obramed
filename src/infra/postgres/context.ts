@@ -26,8 +26,8 @@ export async function withCompany<T>(
   requireUuid(ctx.companyId, 'empresaId');
   if (ctx.userId) requireUuid(ctx.userId, 'usuarioId');
   return db.transaction().execute(async (trx) => {
-    await sql`select set_config('app.empresa_id', ${ctx.companyId}, true),
-                     set_config('app.usuario_id', ${ctx.userId ?? ''}, true)`.execute(trx);
+    await sql`select set_config('app.company_id', ${ctx.companyId}, true),
+                     set_config('app.user_id', ${ctx.userId ?? ''}, true)`.execute(trx);
     return fn(trx);
   });
 }
@@ -43,7 +43,7 @@ export async function withUser<T>(
 ): Promise<T> {
   requireUuid(userId, 'usuarioId');
   return db.transaction().execute(async (trx) => {
-    await sql`select set_config('app.usuario_id', ${userId}, true)`.execute(trx);
+    await sql`select set_config('app.user_id', ${userId}, true)`.execute(trx);
     return fn(trx);
   });
 }

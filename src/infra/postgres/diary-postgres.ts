@@ -4,7 +4,7 @@ import type { DiaryRepository } from '@/domain/repositories';
 import type { Trx } from './context';
 
 // Postgres adapter for the project diary (#14). Same pattern as the other
-// repositories: RLS is the first layer and the empresa_id filter here is the
+// repositories: RLS is the first layer and the company_id filter here is the
 // second.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,39 +18,39 @@ const UNIQUE_VIOLATION = '23505';
 export function diaryRepository(trx: Trx, companyId: string): DiaryRepository {
   function select() {
     return trx
-      .selectFrom('diario_registros')
-      .leftJoin('usuarios as criador', 'criador.id', 'diario_registros.criado_por')
-      .leftJoin('usuarios as alterador', 'alterador.id', 'diario_registros.alterado_por')
+      .selectFrom('diary_entries')
+      .leftJoin('users as criador', 'criador.id', 'diary_entries.created_by')
+      .leftJoin('users as alterador', 'alterador.id', 'diary_entries.updated_by')
       .select([
-        'diario_registros.id',
-        'diario_registros.empresa_id',
-        'diario_registros.obra_id',
-        sql<string>`to_char(diario_registros.data, 'YYYY-MM-DD')`.as('data'),
-        'diario_registros.clima',
-        'diario_registros.equipe',
-        'diario_registros.servicos',
-        'diario_registros.criado_por',
-        'criador.nome as criado_por_nome',
-        'diario_registros.criado_em',
-        'diario_registros.alterado_por',
-        'alterador.nome as alterado_por_nome',
-        'diario_registros.alterado_em',
+        'diary_entries.id',
+        'diary_entries.company_id',
+        'diary_entries.project_id',
+        sql<string>`to_char(diary_entries.entry_date, 'YYYY-MM-DD')`.as('data'),
+        'diary_entries.weather',
+        'diary_entries.crew_count',
+        'diary_entries.work_done',
+        'diary_entries.created_by',
+        'criador.name as criado_por_nome',
+        'diary_entries.created_at',
+        'diary_entries.updated_by',
+        'alterador.name as alterado_por_nome',
+        'diary_entries.updated_at',
       ])
-      .where('diario_registros.empresa_id', '=', companyId);
+      .where('diary_entries.company_id', '=', companyId);
   }
 
   async function findById(id: string): Promise<DiaryEntry | undefined> {
-    const row = await select().where('diario_registros.id', '=', id).executeTakeFirst();
+    const row = await select().where('diary_entries.id', '=', id).executeTakeFirst();
     return row && toDiaryEntry(row);
   }
 
   async function projectOfCompany(projectId: string): Promise<boolean> {
     if (!UUID.test(projectId)) return false;
     const project = await trx
-      .selectFrom('obras')
+      .selectFrom('projects')
       .select('id')
       .where('id', '=', projectId)
-      .where('empresa_id', '=', companyId)
+      .where('company_id', '=', companyId)
       .executeTakeFirst();
     return project !== undefined;
   }
@@ -60,18 +60,18 @@ export function diaryRepository(trx: Trx, companyId: string): DiaryRepository {
       if (!UUID.test(projectId)) return [];
       if (page.before !== undefined && !DATE_PATTERN.test(page.before)) return [];
       const limit = Math.min(Math.max(Math.trunc(page.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
-      let query = select().where('diario_registros.obra_id', '=', projectId);
+      let query = select().where('diary_entries.project_id', '=', projectId);
       if (page.before !== undefined)
-        query = query.where(sql<boolean>`diario_registros.data < ${page.before}::date`);
-      const rows = await query.orderBy('diario_registros.data', 'desc').limit(limit).execute();
+        query = query.where(sql<boolean>`diary_entries.entry_date < ${page.before}::date`);
+      const rows = await query.orderBy('diary_entries.entry_date', 'desc').limit(limit).execute();
       return rows.map(toDiaryEntry);
     },
 
     async findByDate(projectId, date): Promise<DiaryEntry | undefined> {
       if (!UUID.test(projectId) || !DATE_PATTERN.test(date)) return undefined;
       const row = await select()
-        .where('diario_registros.obra_id', '=', projectId)
-        .where(sql<boolean>`diario_registros.data = ${date}::date`)
+        .where('diary_entries.project_id', '=', projectId)
+        .where(sql<boolean>`diary_entries.entry_date = ${date}::date`)
         .executeTakeFirst();
       return row && toDiaryEntry(row);
     },
@@ -83,16 +83,16 @@ export function diaryRepository(trx: Trx, companyId: string): DiaryRepository {
       // "on conflict do nothing": if two people save the same day at the same time,
       // the second gets "day already recorded" without an error.
       const created = await trx
-        .insertInto('diario_registros')
+        .insertInto('diary_entries')
         .values({
-          empresa_id: companyId,
-          obra_id: d.projectId,
-          data: d.date,
-          clima: d.weather,
-          equipe: d.crewSize,
-          servicos: d.services,
+          company_id: companyId,
+          project_id: d.projectId,
+          entry_date: d.date,
+          weather: d.weather,
+          crew_count: d.crewSize,
+          work_done: d.services,
         })
-        .onConflict((onConflict) => onConflict.constraint('diario_um_por_dia').doNothing())
+        .onConflict((onConflict) => onConflict.constraint('diary_one_per_day').doNothing())
         .returning('id')
         .executeTakeFirst();
       if (!created) return { status: 'dia_ja_registrado' };
@@ -106,29 +106,29 @@ export function diaryRepository(trx: Trx, companyId: string): DiaryRepository {
       const current = await findById(id);
       if (!current) return undefined;
       const changes = {
-        ...(d.date !== undefined && { data: d.date }),
-        ...(d.weather !== undefined && { clima: d.weather }),
-        ...(d.crewSize !== undefined && { equipe: d.crewSize }),
-        ...(d.services !== undefined && { servicos: d.services }),
+        ...(d.date !== undefined && { entry_date: d.date }),
+        ...(d.weather !== undefined && { weather: d.weather }),
+        ...(d.crewSize !== undefined && { crew_count: d.crewSize }),
+        ...(d.services !== undefined && { work_done: d.services }),
       };
       if (Object.keys(changes).length === 0) return { status: 'salvo', entry: current };
 
       // Changing the date can hit the unique constraint. The savepoint lets us undo
       // only this UPDATE, without losing the rest of the transaction.
-      await sql`savepoint diario_alterar`.execute(trx);
+      await sql`savepoint diary_update`.execute(trx);
       try {
         await trx
-          .updateTable('diario_registros')
-          .set({ ...changes, alterado_por: sql<string>`usuario_atual()`, alterado_em: sql<Date>`now()` })
+          .updateTable('diary_entries')
+          .set({ ...changes, updated_by: sql<string>`current_user_id()`, updated_at: sql<Date>`now()` })
           .where('id', '=', id)
-          .where('empresa_id', '=', companyId)
+          .where('company_id', '=', companyId)
           .execute();
       } catch (error) {
         if ((error as { code?: string }).code !== UNIQUE_VIOLATION) throw error;
-        await sql`rollback to savepoint diario_alterar`.execute(trx);
+        await sql`rollback to savepoint diary_update`.execute(trx);
         return { status: 'dia_ja_registrado' };
       }
-      await sql`release savepoint diario_alterar`.execute(trx);
+      await sql`release savepoint diary_update`.execute(trx);
       const diaryEntry = await findById(id);
       if (!diaryEntry) throw new Error('registro alterado não encontrado');
       return { status: 'salvo', entry: diaryEntry };
@@ -138,34 +138,34 @@ export function diaryRepository(trx: Trx, companyId: string): DiaryRepository {
 
 interface DiaryRow {
   id: string;
-  empresa_id: string;
-  obra_id: string;
+  company_id: string;
+  project_id: string;
   data: string;
-  clima: DiaryEntry['weather'];
-  equipe: number;
-  servicos: string;
-  criado_por: string | null;
+  weather: DiaryEntry['weather'];
+  crew_count: number;
+  work_done: string;
+  created_by: string | null;
   criado_por_nome: string | null;
-  criado_em: Date;
-  alterado_por: string | null;
+  created_at: Date;
+  updated_by: string | null;
   alterado_por_nome: string | null;
-  alterado_em: Date | null;
+  updated_at: Date | null;
 }
 
 function toDiaryEntry(l: DiaryRow): DiaryEntry {
   return {
     id: l.id,
-    companyId: l.empresa_id,
-    projectId: l.obra_id,
+    companyId: l.company_id,
+    projectId: l.project_id,
     date: l.data,
-    weather: l.clima,
-    crewSize: l.equipe,
-    services: l.servicos,
-    createdBy: l.criado_por,
+    weather: l.weather,
+    crewSize: l.crew_count,
+    services: l.work_done,
+    createdBy: l.created_by,
     createdByName: l.criado_por_nome,
-    createdAt: new Date(l.criado_em),
-    updatedBy: l.alterado_por,
+    createdAt: new Date(l.created_at),
+    updatedBy: l.updated_by,
     updatedByName: l.alterado_por_nome,
-    updatedAt: l.alterado_em === null ? null : new Date(l.alterado_em),
+    updatedAt: l.updated_at === null ? null : new Date(l.updated_at),
   };
 }

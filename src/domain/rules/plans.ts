@@ -1,8 +1,8 @@
 import type { Subscription, Role } from '../entities';
 
 // Free and Pro plans (#75). The numbers live here, in one place, and the database
-// mirrors the ones it also checks (migration 0010: limite_de_obras and the grace
-// in plano_vigente). An integration test checks both sides.
+// mirrors the ones it also checks (migration 0010: active_project_limit and the grace
+// in current_plan). An integration test checks both sides.
 
 export type Plan = 'free' | 'pro';
 
@@ -15,14 +15,14 @@ export const PHOTOS_PER_PROJECT_ON_FREE = 30;
 /** Pro trial days (marketing proposal, 18/12). Billing turns it on. */
 export const TRIAL_DAYS = 14;
 
-/** Days after pago_ate during which Pro still holds (payment delay). */
+/** Days after paid_until during which Pro still holds (payment delay). */
 export const GRACE_DAYS = 3;
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The plan in force now. Pro only with a trial that is up to date, or with an
- * up-to-date payment plus the grace. The same calculation as plano_vigente in the database.
+ * up-to-date payment plus the grace. The same calculation as current_plan in the database.
  */
 export function currentPlan(a: Subscription, now: Date): Plan {
   if (a.plan !== 'pro') return 'free';
@@ -63,7 +63,7 @@ export function photoLimitPerProject(plan: Plan): number | null {
 /**
  * Projects that become read-only: the active ones beyond the limit, in order of
  * creation (the oldest stays editable). It only happens when Pro ends, and
- * nothing is deleted. The same calculation as obra_so_consulta in the database.
+ * nothing is deleted. The same calculation as project_is_read_only in the database.
  */
 export function readOnlyProjects(
   active: readonly { id: string; createdAt: Date }[],

@@ -16,10 +16,10 @@ testDataContract(
   () => createPostgresData(db),
   (_d, companyId, a) =>
     changeSubscription(companyId, {
-      plano: a.plan,
-      situacao: a.status,
-      teste_ate: a.trialEndsAt?.toISOString() ?? null,
-      pago_ate: a.paidUntil?.toISOString() ?? null,
+      plan: a.plan,
+      status: a.status,
+      trial_ends_at: a.trialEndsAt?.toISOString() ?? null,
+      paid_until: a.paidUntil?.toISOString() ?? null,
     }),
 );
 

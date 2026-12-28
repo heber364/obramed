@@ -1,18 +1,18 @@
-name: Aviso de CI vermelha
+name: CI failure alert
 
-# Quando a CI de um PR, a CI da main, a migração de produção ou o banco de
-# teste (preview) falha, abre uma issue com o rótulo ci-falhou, para o dev (ou
-# o arquiteto, se for da CI) corrigir sem depender de alguém abrir a aba
-# Actions. Se a issue já existe, só acrescenta um comentário, para não
-# duplicar. Quando voltar a passar, fecha.
+# When the CI of a PR, the CI of main, the production migration or the test
+# database (preview) fails, this opens an issue labeled ci-failed, so the dev
+# (or the architect, if it is a CI problem) fixes it without anyone having to
+# open the Actions tab. If the issue already exists, it only adds a comment, to
+# avoid duplicates. When the run passes again, it closes the issue.
 #
-# Segurança: roda com workflow_run, sem checkout de código nenhum e só com
-# permissão de escrever issues e ler execuções. Nome de branch e de job vêm de
-# quem abriu o PR, então entram só como argumento do gh e do jq, nunca como
-# código no shell.
+# Security: runs on workflow_run, with no code checkout and only with
+# permission to write issues and read runs. Branch and job names come from
+# whoever opened the PR, so they are used only as arguments of gh and jq, never
+# as code in the shell.
 on:
   workflow_run:
-    workflows: [CI, Migrar banco de produção, Preview (banco de teste)]
+    workflows: [CI, Migrate production database, Preview (test database)]
     types: [completed]
 
 permissions:
@@ -20,92 +20,92 @@ permissions:
   issues: write
 
 concurrency:
-  group: aviso-ci-${{ github.event.workflow_run.head_branch }}-${{ github.event.workflow_run.name }}
+  group: ci-alert-${{ github.event.workflow_run.head_branch }}-${{ github.event.workflow_run.name }}
   cancel-in-progress: false
 
 jobs:
-  aviso:
-    name: Abrir, atualizar ou fechar a issue
+  alert:
+    name: Open, update or close the issue
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Execução cancelada ou pulada não diz nada sobre o código.
+    # A cancelled or skipped run says nothing about the code.
     if: >-
       github.event.workflow_run.conclusion == 'success' ||
       github.event.workflow_run.conclusion == 'failure' ||
       github.event.workflow_run.conclusion == 'timed_out' ||
       github.event.workflow_run.conclusion == 'startup_failure'
     steps:
-      - name: Avisar
+      - name: Alert
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
-          FLUXO: ${{ github.event.workflow_run.name }}
-          EVENTO: ${{ github.event.workflow_run.event }}
-          CONCLUSAO: ${{ github.event.workflow_run.conclusion }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           PR: ${{ github.event.workflow_run.pull_requests[0].number }}
         run: |
           set -euo pipefail
-          ROTULO=ci-falhou
+          LABEL=ci-failed
 
-          # Uma issue por "lugar": cada PR, a main, a migração de produção e o preview.
-          if [ "$FLUXO" = "Migrar banco de produção" ]; then
-            TITULO="CI vermelha: migração de produção"
-            ONDE="a migração do banco de produção (a versão nova não foi ao ar)"
-          elif [ "$FLUXO" = "Preview (banco de teste)" ]; then
-            TITULO="CI vermelha: preview"
-            ONDE="o ambiente de teste (branch preview ou migração do banco de teste)"
-          elif [ "$EVENTO" = pull_request ] && [ -n "$PR" ]; then
-            TITULO="CI vermelha: PR #${PR}"
-            ONDE="a CI do PR #${PR}"
-          elif [ "$EVENTO" = push ] && [ "$BRANCH" = main ]; then
-            TITULO="CI vermelha: main"
-            ONDE="a CI da main"
-          elif [ "$EVENTO" = push ] && [ "$BRANCH" = preview ]; then
+          # One issue per "place": each PR, main, the production migration and the preview.
+          if [ "$WORKFLOW" = "Migrate production database" ]; then
+            TITLE="CI failed: production migration"
+            WHERE="the production database migration (the new version did not go live)"
+          elif [ "$WORKFLOW" = "Preview (test database)" ]; then
+            TITLE="CI failed: preview"
+            WHERE="the test environment (preview branch or test database migration)"
+          elif [ "$EVENT" = pull_request ] && [ -n "$PR" ]; then
+            TITLE="CI failed: PR #${PR}"
+            WHERE="the CI of PR #${PR}"
+          elif [ "$EVENT" = push ] && [ "$BRANCH" = main ]; then
+            TITLE="CI failed: main"
+            WHERE="the CI of main"
+          elif [ "$EVENT" = push ] && [ "$BRANCH" = preview ]; then
             # CI also runs on pushes to preview (#149). Not the same issue as the
             # test database workflow above.
-            TITULO="CI vermelha: CI da preview"
-            ONDE="a CI da branch preview"
+            TITLE="CI failed: preview CI"
+            WHERE="the CI of the preview branch"
           else
-            echo "Execução que não é de PR, da main nem da migração; nada a fazer."
+            echo "Not a PR, main or migration run; nothing to do."
             exit 0
           fi
 
-          # Issue aberta com esse título exato e o rótulo, se houver.
-          ISSUE=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=${ROTULO}&per_page=100" \
-            | jq -r --arg t "$TITULO" '[.[] | select(.pull_request == null and .title == $t)][0].number // empty')
+          # Open issue with exactly this title and the label, if any.
+          ISSUE=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=${LABEL}&per_page=100" \
+            | jq -r --arg t "$TITLE" '[.[] | select(.pull_request == null and .title == $t)][0].number // empty')
 
-          if [ "$CONCLUSAO" = success ]; then
+          if [ "$CONCLUSION" = success ]; then
             if [ -n "$ISSUE" ]; then
               gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/comments" \
-                -f body="Voltou a passar em ${RUN_URL} (commit ${SHA:0:7}). Fechando." > /dev/null
+                -f body="Passing again in ${RUN_URL} (commit ${SHA:0:7}). Closing." > /dev/null
               gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}" \
                 -f state=closed -f state_reason=completed > /dev/null
-              echo "Issue #${ISSUE} fechada."
+              echo "Issue #${ISSUE} closed."
             fi
             exit 0
           fi
 
-          # Jobs que falharam, com o link do log de cada um.
+          # Failed jobs, with the log link of each one.
           JOBS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" \
             | jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")
                      | "- **\(.name)**: [log](\(.html_url))"')
-          [ -n "$JOBS" ] || JOBS="- Nenhum job com falha listado (a execução não chegou a começar): [execução](${RUN_URL})"
+          [ -n "$JOBS" ] || JOBS="- No failed job listed (the run did not start): [run](${RUN_URL})"
 
-          CORPO=$(jq -rn --arg onde "$ONDE" --arg jobs "$JOBS" --arg run "$RUN_URL" \
-            --arg sha "${SHA:0:7}" --arg branch "$BRANCH" --arg concl "$CONCLUSAO" \
-            '"Falhou \($onde).\n\n- Branch: `\($branch)`\n- Commit: `\($sha)`\n- Resultado: \($concl)\n- Execução: \($run)\n\nJobs que falharam:\n\($jobs)\n\nSe o erro é do código do PR, quem abriu o PR corrige. Se é da CI, do merge automático ou da migração, é do arquiteto. Esta issue fecha sozinha quando voltar a passar."')
+          BODY=$(jq -rn --arg where "$WHERE" --arg jobs "$JOBS" --arg run "$RUN_URL" \
+            --arg sha "${SHA:0:7}" --arg branch "$BRANCH" --arg concl "$CONCLUSION" \
+            '"Failed: \($where).\n\n- Branch: `\($branch)`\n- Commit: `\($sha)`\n- Result: \($concl)\n- Run: \($run)\n\nFailed jobs:\n\($jobs)\n\nIf the error is in the PR code, whoever opened the PR fixes it. If it is in the CI, the auto-merge or the migration, it belongs to the architect. This issue closes itself when the run passes again."')
 
           if [ -n "$ISSUE" ]; then
-            gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/comments" -f body="$CORPO" > /dev/null
-            echo "Comentário na issue #${ISSUE}."
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/comments" -f body="$BODY" > /dev/null
+            echo "Comment on issue #${ISSUE}."
           else
-            # Cria o rótulo na primeira vez; se já existe, a API responde 422 e seguimos.
-            gh api "repos/${GITHUB_REPOSITORY}/labels" -f name="$ROTULO" -f color=d73a4a \
-              -f description="CI ou migração de produção falhou" > /dev/null 2>&1 || true
-            NOVA=$(gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITULO" -f body="$CORPO" \
-              -f "labels[]=$ROTULO" --jq .number)
-            echo "Issue #${NOVA} aberta."
+            # Creates the label the first time; if it exists, the API answers 422 and we go on.
+            gh api "repos/${GITHUB_REPOSITORY}/labels" -f name="$LABEL" -f color=d73a4a \
+              -f description="CI or production migration failed" > /dev/null 2>&1 || true
+            NEW=$(gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITLE" -f body="$BODY" \
+              -f "labels[]=$LABEL" --jq .number)
+            echo "Issue #${NEW} opened."
           fi

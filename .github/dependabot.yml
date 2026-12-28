@@ -1,5 +1,5 @@
-# Abre PRs semanais com atualizações de dependências e das actions da CI.
-# Cada PR passa pela CI e pela revisão do arquiteto como qualquer outro.
+# Opens weekly PRs with dependency and CI action updates.
+# Each PR goes through CI and the architect review like any other.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -10,7 +10,7 @@ updates:
     groups:
       # Only minor and patch updates are grouped. A major update comes in its
       # own PR, so one breaking change can't hide another (see #5).
-      dependencias-de-dev:
+      dev-dependencies:
         dependency-type: development
         update-types: [minor, patch]
     ignore:

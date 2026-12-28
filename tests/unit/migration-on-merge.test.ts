@@ -1,6 +1,6 @@
 // Release flow (#149). The production migration runs on its own when a release
 // (or hotfix) PR that Héber merges by hand lands on main: a merge made by a
-// person is a push, and "Migrar banco de produção" fires on pushes to main that
+// person is a push, and "Migrate production database" fires on pushes to main that
 // change db/migrations/. A merge made with GITHUB_TOKEN would not fire it, so
 // the auto-merge must never merge into main. If one of these rules changes
 // without the others, production stops migrating or gets unreviewed code.
@@ -53,12 +53,12 @@ describe('auto-merge never reaches main', () => {
   });
 
   it('holds CI and agent rules for Héber', () => {
-    const pattern = new RegExp(/PADRAO: '([^']+)'/.exec(autoMerge)?.[1] ?? '$^');
+    const pattern = new RegExp(/SENSITIVE_PATHS: '([^']+)'/.exec(autoMerge)?.[1] ?? '$^');
     for (const file of ['.github/workflows/ci.yml', '.claude/agents/developer.md', 'CLAUDE.md']) {
       expect(pattern.test(file)).toBe(true);
     }
     // Everything else goes to preview on its own; production waits for the release.
-    expect(pattern.test('db/migrations/0013_nova.sql')).toBe(false);
+    expect(pattern.test('db/migrations/0013_new.sql')).toBe(false);
     expect(pattern.test('src/app/page.tsx')).toBe(false);
   });
 

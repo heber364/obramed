@@ -25,9 +25,9 @@ describe('preview workflow', () => {
   });
 
   it('turns on the production endpoint guard in the check, the migration and the login check', () => {
-    const guards = withoutComments.match(/ENDPOINT_PROIBIDO: \$\{\{ vars\.ENDPOINT_DE_PRODUCAO \}\}/g) ?? [];
+    const guards = withoutComments.match(/FORBIDDEN_ENDPOINT: \$\{\{ vars\.ENDPOINT_DE_PRODUCAO \}\}/g) ?? [];
     expect(guards.length).toBeGreaterThanOrEqual(3);
-    expect(withoutComments).toContain('*"$ENDPOINT_PROIBIDO"*)');
+    expect(withoutComments).toContain('*"$FORBIDDEN_ENDPOINT"*)');
   });
 
   it('runs only on the preview branch', () => {

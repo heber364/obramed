@@ -34,14 +34,14 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TITULO: ${{ github.event.pull_request.title }}
+  TITLE: ${{ github.event.pull_request.title }}
   HEAD: ${{ github.event.pull_request.head.ref }}
   MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
   GH_TOKEN: ${{ github.token }}
   REPO: ${{ github.repository }}
 
 jobs:
-  titulo:
+  title:
     name: Release title
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
@@ -54,18 +54,18 @@ jobs:
             echo "::error::Only preview (release) or hotfix/<number>-<name> (hotfix) can open a PR to main."
             exit 1
           fi
-          if ! [[ "$TITULO" =~ ^Release\ v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+          if ! [[ "$TITLE" =~ ^Release\ v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "::error::The title must be \"Release vX.Y.Z\" (for example \"Release v0.2.0\")."
             exit 1
           fi
-          TAG=${TITULO#Release }
+          TAG=${TITLE#Release }
           if gh api "repos/$REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
             echo "::error::Tag $TAG already exists. Pick the next version."
             exit 1
           fi
           echo "This PR will publish $TAG."
 
-  publicar:
+  publish:
     name: Tag and GitHub Release
     if: github.event.action == 'closed' && github.event.pull_request.merged == true
     runs-on: ubuntu-latest
@@ -76,12 +76,12 @@ jobs:
       - name: Create the tag and the release
         run: |
           set -euo pipefail
-          if ! [[ "$TITULO" =~ ^Release\ v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+          if ! [[ "$TITLE" =~ ^Release\ v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "::error::Merged without a \"Release vX.Y.Z\" title: create the tag and the release by hand."
             exit 1
           fi
           [[ "$MERGE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid merge commit"; exit 1; }
-          TAG=${TITULO#Release }
+          TAG=${TITLE#Release }
           gh api "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$MERGE_SHA" \
             -f name="$TAG" -F generate_release_notes=true >/dev/null
           echo "Published $TAG on ${MERGE_SHA:0:7}."

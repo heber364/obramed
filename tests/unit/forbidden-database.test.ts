@@ -24,7 +24,7 @@ describe('forbidden database guard', () => {
       'ep-producao-123-pooler.sa-east-1.aws.neon.tech',
       'ep-producao-123.sa-east-1.aws.neon.tech',
     ]) {
-      expect(() => checkDatabaseAllowed(url(host), PRODUCTION)).toThrow(/produção/);
+      expect(() => checkDatabaseAllowed(url(host), PRODUCTION)).toThrow(/production/);
     }
   });
 

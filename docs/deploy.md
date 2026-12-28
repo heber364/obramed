@@ -132,7 +132,7 @@ When a release with a migration lands on main, the migration runs on its own:
 1. Code reaches main only through a release (or hotfix) PR, and Héber merges
    it by hand (step 8).
 2. His merge is a push to main; when it changes `db/migrations/`, it fires the
-   **Migrar banco de produção** workflow.
+   **Migrate production database** workflow.
 3. O workflow aplica as migrações que faltam (`db:migrate`), confere o login da
    app (`db:check`) e marca o commit com o status `migrate-production`. Se
    falhar, o workflow `ci-failure-alert.yml` abre uma issue `ci-failed`.
@@ -164,7 +164,7 @@ Configuração, feita uma vez, nesta ordem:
      GitHub antes de migrar. Sem revisor, é automático.
 2. **Merge do PR** que trouxe este workflow. O próximo merge com migração já
    dispara a migração e aplica as que estiverem faltando.
-3. Confira na aba Actions que **Migrar banco de produção** ficou verde.
+3. Confira na aba Actions que **Migrate production database** ficou verde.
 4. **Vercel, Deployment Checks**, só quando o `repository_dispatch` chegar
    (Settings > Build and Deployment > Deployment Checks > Add Checks > GitHub):
    escolha `migrate-production`. A partir daí,
@@ -172,7 +172,7 @@ Configuração, feita uma vez, nesta ordem:
    depois de rodar uma vez, por isso este passo vem depois do 3.
 
 Para rodar à mão (por exemplo, depois de trocar uma senha): aba Actions >
-**Migrar banco de produção** > _Run workflow_, na `main`.
+**Migrate production database** > _Run workflow_, na `main`.
 
 ### 6. Cobrança do Pro pelo Asaas (sandbox)
 
@@ -257,7 +257,7 @@ Configuração, feita uma vez:
    banco fica em "Repository secrets": os de produção ficam só no ambiente
    `producao`.
 
-4. Actions tab > **Preview (banco de teste)** > _Run workflow_, on the
+4. Actions tab > **Preview (test database)** > _Run workflow_, on the
    `preview` branch: migrates and checks the test database. It must be green.
 
 Day to day (workflow `.github/workflows/preview.yml`):
@@ -283,7 +283,7 @@ Day to day (workflow `.github/workflows/preview.yml`):
    branches keep the same history.
 4. `.github/workflows/release.yml` creates the tag `vX.Y.Z` and a GitHub
    Release with notes generated from the merged PRs. Vercel publishes `main`
-   and **Migrar banco de produção** runs the new migrations.
+   and **Migrate production database** runs the new migrations.
 
 **Hotfix** (a bug hurting production that cannot wait for the next release):
 branch `hotfix/<number>-<name>` from `main`, PR to `main` titled

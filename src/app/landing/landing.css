@@ -446,3 +446,8 @@ body:has(.landing) {
 .landing__copyright {
   font-size: var(--fonte-tamanho-pequeno);
 }
+
+/* The issue asks for 56 px on every button of the page, also the secondary one. */
+.landing .botao--secundario {
+  min-height: var(--alvo-principal);
+}

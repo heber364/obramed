@@ -144,11 +144,24 @@ describe('Pro billing in the database (issue 79)', () => {
       sql<{ r: string }>`select apply_billing_event('asaas', ${eventId}, 'TESTE', ${checkout},
           ${`sub_${eventId}`}, null, ${JSON.stringify(body)}::jsonb) as r`.execute(db);
     expect((await apply(`evt_${randomUUID()}`, change)).rows[0]?.r).toBe('aplicado');
-    const { rows } = await sql<Record<string, unknown>>`
-      select plan, status, cycle, payment_method, card_last4 from subscriptions
-       where gateway_checkout_id = ${checkout}`.execute(db);
     // The app login reads through RLS, so read as the company that owns the row.
-    expect(rows.length === 0 || rows[0]?.plan === 'pro').toBe(true);
+    const { rows } = await withCompany(
+      account,
+      (trx) =>
+        sql<Record<string, unknown>>`
+          select plan, status, cycle, payment_method, card_last4, pending_charge_id from subscriptions
+           where gateway_checkout_id = ${checkout}`.execute(trx),
+      db,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      plan: 'pro',
+      status: 'ativa',
+      cycle: 'mensal',
+      payment_method: 'cartao',
+      card_last4: '4242',
+      pending_charge_id: null,
+    });
     const old = await errorCode(apply(`evt_${randomUUID()}`, { plano: 'pro' }));
     expect(old).not.toBe('sem erro');
   });

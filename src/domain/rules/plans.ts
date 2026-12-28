@@ -15,7 +15,7 @@ export const PHOTOS_PER_PROJECT_ON_FREE = 30;
 /** Pro trial days (marketing proposal, 18/12). Billing turns it on. */
 export const TRIAL_DAYS = 14;
 
-/** Days after pago_ate during which Pro still holds (payment delay). */
+/** Days after paid_until during which Pro still holds (payment delay). */
 export const GRACE_DAYS = 3;
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;

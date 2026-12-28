@@ -7,7 +7,7 @@ on:
   push:
     branches: [main, preview]
 
-# O token da CI só lê o código. Nenhum job aqui faz deploy.
+# The CI token only reads the code. No job here deploys.
 permissions:
   contents: read
 
@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verificar:
-    name: Lint, tipos, testes e backup
+  verify:
+    name: Lint, types, tests and backup
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -26,22 +26,22 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_USER: obramed_admin
-          POSTGRES_PASSWORD: senha-somente-ci
+          POSTGRES_PASSWORD: ci-only-password
           POSTGRES_DB: obramed_teste
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U obramed_admin -d obramed_teste"
           --health-interval 5s --health-timeout 5s --health-retries 10
 
-    # Senhas descartáveis de um banco que só existe durante este job.
-    # As migrações rodam com obramed_dono, um dono SEM superusuário, igual ao
-    # neondb_owner do Neon. Com o superusuário (obramed_admin), a CI deixava
-    # passar coisas que o Neon recusa, como gravar app.* no SET de uma função.
+    # Throwaway passwords of a database that only exists during this job.
+    # The migrations run as obramed_dono, an owner WITHOUT superuser, like
+    # Neon's neondb_owner. With the superuser (obramed_admin), the CI let
+    # through things that Neon refuses, such as storing app.* in a function's SET.
     env:
-      MIGRATION_DATABASE_URL: postgres://obramed_dono:senha-dono-somente-ci@localhost:5432/obramed_teste
-      DATABASE_URL: postgres://obramed_app_user:senha-app-somente-ci@localhost:5432/obramed_teste
+      MIGRATION_DATABASE_URL: postgres://obramed_dono:owner-ci-only-password@localhost:5432/obramed_teste
+      DATABASE_URL: postgres://obramed_app_user:app-ci-only-password@localhost:5432/obramed_teste
       DB_APP_LOGIN: obramed_app_user
-      PGPASSWORD: senha-somente-ci
+      PGPASSWORD: ci-only-password
 
     steps:
       - uses: actions/checkout@v7
@@ -50,12 +50,12 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then
             npm ci
           else
-            echo "::warning::Sem package-lock.json. Rode npm install e versione o lockfile."
+            echo "::warning::No package-lock.json. Run npm install and commit the lockfile."
             npm install --no-fund
           fi
 
@@ -63,65 +63,65 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
 
-      # Como no Neon: o superusuário só cria o dono (createrole, createdb e
-      # bypassrls, sem superusuário) e passa o banco para ele. O login da app é
-      # criado pelo dono, como o Héber fez em produção.
-      - name: Criar o dono e o login da aplicação no banco de teste
+      # Like on Neon: the superuser only creates the owner (createrole, createdb
+      # and bypassrls, no superuser) and hands the database over to it. The app
+      # login is created by the owner, as Héber did in production.
+      - name: Create the owner and the app login in the test database
         run: |
           psql -h localhost -U obramed_admin -d obramed_teste -v ON_ERROR_STOP=1 \
-            -c "create role obramed_dono login password 'senha-dono-somente-ci' nosuperuser createrole createdb bypassrls" \
+            -c "create role obramed_dono login password 'owner-ci-only-password' nosuperuser createrole createdb bypassrls" \
             -c "alter database obramed_teste owner to obramed_dono"
-          PGPASSWORD=senha-dono-somente-ci psql -h localhost -U obramed_dono -d obramed_teste -v ON_ERROR_STOP=1 \
-            -c "create role obramed_app_user login password 'senha-app-somente-ci'"
+          PGPASSWORD=owner-ci-only-password psql -h localhost -U obramed_dono -d obramed_teste -v ON_ERROR_STOP=1 \
+            -c "create role obramed_app_user login password 'app-ci-only-password'"
           test "$(psql -h localhost -U obramed_admin -d obramed_teste -Atc "select rolsuper from pg_roles where rolname = 'obramed_dono'")" = f
 
-      - name: Migrações
-        run: npm run db:migrar
+      - name: Migrations
+        run: npm run db:migrate
 
-      - name: Conferir o login da aplicação (o mesmo passo do deploy)
-        run: npm run db:verificar
+      - name: Check the app login (the same step as the deploy)
+        run: npm run db:check
 
-      - name: Testes (unidade e isolamento entre empresas)
+      - name: Tests (unit and isolation between companies)
         run: npm test
 
-      - name: Backup e restauração de verdade
+      - name: Real backup and restore
         run: |
-          pg="docker exec -e PGPASSWORD=senha-somente-ci ${{ job.services.postgres.id }}"
-          $pg createdb -U obramed_admin obramed_restaurado
+          pg="docker exec -e PGPASSWORD=ci-only-password ${{ job.services.postgres.id }}"
+          $pg createdb -U obramed_admin obramed_restored
           $pg pg_dump -U obramed_admin -d obramed_teste --format=custom --no-owner -f /tmp/teste.dump
-          $pg pg_restore -U obramed_admin -d obramed_restaurado --no-owner --exit-on-error /tmp/teste.dump
-          for t in usuarios empresas membros obras lancamentos etapas etapas_historico diario_registros arquivos links_do_dono equipe_pessoas diario_presencas assinaturas eventos_de_cobranca; do
-            antes=$($pg psql -U obramed_admin -d obramed_teste -Atc "set row_security = off; select count(*) from $t")
-            depois=$($pg psql -U obramed_admin -d obramed_restaurado -Atc "set row_security = off; select count(*) from $t")
-            echo "$t: $antes -> $depois"
-            [ "$antes" = "$depois" ]
+          $pg pg_restore -U obramed_admin -d obramed_restored --no-owner --exit-on-error /tmp/teste.dump
+          for t in users companies members projects entries stages stage_history diary_entries files owner_links crew_members diary_attendance subscriptions billing_events; do
+            before=$($pg psql -U obramed_admin -d obramed_teste -Atc "set row_security = off; select count(*) from $t")
+            after=$($pg psql -U obramed_admin -d obramed_restored -Atc "set row_security = off; select count(*) from $t")
+            echo "$t: $before -> $after"
+            [ "$before" = "$after" ]
           done
-          $pg psql -U obramed_admin -d obramed_restaurado -Atc \
-            "select count(*) from pg_class where relname in ('empresas','membros','obras','lancamentos','etapas','etapas_historico','diario_registros','arquivos','links_do_dono','equipe_pessoas','diario_presencas','assinaturas','eventos_de_cobranca') and relrowsecurity and relforcerowsecurity" | grep -qx 13
-          # O mesmo passo de scripts/restore.sh: as funções do link voltam para obramed_link.
-          $pg psql -U obramed_admin -d obramed_restaurado -v ON_ERROR_STOP=1 -qc \
-            "grant create on schema public to obramed_link; alter function obra_do_link(bytea, date) owner to obramed_link; alter function foto_do_link(bytea, uuid) owner to obramed_link; revoke create on schema public from obramed_link;"
-          $pg psql -U obramed_admin -d obramed_restaurado -Atc \
-            "select count(*) from pg_proc where proname in ('obra_do_link','foto_do_link') and pg_get_userbyid(proowner) = 'obramed_link'" | grep -qx 2
-          # E as funções do plano e da cobrança voltam para obramed_cobranca (migrações 0010, 0011, 0014 e 0015).
-          $pg psql -U obramed_admin -d obramed_restaurado -v ON_ERROR_STOP=1 -qc \
-            "grant create on schema public to obramed_cobranca; alter function criar_assinatura_da_empresa() owner to obramed_cobranca; alter function conferir_limite_de_obras() owner to obramed_cobranca; alter function exigir_dono_da_empresa() owner to obramed_cobranca; alter function iniciar_checkout_do_pro(text, text, boolean) owner to obramed_cobranca; alter function iniciar_teste_com_pix(text) owner to obramed_cobranca; alter function cancelar_o_pro() owner to obramed_cobranca; alter function aplicar_evento_de_cobranca(text, text, text, text, text, text, jsonb) owner to obramed_cobranca; alter function start_pro_trial() owner to obramed_cobranca; alter function link_pix_subscription(text, text, text, text) owner to obramed_cobranca; revoke create on schema public from obramed_cobranca;"
-          $pg psql -U obramed_admin -d obramed_restaurado -Atc \
-            "select count(*) from pg_proc where proname in ('criar_assinatura_da_empresa','conferir_limite_de_obras','exigir_dono_da_empresa','iniciar_checkout_do_pro','iniciar_teste_com_pix','cancelar_o_pro','aplicar_evento_de_cobranca','start_pro_trial','link_pix_subscription') and pg_get_userbyid(proowner) = 'obramed_cobranca'" | grep -qx 9
+          $pg psql -U obramed_admin -d obramed_restored -Atc \
+            "select count(*) from pg_class where relname in ('companies','members','projects','entries','stages','stage_history','diary_entries','files','owner_links','crew_members','diary_attendance','subscriptions','billing_events') and relrowsecurity and relforcerowsecurity" | grep -qx 13
+          # The same step as scripts/restore.sh: the link functions go back to obramed_link.
+          $pg psql -U obramed_admin -d obramed_restored -v ON_ERROR_STOP=1 -qc \
+            "grant create on schema public to obramed_link; alter function owner_link_project(bytea, date) owner to obramed_link; alter function owner_link_photo(bytea, uuid) owner to obramed_link; revoke create on schema public from obramed_link;"
+          $pg psql -U obramed_admin -d obramed_restored -Atc \
+            "select count(*) from pg_proc where proname in ('owner_link_project','owner_link_photo') and pg_get_userbyid(proowner) = 'obramed_link'" | grep -qx 2
+          # And the plan and billing functions go back to obramed_cobranca (migrations 0010, 0011, 0014, 0015, 0017 and 0018).
+          $pg psql -U obramed_admin -d obramed_restored -v ON_ERROR_STOP=1 -qc \
+            "grant create on schema public to obramed_cobranca; alter function create_company_subscription() owner to obramed_cobranca; alter function check_active_project_limit() owner to obramed_cobranca; alter function require_company_owner() owner to obramed_cobranca; alter function cancel_pro() owner to obramed_cobranca; alter function apply_billing_event(text, text, text, text, text, text, jsonb) owner to obramed_cobranca; alter function start_pro_trial() owner to obramed_cobranca; alter function link_pix_subscription(text, text, text, text) owner to obramed_cobranca; alter function start_pro_checkout(text, text) owner to obramed_cobranca; revoke create on schema public from obramed_cobranca;"
+          $pg psql -U obramed_admin -d obramed_restored -Atc \
+            "select count(*) from pg_proc where proname in ('create_company_subscription','check_active_project_limit','require_company_owner','cancel_pro','apply_billing_event','start_pro_trial','link_pix_subscription','start_pro_checkout') and pg_get_userbyid(proowner) = 'obramed_cobranca'" | grep -qx 8
 
       - name: Build
         run: npm run build
 
-      # O build de preview da Vercel roda sem as variáveis de produção. Este
-      # passo repete o build sem elas, para a CI pegar o que quebra a preview.
-      - name: Build sem as variáveis de produção (como a preview da Vercel)
+      # The Vercel preview build runs without the production variables. This
+      # step repeats the build without them, so the CI catches what breaks the preview.
+      - name: Build without the production variables (like the Vercel preview)
         run: npm run build
         env:
           DATABASE_URL: ''
           MIGRATION_DATABASE_URL: ''
 
-  ponta-a-ponta:
-    name: Ponta a ponta no navegador (troca de conta e barra)
+  e2e:
+    name: End-to-end in the browser
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -130,20 +130,20 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_USER: obramed_admin
-          POSTGRES_PASSWORD: senha-somente-ci
+          POSTGRES_PASSWORD: ci-only-password
           POSTGRES_DB: obramed_teste
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U obramed_admin -d obramed_teste"
           --health-interval 5s --health-timeout 5s --health-retries 10
 
-    # O mesmo banco descartável do job de cima. A app roda com `next start`
-    # (build de produção) e o login da app, que respeita o RLS.
+    # The same throwaway database as the job above. The app runs with `next start`
+    # (production build) and the app login, which respects RLS.
     env:
-      MIGRATION_DATABASE_URL: postgres://obramed_dono:senha-dono-somente-ci@localhost:5432/obramed_teste
-      DATABASE_URL: postgres://obramed_app_user:senha-app-somente-ci@localhost:5432/obramed_teste
+      MIGRATION_DATABASE_URL: postgres://obramed_dono:owner-ci-only-password@localhost:5432/obramed_teste
+      DATABASE_URL: postgres://obramed_app_user:app-ci-only-password@localhost:5432/obramed_teste
       DB_APP_LOGIN: obramed_app_user
-      PGPASSWORD: senha-somente-ci
+      PGPASSWORD: ci-only-password
 
     steps:
       - uses: actions/checkout@v7
@@ -152,7 +152,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then
             npm ci
@@ -160,41 +160,41 @@ jobs:
             npm install --no-fund
           fi
 
-      - name: Criar o dono e o login da aplicação no banco de teste
+      - name: Create the owner and the app login in the test database
         run: |
           psql -h localhost -U obramed_admin -d obramed_teste -v ON_ERROR_STOP=1 \
-            -c "create role obramed_dono login password 'senha-dono-somente-ci' nosuperuser createrole createdb bypassrls" \
+            -c "create role obramed_dono login password 'owner-ci-only-password' nosuperuser createrole createdb bypassrls" \
             -c "alter database obramed_teste owner to obramed_dono"
-          PGPASSWORD=senha-dono-somente-ci psql -h localhost -U obramed_dono -d obramed_teste -v ON_ERROR_STOP=1 \
-            -c "create role obramed_app_user login password 'senha-app-somente-ci'"
+          PGPASSWORD=owner-ci-only-password psql -h localhost -U obramed_dono -d obramed_teste -v ON_ERROR_STOP=1 \
+            -c "create role obramed_app_user login password 'app-ci-only-password'"
 
-      - name: Migrações
-        run: npm run db:migrar
+      - name: Migrations
+        run: npm run db:migrate
 
-      - name: Duas empresas de teste
+      - name: Two test companies
         run: npx tsx tests/e2e/prepare-accounts.ts
 
       - name: Build
         run: npm run build
 
-      - name: Navegador do Playwright
+      - name: Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: Teste de ponta a ponta
+      - name: End-to-end test
         run: npx playwright test
 
-      - name: Relatório do Playwright (só quando falha)
+      - name: Playwright report (only on failure)
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: relatorio-playwright
+          name: playwright-report
           path: |
             playwright-report/
             test-results/
           retention-days: 7
 
-  dependencias:
-    name: Dependências com falha de segurança
+  dependencies:
+    name: Vulnerable dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -202,16 +202,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - name: npm audit (alta e crítica)
+      - name: npm audit (high and critical)
         run: |
           [ -f package-lock.json ] || npm install --package-lock-only --no-fund
           npm audit --audit-level=high
 
-  segredos:
-    name: Segredos no código
+  secrets:
+    name: Secrets in code
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # O gitleaks lista os commits do PR, e isso exige ler PRs.
+    # gitleaks lists the PR commits, and that needs permission to read PRs.
     permissions:
       contents: read
       pull-requests: read

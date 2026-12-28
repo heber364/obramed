@@ -20,7 +20,7 @@ Closes #
 
 - [ ] Every read or write of company data goes through `dados().naEmpresa()`.
 - [ ] App code depends only on the `src/domain` interfaces; a new method is in both adapters and in the contract test.
-- [ ] A new table with `empresa_id` has RLS enabled and forced, a policy and an isolation test.
+- [ ] A new table with `company_id` has RLS enabled and forced, a policy and an isolation test.
 - [ ] All user input is validated with zod.
 - [ ] No secret, password or real data in the code, tests or logs.
 - [ ] A new migration is in a new file (no old migration edited) and works with the previous code (expand before contract).

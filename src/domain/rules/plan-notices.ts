@@ -50,14 +50,6 @@ export const CHOICE = {
   button: T.choice.button,
 } as const;
 
-export function cardTrialText(cycle: ProBillingCycle, end: Date): string {
-  return T.trial.withCard(priceInText(cycle), dateInText(end));
-}
-
-export function pixTrialText(cycle: ProBillingCycle, end: Date): string {
-  return T.trial.withPix(priceInText(cycle), dateInText(end));
-}
-
 export function cancelText(onTrial: boolean, until: Date): { title: string; text: string } {
   return onTrial
     ? {

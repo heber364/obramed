@@ -19,9 +19,9 @@ async function withOwner<T>(perform: (client: Client) => Promise<T>): Promise<T>
 export function enablePro(companyId: string): Promise<void> {
   return withOwner(async (c) => {
     await c.query(
-      `update assinaturas set plano = 'pro', situacao = 'ativa', pago_ate = now() + interval '30 days',
-              atualizado_em = now()
-        where empresa_id = $1`,
+      `update subscriptions set plan = 'pro', status = 'ativa', paid_until = now() + interval '30 days',
+              updated_at = now()
+        where company_id = $1`,
       [companyId],
     );
   });
@@ -31,18 +31,18 @@ export function enablePro(companyId: string): Promise<void> {
 export function changeSubscription(
   companyId: string,
   fields: {
-    plano: 'free' | 'pro';
-    situacao: string | null;
-    teste_ate?: string | null;
-    pago_ate?: string | null;
+    plan: 'free' | 'pro';
+    status: string | null;
+    trial_ends_at?: string | null;
+    paid_until?: string | null;
   },
 ): Promise<void> {
   return withOwner(async (c) => {
     await c.query(
-      `update assinaturas set plano = $2::plano, situacao = $3::situacao_assinatura,
-              teste_ate = $4::timestamptz, pago_ate = $5::timestamptz, atualizado_em = now()
-        where empresa_id = $1`,
-      [companyId, fields.plano, fields.situacao, fields.teste_ate ?? null, fields.pago_ate ?? null],
+      `update subscriptions set plan = $2::plan, status = $3::subscription_status,
+              trial_ends_at = $4::timestamptz, paid_until = $5::timestamptz, updated_at = now()
+        where company_id = $1`,
+      [companyId, fields.plan, fields.status, fields.trial_ends_at ?? null, fields.paid_until ?? null],
     );
   });
 }

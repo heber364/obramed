@@ -27,18 +27,18 @@ async function newCompany(): Promise<Context> {
     ctx,
     async (trx) => {
       await trx
-        .insertInto('usuarios')
+        .insertInto('users')
         .values({
           id: ctx.userId,
           email: `${ctx.userId}@teste.invalid`,
-          nome: 'Pessoa',
-          senha_hash: 'x',
+          name: 'Pessoa',
+          password_hash: 'x',
         })
         .execute();
-      await trx.insertInto('empresas').values({ id: ctx.companyId, nome: 'Empresa de teste' }).execute();
+      await trx.insertInto('companies').values({ id: ctx.companyId, name: 'Empresa de teste' }).execute();
       await trx
-        .insertInto('membros')
-        .values({ empresa_id: ctx.companyId, usuario_id: ctx.userId, papel: 'dono' })
+        .insertInto('members')
+        .values({ company_id: ctx.companyId, user_id: ctx.userId, role: 'dono' })
         .execute();
     },
     db,
@@ -48,8 +48,8 @@ async function newCompany(): Promise<Context> {
 
 const createProject = (trx: Trx, name: string) =>
   trx
-    .insertInto('obras')
-    .values({ nome: name })
+    .insertInto('projects')
+    .values({ name: name })
     .returning('id')
     .executeTakeFirstOrThrow()
     .then((o) => o.id);
@@ -69,7 +69,7 @@ const errorCode = (p: Promise<unknown>) =>
 const archive = (ctx: Context, id: string) =>
   withCompany(
     ctx,
-    (trx) => trx.updateTable('obras').set({ arquivada_em: new Date() }).where('id', '=', id).execute(),
+    (trx) => trx.updateTable('projects').set({ archived_at: new Date() }).where('id', '=', id).execute(),
     db,
   );
 const unarchive = (ctx: Context, id: string) =>
@@ -77,8 +77,8 @@ const unarchive = (ctx: Context, id: string) =>
     ctx,
     (trx) =>
       trx
-        .updateTable('obras')
-        .set({ arquivada_em: sql<Date>`null` })
+        .updateTable('projects')
+        .set({ archived_at: sql<Date>`null` })
         .where('id', '=', id)
         .execute(),
     db,
@@ -86,7 +86,7 @@ const unarchive = (ctx: Context, id: string) =>
 const rename = (ctx: Context, id: string) =>
   withCompany(
     ctx,
-    (trx) => trx.updateTable('obras').set({ nome: 'Nome novo' }).where('id', '=', id).execute(),
+    (trx) => trx.updateTable('projects').set({ name: 'Nome novo' }).where('id', '=', id).execute(),
     db,
   );
 const post = (ctx: Context, projectId: string) =>
@@ -94,20 +94,20 @@ const post = (ctx: Context, projectId: string) =>
     ctx,
     (trx) =>
       trx
-        .insertInto('lancamentos')
+        .insertInto('entries')
         .values({
-          obra_id: projectId,
-          tipo: 'despesa',
-          categoria: 'material',
-          valor_centavos: 100,
-          data: '2026-12-10',
+          project_id: projectId,
+          kind: 'despesa',
+          category: 'material',
+          amount_cents: 100,
+          entry_date: '2026-12-10',
         })
         .execute(),
     db,
   );
 
 async function mySubscription(ctx: Context) {
-  return withCompany(ctx, (trx) => trx.selectFrom('assinaturas').selectAll().execute(), db);
+  return withCompany(ctx, (trx) => trx.selectFrom('subscriptions').selectAll().execute(), db);
 }
 
 async function planInDatabase(ctx: Context) {
@@ -115,8 +115,8 @@ async function planInDatabase(ctx: Context) {
     ctx,
     async (trx) =>
       (
-        await sql<{ plano: string; limite: number | null }>`
-          select plano_vigente(${ctx.companyId}::uuid) as plano, limite_de_obras(${ctx.companyId}::uuid) as limite
+        await sql<{ plan: string; limite: number | null }>`
+          select current_plan(${ctx.companyId}::uuid) as plan, active_project_limit(${ctx.companyId}::uuid) as limite
         `.execute(trx)
       ).rows[0],
     db,
@@ -127,22 +127,22 @@ describe('subscription of each company', () => {
   it('a new company starts on free, in the same transaction as the sign-up', async () => {
     const ctx = await newCompany();
     expect(await mySubscription(ctx)).toMatchObject([
-      { empresa_id: ctx.companyId, plano: 'free', situacao: null },
+      { company_id: ctx.companyId, plan: 'free', status: null },
     ]);
-    expect(await planInDatabase(ctx)).toEqual({ plano: 'free', limite: ACTIVE_PROJECTS_ON_FREE });
+    expect(await planInDatabase(ctx)).toEqual({ plan: 'free', limite: ACTIVE_PROJECTS_ON_FREE });
   });
 
   it("company A does not see B's subscription", async () => {
     const a = await newCompany();
     const b = await newCompany();
     await enablePro(b.companyId);
-    expect((await mySubscription(a)).map((s) => s.empresa_id)).toEqual([a.companyId]);
+    expect((await mySubscription(a)).map((s) => s.company_id)).toEqual([a.companyId]);
     // Without seeing B's row, the function says free for B.
     expect(
       await withCompany(
         a,
         async (trx) =>
-          (await sql<{ p: string }>`select plano_vigente(${b.companyId}::uuid) as p`.execute(trx)).rows[0]?.p,
+          (await sql<{ p: string }>`select current_plan(${b.companyId}::uuid) as p`.execute(trx)).rows[0]?.p,
         db,
       ),
     ).toBe('free');
@@ -156,32 +156,34 @@ describe('subscription of each company', () => {
           ctx,
           (trx) =>
             trx
-              .updateTable('assinaturas')
-              .set({ plano: sql<never>`'pro'` })
+              .updateTable('subscriptions')
+              .set({ plan: sql<never>`'pro'` })
               .execute(),
           db,
         ),
       ),
     ).toBe('42501');
-    expect(await errorCode(withCompany(ctx, (trx) => trx.deleteFrom('assinaturas').execute(), db))).toBe(
+    expect(await errorCode(withCompany(ctx, (trx) => trx.deleteFrom('subscriptions').execute(), db))).toBe(
       '42501',
     );
     expect(
       await errorCode(
         withCompany(
           ctx,
-          (trx) => trx.insertInto('assinaturas').values({ empresa_id: ctx.companyId }).execute(),
+          (trx) => trx.insertInto('subscriptions').values({ company_id: ctx.companyId }).execute(),
           db,
         ),
       ),
     ).toBe('42501');
     expect(
-      await errorCode(withCompany(ctx, (trx) => sql`select * from eventos_de_cobranca`.execute(trx), db)),
+      await errorCode(withCompany(ctx, (trx) => sql`select * from billing_events`.execute(trx), db)),
     ).toBe('42501');
     expect(
-      await errorCode(withCompany(ctx, (trx) => sql`select 1 from assinaturas for update`.execute(trx), db)),
+      await errorCode(
+        withCompany(ctx, (trx) => sql`select 1 from subscriptions for update`.execute(trx), db),
+      ),
     ).toBe('42501');
-    expect(await mySubscription(ctx)).toMatchObject([{ plano: 'free' }]);
+    expect(await mySubscription(ctx)).toMatchObject([{ plan: 'free' }]);
   });
 
   it('a current trial and payment within the grace period count as Pro; expired ones go back to free', async () => {
@@ -189,29 +191,29 @@ describe('subscription of each company', () => {
     const now = Date.now();
     const day = 86_400_000;
     const cases: [Parameters<typeof changeSubscription>[1], string][] = [
-      [{ plano: 'pro', situacao: 'teste', teste_ate: new Date(now + day).toISOString() }, 'pro'],
-      [{ plano: 'pro', situacao: 'teste', teste_ate: new Date(now - 1000).toISOString() }, 'free'],
+      [{ plan: 'pro', status: 'teste', trial_ends_at: new Date(now + day).toISOString() }, 'pro'],
+      [{ plan: 'pro', status: 'teste', trial_ends_at: new Date(now - 1000).toISOString() }, 'free'],
       [
         {
-          plano: 'pro',
-          situacao: 'atrasada',
-          pago_ate: new Date(now - (GRACE_DAYS - 1) * day).toISOString(),
+          plan: 'pro',
+          status: 'atrasada',
+          paid_until: new Date(now - (GRACE_DAYS - 1) * day).toISOString(),
         },
         'pro',
       ],
       [
         {
-          plano: 'pro',
-          situacao: 'atrasada',
-          pago_ate: new Date(now - (GRACE_DAYS + 1) * day).toISOString(),
+          plan: 'pro',
+          status: 'atrasada',
+          paid_until: new Date(now - (GRACE_DAYS + 1) * day).toISOString(),
         },
         'free',
       ],
-      [{ plano: 'free', situacao: 'cancelada', pago_ate: new Date(now + 10 * day).toISOString() }, 'free'],
+      [{ plan: 'free', status: 'cancelada', paid_until: new Date(now + 10 * day).toISOString() }, 'free'],
     ];
     for (const [fields, expected] of cases) {
       await changeSubscription(ctx.companyId, fields);
-      expect((await planInDatabase(ctx))?.plano, JSON.stringify(fields)).toBe(expected);
+      expect((await planInDatabase(ctx))?.plan, JSON.stringify(fields)).toBe(expected);
     }
   });
 });
@@ -221,7 +223,7 @@ describe('limit of active projects', () => {
     const ctx = await newCompany();
     await projects(ctx, ACTIVE_PROJECTS_ON_FREE);
     expect(await errorCode(withCompany(ctx, (trx) => createProject(trx, 'Uma a mais'), db))).toBe('OB001');
-    const activeOnes = await withCompany(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
+    const activeOnes = await withCompany(ctx, (trx) => trx.selectFrom('projects').select('id').execute(), db);
     expect(activeOnes).toHaveLength(ACTIVE_PROJECTS_ON_FREE);
   });
 
@@ -244,7 +246,7 @@ describe('limit of active projects', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const refused = results.find((r) => r.status === 'rejected');
     expect((refused as PromiseRejectedResult).reason).toMatchObject({ code: 'OB001' });
-    const activeOnes = await withCompany(ctx, (trx) => trx.selectFrom('obras').select('id').execute(), db);
+    const activeOnes = await withCompany(ctx, (trx) => trx.selectFrom('projects').select('id').execute(), db);
     expect(activeOnes).toHaveLength(3);
   });
 
@@ -263,7 +265,7 @@ describe('limit of active projects', () => {
     expect(ids).toHaveLength(5);
     await archive(ctx, ids[0]!);
     await unarchive(ctx, ids[0]!);
-    expect(await planInDatabase(ctx)).toEqual({ plano: 'pro', limite: null });
+    expect(await planInDatabase(ctx)).toEqual({ plan: 'pro', limite: null });
   });
 });
 
@@ -273,15 +275,15 @@ describe('end of Pro: nothing is deleted, what is over the limit becomes view on
     await enablePro(ctx.companyId);
     const ids = await projects(ctx, 5);
     for (const id of ids) await post(ctx, id);
-    await changeSubscription(ctx.companyId, { plano: 'free', situacao: 'cancelada' });
+    await changeSubscription(ctx.companyId, { plan: 'free', status: 'cancelada' });
 
     // Nada sumiu.
     const count = await withCompany(
       ctx,
       async (trx) => ({
-        obras: (await trx.selectFrom('obras').select('id').where('arquivada_em', 'is', null).execute())
+        obras: (await trx.selectFrom('projects').select('id').where('archived_at', 'is', null).execute())
           .length,
-        lancamentos: (await trx.selectFrom('lancamentos').select('id').execute()).length,
+        lancamentos: (await trx.selectFrom('entries').select('id').execute()).length,
       }),
       db,
     );
@@ -299,9 +301,9 @@ describe('end of Pro: nothing is deleted, what is over the limit becomes view on
           ctx,
           (trx) =>
             trx
-              .updateTable('lancamentos')
-              .set({ excluido_em: new Date() })
-              .where('obra_id', '=', ids[3]!)
+              .updateTable('entries')
+              .set({ deleted_at: new Date() })
+              .where('project_id', '=', ids[3]!)
               .execute(),
           db,
         ),
@@ -309,7 +311,7 @@ describe('end of Pro: nothing is deleted, what is over the limit becomes view on
     ).toBe('OB002');
     const reading = await withCompany(
       ctx,
-      (trx) => trx.selectFrom('lancamentos').select('id').where('obra_id', '=', ids[4]!).execute(),
+      (trx) => trx.selectFrom('entries').select('id').where('project_id', '=', ids[4]!).execute(),
       db,
     );
     expect(reading).toHaveLength(1);
@@ -326,21 +328,21 @@ describe('end of Pro: nothing is deleted, what is over the limit becomes view on
   it('the domain rule and the database functions give the same plan and the same limit', async () => {
     const DAY = 24 * 60 * 60 * 1000;
     const cases = [
-      { plano: 'free' as const, situacao: null },
-      { plano: 'pro' as const, situacao: 'teste', teste_ate: new Date(Date.now() + DAY).toISOString() },
-      { plano: 'pro' as const, situacao: 'teste', teste_ate: new Date(Date.now() - DAY).toISOString() },
-      { plano: 'pro' as const, situacao: 'ativa', pago_ate: new Date(Date.now() + 10 * DAY).toISOString() },
-      { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 2 * DAY).toISOString() },
-      { plano: 'pro' as const, situacao: 'atrasada', pago_ate: new Date(Date.now() - 4 * DAY).toISOString() },
-      // Migration 0011: cancelled is valid until pago_ate, with no grace.
-      { plano: 'pro' as const, situacao: 'cancelada', pago_ate: new Date(Date.now() + DAY).toISOString() },
-      { plano: 'pro' as const, situacao: 'cancelada', pago_ate: new Date(Date.now() - DAY).toISOString() },
+      { plan: 'free' as const, status: null },
+      { plan: 'pro' as const, status: 'teste', trial_ends_at: new Date(Date.now() + DAY).toISOString() },
+      { plan: 'pro' as const, status: 'teste', trial_ends_at: new Date(Date.now() - DAY).toISOString() },
+      { plan: 'pro' as const, status: 'ativa', paid_until: new Date(Date.now() + 10 * DAY).toISOString() },
+      { plan: 'pro' as const, status: 'atrasada', paid_until: new Date(Date.now() - 2 * DAY).toISOString() },
+      { plan: 'pro' as const, status: 'atrasada', paid_until: new Date(Date.now() - 4 * DAY).toISOString() },
+      // Migration 0011: cancelled is valid until paid_until, with no grace.
+      { plan: 'pro' as const, status: 'cancelada', paid_until: new Date(Date.now() + DAY).toISOString() },
+      { plan: 'pro' as const, status: 'cancelada', paid_until: new Date(Date.now() - DAY).toISOString() },
       // Expired Pix trial: the 3 grace days are the deadline of the 1st Pix.
       {
-        plano: 'pro' as const,
-        situacao: 'teste',
-        teste_ate: new Date(Date.now() - DAY).toISOString(),
-        pago_ate: new Date(Date.now() - DAY).toISOString(),
+        plan: 'pro' as const,
+        status: 'teste',
+        trial_ends_at: new Date(Date.now() - DAY).toISOString(),
+        paid_until: new Date(Date.now() - DAY).toISOString(),
       },
     ];
     for (const scenarioCase of cases) {
@@ -349,11 +351,11 @@ describe('end of Pro: nothing is deleted, what is over the limit becomes view on
       const { fromDatabase, limite, assinatura } = await withCompany(
         ctx,
         async (trx) => {
-          const { rows } = await sql<{ plano: string; limite: number | null }>`
-            select plano_vigente(${ctx.companyId}::uuid)::text as plano, limite_de_obras(${ctx.companyId}::uuid) as limite
+          const { rows } = await sql<{ plan: string; limite: number | null }>`
+            select current_plan(${ctx.companyId}::uuid)::text as plan, active_project_limit(${ctx.companyId}::uuid) as limite
           `.execute(trx);
           return {
-            fromDatabase: rows[0]!.plano,
+            fromDatabase: rows[0]!.plan,
             limite: rows[0]!.limite,
             assinatura: await subscriptionsRepository(trx, ctx.companyId).forCompany(),
           };

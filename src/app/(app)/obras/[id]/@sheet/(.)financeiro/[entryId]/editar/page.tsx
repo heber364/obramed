@@ -11,10 +11,10 @@ export default async function EditSheet({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string; lancamentoId: string }>;
+  params: Promise<{ id: string; entryId: string }>;
   searchParams: Promise<{ tipo?: string; categoria?: string }>;
 }) {
-  const { id, lancamentoId: entryId } = await params;
+  const { id, entryId } = await params;
   const { project, props } = await loadEdit(id, entryId, await searchParams);
   await requireEditableProject(project.id);
   return (

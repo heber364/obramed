@@ -15,52 +15,50 @@ export function subscriptionsRepository(trx: Trx, companyId: string): Subscripti
   return {
     async forCompany(): Promise<Subscription> {
       const row = await trx
-        .selectFrom('assinaturas')
-        .select(['plano', 'situacao', 'teste_ate', 'pago_ate'])
-        .where('empresa_id', '=', companyId)
+        .selectFrom('subscriptions')
+        .select(['plan', 'status', 'trial_ends_at', 'paid_until'])
+        .where('company_id', '=', companyId)
         .executeTakeFirst();
       if (!row) return { plan: 'free', status: null, trialEndsAt: null, paidUntil: null };
       return {
-        plan: row.plano,
-        status: row.situacao,
-        trialEndsAt: row.teste_ate,
-        paidUntil: row.pago_ate,
+        plan: row.plan,
+        status: row.status,
+        trialEndsAt: row.trial_ends_at,
+        paidUntil: row.paid_until,
       };
     },
 
     async billing() {
       const row = await trx
-        .selectFrom('assinaturas')
+        .selectFrom('subscriptions')
         .select([
-          'ciclo',
-          'forma_de_pagamento',
-          'final_do_cartao',
-          'proxima_cobranca',
-          'cobranca_pendente_id',
+          'cycle',
+          'payment_method',
+          'card_last4',
+          'next_charge_at',
+          'pending_charge_id',
           'gateway',
-          'gateway_assinatura_id',
+          'gateway_subscription_id',
         ])
-        .where('empresa_id', '=', companyId)
+        .where('company_id', '=', companyId)
         .executeTakeFirst();
       return {
-        cycle: row?.ciclo ?? null,
-        paymentMethod: row?.forma_de_pagamento ?? null,
-        cardLast4: row?.final_do_cartao ?? null,
-        nextChargeAt: row?.proxima_cobranca ?? null,
-        pendingChargeId: row?.cobranca_pendente_id ?? null,
+        cycle: row?.cycle ?? null,
+        paymentMethod: row?.payment_method ?? null,
+        cardLast4: row?.card_last4 ?? null,
+        nextChargeAt: row?.next_charge_at ?? null,
+        pendingChargeId: row?.pending_charge_id ?? null,
         gateway: row?.gateway ?? null,
-        gatewaySubscriptionId: row?.gateway_assinatura_id ?? null,
+        gatewaySubscriptionId: row?.gateway_subscription_id ?? null,
       };
     },
 
     // The three below go through security definer functions (migration 0011), which
-    // check the owner by the session (app.empresa_id and app.usuario_id). The error
+    // check the owner by the session (app.company_id and app.user_id). The error
     // comes inside the transaction: the caller receives the domain error and the
     // forCompany transaction is rolled back.
-    async startCheckout(gateway, checkoutId, withTrial) {
-      await withBillingErrors(
-        sql`select iniciar_checkout_do_pro(${gateway}, ${checkoutId}, ${withTrial})`.execute(trx),
-      );
+    async startCheckout(gateway, checkoutId) {
+      await withBillingErrors(sql`select start_pro_checkout(${gateway}, ${checkoutId})`.execute(trx));
     },
 
     async linkPixSubscription(gateway, customerId, subscriptionId, cycle) {
@@ -76,33 +74,26 @@ export function subscriptionsRepository(trx: Trx, companyId: string): Subscripti
       return r.rows[0]!.end;
     },
 
-    async startPixTrial(cycle) {
-      const r = await withBillingErrors(
-        sql<{ fim: Date }>`select iniciar_teste_com_pix(${cycle}) as fim`.execute(trx),
-      );
-      return r.rows[0]!.fim;
-    },
-
     async cancel() {
-      const r = await withBillingErrors(sql<{ ate: Date }>`select cancelar_o_pro() as ate`.execute(trx));
+      const r = await withBillingErrors(sql<{ ate: Date }>`select cancel_pro() as ate`.execute(trx));
       return r.rows[0]!.ate;
     },
   };
 }
 
-/** The change in the format that aplicar_evento_de_cobranca expects (column names). */
+/** The change in the format that apply_billing_event expects (column names). */
 function changeToDb(m: SubscriptionChange): Record<string, string | null> {
   const date = (d: Date | null | undefined) => (d == null ? null : d.toISOString());
   const output: Record<string, string | null> = {};
-  if (m.plan !== undefined) output.plano = m.plan;
-  if (m.status !== undefined) output.situacao = m.status;
-  if (m.trialEndsAt !== undefined) output.teste_ate = date(m.trialEndsAt);
-  if (m.paidUntil !== undefined) output.pago_ate = date(m.paidUntil);
-  if (m.nextChargeAt !== undefined) output.proxima_cobranca = date(m.nextChargeAt);
-  if (m.cycle !== undefined) output.ciclo = m.cycle;
-  if (m.paymentMethod !== undefined) output.forma_de_pagamento = m.paymentMethod;
-  if (m.cardLast4 !== undefined) output.final_do_cartao = m.cardLast4;
-  if (m.pendingChargeId !== undefined) output.cobranca_pendente_id = m.pendingChargeId;
+  if (m.plan !== undefined) output.plan = m.plan;
+  if (m.status !== undefined) output.status = m.status;
+  if (m.trialEndsAt !== undefined) output.trial_ends_at = date(m.trialEndsAt);
+  if (m.paidUntil !== undefined) output.paid_until = date(m.paidUntil);
+  if (m.nextChargeAt !== undefined) output.next_charge_at = date(m.nextChargeAt);
+  if (m.cycle !== undefined) output.cycle = m.cycle;
+  if (m.paymentMethod !== undefined) output.payment_method = m.paymentMethod;
+  if (m.cardLast4 !== undefined) output.card_last4 = m.cardLast4;
+  if (m.pendingChargeId !== undefined) output.pending_charge_id = m.pendingChargeId;
   return output;
 }
 
@@ -116,7 +107,7 @@ export function billingRepository(db: Kysely<ObramedDatabase>): BillingRepositor
     async applyEvent(e) {
       const r = await withBillingErrors(
         sql<{ resultado: EventResult }>`
-          select aplicar_evento_de_cobranca(
+          select apply_billing_event(
             ${e.gateway}, ${e.eventId}, ${e.type}, ${e.checkoutId}, ${e.subscriptionId}, ${e.customerId},
             ${JSON.stringify(changeToDb(e.change))}::jsonb
           ) as resultado`.execute(db),
@@ -136,18 +127,18 @@ async function withBillingErrors<T>(p: Promise<T>): Promise<T> {
 
 /**
  * Role of whoever is in the session (#76). The members RLS already shows only
- * the context company; the empresa_id filter is the second layer.
+ * the context company; the company_id filter is the second layer.
  */
 export function membersRepository(trx: Trx, companyId: string, userId: string): MembersRepository {
   return {
     async myRole() {
       const row = await trx
-        .selectFrom('membros')
-        .select('papel')
-        .where('empresa_id', '=', companyId)
-        .where('usuario_id', '=', userId)
+        .selectFrom('members')
+        .select('role')
+        .where('company_id', '=', companyId)
+        .where('user_id', '=', userId)
         .executeTakeFirst();
-      return row?.papel;
+      return row?.role;
     },
   };
 }

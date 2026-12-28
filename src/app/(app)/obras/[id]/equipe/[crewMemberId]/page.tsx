@@ -6,10 +6,10 @@ export default async function EditMember({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string; pessoaId: string }>;
+  params: Promise<{ id: string; crewMemberId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { id, pessoaId: memberId } = await params;
+  const { id, crewMemberId: memberId } = await params;
   const { project, member } = await loadMember(id, memberId);
   return (
     <MemberForm

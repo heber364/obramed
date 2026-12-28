@@ -310,10 +310,9 @@ export interface SubscriptionsRepository {
   billing(): Promise<BillingData>;
   /**
    * The owner went to the gateway payment page: stores the checkout so the webhook
-   * finds the company. Does not change the plan. `withTrial` with the trial already
-   * used gives TesteJaUsado; a non-owner, SoODonoMudaOPlano.
+   * finds the company. Does not change the plan. A non-owner gives OnlyOwnerChangesPlan.
    */
-  startCheckout(gateway: string, checkoutId: string, withTrial: boolean): Promise<void>;
+  startCheckout(gateway: string, checkoutId: string): Promise<void>;
   /**
    * The owner created a Pix subscription at the gateway (issue 233): stores the gateway ids, the
    * cycle and the method 'pix', so the webhook finds the company. Never changes the plan, the
@@ -331,8 +330,6 @@ export interface SubscriptionsRepository {
    * with no grace. Once per company (TrialAlreadyUsed); owner only.
    */
   startTrial(): Promise<Date>;
-  /** Starts the 14 days of Pro without a card. Returns the end of the trial. */
-  startPixTrial(cycle: ProBillingCycle): Promise<Date>;
   /**
    * Cancels: Pro holds until the end of the trial or paid period. Call after the gateway
    * confirmed the cancellation. Returns until when Pro holds.

@@ -11,7 +11,7 @@ You need Node 22 and Docker.
 cp .env.example .env        # change the sample passwords
 docker compose up -d        # local Postgres 18, with the obramed_teste database
 npm install
-npm run db:migrar
+npm run db:migrate
 npm run dev
 ```
 

@@ -9,17 +9,17 @@ import { loadProjectBar } from './find-project';
 // "read-only" is read once per visit to the project; the actions that change the
 // plan call revalidatePath('/obras', 'layout') so it does not go stale.
 //
-// The sheet is an intercepted route in the @folha slot (issue 117): tapping
+// The sheet is an intercepted route in the @sheet slot (issue 117): tapping
 // Post or Edit opens the sheet on the current screen; opened directly, the same route
 // shows the own page.
 
 export default async function ProjectLayout({
   children,
-  folha: sheet,
+  sheet,
   params,
 }: {
   children: ReactNode;
-  folha: ReactNode;
+  sheet: ReactNode;
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;

@@ -19,7 +19,7 @@ import { CONTINUE_POSTING, DISCARD, DISCARD_TITLE } from './sheet-format';
 
 // Post sheet (issue 117, canvas page 16): the same category and amount flow,
 // in a sheet that rises from the bottom of the current screen. It is an
-// intercepted route (@folha/(.)lancar): opening the sheet pushes an entry onto the
+// intercepted route (@sheet/(.)lancar): opening the sheet pushes an entry onto the
 // history, so Android's back and the back gesture close the sheet and
 // leave the screen as it was. Opened directly (saved link, reload), the same
 // route shows the own page.

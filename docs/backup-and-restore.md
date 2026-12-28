@@ -1,54 +1,54 @@
-# Backup e restauração do banco
+# Database backup and restore
 
-Objetivo: nenhum dado de obra se perde, e voltar de um desastre é um
-procedimento conhecido e testado, não uma improvisação.
+Goal: no project data is lost, and recovering from a disaster is a known,
+tested procedure, not an improvisation.
 
-> **Status: política de produção adiada** (decisão do Héber em 16/12/2026).
-> Já valem os scripts `backup.sh` e `restore.sh` e o teste de backup e
-> restauração na CI. Ficam para decidir: PITR no plano do Neon, backup diário
-> fora do provedor, criptografia, retenção e o teste mensal. Precisa estar
-> decidido antes do primeiro cliente pagante.
+> **Status: production policy postponed** (Héber's decision on 16/12/2026).
+> The `backup.sh` and `restore.sh` scripts and the backup and restore test in
+> the CI already apply. Still to decide: PITR on the Neon plan, daily backup
+> outside the provider, encryption, retention and the monthly test. It must be
+> decided before the first paying customer.
 
-## Metas
+## Targets
 
-| Meta                             | Valor                                                       | O que quer dizer                                              |
-| -------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
-| RPO (quanto dado pode se perder) | até 5 minutos com PITR; até 24 horas só com o backup diário | Quanto tempo de lançamentos some no pior caso.                |
-| RTO (quanto tempo fora do ar)    | até 4 horas                                                 | Tempo para restaurar e apontar o app para o banco restaurado. |
+| Target                          | Value                                                                | What it means                                               |
+| ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| RPO (how much data can be lost) | up to 5 minutes with PITR; up to 24 hours with only the daily backup | How much time of entries disappears in the worst case.      |
+| RTO (how long offline)          | up to 4 hours                                                        | Time to restore and point the app to the restored database. |
 
-Os valores são uma proposta para o MVP. Revisar quando houver clientes pagantes.
+The values are a proposal for the MVP. Review them when there are paying customers.
 
-## Três camadas
+## Three layers
 
-1. **Recuperação até um ponto no tempo (PITR) do provedor.** O banco gerenciado
-   guarda o histórico de alterações e permite voltar a qualquer minuto dentro
-   de uma janela. Protege contra o erro mais comum: alguém apagou ou alterou
-   dados por engano. Ao escolher o provedor, conferir o tamanho dessa janela no
-   plano contratado.
-2. **Backup lógico diário fora do provedor.** `scripts/backup.sh` gera um
-   `pg_dump` em formato custom. Ele deve ser criptografado e enviado para um
-   armazenamento em **outra conta ou outro provedor**, para sobreviver a uma
-   conta comprometida ou a um problema do próprio provedor. Retenção sugerida:
-   7 diários, 4 semanais e 12 mensais.
-3. **Teste de restauração.** Backup que nunca foi restaurado não é backup.
-   - A cada PR, a CI faz backup e restauração do banco de teste e confere que as
-     contagens batem e que o RLS continua ligado no banco restaurado.
-   - Uma vez por mês, restaurar o backup real mais recente num banco novo,
-     conferir e anotar a data e o tempo gasto no fim deste arquivo.
+1. **Point-in-time recovery (PITR) from the provider.** The managed database
+   keeps the history of changes and lets you go back to any minute within
+   a window. It protects against the most common mistake: someone deleted or changed
+   data by accident. When choosing the provider, check the size of this window on the
+   contracted plan.
+2. **Daily logical backup outside the provider.** `scripts/backup.sh` produces a
+   `pg_dump` in custom format. It must be encrypted and sent to a
+   storage in **another account or another provider**, to survive a
+   compromised account or a problem with the provider itself. Suggested retention:
+   7 daily, 4 weekly and 12 monthly.
+3. **Restore test.** A backup that was never restored is not a backup.
+   - On every PR, the CI backs up and restores the test database and checks that the
+     counts match and that RLS is still on in the restored database.
+   - Once a month, restore the most recent real backup into a new database,
+     check it and write down the date and the time spent at the end of this file.
 
-## Login de backup
+## Backup login
 
-O `pg_dump` lê todas as linhas, de todas as empresas. Com `FORCE ROW LEVEL
-SECURITY`, até o dono das tabelas é barrado pelo RLS, e o dump falha com
-"query would be affected by row-level security policy". Por isso o backup usa
-um login próprio, **só de leitura e com BYPASSRLS**. Isso foi testado: sem
-BYPASSRLS o dump falha; com ele, funciona.
+`pg_dump` reads all rows, from all companies. With `FORCE ROW LEVEL
+SECURITY`, even the table owner is blocked by RLS, and the dump fails with
+"query would be affected by row-level security policy". That is why the backup uses
+its own login, **read-only and with BYPASSRLS**. This was tested: without
+BYPASSRLS the dump fails; with it, it works.
 
-Criar esse login exige um administrador do banco (no provedor, o usuário
-administrador):
+Creating this login requires a database administrator (at the provider, the
+administrator user):
 
 ```sql
-create role obramed_backup login password '<gerada pelo gerenciador de senhas>' bypassrls;
+create role obramed_backup login password '<generated by the password manager>' bypassrls;
 grant usage on schema public to obramed_backup;
 grant select on all tables in schema public to obramed_backup;
 grant select on all sequences in schema public to obramed_backup;
@@ -56,59 +56,59 @@ alter default privileges in schema public grant select on tables to obramed_back
 alter default privileges in schema public grant select on sequences to obramed_backup;
 ```
 
-Esse login nunca vai para a aplicação nem para a CI. A senha fica só no
-agendador de backup.
+This login never goes to the application or the CI. The password lives only in the
+backup scheduler.
 
-## Como fazer o backup
+## How to back up
 
 ```bash
-BACKUP_DATABASE_URL=postgres://obramed_backup:...@host/obramed npm run db:backup -- /caminho/seguro
+BACKUP_DATABASE_URL=postgres://obramed_backup:...@host/obramed npm run db:backup -- /safe/path
 ```
 
-Saída: `obramed-AAAAMMDDTHHMMSSZ.dump` e um `.sha256` ao lado.
+Output: `obramed-YYYYMMDDTHHMMSSZ.dump` and a `.sha256` next to it.
 
-## Como restaurar
+## How to restore
 
-Regra de ouro: **nunca restaurar por cima do banco de produção.** Restaurar ao
-lado, conferir, e só então trocar.
+Golden rule: **never restore on top of the production database.** Restore
+alongside, check, and only then switch.
 
-1. Criar um banco novo e vazio no mesmo servidor (ou num servidor novo com os
-   papéis `obramed_app` e o login da aplicação já criados).
-2. Restaurar:
+1. Create a new, empty database on the same server (or on a new server with the
+   `obramed_app` roles and the application login already created).
+2. Restore:
    ```bash
-   RESTORE_DATABASE_URL=postgres://admin:...@host/obramed_restaurado \
-   PRODUCAO_DATABASE_URL=postgres://...produção... \
-   npm run db:restaurar -- obramed-20270101T030000Z.dump
+   RESTORE_DATABASE_URL=postgres://admin:...@host/obramed_restored \
+   PRODUCTION_DATABASE_URL=postgres://...production... \
+   npm run db:restore -- obramed-20270101T030000Z.dump
    ```
-   O script confere o `.sha256`, recusa um banco que já tenha tabelas e recusa
-   o banco de produção.
-3. Conferir: contagem de linhas das tabelas principais, `relrowsecurity` e
-   `relforcerowsecurity` ligados, e o login no app de homologação apontando
-   para o banco restaurado.
-4. Trocar a `DATABASE_URL` do app para o banco restaurado.
-5. Registrar o incidente: o que aconteceu, quanto dado se perdeu, quanto tempo
-   levou.
+   The script checks the `.sha256`, refuses a database that already has tables and refuses
+   the production database.
+3. Check: row counts of the main tables, `relrowsecurity` and
+   `relforcerowsecurity` on, and login in the staging app pointing
+   to the restored database.
+4. Switch the app's `DATABASE_URL` to the restored database.
+5. Record the incident: what happened, how much data was lost, how long it
+   took.
 
-Para um erro pontual (uma obra apagada por engano), preferir o PITR do
-provedor num banco novo e copiar só as linhas afetadas.
+For a one-off mistake (a project deleted by accident), prefer the provider's PITR
+into a new database and copy only the affected rows.
 
-## O que o provedor de banco precisa oferecer
+## What the database provider needs to offer
 
-Para o Héber escolher (nenhum foi contratado):
+For Héber to choose (none has been contracted):
 
-- Postgres 18 ou mais novo, a mesma versão de produção (o `pg_dump` e o
-  `pg_restore` precisam ser da mesma versão do servidor ou mais novos).
-- PITR, com a janela informada no plano.
-- Permitir criar papéis com `BYPASSRLS` (para o login de backup) ou um papel
-  equivalente.
-- Conexões com TLS obrigatório.
-- Região no Brasil ou próxima, por latência e LGPD.
+- Postgres 18 or newer, the same version as production (`pg_dump` and
+  `pg_restore` must be the same version as the server or newer).
+- PITR, with the window stated in the plan.
+- Allow creating roles with `BYPASSRLS` (for the backup login) or an
+  equivalent role.
+- Connections with mandatory TLS.
+- Region in Brazil or nearby, for latency and LGPD.
 
-Opções comuns para comparar preço e janela de PITR: Neon, Supabase, Railway,
-AWS RDS e Google Cloud SQL. Conferir os planos atuais no site de cada um.
+Common options to compare price and PITR window: Neon, Supabase, Railway,
+AWS RDS and Google Cloud SQL. Check each one's current plans on its website.
 
-## Registro de testes de restauração
+## Restore test log
 
-| Data | Backup usado | Tempo | Resultado | Quem |
-| ---- | ------------ | ----- | --------- | ---- |
-|      |              |       |           |      |
+| Date | Backup used | Time | Result | Who |
+| ---- | ----------- | ---- | ------ | --- |
+|      |             |      |        |     |

@@ -1,7 +1,7 @@
 /**
  * Owner link (issue 15): the only read without a session. These tests prove that the
- * functions obra_do_link and foto_do_link only show the link's project, only the closed
- * list of fields, and that the links_do_dono table stays isolated per company.
+ * functions owner_link_project and owner_link_photo only show the link's project, only the closed
+ * list of fields, and that the owner_links table stays isolated per company.
  * They connect with the same login the application uses (DATABASE_URL).
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -51,18 +51,18 @@ async function createCompany(companyId: string, userId: string, name: string): P
     { companyId, userId },
     async (trx) => {
       await trx
-        .insertInto('usuarios')
+        .insertInto('users')
         .values({
           id: userId,
           email: `${userId}@teste.invalid`,
-          nome: `Pessoa ${name}`,
-          senha_hash: 'x',
+          name: `Pessoa ${name}`,
+          password_hash: 'x',
         })
         .execute();
-      await trx.insertInto('empresas').values({ id: companyId, nome: name }).execute();
+      await trx.insertInto('companies').values({ id: companyId, name: name }).execute();
       await trx
-        .insertInto('membros')
-        .values({ empresa_id: companyId, usuario_id: userId, papel: 'dono' })
+        .insertInto('members')
+        .values({ company_id: companyId, user_id: userId, role: 'dono' })
         .execute();
     },
     db,
@@ -73,12 +73,12 @@ async function createCompany(companyId: string, userId: string, name: string): P
 
 async function createProject(trx: Trx, name: string): Promise<string> {
   const project = await trx
-    .insertInto('obras')
+    .insertInto('projects')
     .values({
-      nome: name,
-      inicio: '2026-09-02',
-      endereco: 'Rua Secreta, 42',
-      valor_previsto_centavos: 77_777_777,
+      name: name,
+      start_date: '2026-09-02',
+      address: 'Rua Secreta, 42',
+      budget_cents: 77_777_777,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -98,19 +98,19 @@ async function createPhoto(
 ): Promise<string> {
   const key = newKey();
   const photo = await trx
-    .insertInto('arquivos')
+    .insertInto('files')
     .values({
-      obra_id: projectId,
-      chave: key,
-      chave_miniatura: `${key}-m`,
-      tipo: 'image/jpeg',
-      tipo_miniatura: 'image/jpeg',
-      tamanho: 1000,
-      tamanho_miniatura: 100,
-      largura: 800,
-      altura: 600,
-      criado_em: createdAtValue,
-      data_do_diario: diaryDateValue,
+      project_id: projectId,
+      blob_key: key,
+      thumbnail_key: `${key}-m`,
+      content_type: 'image/jpeg',
+      thumbnail_content_type: 'image/jpeg',
+      size_bytes: 1000,
+      thumbnail_size_bytes: 100,
+      width: 800,
+      height: 600,
+      created_at: createdAtValue,
+      diary_date: diaryDateValue,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -124,8 +124,8 @@ async function createLink(
   validUntil = new Date(Date.now() + 90 * DAY),
 ) {
   await trx
-    .insertInto('links_do_dono')
-    .values({ obra_id: projectId, token_hash: hashOf(token), vale_ate: validUntil })
+    .insertInto('owner_links')
+    .values({ project_id: projectId, token_hash: hashOf(token), valid_until: validUntil })
     .execute();
 }
 
@@ -136,7 +136,7 @@ function dayAgo(n: number): string {
 }
 
 /** 3 pm in São Paulo on the day `date`. */
-const lateOf = (data: string) => new Date(`${data}T18:00:00Z`);
+const lateOf = (date: string) => new Date(`${date}T18:00:00Z`);
 
 type LinkResponse = {
   obra: string;
@@ -164,13 +164,13 @@ async function linkProject(
   const hash = token ? hashOf(token) : null;
   const { rows } = await sql<{
     r: LinkResponse;
-  }>`select obra_do_link(${hash}, ${before}::date) as r`.execute(database);
+  }>`select owner_link_project(${hash}, ${before}::date) as r`.execute(database);
   return rows[0]?.r ?? null;
 }
 
 async function linkPhoto(token: Buffer, photoId: string) {
   const { rows } = await sql<{ r: Record<string, string> | null }>`
-    select foto_do_link(${hashOf(token)}, ${photoId}::uuid) as r`.execute(db);
+    select owner_link_photo(${hashOf(token)}, ${photoId}::uuid) as r`.execute(db);
   return rows[0]?.r ?? null;
 }
 
@@ -186,112 +186,114 @@ beforeAll(async () => {
 
       for (const amount of EXPENSES) {
         await trx
-          .insertInto('lancamentos')
+          .insertInto('entries')
           .values({
-            obra_id: projectA,
-            tipo: 'despesa',
-            categoria: 'material',
-            valor_centavos: amount,
-            data: '2026-12-01',
-            descricao: 'descrição secreta',
+            project_id: projectA,
+            kind: 'despesa',
+            category: 'material',
+            amount_cents: amount,
+            entry_date: '2026-12-01',
+            description: 'descrição secreta',
           })
           .execute();
       }
       const deleted = await trx
-        .insertInto('lancamentos')
+        .insertInto('entries')
         .values({
-          obra_id: projectA,
-          tipo: 'despesa',
-          categoria: 'material',
-          valor_centavos: DELETED_EXPENSE,
-          data: '2026-12-01',
+          project_id: projectA,
+          kind: 'despesa',
+          category: 'material',
+          amount_cents: DELETED_EXPENSE,
+          entry_date: '2026-12-01',
         })
         .returning('id')
         .executeTakeFirstOrThrow();
       await trx
-        .updateTable('lancamentos')
-        .set({ excluido_em: new Date(), excluido_por: userA })
+        .updateTable('entries')
+        .set({ deleted_at: new Date(), deleted_by: userA })
         .where('id', '=', deleted.id)
         .execute();
       await trx
-        .insertInto('lancamentos')
+        .insertInto('entries')
         .values({
-          obra_id: projectA,
-          tipo: 'receita',
-          categoria: 'parcela_caixa',
-          valor_centavos: INCOME,
-          data: '2026-12-01',
+          project_id: projectA,
+          kind: 'receita',
+          category: 'parcela_caixa',
+          amount_cents: INCOME,
+          entry_date: '2026-12-01',
         })
         .execute();
       await trx
-        .insertInto('lancamentos')
+        .insertInto('entries')
         .values({
-          obra_id: otherProjectA,
-          tipo: 'despesa',
-          categoria: 'material',
-          valor_centavos: 444_443,
-          data: '2026-12-01',
+          project_id: otherProjectA,
+          kind: 'despesa',
+          category: 'material',
+          amount_cents: 444_443,
+          entry_date: '2026-12-01',
         })
         .execute();
 
       await trx
-        .insertInto('etapas')
+        .insertInto('stages')
         .values([
-          { obra_id: projectA, nome: 'Fundação', ordem: 0, peso: 60, percentual_concluido: 100 },
-          { obra_id: projectA, nome: 'Estrutura', ordem: 1, peso: 40, percentual_concluido: 55 },
+          { project_id: projectA, name: 'Fundação', position: 0, weight: 60, percent_done: 100 },
+          { project_id: projectA, name: 'Estrutura', position: 1, weight: 40, percent_done: 55 },
         ])
         .execute();
 
       // 12 diary days, the newest today.
       for (let n = 0; n < 12; n++) {
         await trx
-          .insertInto('diario_registros')
+          .insertInto('diary_entries')
           .values({
-            obra_id: projectA,
-            data: dayAgo(n),
-            clima: 'sol',
-            equipe: n + 1,
-            servicos: `Serviço do dia ${n}`,
+            project_id: projectA,
+            entry_date: dayAgo(n),
+            weather: 'sol',
+            crew_count: n + 1,
+            work_done: `Serviço do dia ${n}`,
           })
           .execute();
       }
       await trx
-        .insertInto('diario_registros')
+        .insertInto('diary_entries')
         .values({
-          obra_id: otherProjectA,
-          data: dayAgo(0),
-          clima: 'chuva',
-          equipe: 9,
-          servicos: 'Diário do galpão',
+          project_id: otherProjectA,
+          entry_date: dayAgo(0),
+          weather: 'chuva',
+          crew_count: 9,
+          work_done: 'Diário do galpão',
         })
         .execute();
 
       // Who came yesterday (issue 73): 2 masons and 1 laborer, with names easy to find if they leak.
       const yesterday = await trx
-        .selectFrom('diario_registros')
+        .selectFrom('diary_entries')
         .select('id')
-        .where('obra_id', '=', projectA)
-        .where(sql<boolean>`data = ${dayAgo(1)}::date`)
+        .where('project_id', '=', projectA)
+        .where(sql<boolean>`entry_date = ${dayAgo(1)}::date`)
         .executeTakeFirstOrThrow();
       const crew = await trx
-        .insertInto('equipe_pessoas')
+        .insertInto('crew_members')
         .values([
-          { nome: 'Nome Secreto Um', funcao: 'Servente' },
-          { nome: 'Nome Secreto Dois', funcao: 'Pedreiro' },
-          { nome: 'Nome Secreto Tres', funcao: 'Pedreiro' },
+          { name: 'Nome Secreto Um', job_role: 'Servente' },
+          { name: 'Nome Secreto Dois', job_role: 'Pedreiro' },
+          { name: 'Nome Secreto Tres', job_role: 'Pedreiro' },
         ])
-        .returning(['id', 'funcao'])
+        .returning(['id', 'job_role'])
         .execute();
       await trx
-        .insertInto('diario_presencas')
-        .values(crew.map((p) => ({ registro_id: yesterday.id, pessoa_id: p.id, funcao: p.funcao })))
+        .insertInto('diary_attendance')
+        .values(
+          crew.map((p) => ({ diary_entry_id: yesterday.id, crew_member_id: p.id, job_role: p.job_role })),
+        )
         .execute();
 
       photoA = await createPhoto(trx, projectA, lateOf(dayAgo(1)));
       deletedPhotoA = await createPhoto(trx, projectA, lateOf(dayAgo(1)));
       await trx
-        .updateTable('arquivos')
-        .set({ excluido_em: new Date(), excluido_por: userA })
+        .updateTable('files')
+        .set({ deleted_at: new Date(), deleted_by: userA })
         .where('id', '=', deletedPhotoA)
         .execute();
       otherProjectPhotoA = await createPhoto(trx, otherProjectA, lateOf(dayAgo(1)));
@@ -319,13 +321,13 @@ afterAll(async () => {
   await db.destroy();
 });
 
-describe('obra_do_link: whoever has no valid link sees nothing', () => {
+describe('owner_link_project: whoever has no valid link sees nothing', () => {
   it('a wrong, empty or wrongly sized token returns null', async () => {
     expect(await linkProject(newToken())).toBeNull();
     expect(await linkProject(null)).toBeNull();
-    const { rows } = await sql<{ r: unknown }>`select obra_do_link(${Buffer.alloc(31)}, null) as r`.execute(
-      db,
-    );
+    const { rows } = await sql<{
+      r: unknown;
+    }>`select owner_link_project(${Buffer.alloc(31)}, null) as r`.execute(db);
     expect(rows[0]?.r).toBeNull();
   });
 
@@ -335,12 +337,12 @@ describe('obra_do_link: whoever has no valid link sees nothing', () => {
       ctxA,
       (trx) =>
         trx
-          .insertInto('links_do_dono')
+          .insertInto('owner_links')
           .values({
-            obra_id: newProject,
+            project_id: newProject,
             token_hash: hashOf(expiredToken),
-            criado_em: new Date(Date.now() - 2 * DAY),
-            vale_ate: new Date(Date.now() - DAY),
+            created_at: new Date(Date.now() - 2 * DAY),
+            valid_until: new Date(Date.now() - DAY),
           })
           .execute(),
       db,
@@ -355,9 +357,9 @@ describe('obra_do_link: whoever has no valid link sees nothing', () => {
       async (trx) => {
         await createLink(trx, newProject, revokedToken);
         await trx
-          .updateTable('links_do_dono')
-          .set({ revogado_em: new Date(), revogado_por: userA })
-          .where('obra_id', '=', newProject)
+          .updateTable('owner_links')
+          .set({ revoked_at: new Date(), revoked_by: userA })
+          .where('project_id', '=', newProject)
           .execute();
       },
       db,
@@ -381,7 +383,8 @@ describe('obra_do_link: whoever has no valid link sees nothing', () => {
     expect(await linkPhoto(token, photo)).not.toBeNull();
     await withCompany(
       ctxA,
-      (trx) => trx.updateTable('obras').set({ arquivada_em: new Date() }).where('id', '=', project).execute(),
+      (trx) =>
+        trx.updateTable('projects').set({ archived_at: new Date() }).where('id', '=', project).execute(),
       db,
     );
     expect(await linkProject(token)).toBeNull();
@@ -389,7 +392,7 @@ describe('obra_do_link: whoever has no valid link sees nothing', () => {
   });
 });
 
-describe('obra_do_link: what the owner sees', () => {
+describe('owner_link_project: what the owner sees', () => {
   it('returns only the closed list of fields', async () => {
     const r = await linkProject(tokenA);
     expect(r && Object.keys(r).sort()).toEqual(
@@ -461,18 +464,18 @@ describe('obra_do_link: what the owner sees', () => {
       async (trx) => {
         const project = await createProject(trx, 'Obra quase pronta');
         await trx
-          .insertInto('etapas')
+          .insertInto('stages')
           .values([
-            { obra_id: project, nome: 'Tudo', ordem: 0, peso: 100, percentual_concluido: 100 },
-            { obra_id: project, nome: 'Limpeza', ordem: 1, peso: 0, percentual_concluido: 10 },
-            { obra_id: project, nome: 'Arquivada', ordem: 2, peso: 50, percentual_concluido: 0 },
+            { project_id: project, name: 'Tudo', position: 0, weight: 100, percent_done: 100 },
+            { project_id: project, name: 'Limpeza', position: 1, weight: 0, percent_done: 10 },
+            { project_id: project, name: 'Arquivada', position: 2, weight: 50, percent_done: 0 },
           ])
           .execute();
         await trx
-          .updateTable('etapas')
-          .set({ arquivada_em: new Date(), arquivada_por: userA })
-          .where('obra_id', '=', project)
-          .where('nome', '=', 'Arquivada')
+          .updateTable('stages')
+          .set({ archived_at: new Date(), archived_by: userA })
+          .where('project_id', '=', project)
+          .where('name', '=', 'Arquivada')
           .execute();
         await createLink(trx, project, token);
       },
@@ -510,7 +513,7 @@ describe('obra_do_link: what the owner sees', () => {
   });
 });
 
-describe('foto_do_link', () => {
+describe('owner_link_photo', () => {
   it("returns key and type only of the photo of the link's project", async () => {
     const r = await linkPhoto(tokenA, photoA);
     expect(r && Object.keys(r).sort()).toEqual(['chave', 'chaveMiniatura', 'tipo', 'tipoMiniatura']);
@@ -536,27 +539,27 @@ describe('the functions do not open another door', () => {
         const { rows } = await sql<{
           e: string;
           u: string;
-        }>`select current_setting('app.empresa_id', true) as e,
-                  current_setting('app.usuario_id', true) as u`.execute(trx);
+        }>`select current_setting('app.company_id', true) as e,
+                  current_setting('app.user_id', true) as u`.execute(trx);
         expect(rows[0]?.e).toBe(companyB);
         expect(rows[0]?.u).toBe(userB);
-        const projects = await trx.selectFrom('obras').select('id').execute();
+        const projects = await trx.selectFrom('projects').select('id').execute();
         expect(projects.map((o) => o.id)).toEqual([projectB]);
       },
       db,
     );
     const { rows } = await sql<{
       e: string | null;
-    }>`select nullif(current_setting('app.empresa_id', true), '') as e`.execute(db);
+    }>`select nullif(current_setting('app.company_id', true), '') as e`.execute(db);
     expect(rows[0]?.e).toBeNull();
   });
 
   it('a temporary table with the same name does not fool the function', async () => {
     await db.transaction().execute(async (trx) => {
-      await sql`create temp table obras (id uuid, empresa_id uuid, nome text, inicio date, arquivada_em timestamptz) on commit drop`.execute(
+      await sql`create temp table projects (id uuid, company_id uuid, name text, start_date date, archived_at timestamptz) on commit drop`.execute(
         trx,
       );
-      await sql`insert into pg_temp.obras values (${projectA}, ${companyA}, 'Obra falsa', null, null)`.execute(
+      await sql`insert into pg_temp.projects values (${projectA}, ${companyA}, 'Obra falsa', null, null)`.execute(
         trx,
       );
       expect((await linkProject(tokenA, null, trx))?.obra).toBe('Casa da Rua 7');
@@ -567,11 +570,11 @@ describe('the functions do not open another door', () => {
     const { rows } = await sql<{ n: number }>`
       select count(*)::int as n
         from pg_proc p, aclexplode(p.proacl) a
-       where p.proname in ('obra_do_link', 'foto_do_link') and a.grantee = 0`.execute(db);
+       where p.proname in ('owner_link_project', 'owner_link_photo') and a.grantee = 0`.execute(db);
     expect(rows[0]?.n).toBe(0);
     const { rows: owners } = await sql<{ dono: string; definer: boolean }>`
       select pg_get_userbyid(proowner) as dono, prosecdef as definer
-        from pg_proc where proname in ('obra_do_link', 'foto_do_link')`.execute(db);
+        from pg_proc where proname in ('owner_link_project', 'owner_link_photo')`.execute(db);
     expect(owners).toEqual([
       { dono: 'obramed_link', definer: true },
       { dono: 'obramed_link', definer: true },
@@ -587,33 +590,33 @@ describe('the functions do not open another door', () => {
   it('obramed_link has no BYPASSRLS and does not read columns outside the list', async () => {
     const { rows } = await sql<Record<string, boolean>>`
       select (select rolbypassrls or rolsuper from pg_roles where rolname = 'obramed_link') as ignora_rls,
-             has_column_privilege('obramed_link', 'obras', 'endereco', 'select') as endereco,
-             has_column_privilege('obramed_link', 'obras', 'valor_previsto_centavos', 'select') as previsto,
-             has_column_privilege('obramed_link', 'lancamentos', 'descricao', 'select') as descricao,
-             has_column_privilege('obramed_link', 'diario_registros', 'criado_por', 'select') as quem,
-             has_table_privilege('obramed_link', 'usuarios', 'select') as usuarios,
-             has_table_privilege('obramed_link', 'membros', 'select') as membros,
-             has_table_privilege('obramed_link', 'sessoes', 'select') as sessoes,
-             has_table_privilege('obramed_link', 'equipe_pessoas', 'select') as equipe,
-             has_column_privilege('obramed_link', 'equipe_pessoas', 'nome', 'select') as nome,
-             has_column_privilege('obramed_link', 'diario_presencas', 'pessoa_id', 'select') as pessoa,
+             has_column_privilege('obramed_link', 'projects', 'address', 'select') as endereco,
+             has_column_privilege('obramed_link', 'projects', 'budget_cents', 'select') as previsto,
+             has_column_privilege('obramed_link', 'entries', 'description', 'select') as descricao,
+             has_column_privilege('obramed_link', 'diary_entries', 'created_by', 'select') as quem,
+             has_table_privilege('obramed_link', 'users', 'select') as usuarios,
+             has_table_privilege('obramed_link', 'members', 'select') as membros,
+             has_table_privilege('obramed_link', 'sessions', 'select') as sessoes,
+             has_table_privilege('obramed_link', 'crew_members', 'select') as equipe,
+             has_column_privilege('obramed_link', 'crew_members', 'name', 'select') as nome,
+             has_column_privilege('obramed_link', 'diary_attendance', 'crew_member_id', 'select') as pessoa,
              has_schema_privilege('obramed_link', 'public', 'create') as cria`.execute(db);
     expect(Object.values(rows[0]!).every((v) => v === false)).toBe(true);
   });
 });
 
-describe('isolation of the links_do_dono table', () => {
+describe('isolation of the owner_links table', () => {
   it('with no company defined, no link shows up', async () => {
-    expect(await db.selectFrom('links_do_dono').select('id').execute()).toEqual([]);
+    expect(await db.selectFrom('owner_links').select('id').execute()).toEqual([]);
   });
 
   it("company B does not see A's links", async () => {
     const seen = await withCompany(
       ctxB,
-      (trx) => trx.selectFrom('links_do_dono').select('obra_id').execute(),
+      (trx) => trx.selectFrom('owner_links').select('project_id').execute(),
       db,
     );
-    expect(seen.map((l) => l.obra_id)).toEqual([projectB]);
+    expect(seen.map((l) => l.project_id)).toEqual([projectB]);
   });
 
   it("company B cannot generate a link in A's project, nor on behalf of A", async () => {
@@ -622,7 +625,7 @@ describe('isolation of the links_do_dono table', () => {
       withCompany(
         ctxB,
         (trx) =>
-          sql`insert into links_do_dono (empresa_id, obra_id, token_hash, vale_ate)
+          sql`insert into owner_links (company_id, project_id, token_hash, valid_until)
               values (${companyA}, ${projectA}, ${hashOf(newToken())}, now() + interval '1 day')`.execute(
             trx,
           ),
@@ -636,9 +639,9 @@ describe('isolation of the links_do_dono table', () => {
       ctxB,
       (trx) =>
         trx
-          .updateTable('links_do_dono')
-          .set({ revogado_em: new Date(), revogado_por: userB })
-          .where('obra_id', '=', projectA)
+          .updateTable('owner_links')
+          .set({ revoked_at: new Date(), revoked_by: userB })
+          .where('project_id', '=', projectA)
           .executeTakeFirst(),
       db,
     );
@@ -648,10 +651,10 @@ describe('isolation of the links_do_dono table', () => {
 
   it('the application does not delete a link nor change token, project or validity', async () => {
     for (const command of [
-      sql`delete from links_do_dono where obra_id = ${projectA}`,
-      sql`update links_do_dono set token_hash = ${hashOf(newToken())} where obra_id = ${projectA}`,
-      sql`update links_do_dono set vale_ate = now() + interval '300 days' where obra_id = ${projectA}`,
-      sql`update links_do_dono set obra_id = ${otherProjectA} where obra_id = ${projectA}`,
+      sql`delete from owner_links where project_id = ${projectA}`,
+      sql`update owner_links set token_hash = ${hashOf(newToken())} where project_id = ${projectA}`,
+      sql`update owner_links set valid_until = now() + interval '300 days' where project_id = ${projectA}`,
+      sql`update owner_links set project_id = ${otherProjectA} where project_id = ${projectA}`,
     ]) {
       await expect(withCompany(ctxA, (trx) => command.execute(trx), db)).rejects.toThrow(/permission denied/);
     }
@@ -659,7 +662,7 @@ describe('isolation of the links_do_dono table', () => {
 
   it('only one active link per project', async () => {
     await expect(withCompany(ctxA, (trx) => createLink(trx, projectA, newToken()), db)).rejects.toThrow(
-      /links_do_dono_um_ativo/,
+      /owner_links_one_active/,
     );
   });
 
@@ -667,17 +670,21 @@ describe('isolation of the links_do_dono table', () => {
     const project = await withCompany(ctxA, (trx) => createProject(trx, 'Obra das regras do link'), db);
     await expect(
       withCompany(ctxA, (trx) => createLink(trx, project, newToken(), new Date(Date.now() + 400 * DAY)), db),
-    ).rejects.toThrow(/links_do_dono_validade/);
+    ).rejects.toThrow(/owner_links_validity/);
     await expect(
       withCompany(ctxA, (trx) => createLink(trx, project, newToken(), new Date(Date.now() - DAY)), db),
-    ).rejects.toThrow(/links_do_dono_validade/);
+    ).rejects.toThrow(/owner_links_validity/);
     await expect(
       withCompany(
         ctxA,
         (trx) =>
           trx
-            .insertInto('links_do_dono')
-            .values({ obra_id: project, token_hash: Buffer.alloc(16), vale_ate: new Date(Date.now() + DAY) })
+            .insertInto('owner_links')
+            .values({
+              project_id: project,
+              token_hash: Buffer.alloc(16),
+              valid_until: new Date(Date.now() + DAY),
+            })
             .execute(),
         db,
       ),

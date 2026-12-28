@@ -5,7 +5,7 @@
  * the dashboard join neon_superuser, which has BYPASSRLS: that is why the app
  * login is created with SQL, and this script proves it worked.
  *
- * Usage: DATABASE_URL=... npm run db:verificar
+ * Usage: DATABASE_URL=... npm run db:check
  */
 import path from 'node:path';
 import { Client } from 'pg';
@@ -19,42 +19,42 @@ export async function verifyAppLogin(url: string): Promise<string[]> {
     const { rows } = await client.query<{
       login: string;
       super: boolean;
-      ignora_rls: boolean;
-      tem_papel_app: boolean;
-      tem_papel_link: boolean;
-      tem_papel_cobranca: boolean;
-      dono_de_tabela: boolean;
+      bypasses_rls: boolean;
+      has_app_role: boolean;
+      has_link_role: boolean;
+      has_billing_role: boolean;
+      owns_tables: boolean;
     }>(`select
           current_user as login,
           exists (select 1 from pg_roles r
                    where pg_has_role(current_user, r.oid, 'member') and r.rolsuper) as super,
           exists (select 1 from pg_roles r
-                   where pg_has_role(current_user, r.oid, 'member') and r.rolbypassrls) as ignora_rls,
-          pg_has_role(current_user, 'obramed_app', 'member') as tem_papel_app,
+                   where pg_has_role(current_user, r.oid, 'member') and r.rolbypassrls) as bypasses_rls,
+          pg_has_role(current_user, 'obramed_app', 'member') as has_app_role,
           coalesce((select pg_has_role(current_user, r.oid, 'member')
-                      from pg_roles r where r.rolname = 'obramed_link'), false) as tem_papel_link,
+                      from pg_roles r where r.rolname = 'obramed_link'), false) as has_link_role,
           coalesce((select pg_has_role(current_user, r.oid, 'member')
-                      from pg_roles r where r.rolname = 'obramed_cobranca'), false) as tem_papel_cobranca,
+                      from pg_roles r where r.rolname = 'obramed_cobranca'), false) as has_billing_role,
           exists (select 1 from pg_class c
-                   where c.relname in ('empresas', 'membros', 'obras', 'lancamentos', 'etapas', 'etapas_historico', 'diario_registros', 'arquivos', 'links_do_dono', 'equipe_pessoas', 'diario_presencas', 'assinaturas', 'eventos_de_cobranca')
-                     and pg_has_role(current_user, c.relowner, 'member')) as dono_de_tabela`);
+                   where c.relname in ('companies', 'members', 'projects', 'entries', 'stages', 'stage_history', 'diary_entries', 'files', 'owner_links', 'crew_members', 'diary_attendance', 'subscriptions', 'billing_events')
+                     and pg_has_role(current_user, c.relowner, 'member')) as owns_tables`);
     const r = rows[0];
-    if (!r) throw new Error('consulta sem resultado');
-    if (r.super) problems.push(`${r.login} é (ou herda) superusuário`);
-    if (r.ignora_rls) problems.push(`${r.login} tem (ou herda) BYPASSRLS`);
-    if (r.dono_de_tabela) problems.push(`${r.login} é (ou herda) dono das tabelas`);
-    if (!r.tem_papel_app) problems.push(`${r.login} não tem o papel obramed_app`);
+    if (!r) throw new Error('query returned no row');
+    if (r.super) problems.push(`${r.login} is (or inherits) a superuser`);
+    if (r.bypasses_rls) problems.push(`${r.login} has (or inherits) BYPASSRLS`);
+    if (r.owns_tables) problems.push(`${r.login} is (or inherits) the owner of the tables`);
+    if (!r.has_app_role) problems.push(`${r.login} does not have the obramed_app role`);
     // obramed_link reads any company's link: only the owner link functions
     // may run with it.
-    if (r.tem_papel_link) problems.push(`${r.login} é (ou herda) o papel obramed_link`);
+    if (r.has_link_role) problems.push(`${r.login} is (or inherits) the obramed_link role`);
     // obramed_cobranca changes any company's subscription: only the plan and
     // billing functions may run with it.
-    if (r.tem_papel_cobranca) problems.push(`${r.login} é (ou herda) o papel obramed_cobranca`);
+    if (r.has_billing_role) problems.push(`${r.login} is (or inherits) the obramed_cobranca role`);
 
     // Practical proof: with no company in the context, the login cannot see any project.
     if (problems.length === 0) {
-      const { rows: projects } = await client.query<{ n: number }>('select count(*)::int as n from obras');
-      if ((projects[0]?.n ?? 0) > 0) problems.push('obras visíveis sem empresa no contexto');
+      const { rows: projects } = await client.query<{ n: number }>('select count(*)::int as n from projects');
+      if ((projects[0]?.n ?? 0) > 0) problems.push('projects are visible with no company in the context');
     }
   } finally {
     await client.end();
@@ -65,18 +65,18 @@ export async function verifyAppLogin(url: string): Promise<string[]> {
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const url = process.env.DATABASE_URL;
   if (!url) {
-    console.error('Defina DATABASE_URL com o login da aplicação');
+    console.error('Set DATABASE_URL to the app login');
     process.exit(1);
   }
-  // Only the test environment sets ENDPOINT_PROIBIDO (the production endpoint).
-  checkDatabaseAllowed(url, process.env.ENDPOINT_PROIBIDO);
+  // Only the test environment sets FORBIDDEN_ENDPOINT (the production endpoint).
+  checkDatabaseAllowed(url, process.env.FORBIDDEN_ENDPOINT);
   verifyAppLogin(url).then(
     (problems) => {
       if (problems.length > 0) {
-        console.error('Login da aplicação INSEGURO:\n- ' + problems.join('\n- '));
+        console.error('UNSAFE app login:\n- ' + problems.join('\n- '));
         process.exit(1);
       }
-      console.log('login da aplicação ok: sem BYPASSRLS, sem superusuário, não é dono das tabelas');
+      console.log('app login ok: no BYPASSRLS, no superuser, not the table owner');
     },
     (error) => {
       console.error(error);

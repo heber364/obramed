@@ -5,7 +5,6 @@ import { trialEndsAt } from '@/domain/rules/billing';
 import { todayInSaoPaulo } from '@/lib/dates';
 import {
   SubscriptionInOtherStatus,
-  TRIAL_DAYS,
   PlanLimit,
   ReadOnlyProject,
   OnlyOwnerChangesPlan,
@@ -115,7 +114,7 @@ export function createMemoryData(): MemoryData {
 
   return {
     billing: {
-      // Mirror of aplicar_evento_de_cobranca (migration 0011).
+      // Mirror of apply_billing_event (migration 0011).
       async applyEvent(e) {
         const key = `${e.gateway}\u0000${e.eventId}`;
         const find = (field: 'gatewaySubscriptionId' | 'checkoutId', value: string | null) =>
@@ -243,7 +242,7 @@ export function createMemoryData(): MemoryData {
       },
     },
     publicReader: {
-      // Same rule as the obra_do_link and foto_do_link functions (migration 0007).
+      // Same rule as the owner_link_project and owner_link_photo functions (migration 0007).
       async projectForLink(tokenHash, daysBefore) {
         const link = validLink(tokenHash);
         if (!link || (daysBefore !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(daysBefore))) return undefined;
@@ -405,10 +404,10 @@ export function createMemoryData(): MemoryData {
       // The composite key from 0012: stage of the same company and project, active or not.
       const stageBelongsToProject = (stageId: string, projectId: string) =>
         stages.some((e) => e.id === stageId && e.companyId === companyId && e.projectId === projectId);
-      // The lancamentos_etapa_so_em_despesa check from 0012.
+      // The entries_stage_only_on_expense check from 0012.
       const requireStageOnlyOnExpense = (type: string, stageId: string | null) => {
         if (stageId !== null && type !== 'despesa')
-          throw new Error('violates check constraint "lancamentos_etapa_so_em_despesa"');
+          throw new Error('violates check constraint "entries_stage_only_on_expense"');
       };
       const copyStage = (e: Stage): Stage => ({
         id: e.id,
@@ -809,9 +808,8 @@ export function createMemoryData(): MemoryData {
             return { ...rest };
           },
           // Mirrors of the migration 0011 functions.
-          async startCheckout(gateway, checkoutId, withTrial) {
+          async startCheckout(gateway, checkoutId) {
             requireOwner();
-            if (withTrial && companySubscription().trialEndsAt !== null) throw new TrialAlreadyUsed();
             const c = billingOf(companyId);
             c.gateway = gateway;
             c.checkoutId = checkoutId;
@@ -844,22 +842,6 @@ export function createMemoryData(): MemoryData {
               nextChargeAt: null,
               cycle: null,
               paymentMethod: null,
-              cardLast4: null,
-              pendingChargeId: null,
-            });
-            return end;
-          },
-          async startPixTrial(cycle) {
-            requireOwner();
-            const a = companySubscription();
-            if (a.trialEndsAt !== null) throw new TrialAlreadyUsed();
-            if (currentPlan(a, new Date()) === 'pro') throw new SubscriptionInOtherStatus();
-            const end = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
-            subscriptions.set(companyId, { plan: 'pro', status: 'teste', trialEndsAt: end, paidUntil: end });
-            Object.assign(billingOf(companyId), {
-              nextChargeAt: end,
-              cycle,
-              paymentMethod: 'pix',
               cardLast4: null,
               pendingChargeId: null,
             });
@@ -1075,7 +1057,7 @@ export function createMemoryData(): MemoryData {
   };
 }
 
-/** Same grouping as the obra_do_link function (migration 0009): most numerous first, ties by name. */
+/** Same grouping as the owner_link_project function (migration 0009): most numerous first, ties by name. */
 function dayJobTitles(attendances: readonly DayAttendance[]): JobTitleCount[] {
   const counts = new Map<string, number>();
   for (const p of attendances) counts.set(p.jobTitle, (counts.get(p.jobTitle) ?? 0) + 1);

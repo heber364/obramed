@@ -63,7 +63,6 @@ export async function goToPayment(form: FormData): Promise<void> {
       ? await openPixSubscription(data(), session, gateway, { cycle: ciclo, payer })
       : await openCheckout(data(), session, gateway, {
           cycle: ciclo,
-          withTrial: false,
           origin: await appOrigin(),
         });
   } catch (error) {

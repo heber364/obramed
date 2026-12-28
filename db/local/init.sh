@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Roda uma vez, quando o volume do Postgres local é criado.
-# Cria o login da aplicação e o banco de testes. As permissões vêm das migrações.
+# Runs once, when the local Postgres volume is created.
+# Creates the app login and the test database. The permissions come from the migrations.
 set -euo pipefail
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v senha="$POSTGRES_APP_PASSWORD" <<'SQL'

@@ -1,4 +1,4 @@
-name: Merge automático
+name: Auto-merge
 
 # Release flow (#149). When a PR to the preview branch has green CI and an
 # "OK TO MERGE" review from the Revisor agent for its head commit, this
@@ -9,10 +9,9 @@ name: Merge automático
 # It never merges into main. Production gets code only through a release PR
 # (preview -> main) or a hotfix PR, both merged by Héber (release.yml).
 #
-# Only CI and agent rules wait for Héber (list in PADRAO): a PR that touches
-# them gets the "needs-human-review" label and Héber merges it. The same label,
-# set by hand, holds any PR. The old name "precisa-heber" still holds a PR too,
-# so nothing slips through while the label is being renamed.
+# Only CI and agent rules wait for Héber (list in SENSITIVE_PATHS): a PR that
+# touches them gets the "needs-human-review" label and Héber merges it. The
+# same label, set by hand, holds any PR.
 #
 # Revisor gate: the Revisor agent (another model) reviews every PR. Its review
 # first line is "Revisor (<model>) — commit <sha> — <verdict>". The merge needs
@@ -42,12 +41,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: merge-automatico
+  group: auto-merge
   cancel-in-progress: false
 
 jobs:
   merge:
-    name: Merge do PR com CI verde
+    name: Merge PR with green CI
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       (github.event.workflow_run.event == 'pull_request' ||
@@ -65,13 +64,12 @@ jobs:
       REPO: ${{ github.repository }}
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       BASE: preview
-      ROTULO: needs-human-review
-      ROTULO_ANTIGO: precisa-heber # old name, kept as a safety net (remove later)
+      LABEL: needs-human-review
       VERDICT: '— OK TO MERGE'
       # Logins whose reviews count for the gate, separated by spaces.
       TRUSTED_REVIEWERS: 'openbotgit[bot] heber364'
       # CI, workflows and repository settings, and the agents' rules.
-      PADRAO: '^(\.github/|\.claude/|CLAUDE\.md$)'
+      SENSITIVE_PATHS: '^(\.github/|\.claude/|CLAUDE\.md$)'
     steps:
       - name: Check the PR and merge it
         run: |
@@ -83,22 +81,21 @@ jobs:
             echo "No open PR to $BASE from this branch."
             exit 0
           fi
-          numero=$(jq -r .number <<<"$pr")
+          number=$(jq -r .number <<<"$pr")
 
           # Never into main, even if the query above changes by mistake.
           if [ "$(jq -r .base.ref <<<"$pr")" != "$BASE" ]; then
-            echo "PR #$numero is not for $BASE: Héber merges it."
+            echo "PR #$number is not for $BASE: Héber merges it."
             exit 0
           fi
           # The PR's current head commit is the one that must pass both checks.
           SHA=$(jq -r .head.sha <<<"$pr")
           if [ "$(jq -r .draft <<<"$pr")" = true ]; then
-            echo "PR #$numero is a draft."
+            echo "PR #$number is a draft."
             exit 0
           fi
-          if jq -e --arg r "$ROTULO" --arg a "$ROTULO_ANTIGO" \
-            '.labels[] | select(.name == $r or .name == $a)' <<<"$pr" >/dev/null; then
-            echo "PR #$numero has the $ROTULO label: Héber merges it."
+          if jq -e --arg r "$LABEL" '.labels[] | select(.name == $r)' <<<"$pr" >/dev/null; then
+            echo "PR #$number has the $LABEL label: Héber merges it."
             exit 0
           fi
 
@@ -107,54 +104,54 @@ jobs:
             -f head_sha="$SHA" -f event=pull_request -f per_page=20 \
             --jq '.workflow_runs | sort_by(.created_at) | last | .conclusion // empty')
           if [ "$ci" != success ]; then
-            echo "PR #$numero: CI of $SHA is not green yet (${ci:-running}); the next run decides."
+            echo "PR #$number: CI of $SHA is not green yet (${ci:-running}); the next run decides."
             exit 0
           fi
 
           # Revisor: the latest Revisor review by a trusted account must say
           # OK TO MERGE for this commit.
-          review=$(gh api "repos/$REPO/pulls/$numero/reviews?per_page=100" --paginate --jq '.[]' |
+          review=$(gh api "repos/$REPO/pulls/$number/reviews?per_page=100" --paginate --jq '.[]' |
             jq -s --arg trusted "$TRUSTED_REVIEWERS" '
               ($trusted | split(" ")) as $t
               | map(select((.user.login as $l | $t | index($l)) and ((.body // "") | startswith("Revisor ("))))
               | last // empty
               | {commit_id, line: (.body | split("\n")[0] | rtrimstr("\r") | rtrimstr(" "))}')
           if [ -z "$review" ]; then
-            echo "PR #$numero: waiting for the Revisor review."
+            echo "PR #$number: waiting for the Revisor review."
             exit 0
           fi
           if [ "$(jq -r .commit_id <<<"$review")" != "$SHA" ]; then
-            echo "PR #$numero: the last Revisor review is for an older commit; waiting for a new one."
+            echo "PR #$number: the last Revisor review is for an older commit; waiting for a new one."
             exit 0
           fi
           if ! jq -e --arg v "$VERDICT" '.line | endswith($v)' <<<"$review" >/dev/null; then
-            echo "PR #$numero: the Revisor did not say OK TO MERGE; the author fixes it first."
+            echo "PR #$number: the Revisor did not say OK TO MERGE; the author fixes it first."
             exit 0
           fi
 
           # Current and old (rename) names of every file in the PR.
-          arquivos=$(gh api "repos/$REPO/pulls/$numero/files?per_page=100" --paginate \
+          files=$(gh api "repos/$REPO/pulls/$number/files?per_page=100" --paginate \
             --jq '.[] | .filename, (.previous_filename // empty)')
-          sensiveis=$(grep -E "$PADRAO" <<<"$arquivos" || true)
+          sensitive=$(grep -E "$SENSITIVE_PATHS" <<<"$files" || true)
           # The API lists at most 3000 files; a PR that big waits for Héber.
-          if [ -n "$sensiveis" ] || [ "$(wc -l <<<"$arquivos")" -ge 3000 ]; then
-            gh api "repos/$REPO/issues/$numero/labels" -f "labels[]=$ROTULO" >/dev/null
-            echo "PR #$numero touches CI or agent rules and waits for Héber:"
-            echo "$sensiveis"
+          if [ -n "$sensitive" ] || [ "$(wc -l <<<"$files")" -ge 3000 ]; then
+            gh api "repos/$REPO/issues/$number/labels" -f "labels[]=$LABEL" >/dev/null
+            echo "PR #$number touches CI or agent rules and waits for Héber:"
+            echo "$sensitive"
             exit 0
           fi
 
           # A back-merge from main keeps main's commits as they are.
-          metodo=squash
-          if [ "$BRANCH" = main ]; then metodo=merge; fi
+          method=squash
+          if [ "$BRANCH" = main ]; then method=merge; fi
 
           # sha makes sure exactly the commit that passed CI goes in.
-          gh api -X PUT "repos/$REPO/pulls/$numero/merge" -f merge_method="$metodo" -f sha="$SHA"
-          echo "PR #$numero merged into $BASE."
+          gh api -X PUT "repos/$REPO/pulls/$number/merge" -f merge_method="$method" -f sha="$SHA"
+          echo "PR #$number merged into $BASE."
 
           # Merges made with GITHUB_TOKEN do not fire "Closes #N", so close the
           # linked open issues here. A failure only warns: the merge is done.
-          issues=$(gh api graphql -f owner="${REPO%%/*}" -f name="${REPO#*/}" -F number="$numero" \
+          issues=$(gh api graphql -f owner="${REPO%%/*}" -f name="${REPO#*/}" -F number="$number" \
             -f query='query($owner: String!, $name: String!, $number: Int!) {
               repository(owner: $owner, name: $name) {
                 pullRequest(number: $number) {
@@ -166,7 +163,7 @@ jobs:
             echo "")
           for issue in $issues; do
             if gh api -X PATCH "repos/$REPO/issues/$issue" -f state=closed -f state_reason=completed >/dev/null; then
-              gh api "repos/$REPO/issues/$issue/comments" -f body="Closed by #$numero (merged into \`$BASE\`)." >/dev/null || true
+              gh api "repos/$REPO/issues/$issue/comments" -f body="Closed by #$number (merged into \`$BASE\`)." >/dev/null || true
               echo "Issue #$issue closed."
             else
               echo "::warning::Could not close issue #$issue; close it by hand."

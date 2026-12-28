@@ -1,5 +1,5 @@
 // Issue 117: Launch opens in a sheet on the screen itself. The sheet is an
-// intercepted route (@folha/(.)lancar): Android's back closes the sheet and keeps the
+// intercepted route (@sheet/(.)lancar): Android's back closes the sheet and keeps the
 // screen, and the route opened directly (saved link, reload) is still the page
 // itself. Edit opens in the same sheet, already on the value. With changes, closing
 // asks "Discard this entry?".
@@ -45,31 +45,31 @@ function inSheet(child: ReturnType<typeof createElement>, high = false): string 
 }
 
 describe('sheet routes', () => {
-  it('the sheet opens over the project screen, in an @folha slot of the layout', () => {
-    expect(readValue('layout.tsx')).toMatch(/folha:\s*sheet/);
+  it('the sheet opens over the project screen, in an @sheet slot of the layout', () => {
+    expect(readValue('layout.tsx')).toMatch(/sheet,/);
     expect(readValue('layout.tsx')).toContain('{sheet}');
   });
 
   it.each([
     ['(.)lancar', 'page.tsx'],
     ['(.)lancar', 'valor', 'page.tsx'],
-    ['(.)financeiro', '[lancamentoId]', 'editar', 'page.tsx'],
+    ['(.)financeiro', '[entryId]', 'editar', 'page.tsx'],
   ])('a rota %s é interceptada e abre na FolhaDoLancar', (...parts) => {
-    const file = readValue('@folha', ...parts);
+    const file = readValue('@sheet', ...parts);
     expect(file).toContain('<PostSheet');
     expect(file).toContain('await requireEditableProject(project.id)');
   });
 
   it('without a sheet, the slot shows nothing, and going to another screen closes the sheet', () => {
-    for (const parts of [['default.tsx'], ['page.tsx'], ['[...resto]', 'page.tsx']]) {
-      expect(readValue('@folha', ...parts), parts.join('/')).toContain('return null');
+    for (const parts of [['default.tsx'], ['page.tsx'], ['[...rest]', 'page.tsx']]) {
+      expect(readValue('@sheet', ...parts), parts.join('/')).toContain('return null');
     }
   });
 
   it('the own pages are still there for saved link and reload', () => {
     expect(existsSync(path.join(FOLDER, 'lancar', 'page.tsx'))).toBe(true);
     expect(existsSync(path.join(FOLDER, 'lancar', 'valor', 'page.tsx'))).toBe(true);
-    expect(existsSync(path.join(FOLDER, 'financeiro', '[lancamentoId]', 'editar', 'page.tsx'))).toBe(true);
+    expect(existsSync(path.join(FOLDER, 'financeiro', '[entryId]', 'editar', 'page.tsx'))).toBe(true);
   });
 
   it('saving swaps Launch for the saved screen (back does not reopen the sheet)', () => {

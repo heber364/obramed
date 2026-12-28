@@ -11,7 +11,7 @@ const redirected = vi.fn((destination: string) => {
 });
 vi.mock('next/navigation', () => ({ permanentRedirect: redirected }));
 
-const { default: MoneyBecameFinance } = await import('@/app/(app)/obras/[id]/dinheiro/[[...caminho]]/page');
+const { default: MoneyBecameFinance } = await import('@/app/(app)/obras/[id]/dinheiro/[[...path]]/page');
 
 const PROJECT = '11111111-1111-4111-8111-111111111111';
 const ENTRY = '22222222-2222-4222-8222-222222222222';
@@ -23,7 +23,7 @@ async function destinationFrom(
 ) {
   await expect(
     MoneyBecameFinance({
-      params: Promise.resolve({ id: PROJECT, caminho: remainder }),
+      params: Promise.resolve({ id: PROJECT, path: remainder }),
       searchParams: Promise.resolve(search),
     }),
   ).rejects.toThrow(/^redirect:/);
@@ -61,8 +61,8 @@ describe('/dinheiro redirects to /financeiro', () => {
 describe('Finance routes', () => {
   it('the new tab exists and the old one only redirects', () => {
     expect(existsSync(path.join(FOLDER, 'financeiro', 'page.tsx'))).toBe(true);
-    expect(existsSync(path.join(FOLDER, 'financeiro', '[lancamentoId]', 'editar', 'page.tsx'))).toBe(true);
-    expect(readdirSync(path.join(FOLDER, 'dinheiro')).sort()).toEqual(['[[...caminho]]', 'finance-path.ts']);
+    expect(existsSync(path.join(FOLDER, 'financeiro', '[entryId]', 'editar', 'page.tsx'))).toBe(true);
+    expect(readdirSync(path.join(FOLDER, 'dinheiro')).sort()).toEqual(['[[...path]]', 'finance-path.ts']);
   });
 
   it('no internal link points to /dinheiro', () => {
@@ -80,7 +80,7 @@ describe('Finance routes', () => {
     expect(withOldLink).toEqual([]);
   });
 
-  // Issue 144: the @folha slot has a [...resto]. With the same name as the [[...resto]] of
+  // Issue 144: the @sheet slot has a [...rest]. With the same name as the [[...rest]] of
   // /dinheiro, Next handed the sheet value (["dinheiro"]) to the page, and
   // /obras/<id>/dinheiro went to /financeiro/dinheiro ("Entry not found").
   // Parallel routes cannot repeat the parameter name.

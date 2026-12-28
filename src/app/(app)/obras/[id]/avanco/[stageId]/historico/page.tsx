@@ -7,8 +7,8 @@ import { loadHistory } from '../../load';
 // History of a stage (issue #16). Read only: the database does not allow editing or
 // deleting a change.
 
-export default async function StageHistory({ params }: { params: Promise<{ id: string; etapaId: string }> }) {
-  const { id, etapaId: stageId } = await params;
+export default async function StageHistory({ params }: { params: Promise<{ id: string; stageId: string }> }) {
+  const { id, stageId } = await params;
   const { project, stage, changes } = await loadHistory(id, stageId);
 
   return (

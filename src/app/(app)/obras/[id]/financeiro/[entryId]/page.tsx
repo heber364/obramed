@@ -16,10 +16,10 @@ export default async function EntryDetail({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string; lancamentoId: string }>;
+  params: Promise<{ id: string; entryId: string }>;
   searchParams: Promise<{ salvo?: string }>;
 }) {
-  const { id, lancamentoId: entryId } = await params;
+  const { id, entryId } = await params;
   const { project, entry: l } = await loadEntry(id, entryId);
   const { salvo: saved } = await searchParams;
   const readOnly = await projectIsReadOnly(project.id);

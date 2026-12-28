@@ -10,8 +10,8 @@ import { OpenDayPhotos } from '../day-photos-open';
 import { WeatherIcon } from '../weather-icon';
 import { dayFooter, noSignup } from '../diary-helpers';
 
-export default async function DiaryDay({ params }: { params: Promise<{ id: string; data: string }> }) {
-  const { id, data } = await params;
+export default async function DiaryDay({ params }: { params: Promise<{ id: string; date: string }> }) {
+  const { id, date: data } = await params;
   const { project, diaryEntry, who, photos, share } = await loadDayOpen(id, data);
   const oneOff = Math.max(0, diaryEntry.crewSize - who.length);
   const readOnly = await projectIsReadOnly(project.id);

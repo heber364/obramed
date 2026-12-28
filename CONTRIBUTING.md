@@ -18,8 +18,9 @@ All file and folder names are English, with three exceptions:
 
 - **Route segments** in `src/app` (folders that become a URL, like
   `obras/[id]/diario`) and Next.js special files (`page`, `layout`, `route`,
-  `error`, `loading`, `not-found`, `default`, `opengraph-image`). Routes move
-  to English later, with redirects, in their own #150 step.
+  `error`, `loading`, `not-found`, `default`, `opengraph-image`). The URL is
+  what the user reads, so it stays pt-BR (Héber, 28/12/2026). Parameters and
+  slots use English; `tests/unit/routes-url.test.ts` guards the URLs.
 - **Applied migrations** in `db/migrations/`. `scripts/migrate.ts` records
   each file name in `_migracoes`; renaming one would make it run again. New
   migrations get English names.
@@ -28,9 +29,8 @@ All file and folder names are English, with three exceptions:
 Files colocated with a route (components, actions, loaders) are not routes
 and use English names: `diario/day-form.tsx`, `financeiro/actions.ts`.
 
-The switch is gradual (#150). Existing Portuguese names stay until their
-layer is renamed in a dedicated PR. Don't rename old names inside an
-unrelated PR: it hides the real change in the diff and breaks other open PRs.
+The English switch (#150) is done. The exceptions that keep Portuguese names, each
+with its reason, are listed in the "Language" section of [CLAUDE.md](CLAUDE.md).
 
 ### Screen text
 
@@ -64,9 +64,9 @@ import { firstSteps as T } from '@/i18n/pt-BR/first-steps';
 ## Glossary
 
 Use these English names in new code, so the whole team says the same thing.
-The left column is what you will still find in the code today.
+The left column is what the user reads on screen (pt-BR); the right column is the name in the code.
 
-| Today (pt-BR)                | English                | Note                                 |
+| pt-BR (what the user reads)  | English                | Note                                 |
 | ---------------------------- | ---------------------- | ------------------------------------ |
 | `empresa`                    | `company`              | the customer; the isolation boundary |
 | `usuario`                    | `user`                 |                                      |
@@ -87,9 +87,10 @@ The left column is what you will still find in the code today.
 | `assinatura`                 | `subscription`         | the Pro plan                         |
 | `cobrança`                   | `billing`, `charge`    | Asaas                                |
 | `plano`                      | `plan`                 |                                      |
-| `dados().naEmpresa()`        | `data().forCompany()`  | renamed with the infra layer         |
-| `exigirSessao()`             | `requireSession()`     | renamed with the auth layer          |
 | `tentativas de login`        | `login attempts`       |                                      |
+| `histórico da etapa`         | `stage history`        | who moved a stage and when           |
+| `presença no diário`         | `diary attendance`     | who worked on a diary day            |
+| `foto do link do dono`       | `owner link photo`     | photo served through the owner link  |
 
 Domain words that only exist in Brazil keep their Portuguese name, with a
 comment the first time: `cpf`, `cnpj`, `pix`.
@@ -123,7 +124,7 @@ docs: explain the release flow
 
 ## Labels
 
-Current names stay until one PR updates the workflows that read them:
+Names are in English, except `seguranca`, which keeps its name:
 
 | Label                | Meaning                                 |
 | -------------------- | --------------------------------------- |

@@ -9,13 +9,20 @@ every agent on the team.
   commits, branches, PRs, issues, reviews and docs.
 - **Brazilian Portuguese (pt-BR)** only for what the user sees: screen text,
   emails, PDFs and error messages shown to the user.
-- The move is gradual (#150). Until a layer is renamed, **keep the existing
-  Portuguese names** (`dados().naEmpresa()`, `src/domain`, `db/migrations`,
-  table and column names) and do not rename them in an unrelated PR. New
-  files, functions and variables use English names from the glossary in
+- Exceptions, each one with its reason:
+  1. **URLs stay pt-BR** (Héber, 28/12/2026): the user reads them. The folders in `src/app` that form the
+     URL keep their pt-BR names; parameters, slots and code use English. The guard is
+     `tests/unit/routes-url.test.ts` (#251).
+  2. **Stored values and enum labels stay pt-BR** (`'teste'`, `'cartao'`, `'dono'`...): they are data, and
+     changing them means updating every row.
+  3. **Applied migrations `0001` to `0017`, the `_migracoes` table, role names and function parameter
+     names stay**: they cannot change without risk.
+  4. **Repository settings stay** (environment `producao`, secret and variable names): only Héber changes
+     them.
+  5. **Brazil-only words stay** (`cpf`, `cnpj`, `pix`).
+- New files, functions and variables use the English names from the glossary in
   [CONTRIBUTING.md](CONTRIBUTING.md).
-- Labels: `needs-human-review` and `ci-failed` are in English. `seguranca`
-  keeps its name until it is renamed.
+- Labels are in English (`needs-human-review`, `ci-failed`), except `seguranca`, which keeps its name.
 
 ## The product
 
@@ -63,7 +70,7 @@ src/app/tokens.css design tokens: colors, fonts, spacing, radii, shadows
 src/auth/          login, session, password, rate limit
 src/domain/       entities and data interfaces (ports); no database here
 src/infra/data.ts picks the data adapter (today, Postgres)
-src/infra/postgres Postgres adapter: connection, types, comEmpresa(), SQL
+src/infra/postgres Postgres adapter: connection, types, withCompany(), SQL
 src/infra/memory  in-memory adapter (tests)
 tests/contract/    tests every data adapter must pass
 tests/unit/        tests without a database
@@ -76,7 +83,7 @@ docs/              architecture, security, deploy, backup and restore
 
 - Plain CSS, no Tailwind. Every color, font, spacing, radius and shadow comes
   from a `var(--...)` defined in `src/app/tokens.css`. The names are semantic
-  (today in Portuguese: `--cor-primaria`, `--espaco-4`). A test fails if a
+  (they are still in Portuguese: `--cor-primaria`, `--espaco-4`). A test fails if a
   loose color shows up outside `tokens.css` and `src/app/theme.ts`.
 - Design sets the values; code uses the names. Changing the palette means
   changing only `tokens.css` (and the two colors mirrored in `theme.ts`).
@@ -131,18 +138,18 @@ migration:
 ## Security rules (non-negotiable)
 
 1. **Every read or write of company data goes through
-   `dados().naEmpresa(sessao, ...)`.** The company comes from the session
-   (`exigirSessao()`), never from the form, the URL or the request body.
-2. **Every new table with company data** has `empresa_id uuid not null
-default empresa_atual() references empresas(id)`, `enable` and `force row
+   `data().forCompany(context, ...)`.** The company comes from the session
+   (`requireSession()`), never from the form, the URL or the request body.
+2. **Every new table with company data** has `company_id uuid not null
+default current_company_id() references companies(id)`, `enable` and `force row
 level security`, a policy with `using` and `with check`, the `grant`s for
    `obramed_app` and an isolation test. The test "every table with
-   empresa_id has RLS" stops anyone who forgets.
+   company_id has RLS" stops anyone who forgets.
 3. **Only parameterized SQL.** Kysely or Kysely's `` sql`...` `` template.
    Never concatenate user text into SQL. RLS does not protect against SQL
    injection.
 4. **Every input is validated with zod** before any use.
-5. **Every protected page and action calls `exigirSessao()`** close to where
+5. **Every protected page and action calls `requireSession()`** close to where
    it reads the data, not only in the layout.
 6. **Secrets only in environment variables.** No password, key or token in
    the code, tests, commits or logs. `.env.example` only with fake values.
@@ -161,11 +168,11 @@ App code depends on interfaces, not on the database. That lets us change the
 database later without rewriting features.
 
 - `src/app` and `src/auth` use only `src/domain` (types and interfaces) and
-  `dados()` from `@/infra/dados`. ESLint blocks `pg`, `kysely` and the
+  `data()` from `@/infra/data`. ESLint blocks `pg`, `kysely` and the
   adapters outside `src/infra`, `scripts` and `tests`.
 - A new feature that needs data: add the method to the interface in
-  `src/domain/repositories.ts`, implement it in the Postgres adapter (with an
-  `empresa_id` filter on top of RLS) and in the in-memory adapter, and cover
+  `src/domain/repositories.ts`, implement it in the Postgres adapter (with a
+  `company_id` filter on top of RLS) and in the in-memory adapter, and cover
   it in the contract test.
 - SQL exists only in `src/infra/postgres` and `db/migrations`.
 

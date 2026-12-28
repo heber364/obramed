@@ -3,7 +3,7 @@ import { loadAmount } from '../load-screens';
 import { AmountForm } from './amount-form';
 
 // Tap 3: the amount. Type and category come from the URL and are checked here and
-// again on the server on save. Own page; in the sheet, @folha/(.)lancar/valor.
+// again on the server on save. Own page; in the sheet, @sheet/(.)lancar/valor.
 
 export default async function EntryAmount({
   params,

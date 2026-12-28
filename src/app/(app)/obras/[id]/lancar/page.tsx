@@ -9,7 +9,7 @@ import { CategoryChoice } from './category-picker';
 // With ?editar=<id>, the same screen changes the category of a saved entry and
 // goes back to its edit. The entry is checked in the session's company.
 // This is the own page (saved link, reload); tapping Post, the same
-// screen opens in a sheet (@folha/(.)lancar).
+// screen opens in a sheet (@sheet/(.)lancar).
 
 export default async function Post({
   params,

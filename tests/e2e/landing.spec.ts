@@ -11,7 +11,7 @@ type Account = TestAccount & { email: string; projectId: string };
 test('signed out: the landing shows one h1 and the links go to sign-up and sign-in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua obra na palma da mão');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua obra no bolso');
   await expect(page.getByRole('banner')).toBeVisible();
   await expect(page.getByRole('contentinfo')).toBeVisible();
 
@@ -28,8 +28,42 @@ test('signed out: the landing shows one h1 and the links go to sign-up and sign-
 test('signed out: only the free and Pro plans are shown, with the prices', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('R$ 79,90')).toBeVisible();
-  await expect(page.getByText('ou R$ 799/ano')).toBeVisible();
+  await expect(page.getByText('/mês ou R$ 799/ano')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Construtora' })).toHaveCount(0);
+  await page.getByRole('main').getByRole('link', { name: 'Testar o Pro' }).click();
+  await expect(page).toHaveURL(/\/cadastro$/);
+});
+
+test('390 px phone: four screens with alt text, only the first loads eagerly, all load', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const images = page.getByRole('img');
+  await expect(images).toHaveCount(4);
+  for (let i = 0; i < 4; i++) {
+    expect(((await images.nth(i).getAttribute('alt')) ?? '').length).toBeGreaterThan(10);
+  }
+  expect(await images.first().getAttribute('loading')).not.toBe('lazy');
+  for (let i = 0; i < 4; i++) {
+    await images.nth(i).scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => images.nth(i).evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+  }
+});
+
+test('390 px phone: links are at least 48 px tall and buttons at least 56 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const tall = async (selector: string, min: number) => {
+    const items = page.locator(selector);
+    const count = await items.count();
+    for (let i = 0; i < count; i++) {
+      const box = await items.nth(i).boundingBox();
+      expect(box!.height, `${selector} #${i}`).toBeGreaterThanOrEqual(min - 0.5);
+    }
+  };
+  await tall('.landing__bar a, .landing__footer a', 48);
+  await tall('.landing .botao', 56);
 });
 
 test('signed in: "/" still goes to the projects', async ({ page }) => {

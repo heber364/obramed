@@ -16,6 +16,5 @@ export function landingFigures(): LandingFigures {
     trialDays: TRIAL_DAYS,
     monthly: reais(PRO_PRICES.mensal),
     yearly: reais(PRO_PRICES.anual),
-    saving: reais(12 * PRO_PRICES.mensal - PRO_PRICES.anual),
   };
 }

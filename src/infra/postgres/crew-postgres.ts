@@ -5,31 +5,31 @@ import type { Trx } from './context';
 
 // Postgres adapter for the account crew and who came on each day (#73).
 // Same pattern as the other repositories: RLS is the first layer and the
-// empresa_id filter here is the second.
+// company_id filter here is the second.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const COLUMNS = ['id', 'nome', 'funcao', 'criado_em', 'arquivada_em'] as const;
+const COLUMNS = ['id', 'name', 'job_role', 'created_at', 'archived_at'] as const;
 
 function toMember(l: {
   id: string;
-  nome: string;
-  funcao: string;
-  criado_em: Date;
-  arquivada_em: Date | null;
+  name: string;
+  job_role: string;
+  created_at: Date;
+  archived_at: Date | null;
 }): CrewMember {
-  return { id: l.id, name: l.nome, jobTitle: l.funcao, createdAt: l.criado_em, archivedAt: l.arquivada_em };
+  return { id: l.id, name: l.name, jobTitle: l.job_role, createdAt: l.created_at, archivedAt: l.archived_at };
 }
 
 export function crewRepository(trx: Trx, companyId: string): CrewRepository {
   async function companyDiaryEntry(diaryEntryId: string): Promise<boolean> {
     if (!UUID.test(diaryEntryId)) return false;
     const r = await trx
-      .selectFrom('diario_registros')
+      .selectFrom('diary_entries')
       .select('id')
       .where('id', '=', diaryEntryId)
-      .where('empresa_id', '=', companyId)
+      .where('company_id', '=', companyId)
       .executeTakeFirst();
     return r !== undefined;
   }
@@ -37,10 +37,10 @@ export function crewRepository(trx: Trx, companyId: string): CrewRepository {
   async function find(id: string): Promise<CrewMember | undefined> {
     if (!UUID.test(id)) return undefined;
     const l = await trx
-      .selectFrom('equipe_pessoas')
+      .selectFrom('crew_members')
       .select(COLUMNS)
       .where('id', '=', id)
-      .where('empresa_id', '=', companyId)
+      .where('company_id', '=', companyId)
       .executeTakeFirst();
     return l && toMember(l);
   }
@@ -48,25 +48,25 @@ export function crewRepository(trx: Trx, companyId: string): CrewRepository {
   async function attendanceOfDiaryEntry(diaryEntryId: string): Promise<DayAttendance[]> {
     if (!UUID.test(diaryEntryId)) return [];
     const rows = await trx
-      .selectFrom('diario_presencas as pr')
-      .innerJoin('equipe_pessoas as pe', (j) =>
-        j.onRef('pe.id', '=', 'pr.pessoa_id').onRef('pe.empresa_id', '=', 'pr.empresa_id'),
+      .selectFrom('diary_attendance as pr')
+      .innerJoin('crew_members as pe', (j) =>
+        j.onRef('pe.id', '=', 'pr.crew_member_id').onRef('pe.company_id', '=', 'pr.company_id'),
       )
-      .select(['pr.pessoa_id', 'pr.funcao'])
-      .where('pr.empresa_id', '=', companyId)
-      .where('pr.registro_id', '=', diaryEntryId)
-      .orderBy(sql`lower(pe.nome)`)
+      .select(['pr.crew_member_id', 'pr.job_role'])
+      .where('pr.company_id', '=', companyId)
+      .where('pr.diary_entry_id', '=', diaryEntryId)
+      .orderBy(sql`lower(pe.name)`)
       .orderBy('pe.id')
       .execute();
-    return rows.map((l) => ({ memberId: l.pessoa_id, jobTitle: l.funcao }));
+    return rows.map((l) => ({ memberId: l.crew_member_id, jobTitle: l.job_role }));
   }
 
   return {
     async list(options = {}): Promise<CrewMember[]> {
-      let q = trx.selectFrom('equipe_pessoas').select(COLUMNS).where('empresa_id', '=', companyId);
-      if (!options.withArchived) q = q.where('arquivada_em', 'is', null);
+      let q = trx.selectFrom('crew_members').select(COLUMNS).where('company_id', '=', companyId);
+      if (!options.withArchived) q = q.where('archived_at', 'is', null);
       const rows = await q
-        .orderBy(sql`lower(nome)`)
+        .orderBy(sql`lower(name)`)
         .orderBy('id')
         .execute();
       return rows.map(toMember);
@@ -76,8 +76,8 @@ export function crewRepository(trx: Trx, companyId: string): CrewRepository {
 
     async create(input): Promise<CrewMember> {
       const l = await trx
-        .insertInto('equipe_pessoas')
-        .values({ nome: input.name, funcao: input.jobTitle })
+        .insertInto('crew_members')
+        .values({ name: input.name, job_role: input.jobTitle })
         .returning(COLUMNS)
         .executeTakeFirstOrThrow();
       return toMember(l);
@@ -86,19 +86,19 @@ export function crewRepository(trx: Trx, companyId: string): CrewRepository {
     async update(id, input): Promise<CrewMember | undefined> {
       if (!UUID.test(id)) return undefined;
       const changes = {
-        ...(input.name !== undefined && { nome: input.name }),
-        ...(input.jobTitle !== undefined && { funcao: input.jobTitle }),
+        ...(input.name !== undefined && { name: input.name }),
+        ...(input.jobTitle !== undefined && { job_role: input.jobTitle }),
       };
       if (Object.keys(changes).length === 0) {
         const current = await find(id);
         return current?.archivedAt === null ? current : undefined;
       }
       const l = await trx
-        .updateTable('equipe_pessoas')
+        .updateTable('crew_members')
         .set(changes)
         .where('id', '=', id)
-        .where('empresa_id', '=', companyId)
-        .where('arquivada_em', 'is', null)
+        .where('company_id', '=', companyId)
+        .where('archived_at', 'is', null)
         .returning(COLUMNS)
         .executeTakeFirst();
       return l && toMember(l);
@@ -107,11 +107,11 @@ export function crewRepository(trx: Trx, companyId: string): CrewRepository {
     async archive(id): Promise<boolean> {
       if (!UUID.test(id)) return false;
       const r = await trx
-        .updateTable('equipe_pessoas')
-        .set({ arquivada_em: new Date() })
+        .updateTable('crew_members')
+        .set({ archived_at: new Date() })
         .where('id', '=', id)
-        .where('empresa_id', '=', companyId)
-        .where('arquivada_em', 'is', null)
+        .where('company_id', '=', companyId)
+        .where('archived_at', 'is', null)
         .executeTakeFirst();
       return r.numUpdatedRows > 0n;
     },
@@ -119,11 +119,11 @@ export function crewRepository(trx: Trx, companyId: string): CrewRepository {
     async restore(id): Promise<boolean> {
       if (!UUID.test(id)) return false;
       const r = await trx
-        .updateTable('equipe_pessoas')
-        .set({ arquivada_em: null })
+        .updateTable('crew_members')
+        .set({ archived_at: null })
         .where('id', '=', id)
-        .where('empresa_id', '=', companyId)
-        .where('arquivada_em', 'is not', null)
+        .where('company_id', '=', companyId)
+        .where('archived_at', 'is not', null)
         .executeTakeFirst();
       return r.numUpdatedRows > 0n;
     },
@@ -136,32 +136,32 @@ export function crewRepository(trx: Trx, companyId: string): CrewRepository {
       if (!ids.every((id) => UUID.test(id))) return false;
       if (ids.length > 0) {
         const foundIds = await trx
-          .selectFrom('equipe_pessoas')
+          .selectFrom('crew_members')
           .select('id')
-          .where('empresa_id', '=', companyId)
+          .where('company_id', '=', companyId)
           .where('id', 'in', ids)
           .execute();
         if (foundIds.length !== ids.length) return false;
       }
       let toDelete = trx
-        .deleteFrom('diario_presencas')
-        .where('empresa_id', '=', companyId)
-        .where('registro_id', '=', diaryEntryId);
-      if (ids.length > 0) toDelete = toDelete.where('pessoa_id', 'not in', ids);
+        .deleteFrom('diary_attendance')
+        .where('company_id', '=', companyId)
+        .where('diary_entry_id', '=', diaryEntryId);
+      if (ids.length > 0) toDelete = toDelete.where('crew_member_id', 'not in', ids);
       await toDelete.execute();
       if (ids.length > 0)
         await trx
-          .insertInto('diario_presencas')
-          .columns(['registro_id', 'pessoa_id', 'funcao'])
+          .insertInto('diary_attendance')
+          .columns(['diary_entry_id', 'crew_member_id', 'job_role'])
           .expression((eb) =>
             eb
-              .selectFrom('equipe_pessoas')
-              .select([sql<string>`${diaryEntryId}::uuid`.as('registro_id'), 'id', 'funcao'])
-              .where('empresa_id', '=', companyId)
+              .selectFrom('crew_members')
+              .select([sql<string>`${diaryEntryId}::uuid`.as('diary_entry_id'), 'id', 'job_role'])
+              .where('company_id', '=', companyId)
               .where('id', 'in', ids),
           )
           .onConflict((onConflict) =>
-            onConflict.columns(['empresa_id', 'registro_id', 'pessoa_id']).doNothing(),
+            onConflict.columns(['company_id', 'diary_entry_id', 'crew_member_id']).doNothing(),
           )
           .execute();
       return true;
@@ -170,20 +170,20 @@ export function crewRepository(trx: Trx, companyId: string): CrewRepository {
     async previousAttendance(projectId, date): Promise<string[]> {
       if (!UUID.test(projectId) || !DATE_PATTERN.test(date)) return [];
       const last = await trx
-        .selectFrom('diario_registros as d')
+        .selectFrom('diary_entries as d')
         .select('d.id')
-        .where('d.empresa_id', '=', companyId)
-        .where('d.obra_id', '=', projectId)
-        .where(sql<boolean>`d.data < ${date}::date`)
+        .where('d.company_id', '=', companyId)
+        .where('d.project_id', '=', projectId)
+        .where(sql<boolean>`d.entry_date < ${date}::date`)
         .where(({ exists, selectFrom }) =>
           exists(
-            selectFrom('diario_presencas as pr')
-              .select('pr.pessoa_id')
-              .whereRef('pr.registro_id', '=', 'd.id')
-              .where('pr.empresa_id', '=', companyId),
+            selectFrom('diary_attendance as pr')
+              .select('pr.crew_member_id')
+              .whereRef('pr.diary_entry_id', '=', 'd.id')
+              .where('pr.company_id', '=', companyId),
           ),
         )
-        .orderBy('d.data', 'desc')
+        .orderBy('d.entry_date', 'desc')
         .limit(1)
         .executeTakeFirst();
       if (!last) return [];

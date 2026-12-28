@@ -511,7 +511,7 @@ export function testDataContract(
               expense(project.id, { type: 'receita', category: 'parcela_caixa', stageId: foundation.id }),
             ),
           ),
-        ).rejects.toThrow(/lancamentos_etapa_so_em_despesa/);
+        ).rejects.toThrow(/entries_stage_only_on_expense/);
       });
 
       it('changing swaps and removes the stage; without stageId, the stage stays as it is', async () => {

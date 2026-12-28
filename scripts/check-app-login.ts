@@ -36,7 +36,7 @@ export async function verifyAppLogin(url: string): Promise<string[]> {
           coalesce((select pg_has_role(current_user, r.oid, 'member')
                       from pg_roles r where r.rolname = 'obramed_cobranca'), false) as tem_papel_cobranca,
           exists (select 1 from pg_class c
-                   where c.relname in ('empresas', 'membros', 'obras', 'lancamentos', 'etapas', 'etapas_historico', 'diario_registros', 'arquivos', 'links_do_dono', 'equipe_pessoas', 'diario_presencas', 'assinaturas', 'eventos_de_cobranca')
+                   where c.relname in ('companies', 'members', 'projects', 'entries', 'stages', 'stage_history', 'diary_entries', 'files', 'owner_links', 'crew_members', 'diary_attendance', 'subscriptions', 'billing_events')
                      and pg_has_role(current_user, c.relowner, 'member')) as dono_de_tabela`);
     const r = rows[0];
     if (!r) throw new Error('consulta sem resultado');
@@ -53,8 +53,8 @@ export async function verifyAppLogin(url: string): Promise<string[]> {
 
     // Practical proof: with no company in the context, the login cannot see any project.
     if (problems.length === 0) {
-      const { rows: projects } = await client.query<{ n: number }>('select count(*)::int as n from obras');
-      if ((projects[0]?.n ?? 0) > 0) problems.push('obras visíveis sem empresa no contexto');
+      const { rows: projects } = await client.query<{ n: number }>('select count(*)::int as n from projects');
+      if ((projects[0]?.n ?? 0) > 0) problems.push('projetos visíveis sem empresa no contexto');
     }
   } finally {
     await client.end();

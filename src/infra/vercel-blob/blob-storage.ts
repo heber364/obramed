@@ -5,7 +5,7 @@ import type { FileStorage } from '@/domain/storage';
 /**
  * Adapter for the FileStorage port on private Vercel Blob (#13). Private store:
  * no object has a public link, and reads always go through the app route, which
- * checks the session and the arquivos table.
+ * checks the session and the files table.
  *
  * Credentials come from the environment, read by the SDK itself:
  * BLOB_READ_WRITE_TOKEN, which Vercel creates when the store is linked to the

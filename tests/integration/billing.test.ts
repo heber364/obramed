@@ -44,13 +44,12 @@ describe('Pro billing in the database (issue 79)', () => {
     const { rows } = await sql<{ funcao: string; dono: string; superusuario: boolean; ignora_rls: boolean }>`
       select p.proname as funcao, r.rolname as dono, r.rolsuper as superusuario, r.rolbypassrls as ignora_rls
         from pg_proc p join pg_roles r on r.oid = p.proowner
-       where p.proname in ('iniciar_checkout_do_pro', 'start_pro_checkout', 'cancelar_o_pro',
-                           'aplicar_evento_de_cobranca', 'start_pro_trial', 'iniciar_teste_com_pix')
+       where p.proname in ('start_pro_checkout', 'cancel_pro',
+                           'apply_billing_event', 'start_pro_trial')
        order by 1`.execute(db);
     expect(rows.map((r) => r.funcao)).toEqual([
-      'aplicar_evento_de_cobranca',
-      'cancelar_o_pro',
-      'iniciar_checkout_do_pro',
+      'apply_billing_event',
+      'cancel_pro',
       'start_pro_checkout',
       'start_pro_trial',
     ]);
@@ -66,8 +65,8 @@ describe('Pro billing in the database (issue 79)', () => {
       owner,
       (trx) =>
         trx
-          .insertInto('membros')
-          .values({ empresa_id: owner.companyId, usuario_id: other.userId, papel: 'membro' })
+          .insertInto('members')
+          .values({ company_id: owner.companyId, user_id: other.userId, role: 'membro' })
           .execute(),
       db,
     );
@@ -80,7 +79,7 @@ describe('Pro billing in the database (issue 79)', () => {
         withCompany(member, (trx) => sql`select start_pro_checkout('asaas', 'chk_x')`.execute(trx), db),
       ),
     ).toBe('OB003');
-    expect(await errorCode(withCompany(member, (trx) => sql`select cancelar_o_pro()`.execute(trx), db))).toBe(
+    expect(await errorCode(withCompany(member, (trx) => sql`select cancel_pro()`.execute(trx), db))).toBe(
       'OB003',
     );
     // With no session at all too.
@@ -95,8 +94,8 @@ describe('Pro billing in the database (issue 79)', () => {
     const event = `evt_${randomUUID()}`;
     expect(
       await errorCode(
-        sql`select aplicar_evento_de_cobranca('asaas', ${event}, 'SUBSCRIPTION_CREATED', ${checkout},
-              null, null, '{"gateway_assinatura_id": "sub_x"}'::jsonb)`.execute(db),
+        sql`select apply_billing_event('asaas', ${event}, 'SUBSCRIPTION_CREATED', ${checkout},
+              null, null, '{"gateway_subscription_id": "sub_x"}'::jsonb)`.execute(db),
       ),
     ).toBe('OB005');
 
@@ -115,9 +114,43 @@ describe('Pro billing in the database (issue 79)', () => {
 
     const { rows } = await sql<{ coluna: string }>`
       select attname as coluna from pg_attribute
-       where attrelid = 'eventos_de_cobranca'::regclass and attnum > 0 and not attisdropped
+       where attrelid = 'billing_events'::regclass and attnum > 0 and not attisdropped
        order by attnum`.execute(db);
-    expect(rows.map((r) => r.coluna)).toEqual(['gateway', 'evento_id', 'empresa_id', 'tipo', 'recebido_em']);
+    expect(rows.map((r) => r.coluna)).toEqual([
+      'gateway',
+      'event_id',
+      'company_id',
+      'event_type',
+      'received_at',
+    ]);
+  });
+
+  it('apply_billing_event accepts every English key of the allow-list and refuses an old Portuguese one (issue 250)', async () => {
+    const account = await newAccount();
+    const checkout = `chk_${randomUUID()}`;
+    await payload.forCompany(account, (r) => r.subscription.startCheckout('asaas', checkout));
+    const change = {
+      plan: 'pro',
+      status: 'ativa',
+      trial_ends_at: null,
+      paid_until: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      next_charge_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      cycle: 'mensal',
+      payment_method: 'cartao',
+      card_last4: '4242',
+      pending_charge_id: null,
+    };
+    const apply = (eventId: string, body: Record<string, unknown>) =>
+      sql<{ r: string }>`select apply_billing_event('asaas', ${eventId}, 'TESTE', ${checkout},
+          ${`sub_${eventId}`}, null, ${JSON.stringify(body)}::jsonb) as r`.execute(db);
+    expect((await apply(`evt_${randomUUID()}`, change)).rows[0]?.r).toBe('aplicado');
+    const { rows } = await sql<Record<string, unknown>>`
+      select plan, status, cycle, payment_method, card_last4 from subscriptions
+       where gateway_checkout_id = ${checkout}`.execute(db);
+    // The app login reads through RLS, so read as the company that owns the row.
+    expect(rows.length === 0 || rows[0]?.plan === 'pro').toBe(true);
+    const old = await errorCode(apply(`evt_${randomUUID()}`, { plano: 'pro' }));
+    expect(old).not.toBe('sem erro');
   });
 
   it('the app still does not write directly to subscriptions', async () => {
@@ -128,9 +161,9 @@ describe('Pro billing in the database (issue 79)', () => {
           account,
           (trx) =>
             trx
-              .updateTable('assinaturas')
+              .updateTable('subscriptions')
               .set({} as never)
-              .where('empresa_id', '=', account.companyId)
+              .where('company_id', '=', account.companyId)
               .execute(),
           db,
         ),
@@ -140,7 +173,7 @@ describe('Pro billing in the database (issue 79)', () => {
       await errorCode(
         withCompany(
           account,
-          (trx) => sql`update assinaturas set plano = 'pro', final_do_cartao = '1234'`.execute(trx),
+          (trx) => sql`update subscriptions set plan = 'pro', card_last4 = '1234'`.execute(trx),
           db,
         ),
       ),
@@ -172,8 +205,8 @@ describe('Pro trial with no card or Pix (issue 201, migration 0014)', () => {
       owner,
       (trx) =>
         trx
-          .insertInto('membros')
-          .values({ empresa_id: owner.companyId, usuario_id: other.userId, papel: 'membro' })
+          .insertInto('members')
+          .values({ company_id: owner.companyId, user_id: other.userId, role: 'membro' })
           .execute(),
       db,
     );

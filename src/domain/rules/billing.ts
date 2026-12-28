@@ -174,7 +174,7 @@ export async function eventFromNotice(
     };
     // Subscription created with the first charge in the future: the person chose how to continue
     // during the Pro trial (day 15 is the first charge). It never starts or moves the trial (the
-    // database also keeps teste_ate). Pro holds until the end of day 14; if the first charge
+    // database also keeps trial_ends_at). Pro holds until the end of day 14; if the first charge
     // fails, the grace period counts from there.
     if (
       notice.type === 'SUBSCRIPTION_CREATED' &&

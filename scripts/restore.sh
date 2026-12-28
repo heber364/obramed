@@ -30,18 +30,17 @@ pg_restore --no-owner --exit-on-error --dbname="$RESTORE_DATABASE_URL" "$arquivo
 # voltar para obramed_link, o papel sem BYPASSRLS (migração 0007).
 psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
 grant create on schema public to obramed_link;
-alter function obra_do_link(bytea, date) owner to obramed_link;
-alter function foto_do_link(bytea, uuid) owner to obramed_link;
+alter function owner_link_project(bytea, date) owner to obramed_link;
+alter function owner_link_photo(bytea, uuid) owner to obramed_link;
 revoke create on schema public from obramed_link;
 -- As funções do plano voltam para obramed_cobranca (migração 0010).
 grant create on schema public to obramed_cobranca;
-alter function criar_assinatura_da_empresa() owner to obramed_cobranca;
-alter function conferir_limite_de_obras() owner to obramed_cobranca;
--- E as da cobrança do Pro (migração 0011).
-alter function exigir_dono_da_empresa() owner to obramed_cobranca;
-alter function iniciar_checkout_do_pro(text, text, boolean) owner to obramed_cobranca;
-alter function cancelar_o_pro() owner to obramed_cobranca;
-alter function aplicar_evento_de_cobranca(text, text, text, text, text, text, jsonb) owner to obramed_cobranca;
+alter function create_company_subscription() owner to obramed_cobranca;
+alter function check_active_project_limit() owner to obramed_cobranca;
+-- E as da cobrança do Pro (migração 0011; renomeadas na 0018, e a iniciar_checkout_do_pro foi removida).
+alter function require_company_owner() owner to obramed_cobranca;
+alter function cancel_pro() owner to obramed_cobranca;
+alter function apply_billing_event(text, text, text, text, text, text, jsonb) owner to obramed_cobranca;
 -- Pro trial without card (migration 0014).
 alter function start_pro_trial() owner to obramed_cobranca;
 -- Pix subscription link (migrations 0015 and 0016).

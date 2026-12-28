@@ -23,28 +23,28 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
     users: {
       async findByEmail(email): Promise<User | undefined> {
         const row = await db
-          .selectFrom('usuarios')
-          .select(['id', 'email', 'nome', 'senha_hash', 'email_verified_at'])
+          .selectFrom('users')
+          .select(['id', 'email', 'name', 'password_hash', 'email_verified_at'])
           .where('email', '=', email)
           .executeTakeFirst();
         return row && toUser(row);
       },
       async findById(id): Promise<User | undefined> {
         const row = await db
-          .selectFrom('usuarios')
-          .select(['id', 'email', 'nome', 'senha_hash', 'email_verified_at'])
+          .selectFrom('users')
+          .select(['id', 'email', 'name', 'password_hash', 'email_verified_at'])
           .where('id', '=', id)
           .executeTakeFirst();
         return row && toUser(row);
       },
       async markEmailVerified(userId, at) {
-        await db.updateTable('usuarios').set({ email_verified_at: at }).where('id', '=', userId).execute();
+        await db.updateTable('users').set({ email_verified_at: at }).where('id', '=', userId).execute();
       },
       async resetPassword(userId, passwordHash, at) {
         await db
-          .updateTable('usuarios')
+          .updateTable('users')
           .set((eb) => ({
-            senha_hash: passwordHash,
+            password_hash: passwordHash,
             email_verified_at: eb.fn.coalesce('email_verified_at', eb.val(at)),
           }))
           .where('id', '=', userId)
@@ -55,35 +55,35 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
     sessions: {
       async create(s) {
         await db
-          .insertInto('sessoes')
+          .insertInto('sessions')
           .values({
             id_hash: s.idHash,
-            usuario_id: s.userId,
-            empresa_id: s.companyId,
-            expira_em: s.expiresAt,
+            user_id: s.userId,
+            company_id: s.companyId,
+            expires_at: s.expiresAt,
           })
           .execute();
       },
       async find(idHash): Promise<Session | undefined> {
         const row = await db
-          .selectFrom('sessoes')
-          .select(['id_hash', 'usuario_id', 'empresa_id', 'expira_em'])
+          .selectFrom('sessions')
+          .select(['id_hash', 'user_id', 'company_id', 'expires_at'])
           .where('id_hash', '=', idHash)
           .executeTakeFirst();
         return (
           row && {
             idHash: row.id_hash,
-            userId: row.usuario_id,
-            companyId: row.empresa_id,
-            expiresAt: new Date(row.expira_em),
+            userId: row.user_id,
+            companyId: row.company_id,
+            expiresAt: new Date(row.expires_at),
           }
         );
       },
       async remove(idHash) {
-        await db.deleteFrom('sessoes').where('id_hash', '=', idHash).execute();
+        await db.deleteFrom('sessions').where('id_hash', '=', idHash).execute();
       },
       async removeAllOfUser(userId) {
-        await db.deleteFrom('sessoes').where('usuario_id', '=', userId).execute();
+        await db.deleteFrom('sessions').where('user_id', '=', userId).execute();
       },
     },
 
@@ -92,38 +92,38 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
         const counts: Record<string, number> = Object.fromEntries(keys.map((c) => [c, 0]));
         if (keys.length === 0) return counts;
         const rows = await db
-          .selectFrom('tentativas_login')
-          .select(['chave', (eb) => eb.fn.countAll<string>().as('total')])
-          .where('chave', 'in', keys)
-          .where('criado_em', '>', since)
-          .groupBy('chave')
+          .selectFrom('login_attempts')
+          .select(['key', (eb) => eb.fn.countAll<string>().as('total')])
+          .where('key', 'in', keys)
+          .where('created_at', '>', since)
+          .groupBy('key')
           .execute();
-        for (const l of rows) counts[l.chave] = Number(l.total);
+        for (const l of rows) counts[l.key] = Number(l.total);
         return counts;
       },
       async record(keys) {
         if (keys.length === 0) return;
         await db
-          .insertInto('tentativas_login')
-          .values(keys.map((key) => ({ chave: key })))
+          .insertInto('login_attempts')
+          .values(keys.map((key) => ({ key })))
           .execute();
       },
       async clear(key) {
-        await db.deleteFrom('tentativas_login').where('chave', '=', key).execute();
+        await db.deleteFrom('login_attempts').where('key', '=', key).execute();
       },
       async recordAndCount(key, since) {
         return db.transaction().execute(async (trx) => {
           await trx
-            .deleteFrom('tentativas_login')
-            .where('chave', '=', key)
-            .where('criado_em', '<=', since)
+            .deleteFrom('login_attempts')
+            .where('key', '=', key)
+            .where('created_at', '<=', since)
             .execute();
-          await trx.insertInto('tentativas_login').values({ chave: key }).execute();
+          await trx.insertInto('login_attempts').values({ key }).execute();
           const row = await trx
-            .selectFrom('tentativas_login')
+            .selectFrom('login_attempts')
             .select((eb) => eb.fn.countAll<string>().as('total'))
-            .where('chave', '=', key)
-            .where('criado_em', '>', since)
+            .where('key', '=', key)
+            .where('created_at', '>', since)
             .executeTakeFirstOrThrow();
           return Number(row.total);
         });
@@ -206,13 +206,13 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
           { companyId: c.companyId, userId: c.userId },
           async (trx) => {
             await trx
-              .insertInto('usuarios')
-              .values({ id: c.userId, email: c.email, nome: c.name, senha_hash: c.passwordHash })
+              .insertInto('users')
+              .values({ id: c.userId, email: c.email, name: c.name, password_hash: c.passwordHash })
               .execute();
-            await trx.insertInto('empresas').values({ id: c.companyId, nome: c.companyName }).execute();
+            await trx.insertInto('companies').values({ id: c.companyId, name: c.companyName }).execute();
             await trx
-              .insertInto('membros')
-              .values({ empresa_id: c.companyId, usuario_id: c.userId, papel: 'dono' })
+              .insertInto('members')
+              .values({ company_id: c.companyId, user_id: c.userId, role: 'dono' })
               .execute();
           },
           db,
@@ -230,14 +230,14 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
         userId,
         (trx) =>
           trx
-            .selectFrom('membros')
-            .select('empresa_id')
-            .where('usuario_id', '=', userId)
-            .orderBy('criado_em')
+            .selectFrom('members')
+            .select('company_id')
+            .where('user_id', '=', userId)
+            .orderBy('created_at')
             .execute(),
         db,
       );
-      return rows.map((l) => l.empresa_id);
+      return rows.map((l) => l.company_id);
     },
 
     async forCompany(ctx, fn) {
@@ -252,72 +252,70 @@ export function createPostgresData(db: Kysely<ObramedDatabase>): Data {
 }
 
 function companyRepositories(trx: Trx, companyId: string, userId: string): CompanyRepositories {
-  // The empresa_id filter here is the second layer. The first is RLS, which blocks
+  // The company_id filter here is the second layer. The first is RLS, which blocks
   // even if this WHERE is forgotten. Together they keep the adapter correct even on
   // a database without RLS.
   function selectProjects() {
     return trx
-      .selectFrom('obras')
-      .leftJoin('usuarios', 'usuarios.id', 'obras.criada_por')
+      .selectFrom('projects')
+      .leftJoin('users', 'users.id', 'projects.created_by')
       .select([
-        'obras.id',
-        'obras.empresa_id',
-        'obras.nome',
-        'obras.endereco',
-        sql<string | null>`to_char(obras.inicio, 'YYYY-MM-DD')`.as('inicio'),
-        'obras.valor_previsto_centavos',
-        'obras.criada_por',
-        'usuarios.nome as criada_por_nome',
-        'obras.criado_em',
-        'obras.arquivada_em',
+        'projects.id',
+        'projects.company_id',
+        'projects.name',
+        'projects.address',
+        sql<string | null>`to_char(projects.start_date, 'YYYY-MM-DD')`.as('start_date'),
+        'projects.budget_cents',
+        'projects.created_by',
+        'users.name as criada_por_nome',
+        'projects.created_at',
+        'projects.archived_at',
       ])
-      .where('obras.empresa_id', '=', companyId);
+      .where('projects.company_id', '=', companyId);
   }
 
   async function find(id: string): Promise<Project | undefined> {
     if (!UUID.test(id)) return undefined;
-    const row = await selectProjects().where('obras.id', '=', id).executeTakeFirst();
+    const row = await selectProjects().where('projects.id', '=', id).executeTakeFirst();
     return row && toProject(row);
   }
 
   function selectEntries() {
     return (
       trx
-        .selectFrom('lancamentos')
-        .leftJoin('usuarios as criador', 'criador.id', 'lancamentos.criado_por')
-        .leftJoin('usuarios as alterador', 'alterador.id', 'lancamentos.alterado_por')
+        .selectFrom('entries')
+        .leftJoin('users as criador', 'criador.id', 'entries.created_by')
+        .leftJoin('users as alterador', 'alterador.id', 'entries.updated_by')
         // An archived stage keeps its name: the expense does not lose its stage (issue 105).
-        .leftJoin('etapas as etapa', (j) =>
-          j
-            .onRef('etapa.id', '=', 'lancamentos.etapa_id')
-            .onRef('etapa.empresa_id', '=', 'lancamentos.empresa_id'),
+        .leftJoin('stages as etapa', (j) =>
+          j.onRef('etapa.id', '=', 'entries.stage_id').onRef('etapa.company_id', '=', 'entries.company_id'),
         )
         .select([
-          'lancamentos.id',
-          'lancamentos.empresa_id',
-          'lancamentos.obra_id',
-          'lancamentos.tipo',
-          'lancamentos.categoria',
-          'lancamentos.valor_centavos',
-          sql<string>`to_char(lancamentos.data, 'YYYY-MM-DD')`.as('data'),
-          'lancamentos.descricao',
-          'lancamentos.etapa_id',
-          'etapa.nome as etapa_nome',
-          'lancamentos.criado_por',
-          'criador.nome as criado_por_nome',
-          'lancamentos.criado_em',
-          'lancamentos.alterado_por',
-          'alterador.nome as alterado_por_nome',
-          'lancamentos.alterado_em',
+          'entries.id',
+          'entries.company_id',
+          'entries.project_id',
+          'entries.kind',
+          'entries.category',
+          'entries.amount_cents',
+          sql<string>`to_char(entries.entry_date, 'YYYY-MM-DD')`.as('data'),
+          'entries.description',
+          'entries.stage_id',
+          'etapa.name as etapa_nome',
+          'entries.created_by',
+          'criador.name as criado_por_nome',
+          'entries.created_at',
+          'entries.updated_by',
+          'alterador.name as alterado_por_nome',
+          'entries.updated_at',
         ])
-        .where('lancamentos.empresa_id', '=', companyId)
-        .where('lancamentos.excluido_em', 'is', null)
+        .where('entries.company_id', '=', companyId)
+        .where('entries.deleted_at', 'is', null)
     );
   }
 
   async function findEntry(id: string): Promise<Entry | undefined> {
     if (!UUID.test(id)) return undefined;
-    const row = await selectEntries().where('lancamentos.id', '=', id).executeTakeFirst();
+    const row = await selectEntries().where('entries.id', '=', id).executeTakeFirst();
     return row && toEntry(row);
   }
 
@@ -328,11 +326,11 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
   async function stageBelongsToProject(stageId: string, projectId: string): Promise<boolean> {
     if (!UUID.test(stageId)) return false;
     const stage = await trx
-      .selectFrom('etapas')
+      .selectFrom('stages')
       .select('id')
       .where('id', '=', stageId)
-      .where('obra_id', '=', projectId)
-      .where('empresa_id', '=', companyId)
+      .where('project_id', '=', projectId)
+      .where('company_id', '=', companyId)
       .executeTakeFirst();
     return stage !== undefined;
   }
@@ -340,35 +338,35 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
   return {
     projects: {
       async list(): Promise<Project[]> {
-        const rows = await selectProjects().orderBy('obras.criado_em', 'desc').execute();
+        const rows = await selectProjects().orderBy('projects.created_at', 'desc').execute();
         return rows.map(toProject);
       },
       async listActive(): Promise<Project[]> {
         const rows = await selectProjects()
-          .where('obras.arquivada_em', 'is', null)
-          .orderBy('obras.criado_em', 'desc')
+          .where('projects.archived_at', 'is', null)
+          .orderBy('projects.created_at', 'desc')
           .execute();
         return rows.map(toProject);
       },
       async countActive(): Promise<number> {
         const r = await trx
-          .selectFrom('obras')
+          .selectFrom('projects')
           .select((eb) => eb.fn.countAll<string>().as('total'))
-          .where('empresa_id', '=', companyId)
-          .where('arquivada_em', 'is', null)
+          .where('company_id', '=', companyId)
+          .where('archived_at', 'is', null)
           .executeTakeFirstOrThrow();
         return Number(r.total);
       },
       find: find,
       async create(d): Promise<Project> {
         const { id } = await trx
-          .insertInto('obras')
+          .insertInto('projects')
           .values({
-            empresa_id: companyId,
-            nome: d.name,
-            endereco: d.address ?? null,
-            inicio: d.startDate ?? null,
-            valor_previsto_centavos: d.plannedValueCents ?? null,
+            company_id: companyId,
+            name: d.name,
+            address: d.address ?? null,
+            start_date: d.startDate ?? null,
+            budget_cents: d.plannedValueCents ?? null,
           })
           .returning('id')
           .executeTakeFirstOrThrow();
@@ -379,17 +377,17 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
       async update(id, d): Promise<Project | undefined> {
         if (!UUID.test(id)) return undefined;
         const changes = {
-          ...(d.name !== undefined && { nome: d.name }),
-          ...(d.address !== undefined && { endereco: d.address }),
-          ...(d.startDate !== undefined && { inicio: d.startDate }),
-          ...(d.plannedValueCents !== undefined && { valor_previsto_centavos: d.plannedValueCents }),
+          ...(d.name !== undefined && { name: d.name }),
+          ...(d.address !== undefined && { address: d.address }),
+          ...(d.startDate !== undefined && { start_date: d.startDate }),
+          ...(d.plannedValueCents !== undefined && { budget_cents: d.plannedValueCents }),
         };
         if (Object.keys(changes).length > 0) {
           const r = await trx
-            .updateTable('obras')
+            .updateTable('projects')
             .set(changes)
             .where('id', '=', id)
-            .where('empresa_id', '=', companyId)
+            .where('company_id', '=', companyId)
             .executeTakeFirst();
           if (r.numUpdatedRows === 0n) return undefined;
         }
@@ -398,11 +396,11 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
       async archive(id): Promise<boolean> {
         if (!UUID.test(id)) return false;
         const r = await trx
-          .updateTable('obras')
-          .set({ arquivada_em: sql<Date>`now()` })
+          .updateTable('projects')
+          .set({ archived_at: sql<Date>`now()` })
           .where('id', '=', id)
-          .where('empresa_id', '=', companyId)
-          .where('arquivada_em', 'is', null)
+          .where('company_id', '=', companyId)
+          .where('archived_at', 'is', null)
           .executeTakeFirst();
         return r.numUpdatedRows > 0n;
       },
@@ -413,8 +411,8 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
         if (!UUID.test(filter.projectId)) return [];
         const rows = await selectEntries()
           .where(filterCondition(filter))
-          .orderBy('lancamentos.data', 'desc')
-          .orderBy('lancamentos.criado_em', 'desc')
+          .orderBy('entries.entry_date', 'desc')
+          .orderBy('entries.created_at', 'desc')
           .execute();
         return rows.map(toEntry);
       },
@@ -424,25 +422,25 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
         // block it, but the error would abort the whole transaction.
         if (!UUID.test(d.projectId)) return undefined;
         const project = await trx
-          .selectFrom('obras')
+          .selectFrom('projects')
           .select('id')
           .where('id', '=', d.projectId)
-          .where('empresa_id', '=', companyId)
+          .where('company_id', '=', companyId)
           .executeTakeFirst();
         if (!project) return undefined;
         const stageId = d.stageId ?? null;
         if (stageId !== null && !(await stageBelongsToProject(stageId, d.projectId))) return undefined;
         const { id } = await trx
-          .insertInto('lancamentos')
+          .insertInto('entries')
           .values({
-            empresa_id: companyId,
-            obra_id: d.projectId,
-            tipo: d.type,
-            categoria: d.category,
-            valor_centavos: d.amountCents,
-            data: d.date,
-            descricao: d.description ?? null,
-            etapa_id: stageId,
+            company_id: companyId,
+            project_id: d.projectId,
+            kind: d.type,
+            category: d.category,
+            amount_cents: d.amountCents,
+            entry_date: d.date,
+            description: d.description ?? null,
+            stage_id: stageId,
           })
           .returning('id')
           .executeTakeFirstOrThrow();
@@ -455,20 +453,20 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
           if (!current || !(await stageBelongsToProject(d.stageId, current.projectId))) return undefined;
         }
         const changes = {
-          ...(d.type !== undefined && { tipo: d.type }),
-          ...(d.category !== undefined && { categoria: d.category }),
-          ...(d.amountCents !== undefined && { valor_centavos: d.amountCents }),
-          ...(d.date !== undefined && { data: d.date }),
-          ...(d.description !== undefined && { descricao: d.description }),
-          ...(d.stageId !== undefined && { etapa_id: d.stageId }),
+          ...(d.type !== undefined && { kind: d.type }),
+          ...(d.category !== undefined && { category: d.category }),
+          ...(d.amountCents !== undefined && { amount_cents: d.amountCents }),
+          ...(d.date !== undefined && { entry_date: d.date }),
+          ...(d.description !== undefined && { description: d.description }),
+          ...(d.stageId !== undefined && { stage_id: d.stageId }),
         };
         if (Object.keys(changes).length === 0) return findEntry(id);
         const r = await trx
-          .updateTable('lancamentos')
-          .set({ ...changes, alterado_por: sql<string>`usuario_atual()`, alterado_em: sql<Date>`now()` })
+          .updateTable('entries')
+          .set({ ...changes, updated_by: sql<string>`current_user_id()`, updated_at: sql<Date>`now()` })
           .where('id', '=', id)
-          .where('empresa_id', '=', companyId)
-          .where('excluido_em', 'is', null)
+          .where('company_id', '=', companyId)
+          .where('deleted_at', 'is', null)
           .executeTakeFirst();
         if (r.numUpdatedRows === 0n) return undefined;
         return findEntry(id);
@@ -476,34 +474,34 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
       async delete(id): Promise<boolean> {
         if (!UUID.test(id)) return false;
         const r = await trx
-          .updateTable('lancamentos')
-          .set({ excluido_por: sql<string>`usuario_atual()`, excluido_em: sql<Date>`now()` })
+          .updateTable('entries')
+          .set({ deleted_by: sql<string>`current_user_id()`, deleted_at: sql<Date>`now()` })
           .where('id', '=', id)
-          .where('empresa_id', '=', companyId)
-          .where('excluido_em', 'is', null)
+          .where('company_id', '=', companyId)
+          .where('deleted_at', 'is', null)
           .executeTakeFirst();
         return r.numUpdatedRows > 0n;
       },
       async totalsByCategory(filter) {
         if (!UUID.test(filter.projectId)) return [];
         const rows = await trx
-          .selectFrom('lancamentos')
+          .selectFrom('entries')
           .select((eb) => [
-            'lancamentos.tipo',
-            'lancamentos.categoria',
+            'entries.kind',
+            'entries.category',
             eb.fn.countAll<string>().as('quantidade'),
-            eb.fn.sum<string>('lancamentos.valor_centavos').as('total'),
+            eb.fn.sum<string>('entries.amount_cents').as('total'),
           ])
-          .where('lancamentos.empresa_id', '=', companyId)
-          .where('lancamentos.excluido_em', 'is', null)
+          .where('entries.company_id', '=', companyId)
+          .where('entries.deleted_at', 'is', null)
           .where(filterCondition(filter))
-          .groupBy(['lancamentos.tipo', 'lancamentos.categoria'])
-          .orderBy('lancamentos.tipo')
-          .orderBy('lancamentos.categoria')
+          .groupBy(['entries.kind', 'entries.category'])
+          .orderBy('entries.kind')
+          .orderBy('entries.category')
           .execute();
         return rows.map((l) => ({
-          type: l.tipo,
-          category: l.categoria as Category,
+          type: l.kind,
+          category: l.category as Category,
           count: Number(l.quantidade),
           totalCents: Number(l.total),
         }));
@@ -511,31 +509,29 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
       async totalsByStage(filter) {
         if (!UUID.test(filter.projectId)) return [];
         const rows = await trx
-          .selectFrom('lancamentos')
-          .leftJoin('etapas as etapa', (j) =>
-            j
-              .onRef('etapa.id', '=', 'lancamentos.etapa_id')
-              .onRef('etapa.empresa_id', '=', 'lancamentos.empresa_id'),
+          .selectFrom('entries')
+          .leftJoin('stages as etapa', (j) =>
+            j.onRef('etapa.id', '=', 'entries.stage_id').onRef('etapa.company_id', '=', 'entries.company_id'),
           )
           .select((eb) => [
-            'lancamentos.etapa_id',
-            'etapa.nome',
-            'etapa.ordem',
-            'etapa.arquivada_em',
+            'entries.stage_id',
+            'etapa.name',
+            'etapa.position',
+            'etapa.archived_at',
             eb.fn.countAll<string>().as('quantidade'),
-            eb.fn.sum<string>('lancamentos.valor_centavos').as('total'),
+            eb.fn.sum<string>('entries.amount_cents').as('total'),
           ])
-          .where('lancamentos.empresa_id', '=', companyId)
-          .where('lancamentos.excluido_em', 'is', null)
+          .where('entries.company_id', '=', companyId)
+          .where('entries.deleted_at', 'is', null)
           .where(filterCondition({ ...filter, type: 'despesa' }))
-          .groupBy(['lancamentos.etapa_id', 'etapa.nome', 'etapa.ordem', 'etapa.arquivada_em'])
+          .groupBy(['entries.stage_id', 'etapa.name', 'etapa.position', 'etapa.archived_at'])
           .execute();
         return rows
           .map((l) => ({
-            stageId: l.etapa_id,
-            name: l.nome,
-            position: l.ordem,
-            archived: l.arquivada_em !== null,
+            stageId: l.stage_id,
+            name: l.name,
+            position: l.position,
+            archived: l.archived_at !== null,
             count: Number(l.quantidade),
             totalCents: Number(l.total),
           }))
@@ -544,22 +540,20 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
       async lastExpenseStage(projectId) {
         if (!UUID.test(projectId)) return null;
         const last = await trx
-          .selectFrom('lancamentos')
-          .leftJoin('etapas as etapa', (j) =>
-            j
-              .onRef('etapa.id', '=', 'lancamentos.etapa_id')
-              .onRef('etapa.empresa_id', '=', 'lancamentos.empresa_id'),
+          .selectFrom('entries')
+          .leftJoin('stages as etapa', (j) =>
+            j.onRef('etapa.id', '=', 'entries.stage_id').onRef('etapa.company_id', '=', 'entries.company_id'),
           )
-          .select(['lancamentos.etapa_id', 'etapa.arquivada_em'])
-          .where('lancamentos.empresa_id', '=', companyId)
-          .where('lancamentos.obra_id', '=', projectId)
-          .where('lancamentos.tipo', '=', 'despesa')
-          .where('lancamentos.excluido_em', 'is', null)
-          .orderBy('lancamentos.criado_em', 'desc')
+          .select(['entries.stage_id', 'etapa.archived_at'])
+          .where('entries.company_id', '=', companyId)
+          .where('entries.project_id', '=', projectId)
+          .where('entries.kind', '=', 'despesa')
+          .where('entries.deleted_at', 'is', null)
+          .orderBy('entries.created_at', 'desc')
           .limit(1)
           .executeTakeFirst();
-        if (!last || last.arquivada_em !== null) return null;
-        return last.etapa_id;
+        if (!last || last.archived_at !== null) return null;
+        return last.stage_id;
       },
     },
     stages: stagesRepository(trx, companyId),
@@ -575,37 +569,37 @@ function companyRepositories(trx: Trx, companyId: string, userId: string): Compa
 function stagesRepository(trx: Trx, companyId: string): StagesRepository {
   function selectStages() {
     return trx
-      .selectFrom('etapas')
-      .leftJoin('usuarios as alterador', 'alterador.id', 'etapas.alterado_por')
+      .selectFrom('stages')
+      .leftJoin('users as alterador', 'alterador.id', 'stages.updated_by')
       .select([
-        'etapas.id',
-        'etapas.empresa_id',
-        'etapas.obra_id',
-        'etapas.nome',
-        'etapas.ordem',
-        'etapas.peso',
-        'etapas.percentual_concluido',
-        'etapas.alterado_por',
-        'alterador.nome as alterado_por_nome',
-        'etapas.alterado_em',
+        'stages.id',
+        'stages.company_id',
+        'stages.project_id',
+        'stages.name',
+        'stages.position',
+        'stages.weight',
+        'stages.percent_done',
+        'stages.updated_by',
+        'alterador.name as alterado_por_nome',
+        'stages.updated_at',
       ])
-      .where('etapas.empresa_id', '=', companyId)
-      .where('etapas.arquivada_em', 'is', null);
+      .where('stages.company_id', '=', companyId)
+      .where('stages.archived_at', 'is', null);
   }
 
   async function list(projectId: string): Promise<Stage[]> {
     if (!UUID.test(projectId)) return [];
     const rows = await selectStages()
-      .where('etapas.obra_id', '=', projectId)
-      .orderBy('etapas.ordem')
-      .orderBy('etapas.criado_em')
+      .where('stages.project_id', '=', projectId)
+      .orderBy('stages.position')
+      .orderBy('stages.created_at')
       .execute();
     return rows.map(toStage);
   }
 
   async function find(id: string): Promise<Stage | undefined> {
     if (!UUID.test(id)) return undefined;
-    const row = await selectStages().where('etapas.id', '=', id).executeTakeFirst();
+    const row = await selectStages().where('stages.id', '=', id).executeTakeFirst();
     return row && toStage(row);
   }
 
@@ -615,21 +609,21 @@ function stagesRepository(trx: Trx, companyId: string): StagesRepository {
     async saveList(projectId, items) {
       if (!UUID.test(projectId)) return undefined;
       const project = await trx
-        .selectFrom('obras')
+        .selectFrom('projects')
         .select('id')
         .where('id', '=', projectId)
-        .where('empresa_id', '=', companyId)
+        .where('company_id', '=', companyId)
         .executeTakeFirst();
       if (!project) return undefined;
 
       // Lock the project's stages until the end of the transaction: two people saving
       // the list at the same time run one after the other.
       const existing = await trx
-        .selectFrom('etapas')
-        .select(['id', 'nome', 'peso', 'ordem'])
-        .where('obra_id', '=', projectId)
-        .where('empresa_id', '=', companyId)
-        .where('arquivada_em', 'is', null)
+        .selectFrom('stages')
+        .select(['id', 'name', 'weight', 'position'])
+        .where('project_id', '=', projectId)
+        .where('company_id', '=', companyId)
+        .where('archived_at', 'is', null)
         .forUpdate()
         .execute();
       const byId = new Map(existing.map((e) => [e.id, e] as const));
@@ -642,9 +636,9 @@ function stagesRepository(trx: Trx, companyId: string): StagesRepository {
       const removed = existing.map((e) => e.id).filter((id) => !kept.includes(id));
       if (removed.length > 0) {
         await trx
-          .updateTable('etapas')
-          .set({ arquivada_por: sql<string>`usuario_atual()`, arquivada_em: sql<Date>`now()` })
-          .where('empresa_id', '=', companyId)
+          .updateTable('stages')
+          .set({ archived_by: sql<string>`current_user_id()`, archived_at: sql<Date>`now()` })
+          .where('company_id', '=', companyId)
           .where('id', 'in', removed)
           .execute();
       }
@@ -653,21 +647,27 @@ function stagesRepository(trx: Trx, companyId: string): StagesRepository {
         const current = e.id === undefined ? undefined : byId.get(e.id);
         if (!current) {
           await trx
-            .insertInto('etapas')
-            .values({ empresa_id: companyId, obra_id: projectId, nome: e.name, ordem: order, peso: e.weight })
+            .insertInto('stages')
+            .values({
+              company_id: companyId,
+              project_id: projectId,
+              name: e.name,
+              position: order,
+              weight: e.weight,
+            })
             .execute();
-        } else if (current.nome !== e.name || current.peso !== e.weight || current.ordem !== order) {
+        } else if (current.name !== e.name || current.weight !== e.weight || current.position !== order) {
           await trx
-            .updateTable('etapas')
+            .updateTable('stages')
             .set({
-              nome: e.name,
-              peso: e.weight,
-              ordem: order,
-              alterado_por: sql<string>`usuario_atual()`,
-              alterado_em: sql<Date>`now()`,
+              name: e.name,
+              weight: e.weight,
+              position: order,
+              updated_by: sql<string>`current_user_id()`,
+              updated_at: sql<Date>`now()`,
             })
             .where('id', '=', current.id)
-            .where('empresa_id', '=', companyId)
+            .where('company_id', '=', companyId)
             .execute();
         }
       }
@@ -679,30 +679,30 @@ function stagesRepository(trx: Trx, companyId: string): StagesRepository {
       // "for update": reading the previous value and writing stay together, with no
       // one else changing the stage in between.
       const before = await trx
-        .selectFrom('etapas')
-        .select('percentual_concluido')
+        .selectFrom('stages')
+        .select('percent_done')
         .where('id', '=', id)
-        .where('empresa_id', '=', companyId)
-        .where('arquivada_em', 'is', null)
+        .where('company_id', '=', companyId)
+        .where('archived_at', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!before) return undefined;
-      const previousPercent = before.percentual_concluido;
+      const previousPercent = before.percent_done;
 
       if ((expected === undefined || expected === previousPercent) && previousPercent !== percent) {
         await trx
-          .updateTable('etapas')
+          .updateTable('stages')
           .set({
-            percentual_concluido: percent,
-            alterado_por: sql<string>`usuario_atual()`,
-            alterado_em: sql<Date>`now()`,
+            percent_done: percent,
+            updated_by: sql<string>`current_user_id()`,
+            updated_at: sql<Date>`now()`,
           })
           .where('id', '=', id)
-          .where('empresa_id', '=', companyId)
+          .where('company_id', '=', companyId)
           .execute();
         await trx
-          .insertInto('etapas_historico')
-          .values({ empresa_id: companyId, etapa_id: id, de: previousPercent, para: percent })
+          .insertInto('stage_history')
+          .values({ company_id: companyId, stage_id: id, from_percent: previousPercent, to_percent: percent })
           .execute();
       }
 
@@ -720,29 +720,29 @@ function stagesRepository(trx: Trx, companyId: string): StagesRepository {
     async history(stageId) {
       if (!UUID.test(stageId)) return [];
       const rows = await trx
-        .selectFrom('etapas_historico')
-        .leftJoin('usuarios', 'usuarios.id', 'etapas_historico.criado_por')
+        .selectFrom('stage_history')
+        .leftJoin('users', 'users.id', 'stage_history.created_by')
         .select([
-          'etapas_historico.id',
-          'etapas_historico.etapa_id',
-          'etapas_historico.de',
-          'etapas_historico.para',
-          'etapas_historico.criado_por',
-          'usuarios.nome as criado_por_nome',
-          'etapas_historico.criado_em',
+          'stage_history.id',
+          'stage_history.stage_id',
+          'stage_history.from_percent',
+          'stage_history.to_percent',
+          'stage_history.created_by',
+          'users.name as criado_por_nome',
+          'stage_history.created_at',
         ])
-        .where('etapas_historico.empresa_id', '=', companyId)
-        .where('etapas_historico.etapa_id', '=', stageId)
-        .orderBy('etapas_historico.criado_em', 'desc')
+        .where('stage_history.company_id', '=', companyId)
+        .where('stage_history.stage_id', '=', stageId)
+        .orderBy('stage_history.created_at', 'desc')
         .execute();
       return rows.map((l) => ({
         id: l.id,
-        stageId: l.etapa_id,
-        from: l.de,
-        to: l.para,
-        createdBy: l.criado_por,
+        stageId: l.stage_id,
+        from: l.from_percent,
+        to: l.to_percent,
+        createdBy: l.created_by,
         createdByName: l.criado_por_nome,
-        createdAt: new Date(l.criado_em),
+        createdAt: new Date(l.created_at),
       }));
     },
   };
@@ -751,11 +751,11 @@ function stagesRepository(trx: Trx, companyId: string): StagesRepository {
 // Project, period, type and category, for the list and the totals. Every value goes
 // as a parameter; nothing from the filter enters the SQL text.
 function filterCondition(filter: EntryFilter) {
-  const parts = [sql`lancamentos.obra_id = ${filter.projectId}`];
-  if (filter.from !== undefined) parts.push(sql`lancamentos.data >= ${filter.from}`);
-  if (filter.to !== undefined) parts.push(sql`lancamentos.data <= ${filter.to}`);
-  if (filter.type !== undefined) parts.push(sql`lancamentos.tipo = ${filter.type}`);
-  if (filter.category !== undefined) parts.push(sql`lancamentos.categoria = ${filter.category}`);
+  const parts = [sql`entries.project_id = ${filter.projectId}`];
+  if (filter.from !== undefined) parts.push(sql`entries.entry_date >= ${filter.from}`);
+  if (filter.to !== undefined) parts.push(sql`entries.entry_date <= ${filter.to}`);
+  if (filter.type !== undefined) parts.push(sql`entries.kind = ${filter.type}`);
+  if (filter.category !== undefined) parts.push(sql`entries.category = ${filter.category}`);
   return sql<boolean>`${sql.join(parts, sql` and `)}`;
 }
 
@@ -765,119 +765,119 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface ProjectRow {
   id: string;
-  empresa_id: string;
-  nome: string;
-  endereco: string | null;
-  inicio: string | null;
-  valor_previsto_centavos: string | null;
-  criada_por: string | null;
+  company_id: string;
+  name: string;
+  address: string | null;
+  start_date: string | null;
+  budget_cents: string | null;
+  created_by: string | null;
   criada_por_nome: string | null;
-  criado_em: Date;
-  arquivada_em: Date | null;
+  created_at: Date;
+  archived_at: Date | null;
 }
 
 function toProject(l: ProjectRow): Project {
   return {
     id: l.id,
-    companyId: l.empresa_id,
-    name: l.nome,
-    address: l.endereco,
-    startDate: l.inicio,
-    plannedValueCents: l.valor_previsto_centavos === null ? null : Number(l.valor_previsto_centavos),
-    createdBy: l.criada_por,
+    companyId: l.company_id,
+    name: l.name,
+    address: l.address,
+    startDate: l.start_date,
+    plannedValueCents: l.budget_cents === null ? null : Number(l.budget_cents),
+    createdBy: l.created_by,
     createdByName: l.criada_por_nome,
-    createdAt: new Date(l.criado_em),
-    archivedAt: l.arquivada_em === null ? null : new Date(l.arquivada_em),
+    createdAt: new Date(l.created_at),
+    archivedAt: l.archived_at === null ? null : new Date(l.archived_at),
   };
 }
 
 interface EntryRow {
   id: string;
-  empresa_id: string;
-  obra_id: string;
-  tipo: 'despesa' | 'receita';
-  categoria: string;
-  valor_centavos: string;
+  company_id: string;
+  project_id: string;
+  kind: 'despesa' | 'receita';
+  category: string;
+  amount_cents: string;
   data: string;
-  descricao: string | null;
-  etapa_id: string | null;
+  description: string | null;
+  stage_id: string | null;
   etapa_nome: string | null;
-  criado_por: string | null;
+  created_by: string | null;
   criado_por_nome: string | null;
-  criado_em: Date;
-  alterado_por: string | null;
+  created_at: Date;
+  updated_by: string | null;
   alterado_por_nome: string | null;
-  alterado_em: Date | null;
+  updated_at: Date | null;
 }
 
 function toEntry(l: EntryRow): Entry {
   return {
     id: l.id,
-    companyId: l.empresa_id,
-    projectId: l.obra_id,
-    type: l.tipo,
+    companyId: l.company_id,
+    projectId: l.project_id,
+    type: l.kind,
     // The database only accepts the categories of the type (check in migration 0003).
-    category: l.categoria as Category,
-    amountCents: Number(l.valor_centavos),
+    category: l.category as Category,
+    amountCents: Number(l.amount_cents),
     date: l.data,
-    description: l.descricao,
-    stageId: l.etapa_id,
-    stageName: l.etapa_id === null ? null : l.etapa_nome,
-    createdBy: l.criado_por,
+    description: l.description,
+    stageId: l.stage_id,
+    stageName: l.stage_id === null ? null : l.etapa_nome,
+    createdBy: l.created_by,
     createdByName: l.criado_por_nome,
-    createdAt: new Date(l.criado_em),
-    updatedBy: l.alterado_por,
+    createdAt: new Date(l.created_at),
+    updatedBy: l.updated_by,
     updatedByName: l.alterado_por_nome,
-    updatedAt: l.alterado_em === null ? null : new Date(l.alterado_em),
+    updatedAt: l.updated_at === null ? null : new Date(l.updated_at),
   };
 }
 
 interface StageRow {
   id: string;
-  empresa_id: string;
-  obra_id: string;
-  nome: string;
-  ordem: number;
-  peso: number;
-  percentual_concluido: number;
-  alterado_por: string | null;
+  company_id: string;
+  project_id: string;
+  name: string;
+  position: number;
+  weight: number;
+  percent_done: number;
+  updated_by: string | null;
   alterado_por_nome: string | null;
-  alterado_em: Date | null;
+  updated_at: Date | null;
 }
 
 function toStage(l: StageRow): Stage {
   return {
     id: l.id,
-    companyId: l.empresa_id,
-    projectId: l.obra_id,
-    name: l.nome,
-    position: l.ordem,
-    weight: l.peso,
-    percentComplete: l.percentual_concluido,
-    updatedBy: l.alterado_por,
+    companyId: l.company_id,
+    projectId: l.project_id,
+    name: l.name,
+    position: l.position,
+    weight: l.weight,
+    percentComplete: l.percent_done,
+    updatedBy: l.updated_by,
     updatedByName: l.alterado_por_nome,
-    updatedAt: l.alterado_em === null ? null : new Date(l.alterado_em),
+    updatedAt: l.updated_at === null ? null : new Date(l.updated_at),
   };
 }
 
 // Used in tests to check that the context does not leak between transactions.
 export async function currentCompanyOutsideTransaction(db: Kysely<ObramedDatabase>): Promise<string | null> {
-  const r = await sql<{ empresa: string | null }>`select empresa_atual() as empresa`.execute(db);
+  const r = await sql<{ empresa: string | null }>`select current_company_id() as empresa`.execute(db);
   return r.rows[0]?.empresa ?? null;
 }
 
 function toUser(row: {
   id: string;
   email: string;
-  nome: string;
-  senha_hash: string;
+  name: string;
+  password_hash: string;
   email_verified_at: Date | null;
 }): User {
   return {
     id: row.id,
     email: row.email,
-    name: row.nome,
-    passwordHash: row.senha_hash,
+    name: row.name,
+    passwordHash: row.password_hash,
     emailVerifiedAt: row.email_verified_at ? new Date(row.email_verified_at) : null,
   };
 }

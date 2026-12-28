@@ -1,6 +1,6 @@
 /**
  * Guard against the wrong URL: in the test environment (preview), the migration and
- * the login check receive the production Neon endpoint in ENDPOINT_PROIBIDO and
+ * the login check receive the production Neon endpoint in FORBIDDEN_ENDPOINT and
  * stop if the URL points to it. So a production URL pasted by mistake in place of
  * the test one never runs a PR migration in production.
  *
@@ -11,8 +11,8 @@
  */
 
 /** Endpoint of a Neon host, URL or endpoint, in lowercase and without "-pooler". */
-export function neonEndpoint(amount: string): string {
-  let host = amount.trim().toLowerCase();
+export function neonEndpoint(value: string): string {
+  let host = value.trim().toLowerCase();
   if (host.includes('://')) {
     try {
       host = new URL(host).hostname;
@@ -32,8 +32,8 @@ export function checkDatabaseAllowed(url: string, forbidden: string | undefined)
   if (!forbidden?.trim()) return;
   const target = neonEndpoint(url);
   const blocked = neonEndpoint(forbidden);
-  if (!blocked) throw new Error('ENDPOINT_PROIBIDO não parece um endpoint do Neon');
+  if (!blocked) throw new Error('FORBIDDEN_ENDPOINT does not look like a Neon endpoint');
   if (!target || target === blocked) {
-    throw new Error('Esta URL aponta para o banco forbidden (produção). Nada foi feito.');
+    throw new Error('This URL points to the forbidden (production) database. Nothing was done.');
   }
 }

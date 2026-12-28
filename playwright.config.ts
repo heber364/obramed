@@ -1,9 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Teste de ponta a ponta no navegador (issue 130): troca de conta no mesmo
-// celular e a barra parada ao trocar de aba. Roda contra `next start` (o build
-// de produção), com o banco de teste preparado por tests/e2e/prepare-accounts.ts.
-// Na CI é o job "Ponta a ponta" do ci.yml.
+// End-to-end test in the browser (issue 130): account switch on the same
+// phone and the bar staying put when switching tabs. Runs against `next start`
+// (the production build), with the test database prepared by tests/e2e/prepare-accounts.ts.
+// In CI it is the "End-to-end in the browser" job of ci.yml.
 
 export default defineConfig({
   testDir: 'tests/e2e',

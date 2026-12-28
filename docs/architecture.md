@@ -91,7 +91,7 @@ segundos, e a volta a uma aba é instantânea. Nada vai para o aparelho (sem
 grava aparece na hora, porque as ações chamam `revalidatePath`; o que outra
 pessoa da empresa lança pode levar até 30 segundos. Sair é uma Server Action que
 apaga o cookie, e isso limpa essa memória. O teste de ponta a ponta
-`tests/e2e/account-switch.spec.ts` (Playwright, job "Ponta a ponta" da CI)
+`tests/e2e/account-switch.spec.ts` (Playwright, job "End-to-end in the browser" da CI)
 entra com uma empresa, sai, entra com outra e confere que nada da primeira
 aparece, nem pelo voltar do navegador.
 
@@ -135,7 +135,7 @@ Há duas trocas diferentes, e só uma delas precisa das interfaces.
 nenhum código muda:
 
 1. Na VPS, instalar Postgres 18 ou mais novo, criar o login da aplicação com
-   SQL e rodar `npm run db:migrar`.
+   SQL e rodar `npm run db:migrate`.
 2. Copiar os dados com `pg_dump` do Neon e `pg_restore` na VPS
    (`scripts/backup.sh` e `scripts/restore.sh`).
 3. Trocar a `DATABASE_URL` (e a `MIGRATION_DATABASE_URL`).
@@ -164,7 +164,7 @@ O passo a passo está em [deploy.md](deploy.md); aqui fica o porquê.
   `create role obramed_app_user login password '...'`. Depois de migrar,
   conferir que ele não tem BYPASSRLS
   (`select rolbypassrls from pg_roles where rolname = 'obramed_app_user'`
-  precisa dar `false`). O `npm run db:verificar` confere isso, inclusive o que o
+  precisa dar `false`). O `npm run db:check` confere isso, inclusive o que o
   login herda de outros papéis.
 - **Conexão pelo pooler do Neon** (o endereço com `-pooler`), porque cada
   função da Vercel abre conexões. Nosso contexto de empresa usa

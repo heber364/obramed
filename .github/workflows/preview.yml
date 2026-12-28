@@ -1,4 +1,4 @@
-name: Preview (banco de teste)
+name: Preview (test database)
 
 # QA test environment: https://obramed-preview.vercel.app. Vercel deploys the
 # preview branch with a database of its own (Neon branch "preview", with its
@@ -24,8 +24,9 @@ name: Preview (banco de teste)
 #   an environment secret were missing, a same-named repository secret would
 #   be used instead.
 # - Two guards stop it if a URL points at the production endpoint (variable
-#   ENDPOINT_DE_PRODUCAO): one in this file, before any code from the branch
-#   runs, and one in scripts/forbidden-database.ts.
+#   ENDPOINT_DE_PRODUCAO, a repository setting whose name is kept, #150): one
+#   in this file, before any code from the branch runs, and one in
+#   scripts/forbidden-database.ts.
 on:
   push:
     branches: [preview]
@@ -39,11 +40,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  migrar:
-    name: Migrações e conferência no banco de teste
+  migrate:
+    name: Migrations and app login check on the test database
     if: github.ref == 'refs/heads/preview'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Repository setting, name kept (#150).
     environment: preview
     permissions:
       contents: read
@@ -52,9 +54,9 @@ jobs:
         env:
           MIGRATION_URL: ${{ secrets.PREVIEW_MIGRATION_DATABASE_URL }}
           APP_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
-          ENDPOINT_PROIBIDO: ${{ vars.ENDPOINT_DE_PRODUCAO }}
+          FORBIDDEN_ENDPOINT: ${{ vars.ENDPOINT_DE_PRODUCAO }}
         run: |
-          if [ -z "$MIGRATION_URL" ] || [ -z "$APP_URL" ] || [ -z "$ENDPOINT_PROIBIDO" ]; then
+          if [ -z "$MIGRATION_URL" ] || [ -z "$APP_URL" ] || [ -z "$FORBIDDEN_ENDPOINT" ]; then
             echo "::error::Test database not configured: PREVIEW_MIGRATION_DATABASE_URL, PREVIEW_DATABASE_URL or ENDPOINT_DE_PRODUCAO is missing (docs/deploy.md, step 7)."
             exit 1
           fi
@@ -62,7 +64,7 @@ jobs:
           # the production endpoint stops the job.
           for URL in "$MIGRATION_URL" "$APP_URL"; do
             case "$URL" in
-              *"$ENDPOINT_PROIBIDO"*)
+              *"$FORBIDDEN_ENDPOINT"*)
                 echo "::error::A preview secret points at the production database. Nothing was run."
                 exit 1
                 ;;
@@ -75,19 +77,19 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install --no-fund; fi
 
       - name: Migrations (direct Neon host, test database owner)
-        run: npm run db:migrar
+        run: npm run db:migrate
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.PREVIEW_MIGRATION_DATABASE_URL }}
           DB_APP_LOGIN: obramed_app_user
-          ENDPOINT_PROIBIDO: ${{ vars.ENDPOINT_DE_PRODUCAO }}
+          FORBIDDEN_ENDPOINT: ${{ vars.ENDPOINT_DE_PRODUCAO }}
 
       - name: Check the app login (no BYPASSRLS, not the owner)
-        run: npm run db:verificar
+        run: npm run db:check
         env:
           DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
-          ENDPOINT_PROIBIDO: ${{ vars.ENDPOINT_DE_PRODUCAO }}
+          FORBIDDEN_ENDPOINT: ${{ vars.ENDPOINT_DE_PRODUCAO }}

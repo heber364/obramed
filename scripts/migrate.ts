@@ -49,24 +49,24 @@ export async function applyMigrations(url: string, appLogin?: string): Promise<v
     // Gives the app login the obramed_app role (idempotent).
     if (appLogin) {
       await client.query(`grant obramed_app to ${escapeIdentifier(appLogin)}`);
-      console.log(`papel obramed_app concedido a ${appLogin}`);
+      console.log(`obramed_app role granted to ${appLogin}`);
     }
-    console.log('migrações em dia');
+    console.log('migrations up to date');
   } finally {
     await client.query('select pg_advisory_unlock($1)', [LOCK]).catch(() => {});
     await client.end();
   }
 }
 
-// Run as a script (npm run db:migrar), not imported by the tests.
+// Run as a script (npm run db:migrate), not imported by the tests.
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url) {
-    console.error('Defina MIGRATION_DATABASE_URL');
+    console.error('Set MIGRATION_DATABASE_URL');
     process.exit(1);
   }
-  // Only the test environment sets ENDPOINT_PROIBIDO (the production endpoint).
-  checkDatabaseAllowed(url, process.env.ENDPOINT_PROIBIDO);
+  // Only the test environment sets FORBIDDEN_ENDPOINT (the production endpoint).
+  checkDatabaseAllowed(url, process.env.FORBIDDEN_ENDPOINT);
   applyMigrations(url, process.env.DB_APP_LOGIN).catch((error) => {
     console.error(error);
     process.exit(1);

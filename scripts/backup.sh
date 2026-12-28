@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Backup lógico do banco em formato custom do pg_dump (comprimido, permite
-# restaurar tabelas específicas). Veja docs/backup-and-restore.md.
+# Logical database backup in pg_dump custom format (compressed, allows restoring
+# specific tables). See docs/backup-and-restore.md.
 #
-# Uso: BACKUP_DATABASE_URL=postgres://... scripts/backup.sh [pasta-destino]
+# Usage: BACKUP_DATABASE_URL=postgres://... scripts/backup.sh [target-folder]
 set -euo pipefail
 
-: "${BACKUP_DATABASE_URL:?Defina BACKUP_DATABASE_URL (login só de leitura, de preferência)}"
-destino="${1:-backups}"
-mkdir -p "$destino"
-arquivo="$destino/obramed-$(date -u +%Y%m%dT%H%M%SZ).dump"
+: "${BACKUP_DATABASE_URL:?Set BACKUP_DATABASE_URL (preferably a read-only login)}"
+target="${1:-backups}"
+mkdir -p "$target"
+file="$target/obramed-$(date -u +%Y%m%dT%H%M%SZ).dump"
 
-pg_dump --format=custom --no-owner --file="$arquivo" "$BACKUP_DATABASE_URL"
+pg_dump --format=custom --no-owner --file="$file" "$BACKUP_DATABASE_URL"
 
-# A soma de verificação mostra, na restauração, que o arquivo não foi corrompido.
-sha256sum "$arquivo" > "$arquivo.sha256"
-echo "$arquivo"
+# The checksum shows, at restore time, that the file was not corrupted.
+sha256sum "$file" > "$file.sha256"
+echo "$file"

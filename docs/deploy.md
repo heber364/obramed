@@ -85,14 +85,14 @@ Rode da sua máquina, com as URLs só no terminal (não salve em arquivo do repo
 ```bash
 MIGRATION_DATABASE_URL='postgres://neondb_owner:...@ep-xxxx.sa-east-1.aws.neon.tech/neondb?sslmode=verify-full' \
 DB_APP_LOGIN=obramed_app_user \
-npm run db:migrar
+npm run db:migrate
 
 DATABASE_URL='postgres://obramed_app_user:...@ep-xxxx-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=verify-full' \
-npm run db:verificar
+npm run db:check
 ```
 
-O `db:migrar` cria as tabelas e dá o papel `obramed_app` ao login da app. O
-`db:verificar` falha se o login da app for superusuário, tiver BYPASSRLS, for
+O `db:migrate` cria as tabelas e dá o papel `obramed_app` ao login da app. O
+`db:check` falha se o login da app for superusuário, tiver BYPASSRLS, for
 dono das tabelas ou enxergar obras sem empresa no contexto. **Não faça o deploy
 se ele falhar.**
 
@@ -133,9 +133,9 @@ When a release with a migration lands on main, the migration runs on its own:
    it by hand (step 8).
 2. His merge is a push to main; when it changes `db/migrations/`, it fires the
    **Migrar banco de produção** workflow.
-3. O workflow aplica as migrações que faltam (`db:migrar`), confere o login da
-   app (`db:verificar`) e marca o commit com o status `migrar-producao`. Se
-   falhar, o workflow `ci-failure-alert.yml` abre uma issue `ci-falhou`.
+3. O workflow aplica as migrações que faltam (`db:migrate`), confere o login da
+   app (`db:check`) e marca o commit com o status `migrate-production`. Se
+   falhar, o workflow `ci-failure-alert.yml` abre uma issue `ci-failed`.
 
 Why push works: a merge made with `GITHUB_TOKEN` (the auto-merge's) does not
 fire push workflows, but the auto-merge never merges into main. The test
@@ -150,7 +150,7 @@ O workflow também escuta o evento `repository_dispatch` que a Vercel manda
 quando o build fica pronto. Esse evento ainda não chega; quando chegar, dá para
 ligar a Deployment Check (passo 4 abaixo) e a versão nova só vai ao ar depois da
 migração. Antes disso, não ligue a Deployment Check: os commits do merge
-automático ficam sem o status `migrar-producao` e a Vercel seguraria o deploy
+automático ficam sem o status `migrate-production` e a Vercel seguraria o deploy
 deles.
 
 Configuração, feita uma vez, nesta ordem:
@@ -167,7 +167,7 @@ Configuração, feita uma vez, nesta ordem:
 3. Confira na aba Actions que **Migrar banco de produção** ficou verde.
 4. **Vercel, Deployment Checks**, só quando o `repository_dispatch` chegar
    (Settings > Build and Deployment > Deployment Checks > Add Checks > GitHub):
-   escolha `migrar-producao`. A partir daí,
+   escolha `migrate-production`. A partir daí,
    nenhuma versão vai ao ar sem a migração passar. O status só aparece na lista
    depois de rodar uma vez, por isso este passo vem depois do 3.
 

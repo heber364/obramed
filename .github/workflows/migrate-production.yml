@@ -1,27 +1,27 @@
-name: Migrar banco de produção
+name: Migrate production database
 
-# Aplica as migrações no banco de produção quando elas entram na main.
+# Applies the migrations to the production database when they reach main.
 #
-# Como dispara:
-# 1. Push na main que muda db/migrations/ (o merge de um PR com migração). Todo
-#    PR com migração ganha o rótulo needs-human-review e é o Héber quem faz o merge,
-#    com a conta dele, e merge feito por pessoa dispara workflow de push. O
-#    merge automático usa o GITHUB_TOKEN, que não dispara push, mas ele nunca
-#    faz merge de PR com migração. Um teste (tests/unit/migracao-no-merge)
-#    confere que as duas regras continuam combinando.
-# 2. repository_dispatch da Vercel quando o build de produção fica pronto. Esse
-#    evento ainda não chega (falta ligar na Vercel); fica aqui para quando
-#    chegar.
-# 3. À mão (aba Actions > Run workflow), para o último commit da main.
+# How it runs:
+# 1. Push to main that changes db/migrations/ (the merge of a PR with a
+#    migration). Every PR with a migration gets the needs-human-review label
+#    and Héber merges it with his own account, and a merge made by a person
+#    fires push workflows. The auto-merge uses GITHUB_TOKEN, which does not
+#    fire push, but it never merges a PR with a migration. A test
+#    (tests/unit/migration-on-merge.test.ts) checks that both rules still match.
+# 2. repository_dispatch from Vercel when the production build is ready. That
+#    event does not arrive yet (it is not wired up on Vercel); it stays here for
+#    when it does.
+# 3. By hand (Actions tab > Run workflow), for the latest commit of main.
 #
-# O que faz: aplica as migrações que faltam (db:migrar, cada uma uma vez só),
-# confere o login da app (db:verificar) e marca o commit com o status
-# "migrar-producao". Se falhar, ci-failure-alert.yml abre uma issue ci-falhou.
+# What it does: applies the missing migrations (db:migrate, each one only
+# once), checks the app login (db:check) and marks the commit with the status
+# "migrate-production". If it fails, ci-failure-alert.yml opens a ci-failed issue.
 #
-# A Vercel publica o mesmo commit ao mesmo tempo. Sem a "Deployment Check" ligada
-# na Vercel, a versão nova pode ir ao ar um pouco antes da migração terminar; por
-# isso toda migração precisa funcionar com o código anterior (expandir antes de
-# contrair, docs/deploy.md).
+# Vercel publishes the same commit at the same time. Without the "Deployment
+# Check" turned on in Vercel, the new version may go live a little before the
+# migration finishes; that is why every migration must work with the previous
+# code (expand before contract, docs/deploy.md).
 on:
   push:
     branches: [main]
@@ -32,19 +32,19 @@ on:
 
 permissions:
   contents: read
-  statuses: write # só para marcar o commit com o resultado
+  statuses: write # only to mark the commit with the result
 
 concurrency:
-  group: migrar-producao
+  group: migrate-production
   cancel-in-progress: false
 
 env:
-  CONTEXTO: migrar-producao
+  CONTEXT: migrate-production
 
 jobs:
-  migrar:
-    name: Migrações e conferência do login da app
-    # Só produção deste projeto e da main. Preview de PR nunca migra nada.
+  migrate:
+    name: Migrations and app login check
+    # Only production of this project and only main. A PR preview never migrates anything.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
@@ -53,46 +53,48 @@ jobs:
        github.event.client_payload.project.id == 'prj_cbvchlEz8TXfTjLB4gKw8sHeGljS')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Repository setting, name kept (#150).
     environment: producao
     steps:
-      - name: Qual commit migrar
+      - name: Which commit to migrate
         id: commit
         env:
-          EVENTO: ${{ github.event_name }}
-          SHA_VERCEL: ${{ github.event.client_payload.git.sha }}
-          SHA_MAIN: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+          VERCEL_SHA: ${{ github.event.client_payload.git.sha }}
+          MAIN_SHA: ${{ github.sha }}
         run: |
-          if [ "$EVENTO" = repository_dispatch ]; then SHA="$SHA_VERCEL"; else SHA="$SHA_MAIN"; fi
+          if [ "$EVENT" = repository_dispatch ]; then SHA="$VERCEL_SHA"; else SHA="$MAIN_SHA"; fi
           if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Commit inválido no evento"
+            echo "::error::Invalid commit in the event"
             exit 1
           fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Marcar o commit como "migrando"
+      - name: Mark the commit as "migrating"
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.commit.outputs.sha }}
           LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/statuses/${SHA}" \
-            -f state=pending -f context="$CONTEXTO" \
-            -f description="Aplicando migrações no banco de produção" -f target_url="$LINK" > /dev/null
+            -f state=pending -f context="$CONTEXT" \
+            -f description="Applying migrations to the production database" -f target_url="$LINK" > /dev/null
 
       - uses: actions/checkout@v7
         with:
           ref: ${{ steps.commit.outputs.sha }}
           fetch-depth: 0
 
-      # O evento diz qual commit migrar. Só aceitamos commit que já está na main,
-      # para nunca aplicar migração de uma branch que não passou pelo merge.
-      - name: Conferir que o commit está na main
+      # The event says which commit to migrate. We only accept a commit that is
+      # already on main, so a migration from a branch that skipped the merge is
+      # never applied.
+      - name: Check that the commit is on main
         env:
           SHA: ${{ steps.commit.outputs.sha }}
         run: |
           git fetch --no-tags origin main
           if ! git merge-base --is-ancestor "$SHA" origin/main; then
-            echo "::error::O commit não está na main. Nada foi aplicado."
+            echo "::error::The commit is not on main. Nothing was applied."
             exit 1
           fi
 
@@ -100,34 +102,34 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install --no-fund; fi
 
-      - name: Migrações (host direto do Neon, login dono das tabelas)
-        run: npm run db:migrar
+      - name: Migrations (direct Neon host, table owner login)
+        run: npm run db:migrate
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
           DB_APP_LOGIN: ${{ vars.DB_APP_LOGIN }}
 
-      - name: Conferir o login da aplicação (sem BYPASSRLS, não é dono)
-        run: npm run db:verificar
+      - name: Check the app login (no BYPASSRLS, not the owner)
+        run: npm run db:check
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
-      - name: Marcar o commit com o resultado
+      - name: Mark the commit with the result
         if: always() && steps.commit.outputs.sha != ''
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.commit.outputs.sha }}
-          RESULTADO: ${{ job.status }}
+          RESULT: ${{ job.status }}
           LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ "$RESULTADO" = success ]; then
-            ESTADO=success; TEXTO="Banco de produção em dia"
+          if [ "$RESULT" = success ]; then
+            STATE=success; TEXT="Production database up to date"
           else
-            ESTADO=failure; TEXTO="Migração falhou: a versão nova não vai ao ar"
+            STATE=failure; TEXT="Migration failed: the new version does not go live"
           fi
           gh api "repos/${GITHUB_REPOSITORY}/statuses/${SHA}" \
-            -f state="$ESTADO" -f context="$CONTEXTO" \
-            -f description="$TEXTO" -f target_url="$LINK" > /dev/null
+            -f state="$STATE" -f context="$CONTEXT" \
+            -f description="$TEXT" -f target_url="$LINK" > /dev/null

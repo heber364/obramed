@@ -14,8 +14,8 @@ every agent on the team.
   table and column names) and do not rename them in an unrelated PR. New
   files, functions and variables use English names from the glossary in
   [CONTRIBUTING.md](CONTRIBUTING.md).
-- `precisa-heber` is now `needs-human-review`. `ci-falhou` and `seguranca`
-  keep their names until the workflows that read them are updated in one PR.
+- Labels: `needs-human-review` and `ci-failed` are in English. `seguranca`
+  keeps its name until it is renamed.
 
 ## The product
 
@@ -38,8 +38,8 @@ Security, Kysely, zod, Vitest and PWA. Hosted for now on Vercel (app) and Neon
 cp .env.example .env          # then fill in the local passwords
 docker compose up -d          # local Postgres
 npm install
-npm run db:migrar             # applies the migrations to the .env database
-npm run db:verificar          # checks that the app login does not bypass RLS
+npm run db:migrate             # applies the migrations to the .env database
+npm run db:check          # checks that the app login does not bypass RLS
 npm run dev                   # http://localhost:3000
 npm run lint && npm run typecheck && npm test
 ```
@@ -90,7 +90,7 @@ docs/              architecture, security, deploy, backup and restore
 Step by step in [docs/deploy.md](docs/deploy.md). The production migration is
 automatic: when Héber merges a release PR into `main` (see "Release flow"
 below) that changes `db/migrations/`, `.github/workflows/migrate-production.yml`
-runs `npm run db:migrar` (direct host, owner login) and `npm run db:verificar`
+runs `npm run db:migrate` (direct host, owner login) and `npm run db:check`
 (app login), while Vercel publishes the same commit. The table owner login
 lives only in the GitHub `producao` environment and never goes to Vercel.
 
@@ -222,7 +222,7 @@ Full list, with the glossary and examples, in
    decisions only.
 7. **Red CI becomes an issue.** When the CI of a PR, of `main` or of
    `preview`, the production migration or the preview fails, `ci-failure-alert.yml`
-   opens an issue labeled `ci-falhou` (or comments on the existing one) and
+   opens an issue labeled `ci-failed` (or comments on the existing one) and
    closes it when it passes again. A failure in the PR's code belongs to the
    PR author; a failure in CI, the auto-merge or the migration belongs to the
    architect.

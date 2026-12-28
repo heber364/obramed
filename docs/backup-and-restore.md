@@ -76,9 +76,9 @@ lado, conferir, e só então trocar.
    papéis `obramed_app` e o login da aplicação já criados).
 2. Restaurar:
    ```bash
-   RESTORE_DATABASE_URL=postgres://admin:...@host/obramed_restaurado \
-   PRODUCAO_DATABASE_URL=postgres://...produção... \
-   npm run db:restaurar -- obramed-20270101T030000Z.dump
+   RESTORE_DATABASE_URL=postgres://admin:...@host/obramed_restored \
+   PRODUCTION_DATABASE_URL=postgres://...produção... \
+   npm run db:restore -- obramed-20270101T030000Z.dump
    ```
    O script confere o `.sha256`, recusa um banco que já tenha tabelas e recusa
    o banco de produção.

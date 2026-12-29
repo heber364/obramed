@@ -14,9 +14,9 @@ type State =
   | { phase: 'revogado'; error?: 'gerar' };
 
 const VALIDITIES = [
-  { value: '90_dias', label: T.validities.days90 },
-  { value: '30_dias', label: T.validities.days30 },
-  { value: 'ate_arquivar', label: T.validities.untilArchived, detail: T.validities.untilArchivedDetail },
+  { value: 'days_90', label: T.validities.days90 },
+  { value: 'days_30', label: T.validities.days30 },
+  { value: 'until_archived', label: T.validities.untilArchived, detail: T.validities.untilArchivedDetail },
 ] as const;
 
 export function OwnerLink({

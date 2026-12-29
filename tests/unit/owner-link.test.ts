@@ -17,9 +17,9 @@ const DAY = 86_400_000;
 
 describe('owner link rules', () => {
   it('validity of 90 and 30 days, and "until archived" with a 1-year ceiling', () => {
-    expect(validUntilFor('90_dias', now).getTime() - now.getTime()).toBe(90 * DAY);
-    expect(validUntilFor('30_dias', now).getTime() - now.getTime()).toBe(30 * DAY);
-    expect(validUntilFor('ate_arquivar', now).getTime() - now.getTime()).toBe(365 * DAY);
+    expect(validUntilFor('days_90', now).getTime() - now.getTime()).toBe(90 * DAY);
+    expect(validUntilFor('days_30', now).getTime() - now.getTime()).toBe(30 * DAY);
+    expect(validUntilFor('until_archived', now).getTime() - now.getTime()).toBe(365 * DAY);
   });
 
   it('the link expires at the instant of validity', () => {
@@ -53,8 +53,8 @@ describe('owner link rules', () => {
     for (let i = 0; i < VISITS_PER_IP; i++) await visitWithinLimit(d.loginAttempts, ip);
     expect(await visitWithinLimit(d.loginAttempts, ip)).toBe(false);
     for (let i = 0; i < PHOTOS_PER_IP; i++)
-      expect(await visitWithinLimit(d.loginAttempts, ip, new Date(), 'foto')).toBe(true);
-    expect(await visitWithinLimit(d.loginAttempts, ip, new Date(), 'foto')).toBe(false);
+      expect(await visitWithinLimit(d.loginAttempts, ip, new Date(), 'photo')).toBe(true);
+    expect(await visitWithinLimit(d.loginAttempts, ip, new Date(), 'photo')).toBe(false);
   });
 
   it('archiving the project revokes the link too', async () => {
@@ -72,7 +72,7 @@ describe('owner link rules', () => {
     const token = hashLinkToken(generateLinkToken());
     await d.forCompany(ctx, async (r) => {
       const project = await r.projects.create({ name: 'Casa' });
-      expect(await buildOwnerLink(r, project.id, token, '90_dias')).toBeDefined();
+      expect(await buildOwnerLink(r, project.id, token, 'days_90')).toBeDefined();
       expect(await archiveProject(r, project.id)).toBe(true);
       expect(await r.ownerLinks.current(project.id)).toBeUndefined();
       expect(await archiveProject(r, project.id)).toBe(false);

@@ -167,8 +167,12 @@ test.describe('1440 px desktop', () => {
     const boxes = [];
     for (let i = 0; i < 3; i++) boxes.push(await images.nth(i).boundingBox());
     expect(new Set(boxes.map((box) => Math.round(box!.y))).size).toBe(1);
+    // Each screen fills its 414 px column (the screen itself is 390 px).
+    expect(boxes[0]!.width).toBeGreaterThan(350);
     expect(boxes[1]!.x).toBeGreaterThan(boxes[0]!.x + boxes[0]!.width - 1);
     expect(boxes[2]!.x).toBeGreaterThan(boxes[1]!.x + boxes[1]!.width - 1);
+    // Each screen fills its 390 px column (not the 280 px card of the phone).
+    for (const box of boxes) expect(box!.width).toBeGreaterThanOrEqual(380);
     // The row does not scroll sideways here.
     const sizes = await row.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);

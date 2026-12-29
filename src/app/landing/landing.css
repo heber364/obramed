@@ -515,6 +515,7 @@ body:has(.landing) {
   }
 
   .landing__card {
+    width: auto;
     gap: var(--espaco-3);
     padding: var(--espaco-3);
     background: none;
@@ -625,12 +626,10 @@ body:has(.landing) {
     column-gap: 3rem;
   }
 
-  .landing__site-list li {
-    padding-block: var(--espaco-4) 0;
-  }
-
+  .landing__site-list li,
   .landing__site-list li:not(:last-child) {
-    padding-bottom: var(--espaco-4);
+    padding-block: var(--espaco-4) 0;
+    border-bottom: 0;
   }
 
   .landing__site-title {

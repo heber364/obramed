@@ -1,4 +1,4 @@
-// Public landing page (issues 78 and 260), "V2 Placa" board, phone layout. Server
+// Public landing page (issues 78, 260 and 261), "V2 Placa" board, phone and desktop layouts. Server
 // Components only: no script of our own, no third-party request. Text in
 // src/i18n/pt-BR/landing.ts. Order of the sections: docs landing.md.
 import Link from 'next/link';
@@ -19,9 +19,20 @@ export function Landing() {
       <span className="faixa-zebrada landing__zebra" aria-hidden="true" />
       <header className="landing__bar">
         <LandingBrand />
-        <Link className="landing__enter" href="/entrar">
-          {T.signIn}
-        </Link>
+        <nav className="landing__nav" aria-label={T.nav.label}>
+          <Link className="landing__nav-link" href="#como-funciona">
+            {T.nav.how}
+          </Link>
+          <Link className="landing__nav-link" href="#planos">
+            {T.nav.plans}
+          </Link>
+          <Link className="landing__enter" href="/entrar">
+            {T.signIn}
+          </Link>
+          <Link className="botao landing__bar-cta" href="/cadastro">
+            {T.startFree}
+          </Link>
+        </nav>
       </header>
       <main>
         <LandingHero T={T} />

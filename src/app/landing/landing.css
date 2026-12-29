@@ -1,8 +1,10 @@
 /* Public landing page (issues 78 and 260), "V2 Placa" board, phone layout (390 px).
    Only tokens from tokens.css and the shared .botao / .faixa-zebrada / .selo-pro
    classes. The only local values are the zebra band, the phone frame and the cards
-   (--landing-*). The desktop layout comes in its own issue (261): until then the
-   page is the same column, centred. */
+   (--landing-*). Issue 261 adds the desktop layout (board "V2 Placa", 1440 px): one
+   `@media (min-width: 64rem)` block per section, next to the phone rules. Between 600
+   and 1023 px the page stays one column, 560 px wide, centred: the bands go full width
+   and `--landing-gutter` keeps the content in the middle. */
 
 /* The app body is a narrow column; the landing sets its own width. */
 body:has(.landing) {
@@ -11,7 +13,10 @@ body:has(.landing) {
 }
 
 .landing {
-  --landing-column: 30rem;
+  --landing-column: 35rem;
+  /* Side space of every section: 20 px on a phone, the rest of the width on a tablet
+     (content 560 px), and from 64rem the content is 1200 px wide (1440 px board). */
+  --landing-gutter: max(var(--espaco-5), calc((100% - var(--landing-column)) / 2));
   --landing-phone-frame: 250px;
   --landing-phone-pad: 10px;
   --landing-phone-screen-width: 230px;
@@ -23,8 +28,6 @@ body:has(.landing) {
   --landing-card-media-height: 260px;
   --landing-stage-height: 330px;
 
-  max-width: var(--landing-column);
-  margin-inline: auto;
   overflow-x: clip;
   font-size: var(--fonte-tamanho-base);
   line-height: 1.45;
@@ -59,6 +62,26 @@ body:has(.landing) {
   color: inherit;
 }
 
+@media (min-width: 64rem) {
+  .landing {
+    --landing-column: 75rem;
+    --landing-gutter: max(var(--espaco-8), calc((100% - var(--landing-column)) / 2));
+    --landing-phone-frame: 414px;
+    --landing-phone-pad: 12px;
+    --landing-phone-screen-width: 390px;
+    --landing-phone-screen-height: 844px;
+    --landing-phone-radius: 44px;
+    --landing-phone-screen-radius: 32px;
+    --landing-zebra: 16px;
+    --landing-stage-height: 632px;
+  }
+}
+
+/* A link that goes to a section lands below the sticky top bar. */
+.landing [id] {
+  scroll-margin-top: 5rem;
+}
+
 /* ---------- Zebra bands ---------- */
 .landing .faixa-zebrada {
   --faixa-zebrada: var(--landing-zebra);
@@ -73,7 +96,7 @@ body:has(.landing) {
   align-items: center;
   justify-content: space-between;
   min-height: 4rem;
-  padding-inline: var(--espaco-5);
+  padding-inline: var(--landing-gutter);
   background: var(--cor-tinta);
   color: var(--cor-texto-sobre-tinta);
 }
@@ -107,6 +130,19 @@ body:has(.landing) {
   line-height: 1.25;
 }
 
+.landing__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+/* Links of the top bar that only the desktop shows: `display: none` keeps them out of
+   the tab order and away from screen readers on the phone. */
+.landing__nav-link,
+.landing__bar-cta {
+  display: none;
+}
+
 .landing__enter {
   display: inline-flex;
   align-items: center;
@@ -118,6 +154,61 @@ body:has(.landing) {
   font-weight: var(--fonte-peso-titulo);
   text-decoration: none;
   text-transform: uppercase;
+}
+
+@media (min-width: 64rem) {
+  .landing__bar {
+    min-height: 5rem;
+  }
+
+  .landing__brand-name {
+    font-size: 1.75rem;
+    line-height: 1.2143;
+  }
+
+  .landing__nav {
+    gap: 1.75rem;
+  }
+
+  .landing__nav-link,
+  .landing__bar-cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--alvo-de-toque);
+    color: inherit;
+    font-weight: var(--fonte-peso-forte);
+    text-decoration: none;
+  }
+
+  .landing__nav-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* "Entrar" is a plain underlined link here, not a framed button. */
+  .landing__enter {
+    padding-inline: 0;
+    border: 0;
+    font-family: var(--fonte-base);
+    font-weight: var(--fonte-peso-negrito);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-transform: none;
+    text-underline-offset: 0.2em;
+  }
+
+  /* The board draws this one button at 48 px, the only exception to 56 px. */
+  .landing .botao.landing__bar-cta {
+    width: auto;
+    min-height: var(--alvo-de-toque);
+    padding: 0 var(--espaco-5);
+    color: var(--cor-texto-sobre-primaria);
+    font-family: var(--fonte-titulo);
+    font-size: var(--fonte-tamanho-base);
+    font-weight: var(--fonte-peso-titulo);
+    line-height: 1.2941;
+    text-transform: uppercase;
+  }
 }
 
 /* ---------- Tags (small labels) ---------- */
@@ -150,7 +241,7 @@ body:has(.landing) {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-4);
-  padding: 1.75rem var(--espaco-5) 0;
+  padding: 1.75rem var(--landing-gutter) 0;
 }
 
 .landing__hero .landing__tag {
@@ -186,6 +277,73 @@ body:has(.landing) {
   font-weight: var(--fonte-peso-forte);
   line-height: 1.3;
   text-align: center;
+}
+
+@media (min-width: 64rem) {
+  /* Text on the left, the phone on the right, standing on the bottom edge. */
+  .landing__hero {
+    display: flex;
+    align-items: end;
+    gap: clamp(var(--espaco-8), 5.56vw, 5rem);
+    padding: 5.5rem var(--landing-gutter) 0;
+  }
+
+  .landing__hero-text {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 42.5rem;
+    gap: var(--espaco-6);
+    padding: 0 0 7rem;
+  }
+
+  .landing__hero .landing__tag {
+    padding: 6px 10px;
+    background: var(--cor-primaria);
+    border-radius: var(--raio-pequeno);
+    color: var(--cor-tinta);
+    font-family: var(--fonte-titulo);
+    font-size: 1rem;
+    font-weight: var(--fonte-peso-negrito);
+    letter-spacing: 0.08em;
+    line-height: 1.25;
+    text-transform: uppercase;
+  }
+
+  .landing__h1 {
+    font-size: clamp(4.5rem, 9.45vw, 8.5rem);
+    letter-spacing: -0.02em;
+    line-height: 0.8971;
+  }
+
+  .landing__lead {
+    max-width: 32.5rem;
+    font-size: var(--fonte-tamanho-chamada);
+    line-height: 1.4545;
+  }
+
+  .landing__action {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--espaco-5);
+  }
+
+  .landing__action .botao {
+    width: auto;
+    padding-inline: var(--espaco-8);
+    font-size: var(--fonte-tamanho-grande);
+  }
+
+  .landing__action .landing__note {
+    font-size: var(--fonte-tamanho-base);
+    line-height: 1.2941;
+    text-align: left;
+  }
+
+  .landing__stage {
+    flex: none;
+    justify-content: flex-start;
+    padding-top: 0;
+  }
 }
 
 /* The yellow frame is open at the bottom: the stage cuts it, so only the top of the
@@ -239,7 +397,7 @@ body:has(.landing) {
   display: flex;
   align-items: end;
   justify-content: space-between;
-  padding-inline: var(--espaco-5);
+  padding-inline: var(--landing-gutter);
 }
 
 .landing__hint {
@@ -256,7 +414,7 @@ body:has(.landing) {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: var(--espaco-5);
+  scroll-padding-inline: var(--landing-gutter);
   padding-block: var(--espaco-1) var(--espaco-2);
 }
 
@@ -264,7 +422,8 @@ body:has(.landing) {
   display: flex;
   gap: 0.875rem;
   width: max-content;
-  padding-inline: var(--espaco-5);
+  min-width: 100%;
+  padding-inline: var(--landing-gutter);
 }
 
 .landing__card {
@@ -318,12 +477,106 @@ body:has(.landing) {
   line-height: 1.4375;
 }
 
+@media (min-width: 64rem) {
+  .landing__screens {
+    gap: 3.5rem;
+    padding-block: 7rem 7.5rem;
+    background: var(--cor-superficie);
+    border-top: 0;
+  }
+
+  .landing__screens .landing__title {
+    max-width: 40rem;
+    font-size: 3.5rem;
+    letter-spacing: -0.01em;
+    line-height: 1.0357;
+  }
+
+  .landing__hint {
+    display: none;
+  }
+
+  /* The three screens side by side: no sideways scroll, no snap. The row is still a
+     focusable region (harmless when it does not scroll). */
+  .landing__row {
+    overflow-x: visible;
+    scroll-snap-type: none;
+    padding-inline: max(var(--espaco-8), calc((100% - 81rem) / 2));
+  }
+
+  .landing__cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 414px));
+    justify-content: space-between;
+    width: auto;
+    min-width: 0;
+    padding-inline: 0;
+    counter-reset: landing-screen;
+  }
+
+  .landing__card {
+    gap: var(--espaco-3);
+    padding: var(--espaco-3);
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    counter-increment: landing-screen;
+  }
+
+  /* The number is decoration: the empty alternative text keeps it out of screen readers. */
+  .landing__card::before {
+    content: counter(landing-screen);
+    content: counter(landing-screen) / '';
+    order: -1;
+    font-family: var(--fonte-titulo);
+    font-size: 4rem;
+    font-weight: var(--fonte-peso-titulo);
+    line-height: 0.9375;
+  }
+
+  .landing__card-title {
+    order: 1;
+    font-size: var(--fonte-tamanho-titulo);
+    line-height: 1.1333;
+  }
+
+  .landing__card .landing__item-text {
+    order: 2;
+    padding-bottom: 1.75rem;
+    line-height: 1.4706;
+  }
+
+  /* The whole screen, in a dark frame; the ink behind it keeps a slow image from
+     flashing white. */
+  .landing__card-media {
+    order: 3;
+    margin-top: auto;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    border-radius: 0;
+  }
+
+  .landing__card-media .landing__screen {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 390 / 844;
+    background: var(--cor-tinta);
+    border-radius: var(--landing-phone-screen-radius);
+    box-shadow:
+      0 0 0 12px var(--cor-tinta),
+      0 20px 0 12px var(--cor-tinta);
+  }
+}
+
 /* ---------- Feita para o canteiro (yellow, dark text) ---------- */
 .landing__site {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-1);
-  padding: 2.25rem var(--espaco-5);
+  padding: 2.25rem var(--landing-gutter);
   background: var(--cor-primaria);
   color: var(--cor-texto-sobre-primaria);
 }
@@ -348,12 +601,55 @@ body:has(.landing) {
   line-height: 1.4375;
 }
 
+@media (min-width: 64rem) {
+  .landing__site {
+    gap: 2.25rem;
+    padding-block: 5rem;
+  }
+
+  .landing__site .landing__tag--ink {
+    align-self: start;
+    padding: 0;
+    background: none;
+    color: var(--cor-tinta);
+    font-size: 3.5rem;
+    font-weight: var(--fonte-peso-titulo);
+    letter-spacing: -0.01em;
+    line-height: 1.0357;
+    text-transform: none;
+  }
+
+  .landing__site-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 3rem;
+  }
+
+  .landing__site-list li {
+    padding-block: var(--espaco-4) 0;
+  }
+
+  .landing__site-list li:not(:last-child) {
+    padding-bottom: var(--espaco-4);
+  }
+
+  .landing__site-title {
+    font-size: var(--fonte-tamanho-titulo);
+    line-height: 1.1333;
+  }
+
+  .landing__site-list p {
+    font-size: var(--fonte-tamanho-grande);
+    line-height: 1.4;
+  }
+}
+
 /* ---------- Plans ---------- */
 .landing__plans {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-4);
-  padding: 2.5rem var(--espaco-5) var(--espaco-6);
+  padding: 2.5rem var(--landing-gutter) var(--espaco-6);
 }
 
 .landing__title {
@@ -450,9 +746,38 @@ body:has(.landing) {
   transform-origin: 0 0;
 }
 
+@media (min-width: 64rem) {
+  .landing__plans {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem;
+    padding-block: 6rem 1.5rem;
+  }
+
+  .landing__plans .landing__title {
+    grid-column: 1 / -1;
+    font-size: 3.5rem;
+    line-height: 1.0357;
+  }
+
+  .landing__plan {
+    padding: var(--espaco-5);
+  }
+
+  .landing__plan-name {
+    font-size: var(--fonte-tamanho-titulo);
+    line-height: 1.2;
+  }
+
+  .landing__price--small {
+    font-size: var(--fonte-tamanho-chamada);
+    line-height: 1.2727;
+  }
+}
+
 /* ---------- Questions ---------- */
 .landing__faq {
-  padding: var(--espaco-4) var(--espaco-5) var(--espaco-8);
+  padding: var(--espaco-4) var(--landing-gutter) var(--espaco-8);
 }
 
 .landing__faq .landing__title {
@@ -472,12 +797,30 @@ body:has(.landing) {
   border-bottom: 0;
 }
 
+@media (min-width: 64rem) {
+  .landing__faq {
+    width: min(100%, 60rem);
+    margin-inline: auto;
+    padding: 6rem 7.5rem;
+  }
+
+  .landing__faq .landing__title {
+    font-size: 3.5rem;
+    line-height: 1.0357;
+  }
+
+  .landing__faq .landing__item-title--small {
+    font-size: var(--fonte-tamanho-chamada);
+    line-height: 1.2727;
+  }
+}
+
 /* ---------- Final call ---------- */
 .landing__call {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-5);
-  padding: 2.5rem var(--espaco-5);
+  padding: 2.5rem var(--landing-gutter);
   background: var(--cor-primaria);
   color: var(--cor-texto-sobre-primaria);
 }
@@ -497,12 +840,33 @@ body:has(.landing) {
   background: var(--cor-tinta);
 }
 
+@media (min-width: 64rem) {
+  .landing__call {
+    align-items: center;
+    padding-block: 5rem;
+    text-align: center;
+  }
+
+  .landing__call-title {
+    font-size: 4rem;
+  }
+
+  .landing__call-button {
+    width: 26.25rem;
+    max-width: 100%;
+  }
+
+  .landing__call .landing__note {
+    font-weight: var(--fonte-peso-forte);
+  }
+}
+
 /* ---------- Footer ---------- */
 .landing__footer {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-2);
-  padding: 1.75rem var(--espaco-5) 2.25rem;
+  padding: 1.75rem var(--landing-gutter) 2.25rem;
   background: var(--cor-tinta);
   color: var(--cor-texto-sobre-tinta);
 }
@@ -530,4 +894,15 @@ body:has(.landing) {
 /* The issue asks for 56 px on every button of the page, also the secondary one. */
 .landing .botao--secundario {
   min-height: var(--alvo-principal);
+}
+
+@media (min-width: 64rem) {
+  .landing__footer {
+    padding-top: 1.75rem;
+    padding-bottom: 2.25rem;
+  }
+
+  .landing__footer-links {
+    gap: var(--espaco-5);
+  }
 }

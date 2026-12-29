@@ -13,8 +13,7 @@ export function LandingHero({ T }: { T: LandingText }) {
       <div className="landing__hero-text">
         <p className="landing__tag">{T.hero.tag}</p>
         <h1 className="landing__h1">
-          {T.hero.title}
-          <span className="landing__h1-accent">{T.hero.titleAccent}</span>
+          {T.hero.title} <span className="landing__h1-accent">{T.hero.titleAccent}</span>
         </h1>
         <p className="landing__lead">{T.hero.text}</p>
         <div className="landing__action">

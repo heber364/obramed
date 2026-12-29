@@ -11,7 +11,7 @@ type Account = TestAccount & { email: string; projectId: string };
 test('signed out: the landing shows one h1 and the links go to sign-up and sign-in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/sua obra\s*no bolso\./i);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/sua obra\s+no bolso\./i);
   await expect(page.getByRole('banner')).toBeVisible();
   await expect(page.getByRole('contentinfo')).toBeVisible();
 

@@ -1,4 +1,4 @@
-// Public landing page (issues 78 and 260), in pt-BR. The text comes from the
+// Public landing page (issues 78, 260 and 261), in pt-BR. The text comes from the
 // "Landing V1 Fita" board of the Designer; every text is an example until the
 // Marketing writes the final one. Decisions of the Architect plan: no
 // "Construtora" card, a trial that starts with no card and no Pix, a security
@@ -28,6 +28,7 @@ export function landing(f: LandingFigures) {
       description: `Controle gastos, diário de obra com fotos e o % da obra no celular. Mande o andamento ao dono pelo WhatsApp. Grátis até ${f.freeProjects} obras ou Pro por R$ ${f.monthly}/mês.`,
     },
     brand: { name: 'OBRAMED', home: 'OBRAMED, início' },
+    nav: { label: 'Principal', how: 'Como funciona', plans: 'Planos' },
     signIn: 'Entrar',
     startFree: 'Começar grátis',
     startTrial: 'Testar o Pro',

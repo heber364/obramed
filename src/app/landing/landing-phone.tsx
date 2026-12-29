@@ -16,7 +16,7 @@ export function LandingPhone({ src, alt, priority = false }: LandingPhoneProps) 
   return (
     <div className="landing__phone">
       <div className="landing__screen">
-        <Image src={src} alt={alt} unoptimized priority={priority} sizes="230px" />
+        <Image src={src} alt={alt} unoptimized priority={priority} sizes="(min-width: 64rem) 390px, 230px" />
       </div>
     </div>
   );

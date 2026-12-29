@@ -7,8 +7,8 @@ import type { LandingText } from './landing-text';
 const IMAGES = [appAdd, appProgress, appDiary];
 
 /**
- * The three screens (Launch, Progress, Diary) as a row of cards that scrolls sideways.
- * Only CSS: scroll snap, no script. The scroll area is focusable so that a keyboard
+ * The three screens (Launch, Progress, Diary): a row of cards that scrolls sideways on a
+ * phone and three columns from 64rem. Only CSS (scroll snap, a media query), no script. The scroll area is focusable so that a keyboard
  * user can move it. Each card shows the top of the real screen; the `alt` describes it all.
  */
 export function LandingScreens({ T }: { T: LandingText }) {
@@ -28,7 +28,12 @@ export function LandingScreens({ T }: { T: LandingText }) {
             <li className="landing__card" key={item.title}>
               <div className="landing__card-media">
                 <div className="landing__screen">
-                  <Image src={IMAGES[i]!} alt={item.alt} unoptimized sizes="230px" />
+                  <Image
+                    src={IMAGES[i]!}
+                    alt={item.alt}
+                    unoptimized
+                    sizes="(min-width: 64rem) 390px, 230px"
+                  />
                 </div>
               </div>
               <h3 className="landing__card-title">{item.title}</h3>

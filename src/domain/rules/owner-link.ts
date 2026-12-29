@@ -11,9 +11,9 @@ const DAY_MS = 86_400_000;
  * 1 year (decision by Héber); the database refuses more than that.
  */
 export const VALIDITY_DAYS = {
-  '90_dias': 90,
-  '30_dias': 30,
-  ate_arquivar: 365,
+  days_90: 90,
+  days_30: 30,
+  until_archived: 365,
 } as const;
 
 export type Validity = keyof typeof VALIDITY_DAYS;
@@ -65,20 +65,20 @@ export const VISITS_PER_IP = 60;
 export const PHOTOS_PER_IP = 600;
 export const VISIT_WINDOW_MS = 10 * 60 * 1000;
 
-export type Visit = 'pagina' | 'foto';
+export type Visit = 'page' | 'photo';
 
 /** Records the visit and says whether it still fits in the limit. */
 export async function visitWithinLimit(
   repo: LoginAttemptsRepository,
   ip: string,
   now: Date = new Date(),
-  visit: Visit = 'pagina',
+  visit: Visit = 'page',
 ): Promise<boolean> {
   const visits = await repo.recordAndCount(
-    visit === 'foto' ? `link-foto:${ip}` : `link:${ip}`,
+    visit === 'photo' ? `link-photo:${ip}` : `link:${ip}`,
     new Date(now.getTime() - VISIT_WINDOW_MS),
   );
-  return visits <= (visit === 'foto' ? PHOTOS_PER_IP : VISITS_PER_IP);
+  return visits <= (visit === 'photo' ? PHOTOS_PER_IP : VISITS_PER_IP);
 }
 
 /**

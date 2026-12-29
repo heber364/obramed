@@ -15,7 +15,7 @@ const WAIT_PATH = '/d/espera';
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   if (pathname === WAIT_PATH) return NextResponse.next();
-  const visit: Visit = /^\/d\/[^/]+\/foto\//.test(pathname) ? 'foto' : 'pagina';
+  const visit: Visit = /^\/d\/[^/]+\/foto\//.test(pathname) ? 'photo' : 'page';
   const withinLimit = await visitWithinLimit(
     data().loginAttempts,
     clientIp(request.headers),
@@ -23,7 +23,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     visit,
   );
   if (withinLimit) return NextResponse.next();
-  if (visit === 'foto') {
+  if (visit === 'photo') {
     return new NextResponse('Muitas visitas em pouco tempo.', {
       status: 429,
       headers: { ...LINK_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60' },

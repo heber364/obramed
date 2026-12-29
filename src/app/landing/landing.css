@@ -1,8 +1,8 @@
-/* Public landing page (issues 78 and 260), "V1 Fita" board, phone layout (390 px).
+/* Public landing page (issues 78 and 260), "V2 Placa" board, phone layout (390 px).
    Only tokens from tokens.css and the shared .botao / .faixa-zebrada / .selo-pro
-   classes. The only local values are the phone frame (--landing-phone-*) and the
-   width of the stripes behind it. The desktop layout comes in its own issue (261):
-   until then the page is the same column, centred. */
+   classes. The only local values are the zebra band, the phone frame and the cards
+   (--landing-*). The desktop layout comes in its own issue (261): until then the
+   page is the same column, centred. */
 
 /* The app body is a narrow column; the landing sets its own width. */
 body:has(.landing) {
@@ -18,7 +18,10 @@ body:has(.landing) {
   --landing-phone-screen-height: 498px;
   --landing-phone-radius: 28px;
   --landing-phone-screen-radius: 20px;
-  --landing-stripe: 20px;
+  --landing-zebra: 14px;
+  --landing-card-width: 280px;
+  --landing-card-media-height: 260px;
+  --landing-stage-height: 330px;
 
   max-width: var(--landing-column);
   margin-inline: auto;
@@ -45,13 +48,23 @@ body:has(.landing) {
   font-weight: var(--fonte-peso-titulo);
 }
 
+.landing h2,
+.landing h3 {
+  text-transform: none;
+}
+
 .landing__brand,
 .landing__enter,
 .landing__footer-links a {
   color: inherit;
 }
 
-/* ---------- Top bar and brand ---------- */
+/* ---------- Zebra bands ---------- */
+.landing .faixa-zebrada {
+  --faixa-zebrada: var(--landing-zebra);
+}
+
+/* ---------- Top bar and brand (dark) ---------- */
 .landing__bar {
   position: sticky;
   top: 0;
@@ -61,8 +74,14 @@ body:has(.landing) {
   justify-content: space-between;
   min-height: 4rem;
   padding-inline: var(--espaco-5);
-  background: var(--cor-fundo);
-  border-bottom: var(--borda-grossa) solid var(--cor-borda-forte);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-sobre-tinta);
+}
+
+.landing__bar :focus-visible,
+.landing__hero :focus-visible,
+.landing__footer :focus-visible {
+  outline-color: var(--cor-destaque-sobre-tinta);
 }
 
 .landing__brand {
@@ -78,7 +97,6 @@ body:has(.landing) {
   width: var(--marca-quadrado-compacto);
   height: var(--marca-quadrado-compacto);
   background: var(--cor-primaria);
-  border: var(--borda-grossa) solid var(--cor-tinta);
 }
 
 .landing__brand-name {
@@ -93,16 +111,27 @@ body:has(.landing) {
   display: inline-flex;
   align-items: center;
   min-height: var(--alvo-de-toque);
-  font-weight: var(--fonte-peso-negrito);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  padding-inline: var(--espaco-3);
+  border: var(--borda-grossa) solid var(--cor-texto-sobre-tinta);
+  border-radius: var(--raio-medio);
+  font-family: var(--fonte-titulo);
+  font-weight: var(--fonte-peso-titulo);
+  text-decoration: none;
+  text-transform: uppercase;
 }
 
 /* ---------- Tags (small labels) ---------- */
 .landing__tag {
   align-self: start;
+  font-family: var(--fonte-base);
+  font-weight: var(--fonte-peso-forte);
+}
+
+.landing .landing__tag--ink {
   padding: var(--espaco-1) var(--espaco-2);
+  background: var(--cor-tinta);
   border-radius: var(--raio-pequeno);
+  color: var(--cor-destaque-sobre-tinta);
   font-family: var(--fonte-titulo);
   font-size: var(--fonte-tamanho-pequeno);
   font-weight: var(--fonte-peso-negrito);
@@ -111,33 +140,38 @@ body:has(.landing) {
   text-transform: uppercase;
 }
 
-.landing__tag--ink {
+/* ---------- Hero (dark) ---------- */
+.landing__hero {
   background: var(--cor-tinta);
-  color: var(--cor-destaque-sobre-tinta);
+  color: var(--cor-texto-sobre-tinta);
 }
 
-.landing__tag--yellow {
-  background: var(--cor-primaria);
-  color: var(--cor-texto-sobre-primaria);
-}
-
-/* ---------- Hero ---------- */
 .landing__hero-text {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-4);
-  padding: 2.25rem var(--espaco-5) 0;
+  padding: 1.75rem var(--espaco-5) 0;
+}
+
+.landing__hero .landing__tag {
+  color: var(--cor-primaria);
+  line-height: 1.3;
 }
 
 .landing__h1 {
-  font-size: 2.875rem;
-  letter-spacing: -0.01em;
-  line-height: 1;
+  font-size: 3.625rem;
+  letter-spacing: -0.015em;
+  line-height: 0.931;
+  text-transform: uppercase;
+}
+
+.landing__h1-accent {
+  display: block;
+  color: var(--cor-destaque-sobre-tinta);
 }
 
 .landing__lead {
-  color: var(--cor-texto-suave);
-  line-height: 1.5;
+  line-height: 1.47;
 }
 
 .landing__action {
@@ -154,30 +188,28 @@ body:has(.landing) {
   text-align: center;
 }
 
-/* The phone stands on a zebra band that crosses the stage behind it. */
+/* The yellow frame is open at the bottom: the stage cuts it, so only the top of the
+   Home screen shows. The crop is CSS only; the image file is the whole screen. */
 .landing__stage {
   display: flex;
   justify-content: center;
-  padding: var(--espaco-8) 0 2.5rem;
-  background: repeating-linear-gradient(
-      -45deg,
-      var(--cor-tinta) 0 var(--landing-stripe),
-      var(--cor-primaria) var(--landing-stripe) calc(var(--landing-stripe) * 2)
-    )
-    0 170px / 100% 120px no-repeat;
+  height: var(--landing-stage-height);
+  padding-top: var(--espaco-8);
+  overflow: clip;
 }
 
 /* ---------- Phone with a real app screen ---------- */
 .landing__phone {
   flex: none;
   width: var(--landing-phone-frame);
+  height: fit-content;
   padding: var(--landing-phone-pad);
-  background: var(--cor-tinta);
+  background: var(--cor-primaria);
   border-radius: var(--landing-phone-radius);
-  box-shadow: 6px 6px 0 var(--cor-tinta);
 }
 
 .landing__screen {
+  flex: none;
   width: var(--landing-phone-screen-width);
   height: var(--landing-phone-screen-height);
   overflow: clip;
@@ -189,24 +221,81 @@ body:has(.landing) {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: top;
 }
 
-/* ---------- Numbered screens ---------- */
-.landing__screen-item {
+/* ---------- Three screens: a row of cards that scrolls sideways ---------- */
+.landing__screens {
   display: flex;
   flex-direction: column;
-  gap: var(--espaco-2);
-  padding: 2.25rem var(--espaco-5);
-  border-top: var(--borda-grossa) solid var(--cor-borda-forte);
+  gap: var(--espaco-5);
+  padding-block: 2.5rem;
+  background: var(--cor-fundo);
+  border-top: 4px solid var(--cor-primaria);
 }
 
-.landing__number {
-  color: var(--cor-primaria);
-  font-family: var(--fonte-titulo);
-  font-size: 4rem;
-  font-weight: var(--fonte-peso-titulo);
-  line-height: 3.5rem;
-  -webkit-text-stroke: var(--borda-grossa) var(--cor-tinta);
+.landing__screens-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  padding-inline: var(--espaco-5);
+}
+
+.landing__hint {
+  flex: none;
+  padding-left: var(--espaco-2);
+  white-space: nowrap;
+  font-size: var(--fonte-tamanho-pequeno);
+  font-weight: var(--fonte-peso-forte);
+  line-height: 1.3;
+}
+
+/* The row is the only thing on the page that scrolls sideways. */
+.landing__row {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--espaco-5);
+  padding-block: var(--espaco-1) var(--espaco-2);
+}
+
+.landing__cards {
+  display: flex;
+  gap: 0.875rem;
+  width: max-content;
+  padding-inline: var(--espaco-5);
+}
+
+.landing__card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: var(--landing-card-width);
+  padding: var(--espaco-4);
+  background: var(--cor-superficie);
+  border: var(--borda-grossa) solid var(--cor-borda-forte);
+  border-radius: var(--raio-medio);
+  box-shadow: 0 3px 0 var(--cor-tinta);
+  scroll-snap-align: start;
+}
+
+.landing__card-media {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  height: var(--landing-card-media-height);
+  padding-top: var(--espaco-3);
+  overflow: clip;
+  background: var(--cor-tinta);
+  border-radius: var(--raio-medio);
+}
+
+.landing__card-title {
+  font-size: 1.5rem;
+  line-height: 1.25;
 }
 
 .landing__item-title {
@@ -224,25 +313,24 @@ body:has(.landing) {
   line-height: 1.47;
 }
 
-.landing__item-phone {
-  display: flex;
-  justify-content: center;
-  padding-top: var(--espaco-4);
+.landing__card .landing__item-text {
+  font-size: 1rem;
+  line-height: 1.4375;
 }
 
-/* ---------- Feita para o canteiro ---------- */
+/* ---------- Feita para o canteiro (yellow, dark text) ---------- */
 .landing__site {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-1);
   padding: 2.25rem var(--espaco-5);
-  background: var(--cor-tinta);
-  color: var(--cor-texto-sobre-tinta);
+  background: var(--cor-primaria);
+  color: var(--cor-texto-sobre-primaria);
 }
 
 .landing__site-list li {
   padding-block: var(--espaco-4);
-  border-bottom: var(--borda-grossa) solid var(--cor-texto-suave);
+  border-bottom: var(--borda-grossa) solid var(--cor-tinta);
 }
 
 .landing__site-list li:last-child {
@@ -417,14 +505,6 @@ body:has(.landing) {
   padding: 1.75rem var(--espaco-5) 2.25rem;
   background: var(--cor-tinta);
   color: var(--cor-texto-sobre-tinta);
-}
-
-.landing__footer :focus-visible {
-  outline-color: var(--cor-destaque-sobre-tinta);
-}
-
-.landing__footer .landing__square {
-  border: 0;
 }
 
 .landing__footer-links {

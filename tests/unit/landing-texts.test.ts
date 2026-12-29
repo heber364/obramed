@@ -41,4 +41,11 @@ describe('landing texts (issues 78 and 260)', () => {
     expect(all).not.toContain('a confirmar');
     expect(T.screens.items).toHaveLength(3);
   });
+
+  it('keeps the title in normal case, the CSS shows it in capitals', () => {
+    expect(T.hero.title).toBe('Sua obra');
+    expect(T.hero.titleAccent).toBe('no bolso.');
+    expect(`${T.hero.title}${T.hero.titleAccent}`).not.toMatch(/[A-ZÁÉÍÓÚ]{4,}/);
+    expect(T.screens.items.map((item) => item.title)).toEqual(['Lançar', 'Avanço', 'Diário']);
+  });
 });

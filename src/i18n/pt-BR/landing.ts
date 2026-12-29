@@ -35,27 +35,32 @@ export function landing(f: LandingFigures) {
     freeNote: `Grátis até ${f.freeProjects} obras. Sem cartão.`,
     hero: {
       tag: 'Gestão de obra no celular',
-      title: 'Sua obra no bolso, do primeiro gasto à entrega.',
-      text: 'Lance gastos e entradas em segundos, acompanhe cada etapa e mostre ao cliente onde foi cada real.',
+      // Two lines of one title. Kept in normal case: the CSS shows it in capitals,
+      // because screen readers sometimes spell out words written in capitals.
+      title: 'Sua obra',
+      titleAccent: 'no bolso.',
+      text: 'Do primeiro gasto à entrega: lance na hora, veja o avanço de cada etapa e mostre ao cliente onde foi cada real.',
       // The numbers in the screen images are example data (the project "Casa do Jardim").
       alt: 'Tela Início do OBRAMED com a obra de exemplo Casa do Jardim: 38% pronta, R$ 86.450 gastos e saldo de R$ 13.550.',
     },
     screens: {
       title: 'Três telas, a obra inteira.',
+      hint: 'arraste →',
+      region: 'Telas do app',
       items: [
         {
-          title: 'Lançou na hora, não esquece.',
-          text: 'Gasto ou entrada em 3 toques, no canteiro, com a mão suja.',
+          title: 'Lançar',
+          text: 'Gasto ou entrada em 3 toques, no canteiro.',
           alt: 'Tela Lançar do OBRAMED: despesa de material de R$ 320,00 na etapa Estrutura, com teclado de números e o botão Salvar despesa.',
         },
         {
-          title: 'Veja quanto falta em cada etapa.',
-          text: 'Fundação, alvenaria, acabamento: o avanço da obra num número só.',
+          title: 'Avanço',
+          text: 'Quanto falta em cada etapa, num número só.',
           alt: 'Tela Avanço do OBRAMED: obra 38% pronta, com Serviços preliminares e Fundação prontas, Estrutura em 70%, Alvenaria em 40% e Cobertura em 0%.',
         },
         {
-          title: 'A foto prova o serviço.',
-          text: 'Guarde as fotos de cada dia junto da obra, sem perder no WhatsApp.',
+          title: 'Diário',
+          text: 'A foto prova o serviço, dia a dia.',
           alt: 'Tela Diário do OBRAMED: três dias de registro da obra, cada um com o clima, a equipe e o serviço feito, e o botão Registrar hoje.',
         },
       ],

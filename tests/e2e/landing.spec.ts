@@ -11,7 +11,7 @@ type Account = TestAccount & { email: string; projectId: string };
 test('signed out: the landing shows one h1 and the links go to sign-up and sign-in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua obra no bolso');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/sua obra\s+no bolso\./i);
   await expect(page.getByRole('banner')).toBeVisible();
   await expect(page.getByRole('contentinfo')).toBeVisible();
 
@@ -34,6 +34,19 @@ test('signed out: only the free and Pro plans are shown, with the prices', async
   await expect(page).toHaveURL(/\/cadastro$/);
 });
 
+test('390 px phone: sections in the order of the board', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const headings = await page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents();
+  expect(headings).toEqual([
+    'Três telas, a obra inteira.',
+    'Feita para o canteiro',
+    'Planos',
+    'Perguntas',
+    'Comece sua primeira obra hoje.',
+  ]);
+});
+
 test('390 px phone: four screens with alt text, only the first loads eagerly, all load', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -49,6 +62,22 @@ test('390 px phone: four screens with alt text, only the first loads eagerly, al
       .poll(() => images.nth(i).evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
   }
+});
+
+test('390 px phone: only the screens row scrolls sideways, and a keyboard can reach it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const row = page.getByRole('region', { name: 'Telas do app' });
+  await expect(row).toHaveAttribute('tabindex', '0');
+  const sizes = await row.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(sizes.scroll).toBeGreaterThan(sizes.client);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // The next card peeks at the edge, so people see they can swipe.
+  const second = await row.getByRole('listitem').nth(1).boundingBox();
+  expect(second!.x).toBeLessThan(390);
+  await row.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 });
 
 test('390 px phone: links are at least 48 px tall and buttons at least 56 px', async ({ page }) => {

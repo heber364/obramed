@@ -1,4 +1,4 @@
-// Public landing page (issues 78 and 260), "V1 Fita" board, phone layout. Server
+// Public landing page (issues 78 and 260), "V2 Placa" board, phone layout. Server
 // Components only: no script of our own, no third-party request. Text in
 // src/i18n/pt-BR/landing.ts. Order of the sections: docs landing.md.
 import Link from 'next/link';
@@ -16,6 +16,7 @@ export function Landing() {
   const T = landing(landingFigures());
   return (
     <div className="landing">
+      <span className="faixa-zebrada landing__zebra" aria-hidden="true" />
       <header className="landing__bar">
         <LandingBrand />
         <Link className="landing__enter" href="/entrar">
@@ -28,7 +29,7 @@ export function Landing() {
         <LandingSite T={T} />
         <LandingPlans T={T} />
         <LandingFaq T={T} />
-        <span className="faixa-zebrada" aria-hidden="true" />
+        <span className="faixa-zebrada landing__zebra" aria-hidden="true" />
         <section className="landing__call">
           <h2 className="landing__call-title">{T.finalCall.title}</h2>
           <Link className="botao landing__call-button" href="/cadastro">
